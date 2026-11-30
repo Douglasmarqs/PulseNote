@@ -2370,13 +2370,16 @@ function bindSettingsView() {
     }
 
     const preview      = document.getElementById("settingsAvatarPreview");
-    const previousHTML = preview.innerHTML;
+    const previousNodes = Array.from(preview.childNodes);
     const progressWrap = document.getElementById("settingsUploadProgress");
     const progressBar  = document.getElementById("settingsUploadProgressBar");
 
     // Preview local imediato enquanto processa
     const localURL = URL.createObjectURL(file);
-    preview.innerHTML = `<img src="${localURL}" alt=""/>`;
+    const img = document.createElement("img");
+    img.src = localURL;
+    img.alt = "";
+    preview.replaceChildren(img);
     progressWrap.hidden = false;
     progressBar.style.width = "40%";
 
@@ -2394,13 +2397,15 @@ function bindSettingsView() {
     } catch (err) {
       console.error("Erro ao processar foto:", err);
       progressWrap.hidden = true;
-      preview.innerHTML = previousHTML;
+      preview.replaceChildren(...previousNodes);
       showSettingsMsg(
         err.message === "too-large"
           ? "Essa imagem é muito complexa para comprimir. Tente uma foto mais simples."
           : "Não foi possível usar essa imagem. Tente outro arquivo.",
         "error"
       );
+    } finally {
+      URL.revokeObjectURL(localURL);
     }
   });
 
