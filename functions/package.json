@@ -11,7 +11,7 @@
     "deploy": "firebase deploy --only functions"
   },
   "dependencies": {
-    "firebase-admin": "^12.1.0",
+    "firebase-admin": "^14.5.1",
     "firebase-functions": "^5.0.0"
   }
 }
