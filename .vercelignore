@@ -11,3 +11,7 @@ dist-*-check/
 tmp/
 test/
 gcm-diagnose.log
+
+# Documentação do repositório
+README.md
+SECURITY.md

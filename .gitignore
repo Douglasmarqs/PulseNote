@@ -25,3 +25,8 @@ Thumbs.db
 node_modules
 qa/node_modules
 qa/shots
+
+# Credenciais locais de serviço
+*-firebase-adminsdk-*.json
+*.pem
+*.p12
