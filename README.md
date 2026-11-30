@@ -24,7 +24,7 @@ não reproduz esse ambiente. Não use dados reais de usuários durante testes.
 | --- | --- |
 | `src/` | Interface, PWA e integração do navegador |
 | `api/` | Funções da Vercel e integrações de servidor |
-| `functions/` | Funções do Firebase, com dependências próprias |
+| `functions/` | Código legado do BookVerse; não faz parte da configuração de deploy atual do PulseNote |
 | `firestore.rules` e `storage.rules` | Regras de acesso aos dados |
 | `test/` | Testes automatizados |
 | `vercel.json` | Rotas, cabeçalhos e configuração de deploy |
