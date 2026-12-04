@@ -8256,44 +8256,277 @@ function renderPlannerList() {
   }).join("");
 }
 
+// ── Tarefa: cartão do Planner ───────────────────────────────
+// Título em linha própria (não corta mais "Atividade avaliativa de Micr…"),
+// e embaixo: prioridade, prazo com cor (atrasada, hoje, amanhã), checklist
+// com mini barra e repetição. O check é um anel que enche, desenha o ✓ e
+// risca o título antes de a tarefa mudar de lugar; tocar no corpo abre a
+// tarefa numa folha com todas as ações.
+const PLANNER_PRIORITY_TONE = { Baixa: "low", Media: "mid", Alta: "high", Urgente: "urgent" };
+
+function plannerDaysBetween(fromIso, toIso) {
+  return Math.round((new Date(`${toIso}T12:00:00`) - new Date(`${fromIso}T12:00:00`)) / 86400000);
+}
+
+function plannerDueInfo(task) {
+  const isDone = task.status === "Concluida";
+  if (!task.dueDate) return { text: "Sem data", tone: "muted", icon: "calendar" };
+  const time = task.dueTime ? ` · ${task.dueTime}` : "";
+  if (!isDone && task.dueDate < todayIso) {
+    const late = plannerDaysBetween(task.dueDate, todayIso);
+    return { text: late === 1 ? `Ontem${time}` : `Atrasada há ${late} dias`, tone: "late", icon: "alert" };
+  }
+  if (task.dueDate === todayIso) return { text: task.dueTime ? `Hoje · ${task.dueTime}` : "Hoje", tone: "today", icon: task.dueTime ? "clock" : "calendar" };
+  if (task.dueDate === offsetDate(1)) return { text: `Amanhã${time}`, tone: "soon", icon: "calendar" };
+  return { text: `${plannerShortDate(task.dueDate)}${time}`, tone: "later", icon: "calendar" };
+}
+
+function plannerCheckSvg() {
+  return `<svg class="pt-check-svg" viewBox="0 0 24 24" aria-hidden="true"><circle class="pt-ring" cx="12" cy="12" r="10"/><circle class="pt-fill" cx="12" cy="12" r="10"/><path class="pt-tick" d="M7.4 12.4l3.1 3.1 6.1-6.6"/></svg>`;
+}
+
 function renderPlannerTaskRow(task) {
   const isDone = task.status === "Concluida";
-  const overdue = !isDone && task.status !== "Cancelada" && task.dueDate && task.dueDate < todayIso;
+  const priority = PLANNER_PRIORITY_LABEL[task.priority] ? task.priority : "Media";
+  const due = plannerDueInfo(task);
   const subtasks = task.subtasks || [];
   const doneCount = subtasks.filter((s) => s.done).length;
-  const detailsOpen = plannerExpandedTaskDetails.has(task.id);
-  const priority = PLANNER_PRIORITY_LABEL[task.priority] ? task.priority : "Media";
-  let due;
-  if (!task.dueDate) due = `${bdIcon("clock")}Sem data`;
-  else if (task.dueDate === todayIso) due = task.dueTime ? `${bdIcon("clock")}Até ${escapeHtml(task.dueTime)}` : (isDone ? "" : `${bdIcon("calendar")}Hoje`);
-  else if (task.dueDate === offsetDate(1)) due = `${bdIcon("calendar")}Amanhã`;
-  else due = `${bdIcon(overdue ? "alert" : "calendar")}${escapeHtml(plannerShortDate(task.dueDate))}`;
-  const extras = [
-    task.status === "Em andamento" ? `<em class="bp-status">Em andamento</em>` : "",
-    task.recurrence ? `<span class="bp-meta" title="Repete">${bdIcon("repeat")}</span>` : "",
-    subtasks.length ? `<span class="bp-meta" title="Checklist">${bdIcon("check-circle")}${doneCount}/${subtasks.length}</span>` : "",
+  const title = escapeHtml(task.title);
+  const meta = [
+    `<span class="pt-prio pt-prio--${PLANNER_PRIORITY_TONE[priority]}"><i></i>${PLANNER_PRIORITY_LABEL[priority]}</span>`,
+    `<span class="pt-due is-${due.tone}">${bdIcon(due.icon)}${escapeHtml(due.text)}</span>`,
+    task.status === "Em andamento" ? `<span class="pt-tag">Em andamento</span>` : "",
+    subtasks.length ? `<span class="pt-sub" title="Checklist: ${doneCount} de ${subtasks.length}"><b><i style="width:${Math.round((doneCount / subtasks.length) * 100)}%"></i></b>${doneCount}/${subtasks.length}</span>` : "",
+    task.recurrence ? `<span class="pt-rep" title="Repete">${bdIcon("repeat")}</span>` : "",
   ].join("");
-  return `<article class="bp-task${isDone ? " is-done" : ""}${overdue ? " is-overdue" : ""}" data-task-id="${task.id}" data-priority="${priority}">
-    <div class="bp-task-head">
-      <button type="button" class="bp-check${isDone ? " is-done" : ""}" onclick="toggleTask('${task.id}')" aria-pressed="${isDone}" aria-label="${isDone ? "Reabrir" : "Concluir"} tarefa: ${escapeHtml(task.title)}">${isDone ? bdIcon("check") : ""}</button>
-      <button type="button" class="bp-task-title" title="${escapeHtml(task.title)}" onclick="toggleTaskDetails('${task.id}', event)" aria-expanded="${detailsOpen}"><span>${escapeHtml(task.title)}</span>${extras}</button>
-      <span class="bp-chip bp-chip--${priority}">${PLANNER_PRIORITY_LABEL[priority]}</span>
-      <span class="bp-due">${due}</span>
-      <button type="button" class="bp-kebab" onclick="openPlannerTaskActions('${task.id}', event)" aria-label="Mais opções: ${escapeHtml(task.title)}">${bdIcon("dots-v")}</button>
-    </div>
-    <div class="task-subtasks ${detailsOpen ? "open" : ""}">
-      ${subtasks.map((s) => `
-        <div class="task-subtask-row">
-          <button type="button" class="task-subtask-check ${s.done ? "done" : ""}" onclick="toggleSubtask('${task.id}','${s.id}', event)" aria-label="Alternar item">${s.done ? icon("check", 11) : ""}</button>
-          <span class="${s.done ? "done" : ""}">${escapeHtml(s.title)}</span>
-          <button type="button" class="mini-button" onclick="deleteSubtask('${task.id}','${s.id}', event)" aria-label="Remover item">${icon("x", 11)}</button>
-        </div>`).join("") || `<p class="planner-goal-milestones-empty">Sem itens na checklist ainda.</p>`}
-      <form class="planner-inline-add-form" onsubmit="return submitSubtaskForm('${task.id}', event)">
-        <input type="text" maxlength="80" placeholder="Item da checklist..." autocomplete="off" />
-        <button type="submit" class="mini-button" title="Adicionar item">${icon("plus", 13)}</button>
-      </form>
-    </div>
+  return `<article class="bp-task pt-card${isDone ? " is-done" : ""}${due.tone === "late" ? " is-overdue" : ""}" data-task-id="${task.id}" data-priority="${priority}">
+    <button type="button" class="bp-check pt-check${isDone ? " is-done" : ""}" onclick="plannerCheckTask('${task.id}', this, event)" aria-pressed="${isDone}" aria-label="${isDone ? "Reabrir" : "Concluir"} tarefa: ${title}">${plannerCheckSvg()}</button>
+    <button type="button" class="pt-body" onclick="openTaskSheet('${task.id}')" aria-label="Abrir tarefa: ${title}"><span class="pt-title">${title}</span><span class="pt-meta">${meta}</span></button>
+    <button type="button" class="bp-kebab" onclick="openPlannerTaskActions('${task.id}', event)" aria-label="Mais opções: ${title}">${bdIcon("dots-v")}</button>
   </article>`;
+}
+
+// Concluir com calma: o anel enche e o título é riscado na própria linha
+// (~0,5 s) e só então a tarefa é salva e muda de grupo. Reabrir é imediato.
+function plannerCheckTask(id, button, event) {
+  event?.stopPropagation();
+  const task = state.tasks.find((item) => item.id === id);
+  if (!task) return;
+  const card = button?.closest?.(".pt-card");
+  if (task.status === "Concluida" || !card || prefersReducedMotion()) { toggleTask(id); return; }
+  if (card.classList.contains("is-completing")) return;
+  card.classList.add("is-completing");
+  button.setAttribute("aria-pressed", "true");
+  window.setTimeout(() => toggleTask(id), 520);
+}
+
+// ── Folha da tarefa: abrir e mexer em tudo sem sair do Planner ──
+let taskSheetId = null;
+let taskSheetOpener = null;
+
+function taskSheetHtml(task) {
+  const isDone = task.status === "Concluida";
+  const priority = PLANNER_PRIORITY_LABEL[task.priority] ? task.priority : "Media";
+  const due = plannerDueInfo(task);
+  const subtasks = task.subtasks || [];
+  const doneCount = subtasks.filter((s) => s.done).length;
+  const nextWeek = (() => { const d = new Date(`${todayIso}T12:00:00`); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return toLocalIso(d); })();
+  const dateChoice = !task.dueDate ? "none" : task.dueDate === todayIso ? "today" : task.dueDate === offsetDate(1) ? "tomorrow" : task.dueDate === nextWeek ? "nextweek" : "custom";
+  const seg = (name, value, label, active) => `<button type="button" class="pt-seg-btn${active ? " is-on" : ""}" data-ts-${name}="${value}" aria-pressed="${active}">${label}</button>`;
+  const statusLabel = { Pendente: "A fazer", "Em andamento": "Fazendo", Concluida: "Concluída", Cancelada: "Cancelada" };
+  return `<header class="pt-sheet-head">
+      <button type="button" class="bp-check pt-check pt-check--lg${isDone ? " is-done" : ""}" data-ts-toggle aria-pressed="${isDone}" aria-label="${isDone ? "Reabrir" : "Concluir"} tarefa">${plannerCheckSvg()}</button>
+      <textarea class="pt-sheet-title" id="ptSheetTitle" rows="1" maxlength="160" data-ts-title aria-label="Título da tarefa">${escapeHtml(task.title)}</textarea>
+      <button type="button" class="pt-sheet-x" data-ts-close aria-label="Fechar">${bdIcon("x")}</button>
+    </header>
+    <div class="pt-sheet-chips">
+      <span class="pt-due is-${due.tone}">${bdIcon(due.icon)}${escapeHtml(due.text)}</span>
+      <span class="pt-prio pt-prio--${PLANNER_PRIORITY_TONE[priority]}"><i></i>${PLANNER_PRIORITY_LABEL[priority]}</span>
+      ${task.recurrence ? `<span class="pt-tag">${bdIcon("repeat")}${escapeHtml(RECURRENCE_OPTIONS.find((o) => o.value === task.recurrence)?.label || "Repete")}</span>` : ""}
+    </div>
+    <div class="pt-sheet-scroll">
+      <section class="pt-sec">
+        <h4>${bdIcon("calendar")}Quando</h4>
+        <div class="pt-seg" role="group" aria-label="Data">${seg("date", "today", "Hoje", dateChoice === "today")}${seg("date", "tomorrow", "Amanhã", dateChoice === "tomorrow")}${seg("date", "nextweek", "Próx. semana", dateChoice === "nextweek")}${seg("date", "none", "Sem data", dateChoice === "none")}</div>
+        <div class="pt-fields">
+          <label class="pt-field"><span>Data</span><input type="date" data-ts-date-input value="${escapeHtml(task.dueDate || "")}" /></label>
+          <label class="pt-field"><span>Horário</span><input type="time" data-ts-time value="${escapeHtml(task.dueTime || "")}" /></label>
+        </div>
+      </section>
+      <section class="pt-sec">
+        <h4>${bdIcon("flag")}Prioridade</h4>
+        <div class="pt-seg pt-seg--prio" role="group" aria-label="Prioridade">${["Baixa", "Media", "Alta", "Urgente"].map((p) => `<button type="button" class="pt-seg-btn pt-prio--${PLANNER_PRIORITY_TONE[p]}${priority === p ? " is-on" : ""}" data-ts-prio="${p}" aria-pressed="${priority === p}"><i></i>${PLANNER_PRIORITY_LABEL[p]}</button>`).join("")}</div>
+      </section>
+      <section class="pt-sec">
+        <h4>${bdIcon("pulse-line")}Andamento</h4>
+        <div class="pt-seg pt-seg--row" role="group" aria-label="Situação">${["Pendente", "Em andamento", "Concluida"].map((s) => seg("status", s, statusLabel[s], task.status === s)).join("")}</div>
+      </section>
+      <section class="pt-sec">
+        <h4>${bdIcon("clipboard-list")}Checklist${subtasks.length ? `<small>${doneCount} de ${subtasks.length}</small>` : ""}</h4>
+        ${subtasks.length ? `<div class="pt-progress" aria-hidden="true"><i style="width:${Math.round((doneCount / subtasks.length) * 100)}%"></i></div>` : ""}
+        <div class="pt-subs">${subtasks.map((s) => `<div class="pt-subrow${s.done ? " is-done" : ""}">
+            <button type="button" class="pt-subcheck" data-ts-sub="${escapeHtml(s.id)}" aria-pressed="${!!s.done}" aria-label="${s.done ? "Desmarcar" : "Marcar"} ${escapeHtml(s.title)}">${s.done ? bdIcon("check") : ""}</button>
+            <span>${escapeHtml(s.title)}</span>
+            <button type="button" class="pt-subdel" data-ts-sub-del="${escapeHtml(s.id)}" aria-label="Remover ${escapeHtml(s.title)}">${bdIcon("x")}</button>
+          </div>`).join("")}</div>
+        <form class="pt-subadd" data-ts-sub-form><span>${bdIcon("plus")}</span><input type="text" maxlength="80" placeholder="Adicionar item" autocomplete="off" aria-label="Novo item da checklist" /></form>
+      </section>
+      <section class="pt-sec">
+        <h4>${bdIcon("repeat")}Repetir</h4>
+        <div class="pt-seg pt-seg--row" role="group" aria-label="Repetição">${RECURRENCE_OPTIONS.map((o) => seg("rec", o.value || "none", { "": "Não", diaria: "Diária", semanal: "Semanal", mensal: "Mensal" }[o.value] || o.label, (task.recurrence || "") === o.value)).join("")}</div>
+      </section>
+    </div>
+    <footer class="pt-sheet-foot">
+      <button type="button" class="pt-foot-btn" data-ts-edit>${bdIcon("pencil")}Editar lembrete e detalhes</button>
+      <button type="button" class="pt-foot-btn is-danger" data-ts-delete>${bdIcon("trash")}Excluir</button>
+    </footer>`;
+}
+
+function renderTaskSheet() {
+  const sheet = document.querySelector("#ptSheet .pt-sheet");
+  const task = state.tasks.find((item) => item.id === taskSheetId);
+  if (!sheet || !task) return closeTaskSheet();
+  const scroll = sheet.querySelector(".pt-sheet-scroll")?.scrollTop || 0;
+  const focusedSub = document.activeElement?.closest?.("[data-ts-sub-form]") ? true : false;
+  sheet.innerHTML = taskSheetHtml(task);
+  sheet.querySelector(".pt-sheet-scroll").scrollTop = scroll;
+  autoSizeTaskSheetTitle();
+  if (focusedSub) sheet.querySelector("[data-ts-sub-form] input")?.focus();
+}
+
+function autoSizeTaskSheetTitle() {
+  const title = document.querySelector("#ptSheet [data-ts-title]");
+  if (!title) return;
+  title.style.height = "auto";
+  title.style.height = `${title.scrollHeight}px`;
+}
+
+function taskSheetCommit({ rerender = true } = {}) {
+  saveState();
+  renderTasks();
+  renderPlanner();
+  if (rerender) renderTaskSheet();
+}
+
+function openTaskSheet(id) {
+  const task = state.tasks.find((item) => item.id === id);
+  if (!task) return;
+  closeTaskSheet(true);
+  taskSheetId = id;
+  taskSheetOpener = document.activeElement;
+  const wrap = document.createElement("div");
+  wrap.id = "ptSheet";
+  wrap.className = "pt-sheet-backdrop";
+  wrap.innerHTML = `<div class="pt-sheet" role="dialog" aria-modal="true" aria-labelledby="ptSheetTitle" tabindex="-1"></div>`;
+  document.body.appendChild(wrap);
+  renderTaskSheet();
+  document.documentElement.classList.add("pt-sheet-open");
+  requestAnimationFrame(() => wrap.classList.add("is-open"));
+  wrap.querySelector(".pt-sheet").focus?.({ preventScroll: true });
+  wrap.addEventListener("click", onTaskSheetClick);
+  wrap.addEventListener("change", onTaskSheetChange);
+  wrap.addEventListener("input", (event) => { if (event.target.matches("[data-ts-title]")) autoSizeTaskSheetTitle(); });
+  wrap.addEventListener("submit", onTaskSheetSubmit);
+  wrap.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target.matches("[data-ts-title]")) { event.preventDefault(); event.target.blur(); }
+  });
+  document.addEventListener("keydown", onTaskSheetEscape);
+}
+
+function onTaskSheetEscape(event) {
+  if (event.key !== "Escape" || !document.querySelector("#ptSheet")) return;
+  event.preventDefault();
+  event.stopPropagation();
+  closeTaskSheet();
+}
+
+function closeTaskSheet(instant = false) {
+  const wrap = document.querySelector("#ptSheet");
+  if (!wrap) return;
+  // Guarda o título que estiver sendo digitado antes de fechar.
+  const title = wrap.querySelector("[data-ts-title]");
+  const task = state.tasks.find((item) => item.id === taskSheetId);
+  if (title && task && title.value.trim() && title.value.trim() !== task.title) { task.title = title.value.trim(); saveState(); renderTasks(); renderPlanner(); }
+  taskSheetId = null;
+  document.removeEventListener("keydown", onTaskSheetEscape);
+  document.documentElement.classList.remove("pt-sheet-open");
+  if (instant || prefersReducedMotion()) wrap.remove();
+  else { wrap.classList.remove("is-open"); wrap.classList.add("is-leaving"); window.setTimeout(() => wrap.remove(), 260); }
+  if (taskSheetOpener?.isConnected) taskSheetOpener.focus?.({ preventScroll: true });
+  taskSheetOpener = null;
+}
+
+function onTaskSheetClick(event) {
+  const wrap = event.currentTarget;
+  if (event.target === wrap || event.target.closest("[data-ts-close]")) { closeTaskSheet(); return; }
+  const task = state.tasks.find((item) => item.id === taskSheetId);
+  if (!task) return closeTaskSheet();
+  const hit = (selector) => event.target.closest(selector);
+  let el;
+  if ((el = hit("[data-ts-toggle]"))) {
+    const completing = task.status !== "Concluida";
+    if (completing && !prefersReducedMotion()) {
+      el.classList.add("is-done", "is-popping");
+      window.setTimeout(() => { updateTaskStatus(task.id, "Concluida"); renderTaskSheet(); }, 420);
+    } else { updateTaskStatus(task.id, completing ? "Concluida" : "Pendente"); renderTaskSheet(); }
+    return;
+  }
+  if ((el = hit("[data-ts-date]"))) {
+    const choice = el.dataset.tsDate;
+    if (choice === "none") { task.dueDate = ""; task.dueTime = ""; }
+    else if (choice === "today") task.dueDate = todayIso;
+    else if (choice === "tomorrow") task.dueDate = offsetDate(1);
+    else if (choice === "nextweek") { const d = new Date(`${todayIso}T12:00:00`); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); task.dueDate = toLocalIso(d); }
+    return taskSheetCommit();
+  }
+  if ((el = hit("[data-ts-prio]"))) { task.priority = el.dataset.tsPrio; return taskSheetCommit(); }
+  if ((el = hit("[data-ts-status]"))) { updateTaskStatus(task.id, el.dataset.tsStatus); renderTaskSheet(); return; }
+  if ((el = hit("[data-ts-rec]"))) {
+    task.recurrence = el.dataset.tsRec === "none" ? null : el.dataset.tsRec;
+    if (task.recurrence && !task.dueDate) task.dueDate = todayIso;
+    return taskSheetCommit();
+  }
+  if ((el = hit("[data-ts-sub]"))) {
+    task.subtasks = (task.subtasks || []).map((s) => (s.id === el.dataset.tsSub ? { ...s, done: !s.done } : s));
+    return taskSheetCommit();
+  }
+  if ((el = hit("[data-ts-sub-del]"))) {
+    task.subtasks = (task.subtasks || []).filter((s) => s.id !== el.dataset.tsSubDel);
+    return taskSheetCommit();
+  }
+  if (hit("[data-ts-edit]")) { const id = task.id; closeTaskSheet(true); openPlannerTaskEditor(id); return; }
+  if (hit("[data-ts-delete]")) {
+    const position = state.tasks.indexOf(task);
+    closeTaskSheet(true);
+    deleteTask(task.id);
+    showToast(`Tarefa “${task.title}” excluída.`, {
+      actionLabel: "Desfazer",
+      onAction: () => { state.tasks.splice(Math.max(0, position), 0, task); saveState(); renderAll(); },
+    });
+  }
+}
+
+function onTaskSheetChange(event) {
+  const task = state.tasks.find((item) => item.id === taskSheetId);
+  if (!task) return;
+  if (event.target.matches("[data-ts-date-input]")) { task.dueDate = event.target.value || ""; if (!task.dueDate) task.dueTime = ""; taskSheetCommit(); }
+  else if (event.target.matches("[data-ts-time]")) { task.dueTime = event.target.value || ""; if (task.dueTime && !task.dueDate) task.dueDate = todayIso; taskSheetCommit(); }
+  else if (event.target.matches("[data-ts-title]")) {
+    const value = event.target.value.trim();
+    if (value && value !== task.title) { task.title = value; taskSheetCommit({ rerender: false }); }
+  }
+}
+
+function onTaskSheetSubmit(event) {
+  if (!event.target.matches("[data-ts-sub-form]")) return;
+  event.preventDefault();
+  const input = event.target.querySelector("input");
+  const title = (input?.value || "").trim();
+  const task = state.tasks.find((item) => item.id === taskSheetId);
+  if (!title || !task) return;
+  task.subtasks = [...(task.subtasks || []), { id: crypto.randomUUID(), title, done: false }];
+  taskSheetCommit();
+  document.querySelector("#ptSheet [data-ts-sub-form] input")?.focus();
 }
 
 // ── Compromissos ────────────────────────────────────────────
@@ -8499,6 +8732,17 @@ function bindPlannerNav() {
   document.querySelector("#plannerMonthNext")?.addEventListener("click", () => changePlannerMonth(1));
   document.querySelector("#plannerMonthToday")?.addEventListener("click", goToPlannerThisMonth);
   bindPlannerMonth();
+  bindPlannerDayLens();
+  // Semana: tocar numa coluna da visão geral rola até aquele dia.
+  document.querySelector("#plannerWeekBody")?.addEventListener("click", (event) => {
+    const jump = event.target.closest("[data-week-jump]");
+    if (!jump) return;
+    const section = document.getElementById(`pw-day-${jump.dataset.weekJump}`);
+    section?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+    section?.classList.remove("is-flash");
+    void section?.offsetWidth;
+    section?.classList.add("is-flash");
+  });
   document.querySelector("#plannerNewGoalBtn")?.addEventListener("click", () => { closePlannerGoalsModal(); openPlannerQuickAdd("goal"); });
   document.querySelector("#plannerNewTaskBtn")?.addEventListener("click", () => openPlannerQuickAdd("task"));
 
@@ -8750,26 +8994,54 @@ function selectPlannerDay(iso) {
   renderPlanner();
 }
 
+// Faixa da semana (Dom–Sáb) que contém o dia escolhido. Antes eram 7 dias
+// "em volta" do selecionado: a faixa inteira andava a cada toque e o dia
+// tocado fugia do dedo. Agora a semana fica parada, a pílula desliza até o
+// dia tocado e só troca de semana (com deslize) ao passar do sábado/domingo.
+let plannerStripWeekStart = "";
+const PLANNER_WEEKDAY_SHORT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+function plannerDayLoad(date) {
+  const tasks = state.tasks.filter((t) => t.dueDate === date && t.status !== "Cancelada");
+  const open = tasks.filter((t) => t.status !== "Concluida");
+  const events = state.events.filter((e) => e.date === date);
+  return { tasks: tasks.length, open: open.length, late: date < todayIso ? open.length : 0, events: events.length, done: tasks.length - open.length };
+}
+
 function renderPlannerDayStrip() {
   const el = document.querySelector("#plannerDayStrip");
   if (!el) return;
-  const WEEKDAY_LETTER = ["D", "S", "T", "Q", "Q", "S", "S"]; // Dom Seg Ter Qua Qui Sex Sáb
-  const center = new Date(`${plannerDayDate}T12:00:00`);
-  let html = "";
-  for (let offset = -3; offset <= 3; offset++) {
-    const d = new Date(center);
-    d.setDate(d.getDate() + offset);
-    const iso = toLocalIso(d);
-    const isSelected = iso === plannerDayDate;
-    const isToday = iso === todayIso;
-    html += `
-      <button class="planner-day-chip${isSelected ? " is-selected" : ""}${isToday && !isSelected ? " is-today" : ""}" onclick="selectPlannerDay('${iso}')">
-        <span class="pdc-weekday">${WEEKDAY_LETTER[d.getDay()]}</span>
-        <span class="pdc-num">${d.getDate()}</span>
-      </button>
-    `;
+  const days = getWeekDays(new Date(`${plannerDayDate}T12:00:00`));
+  const weekChanged = plannerStripWeekStart && plannerStripWeekStart !== days[0];
+  const direction = weekChanged ? (days[0] > plannerStripWeekStart ? "next" : "prev") : "";
+  plannerStripWeekStart = days[0];
+  const index = days.indexOf(plannerDayDate);
+  const chips = days.map((iso) => {
+    const d = new Date(`${iso}T12:00:00`);
+    const load = plannerDayLoad(iso);
+    const selected = iso === plannerDayDate;
+    const dots = [
+      load.events ? '<i class="is-event"></i>' : "",
+      load.open - load.late > 0 ? '<i class="is-task"></i>' : "",
+      load.late ? '<i class="is-late"></i>' : "",
+      !load.open && load.done ? '<i class="is-done"></i>' : "",
+    ].join("");
+    const parts = [`${PLANNER_WEEKDAY_NAMES[d.getDay()]}, ${d.getDate()}`];
+    if (load.events) parts.push(`${load.events} compromisso${load.events === 1 ? "" : "s"}`);
+    if (load.open) parts.push(`${load.open} tarefa${load.open === 1 ? "" : "s"} em aberto`);
+    return `<button type="button" role="tab" class="pd-chip${selected ? " is-selected" : ""}${iso === todayIso ? " is-today" : ""}${iso < todayIso ? " is-past" : ""}" data-day-pick="${iso}" aria-selected="${selected}" aria-label="${escapeHtml(parts.join(", "))}" tabindex="${selected ? 0 : -1}">
+      <span class="pd-chip-wd">${PLANNER_WEEKDAY_SHORT[d.getDay()]}</span>
+      <span class="pd-chip-num">${d.getDate()}</span>
+      <span class="pd-chip-dots" aria-hidden="true">${dots}</span>
+    </button>`;
+  }).join("");
+  el.style.setProperty("--sel-i", String(Math.max(0, index)));
+  el.innerHTML = `<span class="pd-strip-pill" aria-hidden="true"></span>${chips}`;
+  if (direction && !prefersReducedMotion()) {
+    el.classList.remove("is-slide-next", "is-slide-prev");
+    void el.offsetWidth;
+    el.classList.add(`is-slide-${direction}`);
   }
-  el.innerHTML = html;
 }
 
 function jumpPlannerToDay(date) {
@@ -8777,87 +9049,215 @@ function jumpPlannerToDay(date) {
   setPlannerTab("day");
 }
 
+// ── Dia: agenda única ────────────────────────────────────────
+// Tarefas e compromissos na MESMA grade: tarefa com horário entra na hora
+// dela (com o check), sem horário fica em "Sem horário" no topo. Antes a
+// grade só mostrava compromissos e a tarefa parecia sumir do dia.
+let plannerDayLastRendered = "";
+let plannerDayScrolledFor = "";
+const PD_HOUR = 64; // px por hora
+const PD_MIN_CARD = 46; // altura mínima de um cartão (px)
+
+function plannerToMinutes(time) {
+  const [h, m] = String(time || "").split(":").map(Number);
+  return Number.isFinite(h) ? h * 60 + (Number.isFinite(m) ? m : 0) : null;
+}
+
+function plannerRelativeDay(date) {
+  if (date === todayIso) return "Hoje";
+  if (date === tomorrowIso) return "Amanhã";
+  if (date === offsetDate(-1)) return "Ontem";
+  const diff = plannerDaysBetween(todayIso, date);
+  return diff > 0 ? `Daqui a ${diff} dias` : `Há ${-diff} dias`;
+}
+
+function plannerDaySummaryHtml(date, tasks, events) {
+  const done = tasks.filter((t) => t.status === "Concluida").length;
+  const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+  const R = 22;
+  const C = 2 * Math.PI * R;
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const upcoming = date === todayIso
+    ? events.filter((e) => e.time && plannerToMinutes(e.time) >= nowMin).sort(sortEvent)[0]
+    : events.filter((e) => e.time).sort(sortEvent)[0];
+  const overdue = date === todayIso ? state.tasks.filter((t) => t.dueDate && t.dueDate < todayIso && !["Concluida", "Cancelada"].includes(t.status)) : [];
+  const headline = !tasks.length && !events.length
+    ? "Dia livre. Toque num horário para planejar."
+    : tasks.length && done === tasks.length ? "Tudo feito por hoje. Mandou bem!" : `${done} de ${tasks.length} tarefa${tasks.length === 1 ? "" : "s"} feita${tasks.length === 1 ? "" : "s"}`;
+  return `<div class="pd-ring${tasks.length && done === tasks.length ? " is-complete" : ""}" role="img" aria-label="${pct}% das tarefas do dia concluídas">
+      <svg viewBox="0 0 56 56"><circle class="pd-ring-track" cx="28" cy="28" r="${R}"/><circle class="pd-ring-value" cx="28" cy="28" r="${R}" style="stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${(C * (1 - pct / 100)).toFixed(1)}"/></svg>
+      <b>${tasks.length ? `${pct}%` : bdIcon("sun")}</b>
+    </div>
+    <div class="pd-sum-copy">
+      <strong>${escapeHtml(headline)}</strong>
+      <span>${[
+        `${events.length} compromisso${events.length === 1 ? "" : "s"}`,
+        upcoming ? `${date === todayIso ? "próximo" : "primeiro"}: ${escapeHtml(upcoming.title)} às ${escapeHtml(upcoming.time)}` : "",
+      ].filter(Boolean).join(" · ")}</span>
+    </div>
+    ${overdue.length ? `<button type="button" class="pd-bring" data-pd-bring>${bdIcon("alert")}${overdue.length} atrasada${overdue.length === 1 ? "" : "s"} · trazer para hoje</button>` : ""}`;
+}
+
 function renderPlannerDay() {
+  const date = plannerDayDate;
+  const direction = plannerDayLastRendered && plannerDayLastRendered !== date ? (date > plannerDayLastRendered ? "next" : "prev") : "";
+  plannerDayLastRendered = date;
   renderPlannerDayStrip();
+  const d = new Date(`${date}T12:00:00`);
   const label = document.querySelector("#plannerDayLabel");
-  if (label) {
-    const date = new Date(`${plannerDayDate}T12:00:00`);
-    const relative = plannerDayDate === todayIso ? "Hoje" : plannerDayDate === tomorrowIso ? "Amanhã" : plannerDayDate === offsetDate(-1) ? "Ontem" : "";
-    label.innerHTML = `${escapeHtml(`${PLANNER_WEEKDAY_NAMES[date.getDay()]}, ${date.getDate()} de ${BD_MONTHS_LONG[date.getMonth()].toLowerCase()}`)}${relative ? `<em class="bp-nav-tag${relative === "Hoje" ? " is-today" : ""}">${relative}</em>` : ""}`;
+  if (label) label.textContent = `${PLANNER_WEEKDAY_NAMES[d.getDay()]}, ${d.getDate()} de ${BD_MONTHS_LONG[d.getMonth()].toLowerCase()}`;
+  const kicker = document.querySelector("#plannerDayKicker");
+  if (kicker) {
+    kicker.textContent = plannerRelativeDay(date);
+    kicker.classList.toggle("is-today", date === todayIso);
   }
   const dayToday = document.querySelector("#plannerDayToday");
-  if (dayToday) dayToday.hidden = plannerDayDate === todayIso;
+  if (dayToday) dayToday.hidden = date === todayIso;
 
-  const dayTasks = state.tasks.filter((t) => t.dueDate === plannerDayDate && t.status !== "Cancelada");
+  const query = (elements.globalSearch.value || "").trim().toLowerCase();
+  const match = (text) => !query || String(text || "").toLowerCase().includes(query);
+  const tasks = state.tasks.filter((t) => t.dueDate === date && t.status !== "Cancelada" && match(t.title))
+    .sort((a, b) => Number(a.status === "Concluida") - Number(b.status === "Concluida") || (a.dueTime || "99:99").localeCompare(b.dueTime || "99:99"));
+  const events = state.events.filter((e) => e.date === date && match(`${e.title} ${e.location || ""}`)).sort(sortEvent);
+
+  const summary = document.querySelector("#plannerDaySummary");
+  if (summary) summary.innerHTML = plannerDaySummaryHtml(date, tasks, events);
+
+  // Sem horário: tarefas e compromissos do dia que não têm hora.
+  const alldayTasks = tasks.filter((t) => !t.dueTime);
+  const alldayEvents = events.filter((e) => !e.time);
   const alldayRoot = document.querySelector("#plannerDayAllday");
+  const alldayCount = document.querySelector("#plannerDayAlldayCount");
+  if (alldayCount) alldayCount.textContent = alldayTasks.length + alldayEvents.length ? String(alldayTasks.length + alldayEvents.length) : "";
   if (alldayRoot) {
-    alldayRoot.innerHTML = dayTasks.length
-      ? dayTasks.map(renderPlannerTaskRow).join("")
-      : emptyStateCompactHtml({ iconName: "calendarCheck", text: "Nenhuma tarefa para este dia." });
+    alldayRoot.innerHTML = alldayTasks.length || alldayEvents.length
+      ? `${alldayEvents.map(renderPlannerEventRow).join("")}${alldayTasks.map(renderPlannerTaskRow).join("")}`
+      : `<p class="pd-empty-line">${bdIcon("check-circle")}Nada sem horário. Tarefas sem hora aparecem aqui.</p>`;
   }
 
-  const dayEvents = state.events.filter((e) => e.date === plannerDayDate).sort(sortEvent);
   const timeline = document.querySelector("#plannerDayTimeline");
   if (timeline) {
-    const startHour = 6;
-    const endHour = 23;
-    // Cartões faziam parte de uma camada absoluta. Como os compromissos não
-    // têm duração obrigatória, um título grande ou os botões podiam invadir
-    // as linhas seguintes da agenda. A agenda agora agrupa os cartões dentro
-    // do horário deles: cresce para baixo quando necessário, sem esconder
-    // nenhum horário nem cobrir outro compromisso.
-    const eventsByHour = new Map();
-    const earlyEvents = [];
-    const lateEvents = [];
-    dayEvents.forEach((event) => {
-      if (!event.time) return;
-      const hour = Number(event.time.split(":")[0]);
-      if (!Number.isFinite(hour) || hour < startHour) earlyEvents.push(event);
-      else if (hour > endHour) lateEvents.push(event);
-      else {
-        const entries = eventsByHour.get(hour) || [];
-        entries.push(event);
-        eventsByHour.set(hour, entries);
-      }
-    });
-    const renderTimelineEvent = (ev) => {
-      const style = plannerEventStyle(ev);
-      return `
-        <article class="planner-event-block planner-event-block--interactive ev-${style.tone}" data-event-id="${ev.id}" onclick="openPlannerEventEditor('${ev.id}')">
-          <div class="planner-event-block-main">
-            <strong>${escapeHtml(plannerTimeRange(ev))} · ${escapeHtml(ev.title)}</strong>
-            ${ev.location && ev.location !== "Sem local" ? `<span>${icon("mapPin", 11)}${escapeHtml(ev.location)}</span>` : ""}
-            ${ev.notes ? `<small>${escapeHtml(ev.notes)}</small>` : ""}
-          </div>
+    const items = [
+      ...events.filter((e) => e.time).map((e) => {
+        const start = plannerToMinutes(e.time);
+        const endRaw = plannerToMinutes(e.endTime);
+        return { kind: "event", data: e, start, end: endRaw && endRaw > start ? endRaw : start + 60 };
+      }),
+      ...tasks.filter((t) => t.dueTime).map((t) => {
+        const start = plannerToMinutes(t.dueTime);
+        return { kind: "task", data: t, start, end: start + 30 };
+      }),
+    ].filter((item) => item.start !== null).sort((a, b) => a.start - b.start || (a.kind === "event" ? -1 : 1));
+    const minPerPx = 60 / PD_HOUR;
+    items.forEach((item) => { item.visualEnd = Math.max(item.end, item.start + PD_MIN_CARD * minPerPx); });
+    const now = new Date();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const isToday = date === todayIso;
+    const startHour = Math.max(0, Math.min(7, ...items.map((i) => Math.floor(i.start / 60)), isToday ? Math.floor(nowMin / 60) : 24));
+    const endHour = Math.min(24, Math.max(22, ...items.map((i) => Math.ceil(i.visualEnd / 60)), isToday ? Math.ceil((nowMin + 30) / 60) : 0));
+    // Colunas para o que se sobrepõe (considerando a altura mínima do cartão).
+    const placed = [];
+    for (const item of items) {
+      const used = placed.filter((p) => p.visualEnd > item.start && p.start < item.visualEnd).map((p) => p.col);
+      let col = 0;
+      while (used.includes(col)) col += 1;
+      placed.push({ ...item, col });
+    }
+    const colsAt = (p) => Math.max(...placed.filter((q) => q.visualEnd > p.start && q.start < p.visualEnd).map((q) => q.col)) + 1;
+    const top = (minutes) => ((minutes - startHour * 60) / 60) * PD_HOUR;
+    const slots = [];
+    for (let h = startHour; h < endHour; h += 1) {
+      slots.push(`<button type="button" class="pd-slot${isToday && h < Math.floor(nowMin / 60) ? " is-past" : ""}" data-pd-slot="${h}" style="top:${h === startHour ? 0 : top(h * 60)}px;height:${PD_HOUR}px" aria-label="Adicionar às ${String(h).padStart(2, "0")}:00"><span>${String(h).padStart(2, "0")}:00</span><i aria-hidden="true">${bdIcon("plus")}</i></button>`);
+    }
+    const cards = placed.map((p) => {
+      const cols = colsAt(p);
+      const y = top(p.start) + 2;
+      const h = Math.max(PD_MIN_CARD - 4, ((p.end - p.start) / 60) * PD_HOUR - 4);
+      const box = `top:${y.toFixed(1)}px;height:${h.toFixed(1)}px;left:calc(${((p.col / cols) * 100).toFixed(3)}% + 2px);width:calc(${(100 / cols).toFixed(3)}% - 4px)`;
+      if (p.kind === "event") {
+        const ev = p.data;
+        const style = plannerEventStyle(ev);
+        return `<article class="pd-item pd-ev ev-${style.tone}" style="${box}" data-event-id="${ev.id}">
+          <button type="button" class="pd-item-main" onclick="openPlannerEventEditor('${ev.id}')">
+            <span class="pd-item-ico">${bdIcon(style.icon)}</span>
+            <span class="pd-item-copy"><strong>${escapeHtml(ev.title)}</strong><small>${escapeHtml(plannerTimeRange(ev))}${ev.location && ev.location !== "Sem local" ? ` · ${escapeHtml(ev.location)}` : ""}</small></span>
+          </button>
           <button type="button" class="bp-kebab" onclick="openPlannerEventActions('${ev.id}', event)" aria-label="Mais opções: ${escapeHtml(ev.title)}">${bdIcon("dots-v")}</button>
-        </article>
-      `;
-    };
-    const hourRows = [...Array(endHour - startHour + 1)]
-      .map((_, i) => {
-        const hour = startHour + i;
-        const events = eventsByHour.get(hour) || [];
-        return `<div class="planner-timeline-hour ${events.length ? "has-events" : ""}">
-          <span>${String(hour).padStart(2, "0")}:00</span>
-          <div class="planner-timeline-slot">
-            <div class="planner-timeline-line"></div>
-            ${events.length ? `<div class="planner-timeline-events">${events.map(renderTimelineEvent).join("")}</div>` : ""}
-          </div>
-        </div>`;
-      })
-      .join("");
-    const noTimeEvents = dayEvents.filter((ev) => !ev.time);
-    const noTimeHtml = noTimeEvents.length ? `<div class="planner-day-notime"><p class="planner-timeline-section-label">Sem horário</p>${noTimeEvents.map(renderPlannerEventRow).join("")}</div>` : "";
-    const earlyHtml = earlyEvents.length ? `<div class="planner-day-notime"><p class="planner-timeline-section-label">Antes das ${String(startHour).padStart(2, "0")}:00</p>${earlyEvents.map(renderTimelineEvent).join("")}</div>` : "";
-    const lateHtml = lateEvents.length ? `<div class="planner-day-notime"><p class="planner-timeline-section-label">Após ${String(endHour).padStart(2, "0")}:00</p>${lateEvents.map(renderTimelineEvent).join("")}</div>` : "";
-    timeline.innerHTML = `
-      ${noTimeHtml}
-      ${earlyHtml}
-      <div class="planner-timeline-wrap"><div class="planner-timeline-hours">${hourRows}</div></div>
-      ${lateHtml}
-      ${!dayEvents.length ? emptyStateCompactHtml({ iconName: "compass", text: "Nenhum compromisso neste dia." }) : ""}
-    `;
+        </article>`;
+      }
+      const task = p.data;
+      const isDone = task.status === "Concluida";
+      const priority = PLANNER_PRIORITY_LABEL[task.priority] ? task.priority : "Media";
+      return `<article class="pd-item pd-task pt-card${isDone ? " is-done" : ""}" style="${box}" data-task-id="${task.id}" data-priority="${priority}">
+        <button type="button" class="bp-check pt-check${isDone ? " is-done" : ""}" onclick="plannerCheckTask('${task.id}', this, event)" aria-pressed="${isDone}" aria-label="${isDone ? "Reabrir" : "Concluir"} tarefa: ${escapeHtml(task.title)}">${plannerCheckSvg()}</button>
+        <button type="button" class="pd-item-main" onclick="openTaskSheet('${task.id}')"><span class="pd-item-copy"><strong class="pt-title">${escapeHtml(task.title)}</strong><small><i class="pt-prio-dot pt-prio--${PLANNER_PRIORITY_TONE[priority]}"></i>Tarefa · ${escapeHtml(task.dueTime)}</small></span></button>
+      </article>`;
+    }).join("");
+    const nowLine = isToday && nowMin >= startHour * 60 && nowMin <= endHour * 60
+      ? `<div class="pd-now" style="top:${top(nowMin).toFixed(1)}px" aria-hidden="true"><b>${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}</b></div>`
+      : "";
+    timeline.innerHTML = `<div class="pd-scroller"><div class="pd-grid" style="height:${(endHour - startHour) * PD_HOUR}px">${slots.join("")}<div class="pd-lane">${cards}</div>${nowLine}</div></div>
+      ${items.length ? "" : `<p class="pd-grid-hint">${bdIcon("sparkle")}Nada com horário. Toque em uma hora para adicionar.</p>`}`;
+    // Ao abrir um dia, a grade já começa perto do que importa: agora (hoje)
+    // ou o primeiro item; trocar de aba não mexe na rolagem que você deixou.
+    if (plannerDayScrolledFor !== date) {
+      plannerDayScrolledFor = date;
+      const scroller = timeline.querySelector(".pd-scroller");
+      const target = isToday ? nowMin - 90 : items.length ? items[0].start - 30 : 8 * 60;
+      if (scroller) scroller.scrollTop = Math.max(0, top(target));
+    }
   }
+
+  if (direction && !prefersReducedMotion()) {
+    const content = document.querySelector("#plannerDayContent");
+    if (content) {
+      content.classList.remove("is-slide-next", "is-slide-prev");
+      void content.offsetWidth;
+      content.classList.add(`is-slide-${direction}`);
+    }
+  }
+}
+
+// Toques na lente Dia: escolher dia na faixa, horário livre e atrasadas.
+function bindPlannerDayLens() {
+  const view = document.querySelector('#plannerView [data-planner-subview="day"]');
+  if (!view || view.dataset.bound) return;
+  view.dataset.bound = "1";
+  view.addEventListener("click", (event) => {
+    const pick = event.target.closest("[data-day-pick]");
+    if (pick) { selectPlannerDay(pick.dataset.dayPick); return; }
+    const slot = event.target.closest("[data-pd-slot]");
+    if (slot) {
+      const hour = Number(slot.dataset.pdSlot);
+      const hh = (value) => `${String(value).padStart(2, "0")}:00`;
+      openPlannerQuickAdd("event");
+      const set = (selector, value) => { const field = document.querySelector(selector); if (field) field.value = value; };
+      set("#pqaEventDate", plannerDayDate);
+      set("#pqaEventTime", hh(hour));
+      set("#pqaEventEndTime", hh(Math.min(23, hour + 1)));
+      set("#pqaTaskDue", plannerDayDate);
+      set("#pqaTaskTime", hh(hour));
+      return;
+    }
+    if (event.target.closest("[data-pd-bring]")) {
+      const moved = state.tasks.filter((t) => t.dueDate && t.dueDate < todayIso && !["Concluida", "Cancelada"].includes(t.status));
+      const before = moved.map((t) => [t.id, t.dueDate]);
+      moved.forEach((t) => { t.dueDate = todayIso; });
+      saveState();
+      renderAll();
+      showToast(`${moved.length} tarefa${moved.length === 1 ? "" : "s"} trazida${moved.length === 1 ? "" : "s"} para hoje.`, {
+        actionLabel: "Desfazer",
+        onAction: () => { before.forEach(([id, due]) => { const t = state.tasks.find((x) => x.id === id); if (t) t.dueDate = due; }); saveState(); renderAll(); },
+      });
+    }
+  });
+  view.querySelector("#plannerDayStrip")?.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    event.preventDefault();
+    changePlannerDay(event.key === "ArrowRight" ? 1 : -1);
+    requestAnimationFrame(() => document.querySelector("#plannerDayStrip .pd-chip.is-selected")?.focus());
+  });
 }
 
 // ── Semana: 7 dias em agenda vertical, cada um levando pro Dia ──
@@ -8895,34 +9295,46 @@ function renderPlannerWeek() {
 
   const root = document.querySelector("#plannerWeekBody");
   if (!root) return;
-  root.innerHTML = days
-    .map((date) => {
-      const dayTasks = state.tasks.filter((t) => t.dueDate === date && t.status !== "Cancelada" && t.status !== "Concluida");
-      const dayEvents = state.events.filter((e) => e.date === date).sort(sortEvent);
-      const isToday = date === todayIso;
-      const d = new Date(`${date}T12:00:00`);
-      let weekdayLabel = safeFormatDate(d, { weekday: "short" }, "-").replace(".", "");
-      weekdayLabel = weekdayLabel.charAt(0).toUpperCase() + weekdayLabel.slice(1);
-      const items = [...dayTasks.map((t) => ({ kind: "task", data: t })), ...dayEvents.map((e) => ({ kind: "event", data: e }))];
-      return `
-        <div class="planner-week-day ${isToday ? "is-today" : ""}">
-          <button class="planner-week-day-header" type="button" onclick="jumpPlannerToDay('${date}')">
-            <span class="planner-week-day-name">${weekdayLabel}</span>
-            <span class="planner-week-day-num">${d.getDate()}</span>
-            ${items.length ? `<span class="pill">${items.length}</span>` : ""}
-            ${icon("chevronRight", 15, "planner-week-day-chevron")}
-          </button>
-          <div class="planner-week-day-body">
-            ${
-              items.length
-                ? items.map((item) => (item.kind === "task" ? renderPlannerTaskRow(item.data) : renderPlannerEventRow(item.data))).join("")
-                : emptyStateCompactHtml({ iconName: "sparkle", text: "Nada por aqui." })
-            }
-          </div>
-        </div>
-      `;
-    })
-    .join("");
+  // Visão geral: 7 colunas com a "carga" de cada dia (barra proporcional),
+  // tocar numa coluna rola até o dia. Embaixo, cada dia em ordem de horário
+  // (compromissos e tarefas juntos, feitas no fim); dia vazio vira uma linha
+  // curta em vez de uma caixa grande.
+  const loads = days.map((date) => ({ date, ...plannerDayLoad(date) }));
+  const maxLoad = Math.max(1, ...loads.map((l) => l.events + l.tasks));
+  const weekTasks = loads.reduce((s, l) => s + l.tasks, 0);
+  const weekDone = loads.reduce((s, l) => s + l.done, 0);
+  const overview = `<div class="pw-overview" role="list" aria-label="Resumo da semana">${loads.map((l) => {
+      const d = new Date(`${l.date}T12:00:00`);
+      const total = l.events + l.tasks;
+      return `<button type="button" role="listitem" class="pw-col${l.date === todayIso ? " is-today" : ""}${l.date < todayIso ? " is-past" : ""}" data-week-jump="${l.date}" aria-label="${escapeHtml(`${PLANNER_WEEKDAY_NAMES[d.getDay()]}, ${d.getDate()}: ${total ? `${l.events} compromissos, ${l.tasks} tarefas` : "livre"}`)}">
+        <span class="pw-col-wd">${PLANNER_WEEKDAY_SHORT[d.getDay()]}</span>
+        <span class="pw-col-bar"><i style="--h:${total ? Math.max(14, Math.round((total / maxLoad) * 100)) : 0}%"><b style="--d:${l.tasks ? Math.round((l.done / Math.max(1, total)) * 100) : 0}%"></b></i></span>
+        <span class="pw-col-num">${d.getDate()}</span>
+        <small>${total || "–"}</small>
+      </button>`;
+    }).join("")}</div>
+    <p class="pw-sum">${weekTasks ? `<b>${weekDone} de ${weekTasks}</b> tarefas feitas na semana` : "Nenhuma tarefa nesta semana"} · ${loads.reduce((s, l) => s + l.events, 0)} compromissos</p>`;
+  const sections = days.map((date) => {
+    const d = new Date(`${date}T12:00:00`);
+    const dayTasks = state.tasks.filter((t) => t.dueDate === date && t.status !== "Cancelada");
+    const dayEvents = state.events.filter((e) => e.date === date);
+    const items = [
+      ...dayEvents.map((e) => ({ kind: "event", data: e, key: e.time || "", done: false })),
+      ...dayTasks.map((t) => ({ kind: "task", data: t, key: t.dueTime || "", done: t.status === "Concluida" })),
+    ].sort((a, b) => Number(a.done) - Number(b.done) || (a.key || "99:99").localeCompare(b.key || "99:99"));
+    const isToday = date === todayIso;
+    const relative = isToday ? "Hoje" : date === tomorrowIso ? "Amanhã" : date === offsetDate(-1) ? "Ontem" : "";
+    const done = dayTasks.filter((t) => t.status === "Concluida").length;
+    return `<section class="pw-day${isToday ? " is-today" : ""}${date < todayIso ? " is-past" : ""}${items.length ? "" : " is-free"}" id="pw-day-${date}">
+      <header class="pw-day-head">
+        <span class="pw-day-date"><b>${d.getDate()}</b><span>${PLANNER_WEEKDAY_NAMES[d.getDay()]}${relative ? `<em>${relative}</em>` : ""}</span></span>
+        <span class="pw-day-meta">${items.length ? `${dayEvents.length ? `${dayEvents.length} comp.` : ""}${dayEvents.length && dayTasks.length ? " · " : ""}${dayTasks.length ? `${done}/${dayTasks.length} tarefas` : ""}` : "Livre"}</span>
+        <button type="button" class="pw-day-open" onclick="jumpPlannerToDay('${date}')" aria-label="Abrir ${escapeHtml(PLANNER_WEEKDAY_NAMES[d.getDay()])}, ${d.getDate()} no Dia">${bdIcon("chev-right")}</button>
+      </header>
+      ${items.length ? `<div class="pw-day-body">${items.map((item) => (item.kind === "task" ? renderPlannerTaskRow(item.data) : renderPlannerEventRow(item.data))).join("")}</div>` : ""}
+    </section>`;
+  }).join("");
+  root.innerHTML = `${overview}<div class="pw-days">${sections}</div>`;
 }
 
 // ── Mês: compromissos e tarefas visíveis, com excesso resumido ──
@@ -16625,6 +17037,8 @@ window.openFinTxActions = openFinTxActions;
 window.exportNoteMarkdown = exportNoteMarkdown;
 window.dragTask = dragTask;
 window.toggleTask = toggleTask;
+window.plannerCheckTask = plannerCheckTask;
+window.openTaskSheet = openTaskSheet;
 window.openTaskMoveMenu = openTaskMoveMenu;
 window.deleteTask = deleteTask;
 window.cycleTaskRecurrence = cycleTaskRecurrence;

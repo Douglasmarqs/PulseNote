@@ -178,6 +178,7 @@
     <link rel="stylesheet" href="/src/profile-v3.css?v=4" />
     <!-- Experiência no navegador: profundidade, barra lateral viva, movimento -->
     <link rel="stylesheet" href="/src/plan-cards.css?v=1" />
+    <link rel="stylesheet" href="/src/planner-v2.css?v=1" />
     <link rel="stylesheet" href="/src/web.css?v=20" />
   </head>
   <body class="bd">
@@ -1031,15 +1032,27 @@
 
             <!-- ===== DIA ===== -->
             <div class="planner-subview" data-planner-subview="day">
-              <div class="bp-nav">
-                <button type="button" class="bd-icon-btn" id="plannerDayPrev" title="Dia anterior" aria-label="Dia anterior"><svg class="i"><use href="#i-chev-left"/></svg></button>
-                <div class="bp-nav-label"><strong id="plannerDayLabel">Hoje</strong><button type="button" class="bp-nav-today" id="plannerDayToday" hidden><svg class="i"><use href="#i-undo"/></svg>Hoje</button></div>
-                <button type="button" class="bd-icon-btn" id="plannerDayNext" title="Próximo dia" aria-label="Próximo dia"><svg class="i"><use href="#i-chev-right"/></svg></button>
+              <div class="pd-head">
+                <div class="pd-title"><span class="pd-kicker" id="plannerDayKicker">Hoje</span><strong id="plannerDayLabel">Hoje</strong></div>
+                <div class="pd-nav">
+                  <button type="button" class="bd-icon-btn" id="plannerDayPrev" title="Dia anterior" aria-label="Dia anterior"><svg class="i"><use href="#i-chev-left"/></svg></button>
+                  <button type="button" class="pd-today" id="plannerDayToday" hidden><svg class="i"><use href="#i-undo"/></svg>Hoje</button>
+                  <button type="button" class="bd-icon-btn" id="plannerDayNext" title="Próximo dia" aria-label="Próximo dia"><svg class="i"><use href="#i-chev-right"/></svg></button>
+                </div>
               </div>
-              <div id="plannerDayStrip" class="planner-day-strip"></div>
-              <div class="bp-day-grid">
-                <section class="bd-card bp-panel"><header class="bd-card-head"><h3>Tarefas do dia</h3></header><div id="plannerDayAllday" class="bp-task-list"></div></section>
-                <section class="bd-card bp-panel"><header class="bd-card-head"><h3>Compromissos</h3></header><div id="plannerDayTimeline" class="planner-timeline"></div></section>
+              <div id="plannerDayStrip" class="pd-strip" role="tablist" aria-label="Dias da semana"></div>
+              <div id="plannerDayContent" class="pd-content">
+                <div id="plannerDaySummary" class="bd-card pd-summary" aria-live="polite"></div>
+                <div class="pd-columns">
+                  <section class="bd-card pd-card pd-card--allday">
+                    <header class="pd-card-head"><h3>Sem horário <span class="pd-count" id="plannerDayAlldayCount"></span></h3><button type="button" class="pd-add" onclick="openPlannerQuickAdd('task')"><svg class="i"><use href="#i-plus"/></svg><span>Tarefa</span></button></header>
+                    <div id="plannerDayAllday" class="pd-allday"></div>
+                  </section>
+                  <section class="bd-card pd-card pd-card--grid">
+                    <header class="pd-card-head"><h3>Agenda do dia</h3><small>Toque num horário livre para adicionar</small></header>
+                    <div id="plannerDayTimeline" class="pd-timeline"></div>
+                  </section>
+                </div>
               </div>
             </div>
 
@@ -2276,7 +2289,7 @@
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=36" defer></script>
     <script src="/src/web-motion.js?v=15" defer></script>
-    <script type="module" src="/src/app.js?v=72"></script>
+    <script type="module" src="/src/app.js?v=73"></script>
     <script type="module" src="/src/push-notifications.js?v=35"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>
