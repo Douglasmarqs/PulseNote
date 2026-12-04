@@ -30,15 +30,15 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=87";
+} from "./app/profile.js?v=88";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=87";
+} from "./app/xlsx-export.js?v=88";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=87";
+} from "./app/recurring.js?v=88";
 
 // ============================================================
 // Rede de segurança: mostra erros na TELA em vez de falhar calado
@@ -6634,11 +6634,23 @@ function bindBoardsToday() {
   });
 }
 
+// Percentual para ler de relance: sem casas quando passa de 10%, e nada de
+// "22295%" ou "+36.609,8%" (meses quase vazios geram números sem sentido) —
+// acima de 999% vira "999%+", que diz o mesmo sem estourar o cartão.
+function pctLabel(value, { sign = false } = {}) {
+  if (!Number.isFinite(value)) return "—";
+  const abs = Math.abs(value);
+  const prefix = sign ? (value >= 0 ? "+" : "−") : value < 0 ? "−" : "";
+  if (abs > 999) return `${prefix}999%+`;
+  const digits = abs >= 10 ? 0 : 1;
+  return `${prefix}${abs.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: digits })}%`;
+}
+
 function bdTrendHtml(pct, { inverse = false } = {}) {
   if (!Number.isFinite(pct)) return "";
   const up = pct >= 0;
   const good = inverse ? !up : up;
-  const text = `${up ? "+" : "-"}${Math.abs(pct).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+  const text = pctLabel(pct, { sign: true });
   return `<b class="${good ? "" : "down"}">${bdIcon(up ? "arrow-up" : "arrow-down")}${text}</b> vs. mês anterior`;
 }
 
@@ -6666,14 +6678,14 @@ function renderBoardsResult(receitas, despesas) {
   }
   if (meter) meter.setAttribute("aria-label", receitas > 0 ? `Gastos somam ${Math.round(spentPct)}% das receitas do mês` : "Sem receitas registradas no mês");
   const outNote = document.querySelector("#bdResOutNote");
-  if (outNote) outNote.textContent = receitas > 0 ? `${Math.round(spentPct)}% das receitas` : "Saídas do mês";
+  if (outNote) outNote.textContent = receitas > 0 ? `${pctLabel(spentPct)} das receitas` : "Saídas do mês";
   const rate = document.querySelector("#bdResRate");
   if (rate) {
     const savings = receitas > 0 ? Math.round((result / receitas) * 100) : null;
     rate.hidden = savings === null;
     if (savings !== null) {
       rate.className = `bd-res-badge ${savings >= 20 ? "is-good" : savings >= 0 ? "is-ok" : "is-bad"}`;
-      rate.textContent = savings >= 0 ? `Guardou ${savings}%` : `${Math.abs(savings)}% acima`;
+      rate.textContent = savings >= 0 ? `Guardou ${pctLabel(savings)}` : `${pctLabel(Math.abs(savings))} acima`;
       rate.title = savings >= 0 ? "Parte das receitas que sobrou no mês" : "Quanto os gastos passaram das receitas";
     }
   }
@@ -6710,7 +6722,7 @@ function renderBoardsDashboard() {
   const spendBar = document.querySelector("#bdSpendBar");
   if (goalTotal > 0) {
     const pct = Math.round((limitedSpent / goalTotal) * 100);
-    spendNote.textContent = `${pct}% dos limites · ${formatCurrency(limitedSpent)} de ${formatCurrency(goalTotal)}`;
+    spendNote.textContent = `${pctLabel(pct)} dos limites · ${formatCurrency(limitedSpent)} de ${formatCurrency(goalTotal)}`;
     spendNote.title = `Gasto nas ${limitedCount} categoria${limitedCount === 1 ? "" : "s"} com limite definido. O total do mês (${formatCurrency(despesas)}) inclui todas as categorias.`;
     spendProgress.hidden = false;
     spendBar.style.width = `${Math.min(100, pct)}%`;
@@ -9327,7 +9339,6 @@ function submitPlannerQuickAdd(event) {
 }
 
 // ── Notas (visual dos quadros) ──────────────────────────────
-let notesSearchQuery = "";
 let ndChecklistAdding = false;
 const notesPanelMode = () => window.matchMedia("(min-width: 1181px)").matches;
 
@@ -9428,7 +9439,7 @@ function finalizeNoteDraft(id) {
 
 function renderNotes() {
   const filter = document.querySelector("#noteFilter").value;
-  const searchQuery = (notesSearchQuery || elements.globalSearch.value || "").trim();
+  const searchQuery = (elements.globalSearch.value || "").trim();
   const q = searchQuery.toLowerCase();
   // Rascunhos que ficaram para trás (app fechado no meio): viram nota ou
   // somem. O rascunho aberto agora não aparece na biblioteca.
@@ -10826,10 +10837,7 @@ function bindNotesBoard() {
     const open = !library.classList.contains("is-expanded");
     library.classList.toggle("is-expanded", open);
     event.currentTarget.setAttribute("aria-expanded", String(open));
-    if (open) setTimeout(() => document.querySelector("#notesSearch")?.focus(), 50);
   });
-  const search = document.querySelector("#notesSearch");
-  search?.addEventListener("input", debounce(() => { notesSearchQuery = search.value; renderNotes(); }, 150));
   document.querySelector("#noteFolders")?.addEventListener("click", (event) => {
     if (event.target.closest("[data-new-folder]")) {
       // Nova nota já com a folha de pastas aberta (lá dá para criar a pasta).
