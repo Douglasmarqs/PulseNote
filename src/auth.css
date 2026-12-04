@@ -56,17 +56,6 @@ body.auth-page {
    O Pulsinho completo vive dentro do cartão (.auth-mascot), como
    presença secundária, não como logotipo. ── */
 
-.brand-mark {
-  width: 52px;
-  height: 52px;
-  border-radius: 16px;
-  background: linear-gradient(145deg, var(--auth-accent), var(--auth-accent-strong));
-  color: #fff;
-  display: grid;
-  place-items: center;
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--auth-accent) 36%, transparent);
-}
-
 /* ── Mascote dentro do cartão: pequeno, parado, discreto ── */
 
 /* ── Card ── */
@@ -513,8 +502,6 @@ body.auth-page {
   color: var(--auth-text);
   background: var(--auth-bg);
 }
-.brand-mark { background: linear-gradient(135deg, var(--auth-accent), var(--auth-accent-strong)); }
-.brand-mark { background: linear-gradient(145deg, var(--auth-accent), var(--auth-accent-strong)); box-shadow: 0 8px 24px color-mix(in srgb, var(--auth-accent) 36%, transparent); }
 .auth-tab { color: var(--auth-muted); }
 .auth-tab.active { background: var(--auth-accent-soft); color: var(--auth-accent-strong); box-shadow: none; }
 .field-label { color: var(--auth-text-soft); }

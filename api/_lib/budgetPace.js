@@ -140,4 +140,4 @@ function mergeBudgetAlerts(alerts) {
   };
 }
 
-module.exports = { buildBudgetAlerts, mergeBudgetAlerts, budgetStats, OPT_OUT_HINT };
+module.exports = { buildBudgetAlerts, mergeBudgetAlerts, budgetStats, categoryName, OPT_OUT_HINT };

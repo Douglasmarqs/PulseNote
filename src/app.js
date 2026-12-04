@@ -1726,6 +1726,7 @@ const ST_NOTIF_PREFS = [
   { key: "tasks", icon: "bell", label: "Lembretes de tarefas", hint: "Tarefas com hora, atrasadas e metas perto do alvo." },
   { key: "agenda", icon: "calendar", label: "Compromissos da agenda", hint: "Na antecedência escolhida em cada compromisso." },
   { key: "dailySummary", icon: "star", label: "Resumo do dia", hint: "O que vence hoje, entre 8h e 22h." },
+  { key: "monthlyReport", icon: "sparkle", label: "Relatório do mês", hint: "No dia 1, os 3 aprendizados do mês que acabou." },
   { key: "spending", icon: "wallet", label: "Alertas de gastos", hint: "Quando as despesas passam de 70% e 90% das receitas do mês." },
   { key: "budgetPace", parent: "spending", icon: "trend-up", label: "Ritmo do orçamento", hint: "Quando uma categoria sai do ritmo, chega a 90% ou passa do limite — no máximo um aviso por etapa no mês." },
 ];
@@ -3001,6 +3002,9 @@ function createDesignPreviewState(mode = "1") {
       { id: "preview-fin-11", type: "despesa", amount: 2733, category: "moradia", description: "Despesas fixas do mês", date: dayOf(prevKey, 3) },
       { id: "preview-fin-12", type: "receita", amount: 8500, category: "salario", description: "Salário", date: dayOf(prevKey, 5) },
       { id: "preview-fin-13", type: "despesa", amount: 4537, category: "viagem", description: "Viagem de fim de ano", date: dayOf(prevKey, 25) },
+      { id: "preview-fin-14", type: "despesa", amount: 168, category: "alimentacao", description: "Restaurante", date: dayOf(prevKey, 9) },
+      { id: "preview-fin-15", type: "despesa", amount: 94.5, category: "alimentacao", description: "iFood", date: dayOf(prevKey, 16) },
+      { id: "preview-fin-16", type: "despesa", amount: 86, category: "saude", description: "Farmácia", date: dayOf(prevKey, 20) },
       { id: "preview-hist-0-r", type: "receita", amount: 8200, category: "salario", description: "Salário", date: dayOf(monthsBack(5), 5), accountId: "preview-acc-itau" },
       { id: "preview-hist-0-d", type: "despesa", amount: 4300, category: "moradia", description: "Despesas do mês", date: dayOf(monthsBack(5), 12), accountId: "preview-acc-itau" },
       { id: "preview-hist-1-r", type: "receita", amount: 8400, category: "salario", description: "Salário", date: dayOf(monthsBack(4), 5), accountId: "preview-acc-itau" },
@@ -15061,6 +15065,7 @@ function finPlayEntrance() {
 }
 
 function setFinBoardTab(target) {
+  if (target === "analise") markFinReportSeen();
   document.querySelectorAll(".fin-tab-btn").forEach((t) => {
     const active = t.dataset.finTab === target;
     t.classList.toggle("active", active);
@@ -15361,6 +15366,7 @@ function renderFinances() {
 
   const byCat = renderFinCategoryBars(entries, despesas, monthKey);
   renderFinInsights(monthKey, entries, receitas, despesas, byCat);
+  renderFinReport();
 
   renderFinTxList(monthKey, entries, query);
 
@@ -15442,6 +15448,95 @@ function renderFinInsights(monthKey, entries, receitas, despesas, byCat) {
       <strong>${topCategory ? escapeHtml(topCategory.label) : "Ainda sem despesas"}</strong>
       <small>${top ? `${formatCurrency(top[1])} em ${movementCount} lançamento${movementCount === 1 ? "" : "s"}` : "Os insights aparecem ao registrar despesas"}</small>
     </article>`;
+}
+
+// ── Relatório do mês: 3 aprendizados (src/monthly-insights.js) ──────
+// Mostra o mês escolhido quando ele já passou; no mês corrente (ou futuro),
+// o último mês completo. O mesmo cálculo vira o aviso automático do dia 1.
+function finReportMonth() {
+  const current = todayIso.slice(0, 7);
+  const active = getActiveFinMonth();
+  return active < current ? active : window.PulseMonthly.shiftMonth(current, -1);
+}
+
+function finReportData(monthKey = finReportMonth()) {
+  return window.PulseMonthly?.buildMonthlyReport({
+    finances: state.finances, finGoals: state.finGoals, workspaceId: activeWorkspaceId, monthKey, categoryName: finCatName,
+  }) || null;
+}
+
+// Valores do relatório: reais inteiros a partir de R$ 1.000 (como no texto).
+function finReportMoney(value) {
+  return Math.abs(value) >= 1000 ? formatCurrency(Math.round(value)).replace(/,00$/, "") : formatCurrency(value);
+}
+
+function finReportCompareHtml(cmp, monthName) {
+  if (!cmp) return "";
+  const max = Math.max(cmp.value, cmp.base, 1);
+  const bar = (cls, label, value) => `<span class="${cls}"><em>${escapeHtml(label)}</em><i style="--w:${((value / max) * 100).toFixed(1)}%"></i><b>${finReportMoney(value)}</b></span>`;
+  return `<div class="bf-rep-cmp" role="img" aria-label="${escapeHtml(`${monthName}: ${finReportMoney(cmp.value)}; média dos meses anteriores: ${finReportMoney(cmp.base)}`)}">${bar("", cmp.label, cmp.value)}${bar("is-base", cmp.baseLabel, cmp.base)}</div>`;
+}
+
+function renderFinReport() {
+  const card = document.querySelector("#finReport");
+  const body = document.querySelector("#finRepBody");
+  if (!card || !body || !window.PulseMonthly) return;
+  const report = finReportData();
+  if (!report) return;
+  const name = report.monthName;
+  const title = `Relatório de ${name}`;
+  const titleEl = document.querySelector("#finRepTitle");
+  if (titleEl && titleEl.textContent !== title) titleEl.textContent = title;
+  let html;
+  if (!report.ready) {
+    const left = window.PulseMonthly.MIN_EXPENSES - report.expensesCount;
+    html = `<div class="bf-rep-empty"><p>O relatório de ${escapeHtml(name)} aparece quando o mês tiver ao menos ${window.PulseMonthly.MIN_EXPENSES} despesas lançadas${report.expensesCount ? ` — ${report.expensesCount === 1 ? "há 1" : `há ${report.expensesCount}`}, ${left === 1 ? "falta 1" : `faltam ${left}`}` : ""}.</p></div>`;
+  } else {
+    const change = report.despesasChange;
+    const delta = change === null || change === 0 ? "" : `<small class="bf-rep-delta ${change > 0 ? "is-up" : "is-down"}">${bdIcon(change > 0 ? "trend-up" : "trend-down")}${Math.abs(change)}% vs ${escapeHtml(report.prevMonthName.slice(0, 3))}</small>`;
+    const sobra = report.savingsRate === null ? "" : `<small>${report.saldo >= 0 ? `${report.savingsRate}% das receitas` : "acima das receitas"}</small>`;
+    const items = report.insights.map((item, i) => `<li class="bf-rep-item is-${item.tone}" style="--i:${i}">
+        <span class="bf-rep-ico">${bdIcon(item.icon)}</span>
+        <div class="bf-rep-copy"><strong>${escapeHtml(item.title)}</strong><p>${escapeHtml(item.text)}</p>${finReportCompareHtml(item.compare, name)}</div>
+      </li>`).join("");
+    html = `<div class="bf-rep-sum">
+        <div class="bf-rep-stat"><span>Entrou</span><strong>${finReportMoney(report.receitas)}</strong></div>
+        <div class="bf-rep-stat"><span>Saiu</span><strong>${finReportMoney(report.despesas)}</strong>${delta}</div>
+        <div class="bf-rep-stat is-main${report.saldo < 0 ? " is-neg" : ""}"><span>${report.saldo < 0 ? "Faltou" : "Sobrou"}</span><strong>${finReportMoney(Math.abs(report.saldo))}</strong>${sobra}</div>
+      </div>
+      ${items ? `<ol class="bf-rep-list" aria-label="Aprendizados de ${escapeHtml(name)}">${items}</ol>` : `<p class="bf-rep-calm">Um mês sem surpresas: nada fora do comum em ${escapeHtml(name)}.</p>`}`;
+  }
+  if (body.dataset.html !== html) { body.innerHTML = html; body.dataset.html = html; }
+  card.classList.toggle("is-empty", !report.ready);
+  finReportFlagTab(report);
+}
+
+// Pontinho de "novo" na aba Análise nos primeiros dias do mês, até a pessoa
+// abrir o relatório do mês que acabou (lembrado por espaço).
+function finReportSeenKey() {
+  return `${activeWorkspaceId}|${window.PulseMonthly.shiftMonth(todayIso.slice(0, 7), -1)}`;
+}
+
+function finReportFlagTab(report) {
+  const tab = document.querySelector('.fin-tab-btn[data-fin-tab="analise"]');
+  if (!tab) return;
+  const lastMonth = window.PulseMonthly.shiftMonth(todayIso.slice(0, 7), -1);
+  const fresh = report.ready && report.monthKey === lastMonth && Number(todayIso.slice(8, 10)) <= 10
+    && state.financialSettings?.reportSeen !== finReportSeenKey();
+  tab.classList.toggle("has-new", fresh);
+  if (fresh) tab.setAttribute("aria-label", `Análise — relatório de ${report.monthName} disponível`);
+  else tab.removeAttribute("aria-label");
+}
+
+function markFinReportSeen() {
+  if (!window.PulseMonthly) return;
+  const tab = document.querySelector('.fin-tab-btn[data-fin-tab="analise"]');
+  if (!tab?.classList.contains("has-new")) return;
+  state.financialSettings ||= { safetyReserve: 0 };
+  state.financialSettings.reportSeen = finReportSeenKey();
+  tab.classList.remove("has-new");
+  tab.removeAttribute("aria-label");
+  saveState();
 }
 
 // Reação de humor do Pulsinho ao saldo do mês — mesmos números que já
@@ -16173,6 +16268,13 @@ function handlePwaShortcutAction() {
 // Rola até o cartão/linha exata referenciada por uma notificação e dá um
 // destaque pulsante por alguns segundos, pra deixar bem claro "é aqui".
 function highlightItem(itemId) {
+  // Relatório do mês (push): abre Finanças › Análise no cartão do relatório.
+  if (String(itemId).startsWith("report:")) {
+    if (activeView !== "finances") setView("finances");
+    setFinBoardTab("analise");
+    setTimeout(() => document.querySelector("#finReport")?.scrollIntoView({ behavior: "smooth", block: "start" }), 260);
+    return;
+  }
   // Alerta de orçamento (push): abre o limite da categoria em Controle.
   if (String(itemId).startsWith("budget:")) {
     const categoryId = String(itemId).slice(7);

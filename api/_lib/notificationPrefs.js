@@ -7,8 +7,9 @@
 //   agenda       → compromissos da agenda
 //   spending     → alertas de gastos (% das receitas do mês)
 //   budgetPace   → ritmo do orçamento por categoria; sub-opção de spending
+//   monthlyReport → relatório do mês (3 aprendizados), no começo do mês
 //   dailySummary → resumo diário da rotina ("Tarefas para hoje")
-const NOTIFICATION_PREF_KEYS = ["tasks", "agenda", "spending", "budgetPace", "dailySummary"];
+const NOTIFICATION_PREF_KEYS = ["tasks", "agenda", "spending", "budgetPace", "monthlyReport", "dailySummary"];
 const NOTIFICATION_PREF_PARENT = { budgetPace: "spending" };
 
 function notificationCategory(key) {
@@ -19,6 +20,7 @@ function notificationCategory(key) {
   if (value.startsWith("goal")) return "tasks";
   if (value.startsWith("finance")) return "spending";
   if (value.startsWith("budget")) return "budgetPace";
+  if (value.startsWith("monthlyReport")) return "monthlyReport";
   return null;
 }
 

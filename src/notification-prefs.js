@@ -1,13 +1,13 @@
 // Preferências de notificação (onboarding e Configurações).
 // Espelha api/_lib/notificationPrefs.js — manter as duas em sincronia.
-export const NOTIFICATION_PREF_KEYS = ["tasks", "agenda", "spending", "budgetPace", "dailySummary"];
+export const NOTIFICATION_PREF_KEYS = ["tasks", "agenda", "spending", "budgetPace", "monthlyReport", "dailySummary"];
 
 // "budgetPace" (ritmo do orçamento por categoria) é uma sub-opção de
 // "spending": desligar os alertas de gastos desliga os dois.
 export const NOTIFICATION_PREF_PARENT = { budgetPace: "spending" };
 
 export function defaultNotificationPrefs() {
-  return { tasks: true, agenda: true, spending: true, budgetPace: true, dailySummary: true };
+  return { tasks: true, agenda: true, spending: true, budgetPace: true, monthlyReport: true, dailySummary: true };
 }
 
 // Aceita qualquer coisa vinda do Firestore/cache e devolve sempre todas as
@@ -29,6 +29,7 @@ export function notificationCategory(key) {
   if (value.startsWith("goal")) return "tasks";
   if (value.startsWith("finance")) return "spending";
   if (value.startsWith("budget")) return "budgetPace";
+  if (value.startsWith("monthlyReport")) return "monthlyReport";
   return null;
 }
 

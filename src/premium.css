@@ -108,7 +108,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 }
 
 .brand { gap: 11px; padding: 4px 8px 24px; }
-.brand-mark { box-shadow: 0 12px 34px color-mix(in srgb, var(--accent) 35%, transparent); }
 .brand > div:last-child strong { letter-spacing: -.025em; }
 .brand > div:last-child span { font-size: .68rem; }
 .topbar {
@@ -184,12 +183,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .fin-transaction-filter button { padding: 6px 9px; border: 0; border-radius: 9px; color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); font: inherit; font-weight: 800; cursor: pointer; }
 .fin-workspace-label { align-self: center; padding: 3px 8px; border-radius: 999px; color: var(--accent); background: var(--accent-soft); font-size: .7rem; font-weight: 800; }
 .fin-account-select { width: 100%; min-height: 42px; margin-bottom: 12px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); background: var(--surface2); }
-.fin-account-form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
-.fin-account-form-actions button { min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--text2); background: var(--surface); font: inherit; font-size: .72rem; font-weight: 800; cursor: pointer; }
-.fin-account-form-actions button[type="submit"] { border-color: transparent; color: #fff; background: var(--accent); }
-.fin-card-form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
-.fin-card-form-actions button { min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--text2); background: var(--surface); font: inherit; font-size: .72rem; font-weight: 800; cursor: pointer; }
-.fin-card-form-actions button[type="submit"] { border-color: transparent; color: #fff; background: var(--accent); }
 .fin-card-purchase-form { display: grid; gap: 12px; }
 .fin-card-purchase-grid { display: grid; grid-template-columns: 1fr 110px; gap: 12px; }
 
@@ -212,19 +205,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 #plannerView .planner-tabs { padding: 4px; border: 1px solid var(--pulse-glass-border); border-radius: 14px; background: color-mix(in srgb, var(--surface2) 62%, transparent); }
 #plannerView .planner-tabs button { min-height: 38px; padding-inline: 13px; border-radius: 10px; }
 #plannerView .planner-goals-panel { padding: 18px; border-radius: 22px; }
-#plannerView .planner-week-day {
-  border-color: var(--pulse-glass-border);
-  background: color-mix(in srgb, var(--surface2) 72%, transparent);
-  box-shadow: inset 0 1px rgba(255,255,255,.05), var(--shadow-card);
-}
-#plannerView .planner-event-block {
-  min-height: 58px;
-  border: 1px solid color-mix(in srgb, var(--planner-event-border) 55%, var(--pulse-glass-border));
-  border-left-width: 4px;
-  border-radius: 13px;
-  background: color-mix(in srgb, var(--planner-event-bg) 68%, var(--surface2));
-  box-shadow: inset 0 1px rgba(255,255,255,.06);
-}
 #plannerView .planner-month-scroll { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 #plannerView .planner-month-weekdays, #plannerView .planner-month-grid { min-width: 700px; }
 #plannerView .planner-month-cell {
@@ -270,8 +250,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .fin-simulator-answer { grid-column: 1 / -1; }
   .fin-simulator-control { grid-template-columns: auto minmax(0, 1fr); }
   .fin-simulator-control button { grid-column: 1 / -1; width: 100%; }
-  .fin-account-form-actions { grid-column: 1 / -1; }
-  .fin-card-form-actions { grid-column: 1 / -1; }
   body { background: radial-gradient(circle at 70% -10%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 22rem), var(--bg); }
   .topbar { padding: max(12px, var(--safe-area-top)) 18px 8px; }
   .topbar .search-box { display: none; }
@@ -290,7 +268,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   #plannerView .planner-month-count { min-width: 17px; height: 17px; padding-inline: 4px; font-size: .58rem; }
   #plannerView .planner-month-item { display: none; }
   #plannerView .planner-month-more { padding: 2px 0; font-size: .57rem; white-space: normal; line-height: 1.1; }
-  #plannerView .planner-event-block { min-height: 64px; padding: 10px; }
   #notesView .form-actions { display: grid; grid-template-columns: minmax(88px, .55fr) minmax(0, 1.45fr); width: 100%; }
   #notesView .form-actions button { width: 100%; min-width: 0; }
   #financesView .fin-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }

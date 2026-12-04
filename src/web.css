@@ -357,7 +357,6 @@ html.pn-side-collapsed .bd-user-chev { display: none; }
 /* Abas de Finanças já têm a pílula: sem a linha reta embaixo */
 .bf-tabs, #financesView .bf-tabs { border-bottom-color: transparent; }
 /* Linhas de hora do Planner: tracejado leve em vez de linha cheia */
-.bp-shell .planner-timeline-slot { border-top: 1px dashed color-mix(in srgb, var(--bd-line) 75%, transparent); }
 
 /* Destaque que desliza entre as linhas de uma lista (web-motion.js) */
 .pn-row-host { position: relative; }
