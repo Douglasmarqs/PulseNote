@@ -173,7 +173,7 @@
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
     <link rel="stylesheet" href="/src/refine.css?v=2" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
-    <link rel="stylesheet" href="/src/finance-v2.css?v=7" />
+    <link rel="stylesheet" href="/src/finance-v2.css?v=8" />
     <!-- Perfil v3 -->
     <link rel="stylesheet" href="/src/profile-v3.css?v=4" />
     <!-- Experiência no navegador: profundidade, barra lateral viva, movimento -->
@@ -1428,6 +1428,7 @@
                     <label class="bf-field bf-field--acct"><span>Conta</span>
                       <span class="bf-input bf-select"><svg class="i"><use href="#i-card"/></svg><select id="expenseAccount" class="fin-account-select" aria-label="Conta"><option value="">Sem conta</option></select><svg class="i bf-chev"><use href="#i-chev-down"/></svg></span>
                     </label>
+                    <div id="expenseImpact" class="bf-impact bf-wide" aria-live="polite" hidden></div>
                     <div class="bf-form-foot bf-wide">
                       <button type="button" class="bd-btn bf-media" id="finReceiptBtn"><svg class="i"><use href="#i-image"/></svg><span>Foto / PDF do comprovante</span></button>
                       <button type="submit" class="bd-btn bd-btn--primary bf-submit"><svg class="i"><use href="#i-check"/></svg><span id="finSubmitLabel">Registrar</span></button>
@@ -2262,7 +2263,7 @@
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=36" defer></script>
     <script src="/src/web-motion.js?v=16" defer></script>
-    <script type="module" src="/src/app.js?v=78"></script>
+    <script type="module" src="/src/app.js?v=79"></script>
     <script type="module" src="/src/push-notifications.js?v=35"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>

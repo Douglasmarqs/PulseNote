@@ -58,3 +58,12 @@ test("orçamentos 2.0: 'hoje você pode gastar', alerta com folga, criar pelo pa
   assert.match(app, /function attachSheetDrag\(wrap, onClose\)/);
   assert.match(app, /if \(\/\^\\d\{1,3\}\(\\\.\\d\{3\}\)\+\$\/\.test\(raw\)\) return Number\(raw\.replace\(\/\\\.\/g, ""\)\);/, "4.550 é milhar");
 });
+
+test("posso gastar: prévia do efeito no limite ao preencher a despesa", () => {
+  assert.match(html, /id="expenseImpact" class="bf-impact bf-wide" aria-live="polite" hidden/);
+  const block = app.slice(app.indexOf("function updateExpenseImpact()"), app.indexOf("// Remove acentos e caixa"));
+  assert.match(block, /if \(type !== "despesa" \|\| !amount \|\| !categoryId\) return hide\(\);/);
+  assert.match(block, /Passa o limite de \$\{name\} em/);
+  assert.match(block, /editing\.category === categoryId/, "editar não conta o valor duas vezes");
+  assert.match(app, /if \(event\.target\.id === "expenseAmount"\) updateExpenseImpact\(\);/);
+});

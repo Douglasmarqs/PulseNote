@@ -4907,7 +4907,15 @@ function bindForms() {
 
   // Finance form
   const expForm = document.querySelector("#expenseForm");
-  if (expForm) expForm.addEventListener("submit", saveExpense);
+  if (expForm) {
+    expForm.addEventListener("submit", saveExpense);
+    expForm.addEventListener("input", (event) => { if (event.target.id === "expenseAmount") updateExpenseImpact(); });
+    expForm.addEventListener("change", (event) => { if (["expenseDate", "expenseAmount"].includes(event.target.id)) updateExpenseImpact(); });
+    expForm.addEventListener("click", (event) => {
+      const link = event.target.closest("[data-impact-limit]");
+      if (link) openBudgetSheet(link.dataset.impactLimit, Number(link.dataset.limit) || undefined);
+    });
+  }
   bindAiQuickEntry();
 
   // Popula o select (oculto) de categorias e sincroniza o botão visível
@@ -13634,6 +13642,7 @@ function fillExpenseFormFrom(result, source = "") {
   const learned = finLearnedCategory(result.description, result.type);
   if (learned && learned !== result.categoryId) populateCategorySelect(learned, result.type);
   finApplyRuleToForm(result.description);
+  updateExpenseImpact();
 
   document.querySelector("#expenseAmount")?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
@@ -15290,6 +15299,77 @@ function syncCategoryTrigger() {
     iconEl.style.setProperty("--cat-color", cat.color || "var(--bd-primary)");
   }
   if (labelEl) labelEl.textContent = finCatName(select.value);
+  updateExpenseImpact();
+}
+
+// ── "Posso gastar?" ────────────────────────────────────────────────
+// Enquanto a pessoa preenche uma despesa, mostra o efeito no limite da
+// categoria ANTES de salvar: em quanto fica, quanto sobra (e por dia) ou
+// quanto passa. Sem limite na categoria, oferece criar um.
+function updateExpenseImpact() {
+  const box = document.querySelector("#expenseImpact");
+  if (!box) return;
+  const type = valueOf("#expenseType") || "despesa";
+  const amount = parseMoneyInput(valueOf("#expenseAmount"));
+  const categoryId = valueOf("#expenseCategory");
+  const date = valueOf("#expenseDate") || todayIso;
+  const hide = () => { if (!box.hidden) { box.hidden = true; box.innerHTML = ""; } box.dataset.key = ""; };
+  if (type !== "despesa" || !amount || !categoryId) return hide();
+  const monthKey = date.slice(0, 7);
+  const goal = (state.finGoals || []).find((g) => g.categoryId === categoryId && finInWs(g));
+  const name = finCatName(categoryId);
+  if (!goal) {
+    if (!canEditFinanceWorkspace()) return hide();
+    const key = `none:${categoryId}`;
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    const suggestion = finSuggestedLimit(categoryId);
+    box.className = "bf-impact bf-wide is-none";
+    box.innerHTML = `<span class="bf-impact-ico">${bdIcon("target")}</span><p><b>${escapeHtml(name)}</b> ainda não tem limite.</p><button type="button" class="bf-impact-link" data-impact-limit="${escapeHtml(categoryId)}" data-limit="${suggestion || ""}">Criar limite</button>`;
+    box.hidden = false;
+    return;
+  }
+  // Editando: o valor antigo deste lançamento sai da conta antes de somar.
+  const editing = state.finances.find((f) => f.id === valueOf("#expenseId"));
+  const already = editing && editing.type === "despesa" && editing.category === categoryId && editing.date?.startsWith(monthKey) ? Number(editing.amount) || 0 : 0;
+  const before = Math.max(0, (finMonthExpensesByCategory(monthKey)[categoryId] || 0) - already);
+  const after = before + amount;
+  const limit = Number(goal.limit) || 0;
+  const pctBefore = limit ? Math.min(100, (before / limit) * 100) : 0;
+  const pctAfter = limit ? (after / limit) * 100 : 0;
+  const left = limit - after;
+  const running = monthKey === todayIso.slice(0, 7);
+  const [y, m] = monthKey.split("-").map(Number);
+  const daysLeft = running ? new Date(y, m, 0).getDate() - Number(todayIso.slice(8, 10)) + 1 : 0;
+  const tone = after > limit ? "bad" : pctAfter >= 80 ? "warn" : "good";
+  const title = after > limit
+    ? `Passa o limite de ${name} em ${formatCurrency(after - limit)}`
+    : pctAfter >= 80 ? `${name} vai a ${Math.round(pctAfter)}% do limite` : `Cabe no limite de ${name}`;
+  const sub = after > limit
+    ? `${formatCurrency(after)} de ${formatCurrency(limit)} no mês`
+    : `Sobram ${formatCurrency(left)}${daysLeft > 0 ? ` · ≈ ${formatCurrency(left / daysLeft)}/dia` : ""}`;
+  const key = `${categoryId}:${monthKey}:${amount}:${before}`;
+  if (box.dataset.key === key) return;
+  const wasHidden = box.hidden || !box.querySelector(".bf-impact-bar");
+  box.dataset.key = key;
+  box.className = `bf-impact bf-wide is-${tone}`;
+  const html = `<span class="bf-impact-ico">${bdIcon(tone === "good" ? "check-circle" : "alert")}</span>
+    <div class="bf-impact-copy"><b>${escapeHtml(title)}</b><span>${escapeHtml(sub)}</span></div>
+    <span class="bf-impact-bar" aria-hidden="true"><i style="width:${pctBefore.toFixed(1)}%"></i><em style="left:${pctBefore.toFixed(1)}%;width:${Math.max(0, Math.min(100, pctAfter) - pctBefore).toFixed(1)}%"></em></span>`;
+  // Atualiza só os pedaços que mudam (sem recriar a barra → largura anima).
+  const copy = box.querySelector(".bf-impact-copy");
+  if (!wasHidden && copy && box.querySelector(".bf-impact-bar")) {
+    box.querySelector(".bf-impact-ico").innerHTML = bdIcon(tone === "good" ? "check-circle" : "alert");
+    copy.innerHTML = `<b>${escapeHtml(title)}</b><span>${escapeHtml(sub)}</span>`;
+    const bar = box.querySelector(".bf-impact-bar");
+    bar.querySelector("i").style.width = `${pctBefore.toFixed(1)}%`;
+    const add = bar.querySelector("em");
+    add.style.left = `${pctBefore.toFixed(1)}%`;
+    add.style.width = `${Math.max(0, Math.min(100, pctAfter) - pctBefore).toFixed(1)}%`;
+  } else {
+    box.innerHTML = html;
+  }
+  box.hidden = false;
 }
 
 // Remove acentos e caixa para permitir busca "solta" (ex.: "cafe" encontra
