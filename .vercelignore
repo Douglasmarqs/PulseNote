@@ -11,3 +11,8 @@ dist-*-check/
 tmp/
 test/
 gcm-diagnose.log
+
+# Fora do site publicado: projeto antigo de Cloud Functions e roteiros de QA
+functions/
+qa/
+design-qa.md

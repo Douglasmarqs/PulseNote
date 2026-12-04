@@ -118,6 +118,22 @@
     }
   ],
 
+  "redirects": [
+    { "source": "/api/_lib/:path*", "destination": "/", "permanent": false },
+    { "source": "/functions/:path*", "destination": "/", "permanent": false },
+    { "source": "/qa/:path*", "destination": "/", "permanent": false },
+    { "source": "/test/:path*", "destination": "/", "permanent": false },
+    { "source": "/README.md", "destination": "/", "permanent": false },
+    { "source": "/design-qa.md", "destination": "/", "permanent": false },
+    { "source": "/firestore.rules", "destination": "/", "permanent": false },
+    { "source": "/storage.rules", "destination": "/", "permanent": false },
+    { "source": "/firebase.json", "destination": "/", "permanent": false },
+    { "source": "/vercel.json", "destination": "/", "permanent": false },
+    { "source": "/.vercelignore", "destination": "/", "permanent": false },
+    { "source": "/package.json", "destination": "/", "permanent": false },
+    { "source": "/package-lock.json", "destination": "/", "permanent": false }
+  ],
+
   "rewrites": [
     {
       "source": "/api/finance-forecast",

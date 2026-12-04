@@ -75,7 +75,7 @@ async function verifyUser(req) {
   if (!token) throw new Error("missing_token");
 
   const fb = getFirebaseAdmin();
-  const decoded = await fb.auth().verifyIdToken(token);
+  const decoded = await fb.auth().verifyIdToken(token, true);
   return decoded.uid;
 }
 
@@ -113,8 +113,9 @@ module.exports = async (req, res) => {
   //      webhook do WhatsApp — ver api/_lib/parseTransactionAI.js) ──
   const { text, categories, today, mode } = req.body || {};
 
-  // Foto/PDF do comprovante e áudio (botões "Foto / PDF do comprovante" e
-  // "Importar por áudio" em Finanças). Usa a mesma IA do WhatsApp e respeita
+  // Foto/PDF do comprovante (botão "Foto / PDF do comprovante" em Finanças).
+  // O modo áudio segue aceito aqui, mas o app não grava mais pelo microfone
+  // (áudio chega só pelo WhatsApp). Usa a mesma IA do WhatsApp e respeita
   // a chave "mediaRecognition" do painel administrativo.
   if (mode === "image" || mode === "audio") {
     return handleMedia(req, res, uid);

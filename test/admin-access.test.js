@@ -242,3 +242,20 @@ test("bypass de manutenção e Autopilot exigem e-mail verificado; exclusão apa
   assert.ok(SERVER_OWNED_USER_COLLECTIONS.includes("adminRoles"));
   assert.ok(SERVER_OWNED_USER_COLLECTIONS.includes("aiParseUsage"));
 });
+
+test("site não publica código do servidor, testes nem arquivos internos", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const root = path.join(__dirname, "..");
+  const config = JSON.parse(fs.readFileSync(path.join(root, "vercel.json"), "utf8"));
+  const blocked = new Set((config.redirects || []).map((r) => r.source));
+  for (const source of ["/api/_lib/:path*", "/functions/:path*", "/qa/:path*", "/test/:path*", "/firestore.rules", "/README.md"]) {
+    assert.ok(blocked.has(source), source);
+  }
+  const ignore = fs.readFileSync(path.join(root, ".vercelignore"), "utf8");
+  assert.match(ignore, /^functions\/$/m);
+  // Sessão revogada (conta bloqueada) vale na hora em todas as APIs.
+  for (const file of ["api/pulsinho.js", "api/parse-transaction.js", "api/autopilot.js"]) {
+    assert.match(fs.readFileSync(path.join(root, file), "utf8"), /verifyIdToken\(token, true\)/, file);
+  }
+});

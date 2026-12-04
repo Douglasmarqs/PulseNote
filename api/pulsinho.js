@@ -34,7 +34,7 @@ module.exports = async (req, res) => {
 
   try {
     const firebase = getFirebaseAdmin();
-    const decoded = await firebase.auth().verifyIdToken(token);
+    const decoded = await firebase.auth().verifyIdToken(token, true);
     if (req.method === "GET") {
       const workspaceId = typeof req.query?.workspaceId === "string" ? req.query.workspaceId : undefined;
       const purchaseAmount = numberParam(req.query?.amount);
