@@ -1754,18 +1754,30 @@ Pode falar comigo do seu jeito, como numa conversa normal — não precisa decor
 🔐 Exclusões sempre pedem sua confirmação (e nunca por áudio). Tudo fica sincronizado com o app.
 ✨ "sugestões" — o Pulse Autopilot mostra prioridades da sua semana.`;
 
+// Boas-vindas depois de vincular: curta e prática. Antes eram três
+// mensagens, a do meio com a lista inteira de comandos (~40 linhas) logo de
+// cara. Agora: (1) confirmação + quatro exemplos prontos para copiar e o que
+// mais funciona (áudio, foto); (2) próximo passo e como os dados são
+// tratados. A lista completa continua a um "ajuda" de distância.
 function buildWelcomeMessages(name) {
   const first = String(name || "").trim().split(/\s+/)[0];
   const hello = first && !/^(usu[aá]rio|user)$/i.test(first) ? `Oi, ${first}! 💜` : "Oi! 💜";
   return [
-    `${hello} Que bom te ver por aqui — seu WhatsApp agora está conectado ao PulseNote ✅
+    `${hello} *WhatsApp conectado ao PulseNote* ✅
 
-Eu sou o *Pulsinho*, seu assistente. Pode conversar comigo como com qualquer pessoa: me conta um gasto, pede um lembrete, pergunta da sua agenda ou de qualquer assunto. Tudo o que fizermos por aqui aparece na hora no app — e o que estiver no app eu também enxergo pra te ajudar.`,
-    HELP_MESSAGE,
-    `Pra começar, que tal me mandar um "bom dia" ou contar um gasto de hoje? 😉
-Quando quiser rever esta lista, é só mandar *ajuda*.
+Eu sou o *Pulsinho*. O que você me mandar aqui entra direto no app — e o que está no app eu também enxergo.
 
-Como cuido dos seus dados: ${PRIVACY_URL}`,
+*Experimente agora* (é só copiar e enviar):
+💸 gastei 32 no almoço
+⏰ me lembra de pagar o aluguel dia 5 às 9h
+✅ tarefa: enviar o relatório sexta
+📅 o que tenho amanhã?
+
+🎙️ Pode mandar *áudio* e 📷 *foto* de comprovante ou boleto que eu leio e registro.`,
+    `👉 Comece contando um gasto de hoje ou pedindo um lembrete.
+📋 *ajuda* mostra tudo o que eu faço · *saldo* mostra como está o mês.
+
+🔐 Nada é apagado sem a sua confirmação. Como cuido dos seus dados: ${PRIVACY_URL}`,
   ];
 }
 
