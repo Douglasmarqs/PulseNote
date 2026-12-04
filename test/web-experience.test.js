@@ -250,14 +250,16 @@ test("nota: Anotação e Checklist em abas separadas", () => {
 test("Pulsinho: abertura e fechamento com coreografia", () => {
   const app = appSource();
   assert.match(app, /function playPulsinhoOpenChoreography\(chat, from, to, \{ backdrop, teaserMascot, mascotFrom \} = \{\}\)/);
-  assert.match(app, /glow\.className = "bd-chat-glow";/);
+  // curta e leve: sem desfoque animado nem brilho extra
+  const body = app.slice(app.indexOf("function playPulsinhoOpenChoreography("), app.indexOf("function finishClosePulsinhoConvo("));
+  assert.doesNotMatch(body, /filter: "blur|bd-chat-glow|circle\(/);
   assert.match(app, /querySelector\("\.bd-teaser-mascot"\)\?\.animate\?\./);
   // elemento compartilhado: o Pulsinho voa do balão ao cabeçalho e volta
   assert.match(app, /function pulsinhoFlyMascot\(source, fromRect, toRect/);
   assert.match(app, /pulsinhoFlyMascot\(teaserMascot, mascotFrom, landAt/);
   assert.match(app, /pulsinhoFlyMascot\(headMascot, headMascot\.getBoundingClientRect\(\), mascotTo/);
-  // fundo escurece em círculo a partir do balão; pulso desenhado ao pousar
-  assert.match(app, /clipPath: `circle\(0px at \$\{cx\}px \$\{cy\}px\)`/);
+  // a tela cresce a partir do balão; pulso desenhado ao pousar
+  assert.match(app, /\], \{ duration: 420, easing: "cubic-bezier\(\.32,\.72,0,1\)" \}\);\n      playPulsinhoOpenChoreography/);
   assert.match(app, /strokeDashoffset: `\$\{len\}`/);
 });
 

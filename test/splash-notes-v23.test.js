@@ -19,7 +19,7 @@ test("abertura: Pulsinho animado já no HTML (antes de qualquer CSS externo)", (
   // Movimento reduzido: abertura suave (fade/escala), não desligada.
   assert.match(html, /prefers-reduced-motion: reduce\) \{\s*#appLoadingOverlay \.pulsinho-orbit/);
   assert.match(html, /@keyframes pnSplashSoftIn/);
-  assert.match(app, /const minShow = reduceMotion \? 1100 : 1400;/);
+  assert.match(app, /const minShow = reduceMotion \? 900 : 1050;/);
   assert.match(app, /overlay\.classList\.add\("is-leaving"\)/);
 });
 
@@ -32,5 +32,7 @@ test("abrir/fechar nota não usa position:fixed no corpo (faixa vazia no iPhone)
   assert.match(app, /document\.documentElement\.classList\.add\("pn-scroll-locked"\)/);
   assert.doesNotMatch(app, /document\.body\.style\.position = "fixed"/);
   assert.match(app, /function repairViewportAfterOverlay\(\)/);
-  assert.match(css, /html\.pn-scroll-locked, html\.pn-scroll-locked body \{ overflow: hidden; \}/);
+  assert.match(css, /html\.pn-scroll-locked \{ overflow: hidden; \}/);
+  // "clip" no body: "hidden" soltava o topo grudado (o cabeçalho sumia).
+  assert.match(css, /html\.pn-scroll-locked body \{ overflow: clip; \}/);
 });

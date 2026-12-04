@@ -62,7 +62,7 @@
       #appLoadingOverlay .pulsinho-orbit i:nth-child(1) { top: 10px; left: 50%; background: #8b7bff; }
       #appLoadingOverlay .pulsinho-orbit i:nth-child(2) { bottom: 22px; left: 14px; width: 5px; height: 5px; background: #22c3a6; animation-delay: 1.5s; }
       #appLoadingOverlay .pulsinho-orbit i:nth-child(3) { bottom: 30px; right: 10px; width: 6px; height: 6px; background: #ff8fb8; animation-delay: 2.1s; }
-      #appLoadingOverlay .pulsinho-hop { animation: pnSplashEnter .9s cubic-bezier(.3,1.5,.5,1) both; }
+      #appLoadingOverlay .pulsinho-hop { animation: pnSplashEnter .7s cubic-bezier(.3,1.5,.5,1) both; }
       #appLoadingOverlay .pulsinho { position: relative; width: 96px; height: 96px; display: flex; align-items: center; justify-content: center; border-radius: 58% 42% 53% 47% / 55% 48% 52% 45%; background: linear-gradient(155deg, #7c6cff, #c07dff); box-shadow: 0 16px 36px -10px rgba(124,108,255,.6), inset 0 2px 0 rgba(255,255,255,.22); animation: pnSplashBob 2.6s ease-in-out .9s infinite, pnSplashMorph 6s ease-in-out infinite; }
       #appLoadingOverlay .pulsinho::after { content: ""; position: absolute; top: 14px; left: 20px; width: 22px; height: 12px; border-radius: 50%; background: rgba(255,255,255,.28); filter: blur(1px); transform: rotate(-22deg); }
       #appLoadingOverlay .pulsinho__face { width: 66px; }
@@ -74,7 +74,7 @@
       #appLoadingOverlay .pulsinho__pulse path { fill: none; stroke: rgba(255,255,255,.95); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 100 100; stroke-dashoffset: 0; animation: pnSplashBeat 2.2s ease-in-out .5s infinite; }
       #appLoadingOverlay .app-loading-word { font-size: 22px; font-weight: 800; letter-spacing: -.01em; color: inherit; }
       /* Nome surgindo letra a letra; batimento desenhado no lugar da barra. */
-      #appLoadingOverlay .app-loading-word span { display: inline-block; animation: pnSplashLetter .5s cubic-bezier(.22,1,.36,1) calc(.42s + var(--i) * .045s) both; }
+      #appLoadingOverlay .app-loading-word span { display: inline-block; animation: pnSplashLetter .4s cubic-bezier(.22,1,.36,1) calc(.3s + var(--i) * .035s) both; }
       #appLoadingOverlay .app-loading-track { display: none; }
       #appLoadingOverlay .app-loading-beat { width: 132px; height: 24px; overflow: visible; margin-top: -6px; }
       #appLoadingOverlay .app-loading-beat path { fill: none; stroke: url(#pnSplashGrad); stroke: #7c6cff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 22 100; stroke-dashoffset: 22; opacity: .9; animation: pnSplashTrace 1.6s cubic-bezier(.45,0,.25,1) .7s infinite; }
@@ -169,7 +169,7 @@
     <!-- Camada de experiência: uma linguagem única para todas as áreas. -->
     <link rel="stylesheet" href="/src/experience.css?v=4" />
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
-    <link rel="stylesheet" href="/src/boards.css?v=22" />
+    <link rel="stylesheet" href="/src/boards.css?v=23" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
     <link rel="stylesheet" href="/src/refine.css?v=2" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
@@ -179,7 +179,7 @@
     <!-- Experiência no navegador: profundidade, barra lateral viva, movimento -->
     <link rel="stylesheet" href="/src/plan-cards.css?v=2" />
     <link rel="stylesheet" href="/src/planner-v2.css?v=2" />
-    <link rel="stylesheet" href="/src/web.css?v=20" />
+    <link rel="stylesheet" href="/src/web.css?v=21" />
   </head>
   <body class="bd">
     <!-- Tela de abertura já no HTML: aparece na primeira pintura, antes de
@@ -422,16 +422,6 @@
                 <button type="button" class="bd-ws-option" data-workspace="couple" aria-pressed="false"><svg class="i"><use href="#i-users"/></svg>Casal</button>
                 <button type="button" class="bd-ws-option" data-workspace="family" aria-pressed="false"><svg class="i"><use href="#i-house"/></svg>Família</button>
               </div>
-
-              <!-- Hoje: quanto dá para gastar, o próximo da agenda e a próxima
-                   conta. Cada bloco abre a tela onde se resolve. -->
-              <section class="bd-card bd-hoje" id="bdHoje" aria-labelledby="bdHojeTitle" hidden>
-                <header class="bd-hoje-head">
-                  <h3 id="bdHojeTitle"><span class="bd-hoje-pulse" aria-hidden="true"></span>Hoje</h3>
-                  <span class="bd-hoje-date" id="bdHojeDate"></span>
-                </header>
-                <div class="bd-hoje-tiles" id="bdHojeTiles"></div>
-              </section>
 
               <div class="bd-kpis" id="bdKpis">
                 <article class="bd-card bd-kpi bd-kpi--balance">
@@ -2303,8 +2293,8 @@
     <script src="/src/monthly-insights.js?v=1"></script>
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=36" defer></script>
-    <script src="/src/web-motion.js?v=18" defer></script>
-    <script type="module" src="/src/app.js?v=84"></script>
+    <script src="/src/web-motion.js?v=19" defer></script>
+    <script type="module" src="/src/app.js?v=85"></script>
     <script type="module" src="/src/push-notifications.js?v=35"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>

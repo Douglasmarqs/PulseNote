@@ -36,7 +36,7 @@ test("Pulsinho: modo conversa flutuante no celular, preso à área visível", ()
   assert.match(app, /input\.addEventListener\("touchstart", \(event\) => \{/);
   assert.match(app, /Date\.now\(\) > pulsinhoConvoGuardUntil/, "toque que abre não fecha a conversa");
   assert.match(css, /\.bd-chat\.is-convo \{/);
-  assert.match(css, /body\.bd-chat-convo \.bd-tabbar/);
+  assert.match(css, /body\.bd-chat-convo:not\(\.bd-chat-leaving\) \.bd-tabbar \{ transform: translateY\(105%\); opacity: 0;/, "barra de baixo desce em vez de sumir de uma vez");
 });
 
 test("Planner: abas com indicador deslizante e ilustrações de Planner e Finanças", () => {

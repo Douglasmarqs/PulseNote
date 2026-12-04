@@ -30,15 +30,15 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=84";
+} from "./app/profile.js?v=85";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=84";
+} from "./app/xlsx-export.js?v=85";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=84";
+} from "./app/recurring.js?v=85";
 
 // ============================================================
 // Rede de segurança: mostra erros na TELA em vez de falhar calado
@@ -790,7 +790,7 @@ function playSplashExit(overlay) {
     { transform: "translateY(10px) scale(1.1, .88)", offset: 0.16 },
     { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - lift}px) scale(${(1 + scale) / 2}) rotate(-12deg)`, offset: 0.58 },
     { transform: `translate(${dx}px, ${dy}px) scale(${scale}) rotate(0deg)` },
-  ], { duration: 820, easing: "cubic-bezier(.45,0,.2,1)", fill: "forwards" });
+  ], { duration: 640, easing: "cubic-bezier(.45,0,.2,1)", fill: "forwards" });
   // A tela aparece num círculo que nasce do logo (o fundo da abertura "abre").
   const cx = to.left + to.width / 2;
   const cy = to.top + to.height / 2;
@@ -805,17 +805,17 @@ function playSplashExit(overlay) {
     { clipPath: `circle(${r}px at ${cx}px ${cy}px)` },
     { clipPath: `circle(${r}px at ${cx}px ${cy}px)`, offset: 0.35 },
     { clipPath: `circle(0px at ${cx}px ${cy}px)` },
-  ], { duration: 900, easing: "cubic-bezier(.65,0,.35,1)", fill: "forwards" });
+  ], { duration: 700, easing: "cubic-bezier(.65,0,.35,1)", fill: "forwards" });
   const view = document.querySelector(".view.active-view");
   const blocks = view ? [...(view.children.length === 1 ? view.firstElementChild.children : view.children)].filter((el) => el.getClientRects().length).slice(0, 8) : [];
-  blocks.forEach((el, i) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 360 + i * 60, easing: "ease-out", fill: "backwards" }));
+  blocks.forEach((el, i) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, delay: 260 + i * 45, easing: "ease-out", fill: "backwards" }));
   flight.finished.then(() => {
     logo.animate([
       { transform: "scale(.7)" },
       { transform: "scale(1.22) rotate(-8deg)", offset: 0.45 },
       { transform: "scale(.94) rotate(3deg)", offset: 0.75 },
       { transform: "none" },
-    ], { duration: 520, easing: "cubic-bezier(.34,1.5,.5,1)" });
+    ], { duration: 420, easing: "cubic-bezier(.34,1.5,.5,1)" });
     const ring = document.createElement("i");
     ring.className = "app-loading-land";
     ring.style.left = `${cx}px`;
@@ -870,7 +870,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // começava e, no mesmo instante, a montagem de todas as telas travava o
   // processador por meio segundo (no celular): a saída nascia congelada.
   const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  const minShow = reduceMotion ? 1100 : 1400;
+  const minShow = reduceMotion ? 900 : 1050;
   let splashLeaving = false;
   const leaveSplash = async () => {
     if (splashLeaving) return;
@@ -3506,7 +3506,10 @@ function openPulsinhoConvo() {
   const placeholder = document.createElement("div");
   placeholder.id = "bdChatPlaceholder";
   placeholder.className = `bd-chat-ph${teaser ? " is-teaser" : ""}`;
-  placeholder.style.height = `${Math.round(from.height)}px`;
+  placeholder.style.height = `${from.height}px`;
+  // Mesmas margens do cartão: a página por trás não sobe nem um pixel.
+  const chatStyle = getComputedStyle(chat);
+  placeholder.style.margin = `${chatStyle.marginTop} ${chatStyle.marginRight} ${chatStyle.marginBottom} ${chatStyle.marginLeft}`;
   chat.before(placeholder);
   let backdrop = document.querySelector("#bdChatBackdrop");
   if (!backdrop) {
@@ -3538,7 +3541,7 @@ function openPulsinhoConvo() {
       chat.animate([
         { clipPath: pulsinhoClipFor(from, to, 22) },
         { clipPath: "inset(0px 0px 0px 0px round 22px)" },
-      ], { duration: 520, easing: "cubic-bezier(.16,1,.3,1)" });
+      ], { duration: 420, easing: "cubic-bezier(.32,.72,0,1)" });
       playPulsinhoOpenChoreography(chat, from, to, { backdrop, teaserMascot, mascotFrom });
       return;
     }
@@ -3591,81 +3594,53 @@ function clearPulsinhoScriptedAnimations(chat) {
 }
 
 function playPulsinhoOpenChoreography(chat, from, to, { backdrop, teaserMascot, mascotFrom } = {}) {
-  const ease = "cubic-bezier(.2,.9,.3,1)";
+  // Curta e leve (~420 ms, como as folhas dos apps nativos): o conteúdo já
+  // aparece enquanto a tela cresce — nada de folha vazia — e só se animam
+  // transform/opacity (desfoque animado pesava no celular).
+  const ease = "cubic-bezier(.32,.72,0,1)";
   clearPulsinhoScriptedAnimations(chat.querySelector(".bd-chat-head"));
-  const cx = from.left + from.width / 2;
-  const cy = from.top + Math.min(from.height / 2, 60);
-  // 1. Fundo escurece espalhando-se em círculo a partir do balão.
-  if (backdrop) {
-    const r = Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)) + 40;
-    backdrop.animate([
-      { clipPath: `circle(0px at ${cx}px ${cy}px)`, opacity: 0.6 },
-      { clipPath: `circle(${r}px at ${cx}px ${cy}px)`, opacity: 1 },
-    ], { duration: 560, easing: "cubic-bezier(.16,1,.3,1)" });
-  }
-  // Brilho suave que nasce no balão.
-  const glow = document.createElement("i");
-  glow.className = "bd-chat-glow";
-  glow.setAttribute("aria-hidden", "true");
-  glow.style.left = `${(cx - to.left).toFixed(1)}px`;
-  glow.style.top = `${(cy - to.top).toFixed(1)}px`;
-  chat.appendChild(glow);
-  glow.animate([
-    { transform: "translate(-50%, -50%) scale(.2)", opacity: 0.85 },
-    { transform: "translate(-50%, -50%) scale(3.4)", opacity: 0 },
-  ], { duration: 760, easing: "cubic-bezier(.2,.7,.3,1)", fill: "forwards" }).finished.then(() => glow.remove(), () => glow.remove());
+  // 1. Fundo escurece num fade simples.
+  backdrop?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: "ease-out" });
 
   // 2. O Pulsinho voa do balão até o cabeçalho.
   const avatar = chat.querySelector("#bdChatAvatar");
   const headMascot = chat.querySelector(".bd-chat-mascot");
   const landAt = headMascot?.getBoundingClientRect();
-  const flight = pulsinhoFlyMascot(teaserMascot, mascotFrom, landAt, { duration: 600, delay: 40 });
-  const landDelay = flight ? 620 : 120;
+  const flight = pulsinhoFlyMascot(teaserMascot, mascotFrom, landAt, { duration: 440 });
+  const landDelay = flight ? 440 : 60;
   if (avatar) {
     if (flight) avatar.animate([{ opacity: 0 }, { opacity: 0 }], { duration: landDelay });
-    // Pouso: amassa e volta (o mascote tem animação própria; mexemos no avatar).
+    // Pouso: amassa de leve e volta.
     avatar.animate([
-      { transform: "scale(1.18, .82)" },
-      { transform: "scale(.94, 1.06)", offset: 0.45 },
+      { transform: "scale(1.12, .88)" },
+      { transform: "scale(.97, 1.03)", offset: 0.5 },
       { transform: "none" },
-    ], { duration: 420, delay: landDelay, easing: "cubic-bezier(.34,1.5,.5,1)", fill: "backwards" });
-    const ring = document.createElement("i");
-    ring.className = "bd-chat-land-ring";
-    ring.setAttribute("aria-hidden", "true");
-    avatar.appendChild(ring);
-    ring.animate([{ transform: "scale(.6)", opacity: 0.8 }, { transform: "scale(2.1)", opacity: 0 }], { duration: 620, delay: landDelay, easing: "cubic-bezier(.2,.7,.3,1)", fill: "both" })
-      .finished.then(() => ring.remove(), () => ring.remove());
+    ], { duration: 340, delay: landDelay, easing: "cubic-bezier(.34,1.4,.5,1)", fill: "backwards" });
   }
   // Linha de pulso desenhada ao pousar.
   const pulse = headMascot?.querySelector(".bd-mascot__pulse path");
   if (pulse && typeof pulse.getTotalLength === "function") {
     const len = pulse.getTotalLength();
-    pulse.animate([{ strokeDasharray: `${len}`, strokeDashoffset: `${len}` }, { strokeDasharray: `${len}`, strokeDashoffset: "0" }], { duration: 520, delay: landDelay + 60, easing: "cubic-bezier(.65,0,.35,1)", fill: "backwards" });
+    pulse.animate([{ strokeDasharray: `${len}`, strokeDashoffset: `${len}` }, { strokeDasharray: `${len}`, strokeDashoffset: "0" }], { duration: 420, delay: landDelay, easing: "cubic-bezier(.65,0,.35,1)", fill: "backwards" });
   }
-  // 3. Textos do cabeçalho, botões, mensagens, confirmação e campo.
+  // 3. Cabeçalho, mensagens, confirmação e campo entram juntos com a tela.
   chat.querySelectorAll(".bd-chat-head h3, #bdChatStatus").forEach((el, index) => {
-    el.animate([{ opacity: 0, transform: "translateX(-12px)", filter: "blur(3px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }], { duration: 380, delay: Math.max(0, landDelay - 140) + index * 70, easing: ease, fill: "backwards" });
+    el.animate([{ opacity: 0, transform: "translateX(-8px)" }, { opacity: 1, transform: "none" }], { duration: 300, delay: 120 + index * 50, easing: ease, fill: "backwards" });
   });
   chat.querySelectorAll(".bd-chat-head > .bd-icon-btn:not([hidden]), .bd-chat-head > .bd-chat-menu-wrap").forEach((el, index) => {
-    el.animate([{ opacity: 0, transform: "scale(.7)" }, { opacity: 1, transform: "none" }], { duration: 320, delay: 280 + index * 60, easing: "cubic-bezier(.34,1.5,.5,1)", fill: "backwards" });
+    el.animate([{ opacity: 0, transform: "scale(.85)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: 160 + index * 40, easing: ease, fill: "backwards" });
   });
   const messages = [...chat.querySelectorAll("#pulseCommandResponse > .bd-msg")].slice(-6);
   messages.forEach((msg, index) => {
     const user = msg.classList.contains("bd-msg--user");
     msg.animate([
-      { opacity: 0, transform: `translate(${user ? 22 : -22}px, 10px) scale(.94)`, filter: "blur(4px)" },
-      { opacity: 1, transform: "none", filter: "blur(0)" },
-    ], { duration: 420, delay: 220 + index * 70, easing: ease, fill: "backwards" });
+      { opacity: 0, transform: `translate(${user ? 10 : -10}px, 8px)` },
+      { opacity: 1, transform: "none" },
+    ], { duration: 320, delay: 60 + index * 35, easing: ease, fill: "backwards" });
   });
-  // Folha de confirmação (quando há uma ação pendente) sobe de baixo.
-  chat.querySelector("#pulseCommandResponse .bd-confirm")?.animate([{ opacity: 0, transform: "translateY(24px) scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 440, delay: 320 + messages.length * 50, easing: ease, fill: "backwards" });
-  chat.querySelector(":scope > .bd-chat-suggest:not([hidden])")?.animate([{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 340, delay: 380, easing: ease, fill: "backwards" });
-  chat.querySelector(":scope > .bd-chat-form")?.animate([{ opacity: 0, transform: "translateY(28px)" }, { opacity: 1, transform: "none" }], { duration: 440, delay: 200, easing: ease, fill: "backwards" });
-  chat.querySelector(".bd-composer")?.animate([
-    { boxShadow: "0 0 0 0 rgba(106,92,255,0)" },
-    { boxShadow: "0 0 0 5px rgba(106,92,255,.35), 0 0 24px rgba(34,211,238,.25)", offset: 0.4 },
-    { boxShadow: "0 0 0 0 rgba(106,92,255,0)" },
-  ], { duration: 900, delay: 560, easing: "ease-out" });
+  chat.querySelector("#pulseCommandResponse .bd-confirm")?.animate([{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 320, delay: 120 + messages.length * 35, easing: ease, fill: "backwards" });
+  chat.querySelector(":scope > .bd-chat-suggest:not([hidden])")?.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 300, delay: 160, easing: ease, fill: "backwards" });
+  chat.querySelector(":scope > .bd-chat-form")?.animate([{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "none" }], { duration: 340, delay: 60, easing: ease, fill: "backwards" });
 }
 
 function finishClosePulsinhoConvo(chat) {
@@ -3673,7 +3648,7 @@ function finishClosePulsinhoConvo(chat) {
   chat.style.removeProperty("--convo-top");
   chat.style.removeProperty("--convo-h");
   chat.style.removeProperty("--convo-drag");
-  document.body.classList.remove("bd-chat-convo");
+  document.body.classList.remove("bd-chat-convo", "bd-chat-leaving");
   document.documentElement.classList.remove("pn-scroll-locked");
   document.querySelector("#bdChatClose")?.setAttribute("hidden", "");
   document.querySelector("#bdChatPlaceholder")?.remove();
@@ -3686,6 +3661,8 @@ function closePulsinhoConvo() {
   if (!chat || !isPulsinhoConvo() || pulsinhoClosing) return;
   document.querySelector("#pulseCommandInput")?.blur();
   document.querySelector("#bdChatMenu")?.setAttribute("hidden", "");
+  // A barra de baixo já começa a voltar junto com o fechamento.
+  document.body.classList.add("bd-chat-leaving");
   const reduce = prefersReducedMotion();
   const backdrop = document.querySelector("#bdChatBackdrop");
   const hideBackdrop = () => { if (backdrop) backdrop.hidden = true; };
@@ -3704,10 +3681,10 @@ function closePulsinhoConvo() {
     const off = pulsinhoMascotOffset;
     if (headMascot && off) {
       const mascotTo = { left: target.left + off.x, top: target.top + off.y, width: off.w, height: off.h };
-      const back = pulsinhoFlyMascot(headMascot, headMascot.getBoundingClientRect(), mascotTo, { duration: 420, back: true });
+      const back = pulsinhoFlyMascot(headMascot, headMascot.getBoundingClientRect(), mascotTo, { duration: 340, back: true });
       // Sem "fill: forwards": um efeito preso no fim deixava o Pulsinho do
       // cabeçalho invisível para sempre (sumia na próxima abertura).
-      if (back) chat.querySelector("#bdChatAvatar")?.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 460, id: "pn-avatar-hide" });
+      if (back) chat.querySelector("#bdChatAvatar")?.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 380, id: "pn-avatar-hide" });
     }
     // Fecha "recolhendo": o conteúdo desce e some, o campo de digitar
     // afunda, e o recorte volta para dentro do balão.
@@ -3718,7 +3695,7 @@ function closePulsinhoConvo() {
     const animation = chat.animate([
       { clipPath: "inset(0px 0px 0px 0px round 22px)" },
       { clipPath: pulsinhoClipFor(target, box, 22) },
-    ], { duration: 340, delay: 40, easing: "cubic-bezier(.5,0,.2,1)", fill: "forwards" });
+    ], { duration: 300, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
     const done = () => {
       pulsinhoClosing = false;
       chat.getAnimations?.().forEach((item) => item.cancel());
@@ -6565,169 +6542,26 @@ function bdAgendaSnapshot() {
 // Mantido para quem ainda chama pelo nome antigo.
 function bdAgendaItems() { return bdAgendaSnapshot().items; }
 
-// ============================================================
-// "HOJE" — cartão no topo do Início (item 12)
-// ============================================================
-// Três respostas rápidas para o dia: quanto dá para gastar, o que vem a
-// seguir na agenda e qual conta vence primeiro. Cada bloco leva à tela
-// onde se resolve. Anima só na primeira vez do dia/espaço; depois os
-// números rolam (odômetro) quando mudam.
-let bdHojeAnimKey = "";
-let bdHojeBadge = -1;
-
-// Quanto ainda dá para gastar hoje somando os limites do mês atual.
-function finTodayAllowance() {
-  const monthKey = todayIso.slice(0, 7);
-  const goals = (state.finGoals || []).filter(finInWs);
-  if (!goals.length) return null;
-  const stats = goals.map((goal) => finBudgetStats(goal, monthKey));
-  const daysLeft = stats[0]?.daysLeft || 0;
-  const free = stats.reduce((sum, b) => sum + Math.max(0, b.limit - b.spent), 0);
-  const over = stats.filter((b) => b.state === "over").length;
-  return { perDay: daysLeft > 0 ? free / daysLeft : 0, free, daysLeft, over };
-}
-
-function bdHojeSpendTile() {
-  const allowance = finTodayAllowance();
-  const spentToday = bdWorkspaceFinances().filter((f) => f.type === "despesa" && f.date === todayIso).reduce((sum, f) => sum + (Number(f.amount) || 0), 0);
-  if (allowance && allowance.daysLeft > 0) {
-    const tone = allowance.perDay <= 0 ? "bad" : allowance.over ? "warn" : "good";
-    return {
-      key: "spend", icon: "wallet", tone, label: "Pode gastar hoje", money: true,
-      value: formatCurrency(allowance.perDay),
-      sub: allowance.perDay <= 0 ? "Os limites do mês acabaram" : spentToday > 0 ? `Gastou ${formatCurrency(spentToday)} hoje` : `${formatCurrency(allowance.free)} livres no mês`,
-    };
-  }
-  return {
-    key: "spend", icon: "wallet", tone: "neutral", label: "Gasto hoje", money: true,
-    value: formatCurrency(spentToday),
-    sub: "Crie limites para ver quanto pode gastar",
-  };
-}
-
-function bdHojeAgendaTile(snapshot) {
-  const { items, counts } = snapshot;
-  const overdue = items.filter((item) => item.kind === "overdue");
-  if (overdue.length) {
-    return {
-      key: "task", icon: "alert", tone: "bad", label: overdue.length === 1 ? "Atrasada" : `${overdue.length} atrasadas`,
-      value: overdue[0].title, sub: overdue[0].sub.replace(/^Atrasada · /, ""), id: overdue[0].id,
-    };
-  }
-  const next = items.find((item) => (item.kind === "task" || item.kind === "event") && !item.done && !item.past);
-  if (next) {
-    const isEvent = next.kind === "event";
-    const time = next.trail?.cls === "time" ? next.trail.text : "";
-    return {
-      key: "task", icon: isEvent ? "calendar" : "task-check", tone: "brand", label: isEvent ? "Próximo compromisso" : "Próxima tarefa",
-      value: next.title,
-      sub: [time ? `às ${time}` : isEvent ? "Dia todo" : "Hoje, sem horário", counts.tasksTotal ? `${counts.tasksDone} de ${counts.tasksTotal} feitas` : ""].filter(Boolean).join(" · "),
-      id: next.id, focus: next.focus,
-    };
-  }
-  return {
-    key: "task", icon: "check-circle", tone: "good", label: "Agenda",
-    value: counts.tasksTotal ? "Tudo feito hoje" : "Dia livre",
-    sub: counts.tasksTotal ? `${counts.tasksDone} de ${counts.tasksTotal} tarefas concluídas` : "Nada marcado para hoje",
-  };
-}
-
-function bdHojeBillTile(upcoming) {
-  const limit = offsetDate(7);
-  const bill = upcoming.find((item) => item.type === "despesa" && (item.late || item.date <= limit));
-  if (!bill) return { key: "bill", icon: "receipt", tone: "good", label: "Contas", value: "Nada vence", sub: "nos próximos 7 dias" };
-  const days = plannerDaysBetween(todayIso, bill.date);
-  const when = bill.late ? `venceu há ${-days} dia${days === -1 ? "" : "s"}` : days === 0 ? "vence hoje" : days === 1 ? "vence amanhã" : `vence em ${days} dias`;
-  return {
-    key: "bill", icon: bdRecurringIcon({ description: bill.description, categoryId: bill.category }), tone: bill.late ? "bad" : days <= 1 ? "warn" : "neutral",
-    label: bill.late ? "Conta atrasada" : "Próxima conta", money: true,
-    value: formatCurrency(Number(bill.amount) || 0), sub: `${bill.description} · ${when}`,
-  };
-}
-
-function bdHojeTileHtml(tile, index) {
-  const valueCls = `bd-hoje-val${tile.money ? " bd-hoje-money" : " is-text"}`;
-  return `<button type="button" class="bd-hoje-tile is-${tile.tone}" style="--i:${index}" data-hoje-go="${tile.key}"${tile.id ? ` data-hoje-id="${escapeHtml(tile.id)}"` : ""}${tile.focus ? ` data-hoje-focus="${escapeHtml(tile.focus)}"` : ""} aria-label="${escapeHtml(`${tile.label}: ${tile.value}. ${tile.sub}`)}">
-    <span class="bd-hoje-ico">${bdIcon(tile.icon)}</span>
-    <span class="bd-hoje-copy">
-      <small>${escapeHtml(tile.label)}</small>
-      <strong class="${valueCls}" title="${escapeHtml(tile.value)}">${escapeHtml(tile.value)}</strong>
-      <span>${escapeHtml(tile.sub)}</span>
-    </span>
-    <svg class="i bd-hoje-go" aria-hidden="true"><use href="#i-chev-right"/></svg>
-  </button>`;
-}
-
-function renderBdHoje() {
-  const host = document.querySelector("#bdHoje");
-  const tilesEl = document.querySelector("#bdHojeTiles");
-  if (!host || !tilesEl) return;
-  const snapshot = bdAgendaSnapshot();
-  const upcoming = finUpcomingItems();
-  const tiles = [bdHojeSpendTile(), bdHojeAgendaTile(snapshot), bdHojeBillTile(upcoming)];
-  const d = new Date(`${todayIso}T12:00:00`);
-  const dateEl = document.querySelector("#bdHojeDate");
-  if (dateEl) dateEl.textContent = `${["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][d.getDay()]}, ${d.getDate()} de ${BD_MONTHS[d.getMonth()]}`;
-  const animKey = `${todayIso}:${activeWorkspaceId}`;
-  const animate = animKey !== bdHojeAnimKey && !prefersReducedMotion();
-  bdHojeAnimKey = animKey;
-  // Mesmo conteúdo: não redesenha (sem piscar e sem refazer o odômetro).
-  const html = tiles.map(bdHojeTileHtml).join("");
-  if (tilesEl.dataset.html !== html) {
-    const before = [...tilesEl.querySelectorAll(".bd-hoje-money")].map((el) => el.textContent.replace(/\s+/g, " ").trim());
-    tilesEl.innerHTML = html;
-    tilesEl.dataset.html = html;
-    const now = [...tilesEl.querySelectorAll(".bd-hoje-money")];
-    if (!animate) now.forEach((el, i) => { if (before[i] && before[i] !== el.textContent.trim()) window.pnOdoRoll?.(el, before[i]); });
-  }
-  host.hidden = false;
-  if (animate) {
-    host.classList.remove("is-anim");
-    void host.offsetWidth;
-    host.classList.add("is-anim");
-    window.pnOdoEnter?.(host);
-    // Tira a classe ao fim da entrada: voltar ao Início (a tela reaparece)
-    // não repete a animação.
-    clearTimeout(renderBdHoje.animTimer);
-    renderBdHoje.animTimer = setTimeout(() => host.classList.remove("is-anim"), 1200);
-  }
-  const { counts } = snapshot;
-  const lateBills = upcoming.filter((item) => item.type === "despesa" && (item.late || item.date === todayIso)).length;
-  updateAppBadge(counts.overdue + (counts.tasksTotal - counts.tasksDone) + lateBills);
-}
-
 // Número na bolinha do ícone do app instalado (Badging API: Android,
 // Windows/macOS e iOS 16.4+ com o app na tela inicial e notificações
-// permitidas). Onde não existe, não faz nada.
+// permitidas): atrasadas + tarefas de hoje por fazer + contas vencidas ou
+// que vencem hoje. Onde não existe, não faz nada.
+let appBadgeCount = -1;
+
 function updateAppBadge(count) {
   const value = Math.max(0, Math.min(99, Math.round(Number(count) || 0)));
-  if (value === bdHojeBadge) return;
-  bdHojeBadge = value;
+  if (value === appBadgeCount) return;
+  appBadgeCount = value;
   try {
     if (value > 0 && typeof navigator.setAppBadge === "function") navigator.setAppBadge(value).catch(() => {});
     else if (typeof navigator.clearAppBadge === "function") navigator.clearAppBadge().catch(() => {});
   } catch { /* sem suporte */ }
 }
 
-function bindBdHoje() {
-  const tilesEl = document.querySelector("#bdHojeTiles");
-  if (!tilesEl || tilesEl.dataset.bound) return;
-  tilesEl.dataset.bound = "1";
-  tilesEl.addEventListener("click", (event) => {
-    const tile = event.target.closest("[data-hoje-go]");
-    if (!tile) return;
-    const go = tile.dataset.hojeGo;
-    if (go === "task") {
-      setView("planner");
-      if (tile.dataset.hojeFocus === "agenda") document.querySelector('[data-view-shortcut="planner"][data-planner-focus="agenda"]')?.click();
-      if (tile.dataset.hojeId) setTimeout(() => highlightItem(tile.dataset.hojeId), 260);
-      return;
-    }
-    setView("finances");
-    setFinBoardTab("controle");
-    const target = go === "spend" ? (state.finGoals || []).some(finInWs) ? ".bf-budgets" : "#finOpenGoalsModal" : ".bf-upcoming";
-    requestAnimationFrame(() => document.querySelector(target)?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" }));
-  });
+function refreshAppBadge(snapshot = bdAgendaSnapshot()) {
+  const { counts } = snapshot;
+  const lateBills = finUpcomingItems().filter((item) => item.type === "despesa" && (item.late || item.date === todayIso)).length;
+  updateAppBadge(counts.overdue + (counts.tasksTotal - counts.tasksDone) + lateBills);
 }
 
 function renderBoardsToday() {
@@ -7400,8 +7234,7 @@ function renderDashboard() {
     monthDespesas,
     monthSaldo,
   });
-  renderBdHoje();
-  bindBdHoje();
+  refreshAppBadge();
 }
 
 function renderPremiumDashboard({ monthKey, monthEntries, monthReceitas, monthDespesas, monthSaldo }) {
