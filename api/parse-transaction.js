@@ -171,7 +171,10 @@ async function handleMedia(req, res, uid) {
     if (mode === "image") {
       const result = await parseTransactionImage({ imageBase64: base64, mimeType, categories, today });
       if (!result.ok) return res.status(result.status).json({ error: result.error });
-      return res.status(200).json(result.entry);
+      // Junto vai o tipo do documento (boleto, cupom…), se está pago e o
+      // vencimento: o app usa isso para AGENDAR um boleto em aberto em vez de
+      // lançar como gasto de hoje (antes essa informação era descartada aqui).
+      return res.status(200).json({ ...result.entry, assessment: result.mediaAssessment || null });
     }
     const heard = await transcribeAudio({ audioBase64: base64, mimeType });
     if (!heard.ok) return res.status(heard.status || 422).json({ error: heard.error || "audio_not_understood" });

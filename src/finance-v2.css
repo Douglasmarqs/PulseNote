@@ -761,3 +761,4 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
   .bf-up-row { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 4px; }
   .bf-up-act { grid-column: 2 / -1; justify-self: start; height: 30px; }
 }
+

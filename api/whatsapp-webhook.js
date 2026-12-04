@@ -769,7 +769,10 @@ async function downloadWhatsAppMedia(mediaId) {
       return null;
     }
 
-    return { base64: buffer.toString("base64"), mimeType: meta.mime_type || "image/jpeg" };
+    // A Meta manda áudio de voz como "audio/ogg; codecs=opus": o parâmetro
+    // não é um tipo válido para a IA, então fica só "audio/ogg".
+    const mimeType = String(meta.mime_type || "").split(";")[0].trim().toLowerCase() || "image/jpeg";
+    return { base64: buffer.toString("base64"), mimeType };
   } catch (err) {
     console.error("whatsapp_media_download_failed", { error: err?.name || "network_error" });
     return null;
@@ -1274,6 +1277,28 @@ async function buildAgendaMessage(fb, uid, filter, todayIso) {
 }
 
 // ── Tarefas ─────────────────────────────────────────────────────
+// Boleto lido por foto/PDF e ainda não pago vira conta agendada (mesmo
+// formato do "Agendar conta" do app), no espaço pessoal.
+async function scheduleBillFromWhatsApp(fb, uid, entry, dueDate) {
+  return withUserData(fb, uid, (state) => {
+    const scheduled = Array.isArray(state.scheduledFinances) ? state.scheduledFinances : (state.scheduledFinances = []);
+    const item = {
+      id: crypto.randomUUID(),
+      description: String(entry.description || "Boleto").slice(0, 120),
+      amount: Number(entry.amount) || 0,
+      date: dueDate,
+      type: "despesa",
+      categoryId: entry.categoryId || "contas",
+      status: "scheduled",
+      workspaceId: "personal",
+      source: "whatsapp",
+      createdAt: new Date().toISOString(),
+    };
+    scheduled.push(item);
+    return item;
+  }, "schedule_bill");
+}
+
 async function createTaskFromWhatsApp(fb, uid, { title, dueDate, dueTime, reminder, priority }, todayIso, rawMessage) {
   return withUserData(fb, uid, (state) => {
     const tasks = Array.isArray(state.tasks) ? state.tasks : (state.tasks = []);
@@ -1878,7 +1903,7 @@ async function handleFinanceButton(fb, uid, phone, replyId, categories) {
 }
 
 async function handleMediaButton(fb, uid, phone, replyId, pending, categories, today) {
-  const match = replyId.match(/^media:(save|task|note|cancel):([a-f0-9]{10})$/);
+  const match = replyId.match(/^media:(save|task|sched|note|cancel):([a-f0-9]{10})$/);
   if (!match) return false;
   const [, action, token] = match;
   if (!pendingIsFresh(pending) || pending.token !== token) {
@@ -1903,6 +1928,12 @@ async function handleMediaButton(fb, uid, phone, replyId, pending, categories, t
     }, today, "[boleto recebido por foto/PDF]");
     await clearPendingMediaEntry(fb, uid);
     await sendWhatsAppMessage(phone, `✅ Tarefa “${task.title}” criada${task.dueDate ? ` para ${formatDateBr(task.dueDate)}` : " sem vencimento legível — defina a data no Planner para receber lembrete"}. Não registrei o boleto como pago.`);
+    return true;
+  }
+  if (action === "sched" && pending.entry && /^\d{4}-\d{2}-\d{2}$/.test(String(pending.assessment?.dueDate || ""))) {
+    const item = await scheduleBillFromWhatsApp(fb, uid, pending.entry, pending.assessment.dueDate);
+    await clearPendingMediaEntry(fb, uid);
+    await sendWhatsAppMessage(phone, `🗓️ Conta agendada: *${item.description}* — R$ ${formatWhatsAppAmount(item.amount)} para ${formatDateBr(item.date, { includeYear: true })}.\nEla aparece em Finanças › Controle › Próximos 30 dias e entra na previsão do mês. Quando pagar, toque em *Paguei* nessa lista.`);
     return true;
   }
   if (action === "save" && pending.entry) {
@@ -2523,8 +2554,16 @@ module.exports = async (req, res) => {
       const needsConfirmation = assessment.paymentStatus !== "pago";
       if (needsConfirmation) {
         await savePendingMediaEntry(fb, uid, { token, entry: result.entry, assessment, rawMessage });
+        // Boleto com vencimento legível vira CONTA AGENDADA (entra em
+        // "Próximos 30 dias", na projeção do mês e no "Posso gastar?"). Antes
+        // a opção era só "Criar tarefa", que ficava fora das Finanças.
+        const schedulable = /^\d{4}-\d{2}-\d{2}$/.test(String(assessment.dueDate || "")) && result.entry.type !== "receita";
         await sendWhatsAppButtons(fromPhone,
-          `Li *${result.entry.description}* — R$ ${formatWhatsAppAmount(result.entry.amount)}. ${assessment.dueDate ? `Vencimento: ${formatDateBr(assessment.dueDate, { includeYear: true })}. ` : ""}Não há confirmação de pagamento; o que deseja fazer?`, [
+          `Li *${result.entry.description}* — R$ ${formatWhatsAppAmount(result.entry.amount)}. ${assessment.dueDate ? `Vencimento: ${formatDateBr(assessment.dueDate, { includeYear: true })}. ` : ""}Não há confirmação de pagamento; o que deseja fazer?`, schedulable ? [
+            { id: `media:sched:${token}`, title: "Agendar conta" },
+            { id: `media:save:${token}`, title: "Já paguei" },
+            { id: `media:cancel:${token}`, title: "Cancelar" },
+          ] : [
             { id: `media:task:${token}`, title: "Criar tarefa" },
             { id: `media:save:${token}`, title: "Registrar gasto" },
             { id: `media:cancel:${token}`, title: "Cancelar" },

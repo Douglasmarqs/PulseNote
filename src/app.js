@@ -14711,6 +14711,20 @@ async function handleFinReceipt(file) {
     const media = isPdf ? { base64: await finBlobToBase64(file), mimeType: "application/pdf" } : await finCompressImage(file);
     const data = await finCallParser({ mode: "image", imageBase64: media.base64, mimeType: media.mimeType });
     if (!data.amount) throw { handled: true, code: "unreadable" };
+    const assessment = data.assessment || {};
+    // Boleto em aberto com vencimento: agendar (entra em "Próximos 30 dias"
+    // e na previsão do mês) ou registrar como pago hoje — a pessoa escolhe.
+    if (assessment.documentKind === "boleto" && assessment.paymentStatus !== "pago" && /^\d{4}-\d{2}-\d{2}$/.test(assessment.dueDate || "") && data.type !== "receita") {
+      finActionSheet({
+        title: "Boleto em aberto",
+        sub: `${data.description || "Boleto"} · ${formatCurrency(data.amount)} · vence ${finDayMonth(assessment.dueDate)}`,
+        actions: [
+          { label: `Agendar para ${finDayMonth(assessment.dueDate)}`, icon: "calendar", run: () => scheduleBillFromReceipt(data, assessment.dueDate) },
+          { label: "Já paguei — lançar hoje", icon: "check", run: () => { fillExpenseFormFrom({ ...data, date: todayIso }, "foto"); showToast("Confira os dados e toque em Registrar."); } },
+        ],
+      });
+      return;
+    }
     fillExpenseFormFrom(data, "foto");
     showToast("Comprovante lido! Confira os dados e toque em Registrar.");
   } catch (err) {
@@ -14719,6 +14733,22 @@ async function handleFinReceipt(file) {
   } finally {
     finMediaBusy(button, false, "Foto / PDF do comprovante");
   }
+}
+
+// Boleto lido por foto/PDF e ainda em aberto vira conta agendada.
+function scheduleBillFromReceipt(data, dueDate) {
+  if (!requireFinanceWorkspaceEdit()) return;
+  state.scheduledFinances ||= [];
+  state.scheduledFinances.push({
+    id: crypto.randomUUID(), description: String(data.description || "Boleto").slice(0, 120), amount: Number(data.amount) || 0, date: dueDate,
+    type: "despesa", categoryId: data.categoryId || "contas", status: "scheduled", workspaceId: activeWorkspaceId, source: "receipt", createdAt: new Date().toISOString(),
+  });
+  finLogActivity("scheduled", `Boleto agendado pela foto: ${data.description || "Boleto"} (${finDayMonth(dueDate)})`);
+  saveState();
+  renderFinances();
+  lastForecastFetchAt = 0;
+  refreshDashboardForecast(true);
+  showToast(`Boleto agendado para ${finDayMonth(dueDate)}. Ele aparece em Controle › Próximos 30 dias.`);
 }
 
 function bindFinanceBoard() {
