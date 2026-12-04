@@ -44,7 +44,7 @@ test("cada id usado pelo módulo de Controle/Automação existe na página (exce
   const module = block(app, "// CONTROLE E AUTOMAÇÃO (quadros 07 e 08)", "// LANÇAMENTOS RECORRENTES");
   const ids = new Set([...module.matchAll(/["'`]#([A-Za-z][\w-]*)/g)].map((m) => m[1]));
   assert.ok(ids.size > 40);
-  const dynamic = new Set(["finActionSheet", "finAutoCloseToggle"]); // folha criada pelo próprio módulo
+  const dynamic = new Set(["finActionSheet", "finAutoCloseToggle", "bbSheet", "bbLimitInput", "ptSheet"]); // folhas criadas pelo próprio módulo
   // Telas de Contas e Cartões aposentadas da aba Controle: as funções que as
   // desenhavam saem cedo quando a lista não existe (dados antigos seguem
   // intactos, e faturas continuam em Automação › Contas agendadas).
