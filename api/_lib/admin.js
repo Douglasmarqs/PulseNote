@@ -18,6 +18,27 @@ function configuredPrimaryAdminEmail() {
   return (process.env.PRIMARY_ADMIN_EMAIL || (process.env.ADMIN_EMAILS || "").split(",")[0] || DEPLOYMENT_OWNER_EMAIL).trim().toLowerCase();
 }
 
+// Trava opcional do dono por UID (variável PRIMARY_ADMIN_UID). Sem ela, o dono
+// é reconhecido pelo e-mail verificado — se a conta for excluída e criada de
+// novo com o mesmo Gmail, volta a ser dono. Com ela, só aquela conta exata é
+// dona: uma conta recriada (UID novo) exige atualizar a variável.
+function configuredPrimaryAdminUid() {
+  return String(process.env.PRIMARY_ADMIN_UID || "").trim();
+}
+
+// Única regra para "esta conta é admin pela configuração do servidor":
+// e-mail na lista + e-mail VERIFICADO + conta ativa (+ UID, se travado).
+// Antes, a checagem de manutenção (billing) aceitava só o e-mail, mesmo sem
+// verificação.
+function isConfiguredAdminAccount(user) {
+  const email = String(user?.email || "").trim().toLowerCase();
+  if (!email || user?.emailVerified !== true || user?.disabled === true) return false;
+  if (!configuredAdminEmails().has(email)) return false;
+  const pinnedUid = configuredPrimaryAdminUid();
+  if (pinnedUid && email === configuredPrimaryAdminEmail() && user.uid !== pinnedUid) return false;
+  return true;
+}
+
 async function requireAdmin(req, firebase = getAdmin()) {
   const authorization = req.headers?.authorization || "";
   if (!authorization.startsWith("Bearer ")) {
@@ -43,14 +64,14 @@ async function requireAdmin(req, firebase = getAdmin()) {
   }
 
   const email = user.email.toLowerCase();
-  const listed = configuredAdminEmails().has(email);
+  const listed = isConfiguredAdminAccount(user);
   const roleDoc = await firebase.firestore().collection("adminRoles").doc(user.uid).get();
   if (!listed && roleDoc.data()?.enabled !== true) {
     const error = new Error("forbidden");
     error.status = 403;
     throw error;
   }
-  const isOwner = email === configuredPrimaryAdminEmail();
+  const isOwner = listed && email === configuredPrimaryAdminEmail();
   // Hierarquia: dono (variável do servidor) > admins da allowlist > papel salvo.
   const role = isOwner ? "owner" : listed ? "admin" : normalizeRole(roleDoc.data()?.role);
   return { uid: user.uid, email, firebase, isOwner, role, permissions: ROLE_PERMISSIONS[role], authTime: Number(decoded.auth_time) || 0 };
@@ -69,8 +90,12 @@ const ROLE_PERMISSIONS = Object.freeze({
 const ROLE_LABELS = Object.freeze({ owner: "Proprietário", admin: "Administrador", finance: "Financeiro", support: "Suporte", viewer: "Leitura" });
 const ASSIGNABLE_ROLES = Object.freeze(["admin", "finance", "support", "viewer"]);
 
+// Papel ausente = registro antigo (antes dos papéis existirem) → admin, como
+// sempre foi. Papel desconhecido/corrompido → o MENOR acesso (leitura), não
+// o maior.
 function normalizeRole(role) {
-  return ASSIGNABLE_ROLES.includes(role) ? role : "admin";
+  if (role === undefined || role === null || role === "") return "admin";
+  return ASSIGNABLE_ROLES.includes(role) ? role : "viewer";
 }
 
 function hasPermission(actor, permission) {
@@ -153,6 +178,8 @@ async function checkUserFeature(db, uid, feature) {
 }
 
 module.exports = {
+  isConfiguredAdminAccount,
+  configuredPrimaryAdminUid,
   DEFAULT_FEATURES,
   configuredAdminEmails,
   configuredPrimaryAdminEmail,

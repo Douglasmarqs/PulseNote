@@ -36,7 +36,8 @@ test("saudação é respondida na hora, com nome e resumo do dia, sem chamar a I
     assert.match(replies[0].text, /1 tarefa/);
     const how = await sim.say("Boa noite, Pulsinho! Tudo bem?");
     assert.match(how.replies[0].text, /^Boa noite, Douglas!/);
-    assert.match(how.replies[0].text, /E (com )?você/);
+    // A frase varia com a data ("e com você?" / "E você?"): aceita as duas grafias.
+    assert.match(how.replies[0].text, /\b[Ee] (com )?você/);
     const thanks = await sim.say("valeu!");
     assert.match(thanks.replies[0].text, /Douglas|nada|Conta comigo|Por nada/);
     assert.equal(sim.modelCalls.length, 0);

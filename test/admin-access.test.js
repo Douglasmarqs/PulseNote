@@ -197,3 +197,48 @@ test("monitoramento mostra sinais reais e não confunde credenciais com entrega"
   assert.match(result.note, /presença de credenciais/);
 });
 
+
+test("conta recriada com o mesmo e-mail verificado volta a ser dona; trava opcional por UID", async () => {
+  const { isConfiguredAdminAccount } = require("../api/_lib/admin");
+  const saved = { p: process.env.PRIMARY_ADMIN_EMAIL, u: process.env.PRIMARY_ADMIN_UID, a: process.env.ADMIN_EMAILS };
+  process.env.PRIMARY_ADMIN_EMAIL = "dono@example.com";
+  delete process.env.ADMIN_EMAILS;
+  delete process.env.PRIMARY_ADMIN_UID;
+  try {
+    // UID novo (conta excluída e criada de novo): o e-mail verificado decide.
+    const recreated = await requireAdmin({ headers: { authorization: "Bearer t" } }, fakeFirebase({ email: "dono@example.com" }));
+    assert.equal(recreated.isOwner, true);
+    assert.equal(recreated.role, "owner");
+    // Sem e-mail verificado ou com a conta desativada, nunca.
+    assert.equal(isConfiguredAdminAccount({ uid: "x", email: "dono@example.com", emailVerified: false }), false);
+    assert.equal(isConfiguredAdminAccount({ uid: "x", email: "dono@example.com", emailVerified: true, disabled: true }), false);
+    // Com PRIMARY_ADMIN_UID, só aquela conta exata é dona.
+    process.env.PRIMARY_ADMIN_UID = "uid-original";
+    await assert.rejects(requireAdmin({ headers: { authorization: "Bearer t" } }, fakeFirebase({ email: "dono@example.com" })), { status: 403 });
+    assert.equal(isConfiguredAdminAccount({ uid: "uid-original", email: "dono@example.com", emailVerified: true }), true);
+  } finally {
+    for (const [k, v] of [["PRIMARY_ADMIN_EMAIL", saved.p], ["PRIMARY_ADMIN_UID", saved.u], ["ADMIN_EMAILS", saved.a]]) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  }
+});
+
+test("papel desconhecido vira leitura (menor acesso); registro antigo sem papel segue admin", () => {
+  const { normalizeRole } = require("../api/_lib/admin");
+  assert.equal(normalizeRole(undefined), "admin");
+  assert.equal(normalizeRole("finance"), "finance");
+  assert.equal(normalizeRole("owner"), "viewer", "ninguém vira dono por um campo salvo");
+  assert.equal(normalizeRole("superadmin"), "viewer");
+});
+
+test("bypass de manutenção e Autopilot exigem e-mail verificado; exclusão apaga papel administrativo", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+  assert.match(read("api/_lib/billing.js"), /if \(isConfiguredAdminAccount\(user\)\) return true;/);
+  assert.match(read("api/_lib/billing.js"), /emailVerified: user\.emailVerified === true/);
+  assert.match(read("api/_lib/autopilotAccess.js"), /isConfiguredAdminAccount\(\{ uid, email: actor\.email, emailVerified: actor\.emailVerified === true \}\)/);
+  const { SERVER_OWNED_USER_COLLECTIONS } = require("../api/account-delete-cleanup")._test;
+  assert.ok(SERVER_OWNED_USER_COLLECTIONS.includes("adminRoles"));
+  assert.ok(SERVER_OWNED_USER_COLLECTIONS.includes("aiParseUsage"));
+});
