@@ -9052,6 +9052,9 @@ function jumpPlannerToDay(date) {
 let plannerDayLastRendered = "";
 const PD_HOUR = 64; // px por hora
 const PD_MIN_CARD = 46; // altura mínima de um cartão (px)
+const PD_GAP = 40; // altura da faixa que resume horas livres seguidas (px)
+// Faixas livres que a pessoa abriu ("data:hora inicial"); vale até recarregar.
+const plannerDayOpenGaps = new Set();
 
 function plannerToMinutes(time) {
   const [h, m] = String(time || "").split(":").map(Number);
@@ -9164,11 +9167,36 @@ function renderPlannerDay() {
       placed.push({ ...item, col });
     }
     const colsAt = (p) => Math.max(...placed.filter((q) => q.visualEnd > p.start && q.start < p.visualEnd).map((q) => q.col)) + 1;
-    const top = (minutes) => ((minutes - startHour * 60) / 60) * PD_HOUR;
-    const slots = [];
-    for (let h = startHour; h < endHour; h += 1) {
-      slots.push(`<button type="button" class="pd-slot${isToday && h < Math.floor(nowMin / 60) ? " is-past" : ""}" data-pd-slot="${h}" style="top:${h === startHour ? 0 : top(h * 60)}px;height:${PD_HOUR}px" aria-label="Adicionar às ${String(h).padStart(2, "0")}:00"><span>${String(h).padStart(2, "0")}:00</span><i aria-hidden="true">${bdIcon("plus")}</i></button>`);
+    // Horas vazias em sequência (2 ou mais) viram uma faixa fina "livre", para
+    // a agenda não ficar comprida; tocar na faixa abre aquelas horas.
+    // Ficam sempre abertas: horas com algo marcado, a hora atual e a primeira.
+    const busy = (h) => h === startHour
+      || (isToday && h === Math.floor(nowMin / 60))
+      || items.some((i) => i.start < (h + 1) * 60 && i.visualEnd > h * 60);
+    const rows = [];
+    for (let h = startHour; h < endHour;) {
+      if (busy(h)) { rows.push({ hour: h }); h += 1; continue; }
+      let to = h;
+      while (to < endHour && !busy(to)) to += 1;
+      if (to - h >= 2 && !plannerDayOpenGaps.has(`${date}:${h}`)) rows.push({ gap: true, from: h, to });
+      else for (let k = h; k < to; k += 1) rows.push({ hour: k });
+      h = to;
     }
+    const hourTop = new Map();
+    let gridHeight = 0;
+    for (const row of rows) {
+      row.y = gridHeight;
+      if (!row.gap) hourTop.set(row.hour, gridHeight);
+      gridHeight += row.gap ? PD_GAP : PD_HOUR;
+    }
+    const top = (minutes) => {
+      const h = Math.min(Math.floor(minutes / 60), endHour - 1);
+      return (hourTop.get(h) ?? 0) + ((minutes - h * 60) / 60) * PD_HOUR;
+    };
+    const hh = (value) => `${String(value).padStart(2, "0")}:00`;
+    const slots = rows.map((row) => (row.gap
+      ? `<button type="button" class="pd-gap" data-pd-gap="${row.from}" style="top:${row.y}px;height:${PD_GAP}px" aria-label="Mostrar horários livres de ${hh(row.from)} a ${hh(row.to)}"><span>${hh(row.from)}</span><em>Livre até ${hh(row.to)}</em><i aria-hidden="true">${bdIcon("chev-down")}</i></button>`
+      : `<button type="button" class="pd-slot${isToday && row.hour < Math.floor(nowMin / 60) ? " is-past" : ""}" data-pd-slot="${row.hour}" style="top:${row.y}px;height:${PD_HOUR}px" aria-label="Adicionar às ${hh(row.hour)}"><span>${hh(row.hour)}</span><i aria-hidden="true">${bdIcon("plus")}</i></button>`));
     const cards = placed.map((p) => {
       const cols = colsAt(p);
       const y = top(p.start) + 2;
@@ -9197,7 +9225,7 @@ function renderPlannerDay() {
       ? `<div class="pd-now" style="top:${top(nowMin).toFixed(1)}px" aria-hidden="true"><b>${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}</b></div>`
       : "";
     timeline.innerHTML = `${items.length ? "" : `<p class="pd-grid-hint">${bdIcon("sparkle")}Nada com horário. Toque em uma hora para adicionar.</p>`}
-      <div class="pd-scroller"><div class="pd-grid" style="height:${(endHour - startHour) * PD_HOUR}px">${slots.join("")}<div class="pd-lane">${cards}</div>${nowLine}</div></div>`;
+      <div class="pd-scroller"><div class="pd-grid" style="height:${gridHeight}px">${slots.join("")}<div class="pd-lane">${cards}</div>${nowLine}</div></div>`;
   }
 
   if (direction && !prefersReducedMotion()) {
@@ -9218,6 +9246,12 @@ function bindPlannerDayLens() {
   view.addEventListener("click", (event) => {
     const pick = event.target.closest("[data-day-pick]");
     if (pick) { selectPlannerDay(pick.dataset.dayPick); return; }
+    const gap = event.target.closest("[data-pd-gap]");
+    if (gap) {
+      plannerDayOpenGaps.add(`${plannerDayDate}:${gap.dataset.pdGap}`);
+      renderPlannerDay();
+      return;
+    }
     const slot = event.target.closest("[data-pd-slot]");
     if (slot) {
       const hour = Number(slot.dataset.pdSlot);
