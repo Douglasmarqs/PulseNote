@@ -2,18 +2,25 @@
   "name": "PulseNote — Produtividade Pessoal",
   "short_name": "PulseNote",
   "description": "Notas, tarefas, finanças e metas em um só app, com sincronização na nuvem.",
-  "version": "2026.11.19",
+  "version": "2026.12.04",
   "start_url": "/",
   "id": "/",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["window-controls-overlay", "standalone"],
+  "display_override": [
+    "window-controls-overlay",
+    "standalone"
+  ],
   "orientation": "portrait-primary",
   "background_color": "#0a1020",
   "theme_color": "#5146e5",
   "lang": "pt-BR",
   "dir": "ltr",
-  "categories": ["productivity", "finance", "lifestyle"],
+  "categories": [
+    "productivity",
+    "finance",
+    "lifestyle"
+  ],
   "icons": [
     {
       "src": "icons/icon-192.png?v=20261119",
@@ -42,18 +49,56 @@
   ],
   "shortcuts": [
     {
-      "name": "Nova tarefa",
-      "short_name": "Tarefa",
-      "description": "Adicionar uma nova tarefa rapidamente",
-      "url": "/app?action=new-task",
-      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+      "name": "Lançar gasto",
+      "short_name": "Gasto",
+      "description": "Registrar um gasto agora",
+      "url": "/app?action=new-expense",
+      "icons": [
+        {
+          "src": "icons/icon-192.png?v=20261119",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
-      "name": "Nova despesa",
-      "short_name": "Despesa",
-      "description": "Registrar uma nova despesa",
-      "url": "/app?action=new-expense",
-      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+      "name": "Nova tarefa",
+      "short_name": "Tarefa",
+      "description": "Adicionar uma tarefa rapidamente",
+      "url": "/app?action=new-task",
+      "icons": [
+        {
+          "src": "icons/icon-192.png?v=20261119",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Falar com o Pulsinho",
+      "short_name": "Pulsinho",
+      "description": "Abrir a conversa com o Pulsinho",
+      "url": "/app?action=chat",
+      "icons": [
+        {
+          "src": "icons/icon-192.png?v=20261119",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Nova nota",
+      "short_name": "Nota",
+      "description": "Começar uma nota em branco",
+      "url": "/app?action=new-note",
+      "icons": [
+        {
+          "src": "icons/icon-192.png?v=20261119",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

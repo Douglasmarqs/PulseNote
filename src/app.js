@@ -6846,6 +6846,171 @@ function bdAgendaSnapshot() {
 // Mantido para quem ainda chama pelo nome antigo.
 function bdAgendaItems() { return bdAgendaSnapshot().items; }
 
+// ============================================================
+// "HOJE" — cartão no topo do Início (item 12)
+// ============================================================
+// Três respostas rápidas para o dia: quanto dá para gastar, o que vem a
+// seguir na agenda e qual conta vence primeiro. Cada bloco leva à tela
+// onde se resolve. Anima só na primeira vez do dia/espaço; depois os
+// números rolam (odômetro) quando mudam.
+let bdHojeAnimKey = "";
+let bdHojeBadge = -1;
+
+// Quanto ainda dá para gastar hoje somando os limites do mês atual.
+function finTodayAllowance() {
+  const monthKey = todayIso.slice(0, 7);
+  const goals = (state.finGoals || []).filter(finInWs);
+  if (!goals.length) return null;
+  const stats = goals.map((goal) => finBudgetStats(goal, monthKey));
+  const daysLeft = stats[0]?.daysLeft || 0;
+  const free = stats.reduce((sum, b) => sum + Math.max(0, b.limit - b.spent), 0);
+  const over = stats.filter((b) => b.state === "over").length;
+  return { perDay: daysLeft > 0 ? free / daysLeft : 0, free, daysLeft, over };
+}
+
+function bdHojeSpendTile() {
+  const allowance = finTodayAllowance();
+  const spentToday = bdWorkspaceFinances().filter((f) => f.type === "despesa" && f.date === todayIso).reduce((sum, f) => sum + (Number(f.amount) || 0), 0);
+  if (allowance && allowance.daysLeft > 0) {
+    const tone = allowance.perDay <= 0 ? "bad" : allowance.over ? "warn" : "good";
+    return {
+      key: "spend", icon: "wallet", tone, label: "Pode gastar hoje", money: true,
+      value: formatCurrency(allowance.perDay),
+      sub: allowance.perDay <= 0 ? "Os limites do mês acabaram" : spentToday > 0 ? `Gastou ${formatCurrency(spentToday)} hoje` : `${formatCurrency(allowance.free)} livres no mês`,
+    };
+  }
+  return {
+    key: "spend", icon: "wallet", tone: "neutral", label: "Gasto hoje", money: true,
+    value: formatCurrency(spentToday),
+    sub: "Crie limites para ver quanto pode gastar",
+  };
+}
+
+function bdHojeAgendaTile(snapshot) {
+  const { items, counts } = snapshot;
+  const overdue = items.filter((item) => item.kind === "overdue");
+  if (overdue.length) {
+    return {
+      key: "task", icon: "alert", tone: "bad", label: overdue.length === 1 ? "Atrasada" : `${overdue.length} atrasadas`,
+      value: overdue[0].title, sub: overdue[0].sub.replace(/^Atrasada · /, ""), id: overdue[0].id,
+    };
+  }
+  const next = items.find((item) => (item.kind === "task" || item.kind === "event") && !item.done && !item.past);
+  if (next) {
+    const isEvent = next.kind === "event";
+    const time = next.trail?.cls === "time" ? next.trail.text : "";
+    return {
+      key: "task", icon: isEvent ? "calendar" : "task-check", tone: "brand", label: isEvent ? "Próximo compromisso" : "Próxima tarefa",
+      value: next.title,
+      sub: [time ? `às ${time}` : isEvent ? "Dia todo" : "Hoje, sem horário", counts.tasksTotal ? `${counts.tasksDone} de ${counts.tasksTotal} feitas` : ""].filter(Boolean).join(" · "),
+      id: next.id, focus: next.focus,
+    };
+  }
+  return {
+    key: "task", icon: "check-circle", tone: "good", label: "Agenda",
+    value: counts.tasksTotal ? "Tudo feito hoje" : "Dia livre",
+    sub: counts.tasksTotal ? `${counts.tasksDone} de ${counts.tasksTotal} tarefas concluídas` : "Nada marcado para hoje",
+  };
+}
+
+function bdHojeBillTile(upcoming) {
+  const limit = offsetDate(7);
+  const bill = upcoming.find((item) => item.type === "despesa" && (item.late || item.date <= limit));
+  if (!bill) return { key: "bill", icon: "receipt", tone: "good", label: "Contas", value: "Nada vence", sub: "nos próximos 7 dias" };
+  const days = plannerDaysBetween(todayIso, bill.date);
+  const when = bill.late ? `venceu há ${-days} dia${days === -1 ? "" : "s"}` : days === 0 ? "vence hoje" : days === 1 ? "vence amanhã" : `vence em ${days} dias`;
+  return {
+    key: "bill", icon: bdRecurringIcon({ description: bill.description, categoryId: bill.category }), tone: bill.late ? "bad" : days <= 1 ? "warn" : "neutral",
+    label: bill.late ? "Conta atrasada" : "Próxima conta", money: true,
+    value: formatCurrency(Number(bill.amount) || 0), sub: `${bill.description} · ${when}`,
+  };
+}
+
+function bdHojeTileHtml(tile, index) {
+  const valueCls = `bd-hoje-val${tile.money ? " bd-hoje-money" : " is-text"}`;
+  return `<button type="button" class="bd-hoje-tile is-${tile.tone}" style="--i:${index}" data-hoje-go="${tile.key}"${tile.id ? ` data-hoje-id="${escapeHtml(tile.id)}"` : ""}${tile.focus ? ` data-hoje-focus="${escapeHtml(tile.focus)}"` : ""} aria-label="${escapeHtml(`${tile.label}: ${tile.value}. ${tile.sub}`)}">
+    <span class="bd-hoje-ico">${bdIcon(tile.icon)}</span>
+    <span class="bd-hoje-copy">
+      <small>${escapeHtml(tile.label)}</small>
+      <strong class="${valueCls}" title="${escapeHtml(tile.value)}">${escapeHtml(tile.value)}</strong>
+      <span>${escapeHtml(tile.sub)}</span>
+    </span>
+    <svg class="i bd-hoje-go" aria-hidden="true"><use href="#i-chev-right"/></svg>
+  </button>`;
+}
+
+function renderBdHoje() {
+  const host = document.querySelector("#bdHoje");
+  const tilesEl = document.querySelector("#bdHojeTiles");
+  if (!host || !tilesEl) return;
+  const snapshot = bdAgendaSnapshot();
+  const upcoming = finUpcomingItems();
+  const tiles = [bdHojeSpendTile(), bdHojeAgendaTile(snapshot), bdHojeBillTile(upcoming)];
+  const d = new Date(`${todayIso}T12:00:00`);
+  const dateEl = document.querySelector("#bdHojeDate");
+  if (dateEl) dateEl.textContent = `${["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][d.getDay()]}, ${d.getDate()} de ${BD_MONTHS[d.getMonth()]}`;
+  const animKey = `${todayIso}:${activeWorkspaceId}`;
+  const animate = animKey !== bdHojeAnimKey && !prefersReducedMotion();
+  bdHojeAnimKey = animKey;
+  // Mesmo conteúdo: não redesenha (sem piscar e sem refazer o odômetro).
+  const html = tiles.map(bdHojeTileHtml).join("");
+  if (tilesEl.dataset.html !== html) {
+    const before = [...tilesEl.querySelectorAll(".bd-hoje-money")].map((el) => el.textContent.replace(/\s+/g, " ").trim());
+    tilesEl.innerHTML = html;
+    tilesEl.dataset.html = html;
+    const now = [...tilesEl.querySelectorAll(".bd-hoje-money")];
+    if (!animate) now.forEach((el, i) => { if (before[i] && before[i] !== el.textContent.trim()) window.pnOdoRoll?.(el, before[i]); });
+  }
+  host.hidden = false;
+  if (animate) {
+    host.classList.remove("is-anim");
+    void host.offsetWidth;
+    host.classList.add("is-anim");
+    window.pnOdoEnter?.(host);
+    // Tira a classe ao fim da entrada: voltar ao Início (a tela reaparece)
+    // não repete a animação.
+    clearTimeout(renderBdHoje.animTimer);
+    renderBdHoje.animTimer = setTimeout(() => host.classList.remove("is-anim"), 1200);
+  }
+  const { counts } = snapshot;
+  const lateBills = upcoming.filter((item) => item.type === "despesa" && (item.late || item.date === todayIso)).length;
+  updateAppBadge(counts.overdue + (counts.tasksTotal - counts.tasksDone) + lateBills);
+}
+
+// Número na bolinha do ícone do app instalado (Badging API: Android,
+// Windows/macOS e iOS 16.4+ com o app na tela inicial e notificações
+// permitidas). Onde não existe, não faz nada.
+function updateAppBadge(count) {
+  const value = Math.max(0, Math.min(99, Math.round(Number(count) || 0)));
+  if (value === bdHojeBadge) return;
+  bdHojeBadge = value;
+  try {
+    if (value > 0 && typeof navigator.setAppBadge === "function") navigator.setAppBadge(value).catch(() => {});
+    else if (typeof navigator.clearAppBadge === "function") navigator.clearAppBadge().catch(() => {});
+  } catch { /* sem suporte */ }
+}
+
+function bindBdHoje() {
+  const tilesEl = document.querySelector("#bdHojeTiles");
+  if (!tilesEl || tilesEl.dataset.bound) return;
+  tilesEl.dataset.bound = "1";
+  tilesEl.addEventListener("click", (event) => {
+    const tile = event.target.closest("[data-hoje-go]");
+    if (!tile) return;
+    const go = tile.dataset.hojeGo;
+    if (go === "task") {
+      setView("planner");
+      if (tile.dataset.hojeFocus === "agenda") document.querySelector('[data-view-shortcut="planner"][data-planner-focus="agenda"]')?.click();
+      if (tile.dataset.hojeId) setTimeout(() => highlightItem(tile.dataset.hojeId), 260);
+      return;
+    }
+    setView("finances");
+    setFinBoardTab("controle");
+    const target = go === "spend" ? (state.finGoals || []).some(finInWs) ? ".bf-budgets" : "#finOpenGoalsModal" : ".bf-upcoming";
+    requestAnimationFrame(() => document.querySelector(target)?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" }));
+  });
+}
+
 function renderBoardsToday() {
   const host = document.querySelector("#bdToday");
   if (!host) return;
@@ -7516,6 +7681,8 @@ function renderDashboard() {
     monthDespesas,
     monthSaldo,
   });
+  renderBdHoje();
+  bindBdHoje();
 }
 
 function renderPremiumDashboard({ monthKey, monthEntries, monthReceitas, monthDespesas, monthSaldo }) {
@@ -15906,7 +16073,14 @@ function handlePwaShortcutAction() {
       setTimeout(() => openPlannerQuickAdd("task"), 200);
     } else if (action === "new-expense") {
       setView("finances");
+      setFinBoardTab("lancamentos");
       setTimeout(() => document.querySelector("#expenseAmount")?.focus(), 200);
+    } else if (action === "chat") {
+      setView("dashboard");
+      setTimeout(() => openPulsinhoConvo(), 250);
+    } else if (action === "new-note") {
+      setView("notes");
+      setTimeout(() => startNewNote({ focusTitle: true }), 200);
     } else if (action.startsWith("open-")) {
       // Vem de um clique em notificação do sistema (ver sw.js)
       let view = action.replace("open-", "");
