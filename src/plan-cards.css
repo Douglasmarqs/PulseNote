@@ -84,7 +84,7 @@
 .pc-cta {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: 100%; height: 46px; margin-top: 18px; padding: 0 16px;
   border: 1px solid var(--pc-line-strong); border-radius: 13px; background: var(--pc-surface); color: var(--pc-text);
-  font: 700 14.5px/1 inherit; font-family: inherit; cursor: pointer;
+  font-family: inherit; font-weight: 700; font-size: 14.5px; line-height: 1; cursor: pointer;
   transition: background-color .2s ease, border-color .2s ease, transform .15s ease, box-shadow .2s ease;
 }
 .pc-cta:hover:not(:disabled) { border-color: var(--pc-a); background: var(--pc-a-soft); color: var(--pc-a-ink); }
@@ -103,7 +103,7 @@
 
 /* ── Mensal / Anual ─────────────────────────────────────────────── */
 .pc-interval { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; padding: 4px; border: 1px solid var(--pc-line); border-radius: 99px; background: var(--pc-surface-2); isolation: isolate; }
-.pc-interval button { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 112px; height: 38px; padding: 0 16px; border: 0; border-radius: 99px; background: transparent; color: var(--pc-muted); font: 700 13.5px/1 inherit; font-family: inherit; cursor: pointer; transition: color .25s ease; }
+.pc-interval button { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 112px; height: 38px; padding: 0 16px; border: 0; border-radius: 99px; background: transparent; color: var(--pc-muted); font-family: inherit; font-weight: 700; font-size: 13.5px; line-height: 1; cursor: pointer; transition: color .25s ease; }
 .pc-interval button.is-on { color: var(--pc-text); }
 .pc-interval em { padding: 3px 7px; border-radius: 99px; background: var(--pc-good-soft); color: var(--pc-good); font-size: 11px; font-style: normal; font-weight: 800; }
 .pc-interval-pill { position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 99px; background: var(--pc-surface); box-shadow: 0 1px 2px rgba(18, 22, 51, .08), 0 4px 12px -6px rgba(18, 22, 51, .25); transition: transform .38s cubic-bezier(.34, 1.3, .64, 1); }

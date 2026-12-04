@@ -25,7 +25,7 @@ module.exports = async (req, res) => {
   let db;
   try {
     const fb = getFirebaseAdmin();
-    const decoded = await fb.auth().verifyIdToken(token);
+    const decoded = await fb.auth().verifyIdToken(token, true);
     uid = decoded.uid;
     actor = { email: decoded.email, emailVerified: decoded.email_verified === true };
     db = fb.firestore();

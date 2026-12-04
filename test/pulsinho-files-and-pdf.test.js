@@ -25,7 +25,11 @@ test("PDF do WhatsApp: acentos em WinAnsi, valores alinhados e várias páginas"
   const pdf = buildPdfReportBuffer({ monthLabel: "novembro de 2026", isClosed: true, entries }).toString("latin1");
   assert.ok(pdf.startsWith("%PDF-1.4"));
   assert.ok(pdf.includes("(Novembro de 2026)"));
-  assert.ok(pdf.includes("(Lan\xE7amentos)"), "texto com acento em Latin-1");
+  assert.ok(pdf.includes("(Extrato do m\xEAs)"), "texto com acento em Latin-1");
+  // Extrato agrupado por dia (faixa com dia da semana) e o logo do Pulsinho
+  // desenhado (elipses preenchidas), não mais só o traço de pulso.
+  assert.ok(pdf.includes("(Domingo, 01/11)"));
+  assert.match(pdf, /0\.498 0\.427 0\.965 rg/, "bolinha roxa do Pulsinho");
   assert.match(pdf, /\/Count [2-9]/, "lançamentos continuam em outras páginas");
   assert.ok(pdf.includes("(M\xEAs fechado)"));
 });
@@ -111,6 +115,12 @@ test("relatório de Finanças no app: novo layout para salvar em PDF", () => {
   const body = app.slice(start, app.indexOf("\nfunction bindFinanceMonthControls", start));
   assert.match(body, /Salvar como PDF/);
   assert.match(body, /Destaques do mês/);
+  // Logo oficial (Pulsinho, como o ícone do app) e seções organizadas.
+  assert.match(body, /Logo oficial: o Pulsinho/);
+  assert.doesNotMatch(body, /M3 12h4l2\.5-6 4 12 2\.5-6H21/, "sem o ícone genérico de pulso");
+  for (const sec of ["Resumo do mês", "Evolução", "Para onde foi o dinheiro", "Orçamentos", "Compromissos", "Extrato do mês"]) assert.ok(body.includes(`"${sec}"`), sec);
+  assert.match(body, /getCarryOverBalance\(monthKey, activeWorkspaceId\)/, "saldo inicial vindo do mês anterior");
+  assert.match(body, /\.card\.ext\{break-inside:auto\}/);
   assert.match(body, /break-inside:avoid/);
   assert.match(body, /link\.download = `PulseNote-relatorio-/);
   assert.doesNotMatch(body, /📄/);
@@ -133,4 +143,19 @@ test("Início: gráfico de evolução não entra em ciclo de crescimento no app 
   const css = read("src/boards.css");
   assert.match(css, /\.bd-evo \.bd-evo-chart \{[^}]*contain: size/);
   assert.match(css, /\.bd-evo \.bd-evo-chart > svg \{[^}]*position: absolute/);
+});
+
+test("Exportar oferece PDF ou planilha; planilha legível com datas de verdade", () => {
+  const app = read("src/app.js");
+  assert.match(app, /title: "Exportar relatório"/);
+  assert.match(app, /run: \(\) => exportMonthReport\(monthKey\)/);
+  assert.match(app, /run: \(\) => downloadXlsxReport\(monthKey\)/);
+  const xlsx = app.slice(app.indexOf("function buildXlsxBlob("), app.indexOf("function downloadXlsxReport("));
+  assert.match(xlsx, /const excelDate = /);
+  assert.match(xlsx, /formatCode="dd\/mm\/yyyy"/);
+  assert.match(xlsx, /state="frozen"/);
+  assert.match(xlsx, /Saldo vindo do mês anterior/);
+  // Fundo claro + texto colorido (antes: texto escuro sobre verde/vermelho escuro).
+  assert.doesNotMatch(xlsx, /FF1A4731|FF7B1D16/);
+  assert.match(app, /a\.download = `PulseNote-relatorio-\$\{monthKey\}\.xlsx`/);
 });

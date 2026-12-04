@@ -7,6 +7,12 @@ const SERVER_OWNED_USER_COLLECTIONS = [
   "whatsappAssistantThreads",
   "aiUsage",
   "pushTests",
+  // Contador diário de leitura por IA (texto/foto/áudio).
+  "aiParseUsage",
+  // Papel administrativo da conta excluída: o UID nunca volta, mas o registro
+  // órfão não deve ficar guardado. Uma conta recriada recebe papel de novo
+  // só pelo dono (ou pela lista de e-mails do servidor).
+  "adminRoles",
 ];
 
 const SERVER_OWNED_USER_QUERY_COLLECTIONS = [

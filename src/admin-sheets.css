@@ -39,7 +39,7 @@
 :is(#adUserDrawer, #adAuditDrawer) .pf-avatar.is-warn { --pf-ring: var(--ad-yellow); } :is(#adUserDrawer, #adAuditDrawer) .pf-avatar.is-danger { --pf-ring: var(--ad-red); }
 :is(#adUserDrawer, #adAuditDrawer) .pf-who { display: grid; gap: 4px; min-width: 0; }
 :is(#adUserDrawer, #adAuditDrawer) .pf-who h2 { margin: 0; overflow: hidden; font-size: 23px; font-weight: 800; line-height: 1.15; letter-spacing: -.03em; color: var(--ad-text); text-overflow: ellipsis; white-space: nowrap; transition: font-size .3s var(--pf-ease); }
-:is(#adUserDrawer, #adAuditDrawer) .pf-mail { display: inline-flex; align-items: center; gap: 6px; justify-self: start; max-width: 100%; padding: 2px 6px 2px 0; border: 0; border-radius: 7px; background: none; color: var(--ad-muted); font: 500 13.5px/1.3 inherit; font-family: inherit; cursor: pointer; }
+:is(#adUserDrawer, #adAuditDrawer) .pf-mail { display: inline-flex; align-items: center; gap: 6px; justify-self: start; max-width: 100%; padding: 2px 6px 2px 0; border: 0; border-radius: 7px; background: none; color: var(--ad-muted); font-family: inherit; font-weight: 500; font-size: 13.5px; line-height: 1.3; cursor: pointer; }
 :is(#adUserDrawer, #adAuditDrawer) .pf-mail span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(#adUserDrawer, #adAuditDrawer) .pf-mail .i { width: 13px; height: 13px; flex: none; opacity: 0; transition: opacity .15s ease; }
 :is(#adUserDrawer, #adAuditDrawer) .pf-mail:hover, :is(#adUserDrawer, #adAuditDrawer) .pf-mail:focus-visible { color: var(--ad-text); }
@@ -53,10 +53,10 @@
 /* Abas com tinta deslizante */
 :is(#adUserDrawer, #adAuditDrawer) .pf-tabs { position: relative; display: flex; gap: 2px; margin: 0 -6px; overflow-x: auto; scrollbar-width: none; }
 :is(#adUserDrawer, #adAuditDrawer) .pf-tabs::-webkit-scrollbar { display: none; }
-:is(#adUserDrawer, #adAuditDrawer) .pf-tabs button { display: inline-flex; align-items: center; gap: 7px; flex: none; height: 42px; padding: 0 12px; border: 0; background: none; color: var(--ad-muted); font: 650 13.5px/1 inherit; font-family: inherit; cursor: pointer; transition: color .2s ease; }
+:is(#adUserDrawer, #adAuditDrawer) .pf-tabs button { display: inline-flex; align-items: center; gap: 7px; flex: none; height: 42px; padding: 0 12px; border: 0; background: none; color: var(--ad-muted); font-family: inherit; font-weight: 650; font-size: 13.5px; line-height: 1; cursor: pointer; transition: color .2s ease; }
 :is(#adUserDrawer, #adAuditDrawer) .pf-tabs button:hover, :is(#adUserDrawer, #adAuditDrawer) .pf-tabs button[aria-selected="true"] { color: var(--ad-text); }
 :is(#adUserDrawer, #adAuditDrawer) .pf-tabs button:focus-visible { outline: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ad-accent) 55%, transparent); border-radius: 10px; }
-:is(#adUserDrawer, #adAuditDrawer) .pf-tabs em { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: color-mix(in srgb, var(--ad-accent) 14%, var(--ad-surface-2)); color: var(--ad-text-2); font: 700 11px/20px inherit; font-family: inherit; font-style: normal; text-align: center; }
+:is(#adUserDrawer, #adAuditDrawer) .pf-tabs em { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: color-mix(in srgb, var(--ad-accent) 14%, var(--ad-surface-2)); color: var(--ad-text-2); font-family: inherit; font-weight: 700; font-size: 11px; line-height: 20px; font-style: normal; text-align: center; }
 :is(#adUserDrawer, #adAuditDrawer) .pf-ink { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; border-radius: 2px; background: linear-gradient(90deg, var(--ad-accent), var(--ad-cyan)); transition: transform .42s var(--pf-ease), width .42s var(--pf-ease); }
 
 /* Corpo */
@@ -335,10 +335,10 @@
 #adAuditDrawer .au-search { display: flex; align-items: center; gap: 10px; height: 42px; margin: 16px 0 10px; padding: 0 14px; border: 1px solid var(--ad-line); border-radius: 13px; background: var(--pf-card); transition: border-color .15s ease, box-shadow .15s ease; }
 #adAuditDrawer .au-search:focus-within { border-color: var(--ad-accent); box-shadow: var(--st-focus); }
 #adAuditDrawer .au-search .i { width: 16px; height: 16px; flex: none; color: var(--ad-muted); }
-#adAuditDrawer .au-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--ad-text); font: 500 14px inherit; font-family: inherit; }
+#adAuditDrawer .au-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--ad-text); font-family: inherit; font-weight: 500; font-size: 14px; }
 #adAuditDrawer .au-filters { display: flex; gap: 6px; margin: 0 -22px; padding: 0 22px 14px; overflow-x: auto; scrollbar-width: none; }
 #adAuditDrawer .au-filters::-webkit-scrollbar { display: none; }
-#adAuditDrawer .au-filters button { display: inline-flex; align-items: center; gap: 7px; flex: none; height: 32px; padding: 0 12px; border: 1px solid var(--ad-line); border-radius: 99px; background: transparent; color: var(--ad-text-2); font: 650 12.5px inherit; font-family: inherit; cursor: pointer; transition: all .18s ease; }
+#adAuditDrawer .au-filters button { display: inline-flex; align-items: center; gap: 7px; flex: none; height: 32px; padding: 0 12px; border: 1px solid var(--ad-line); border-radius: 99px; background: transparent; color: var(--ad-text-2); font-family: inherit; font-weight: 650; font-size: 12.5px; cursor: pointer; transition: all .18s ease; }
 #adAuditDrawer .au-filters button em { font-style: normal; font-size: 11px; color: var(--ad-muted); }
 #adAuditDrawer .au-filters button:hover { border-color: var(--ad-line-strong); color: var(--ad-text); }
 #adAuditDrawer .au-filters button.is-on { border-color: transparent; background: linear-gradient(120deg, var(--ad-accent), color-mix(in srgb, var(--ad-cyan) 55%, var(--ad-accent))); color: #fff; }

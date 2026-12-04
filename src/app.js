@@ -397,6 +397,11 @@ const appReady = new Promise((resolve) => {
         };
         state = createDesignPreviewState(designPreviewMode);
         observedState = cloneState(state);
+        // Gancho de QA só na demonstração em localhost (nunca em produção nem
+        // nas prévias publicadas): os testes visuais trocam os dados fictícios.
+        if (["localhost", "127.0.0.1"].includes(window.location.hostname)) {
+          window.__pnQA = { get state() { return state; }, set state(value) { state = normalizeState(value); }, render: () => renderAll() };
+        }
         if (!resolved) { resolved = true; resolve(); }
         return;
       }
@@ -2370,16 +2375,13 @@ function bindSettingsView() {
     }
 
     const preview      = document.getElementById("settingsAvatarPreview");
-    const previousNodes = Array.from(preview.childNodes);
     const progressWrap = document.getElementById("settingsUploadProgress");
     const progressBar  = document.getElementById("settingsUploadProgressBar");
 
-    // Preview local imediato enquanto processa
-    const localURL = URL.createObjectURL(file);
-    const img = document.createElement("img");
-    img.src = localURL;
-    img.alt = "";
-    preview.replaceChildren(img);
+    // Enquanto comprime (leva frações de segundo), a foto atual fica com a
+    // barra de progresso. A nova só aparece já convertida pelo canvas — sem
+    // usar o arquivo bruto como endereço de imagem.
+    preview.setAttribute("aria-busy", "true");
     progressWrap.hidden = false;
     progressBar.style.width = "40%";
 
@@ -2397,7 +2399,6 @@ function bindSettingsView() {
     } catch (err) {
       console.error("Erro ao processar foto:", err);
       progressWrap.hidden = true;
-      preview.replaceChildren(...previousNodes);
       showSettingsMsg(
         err.message === "too-large"
           ? "Essa imagem é muito complexa para comprimir. Tente uma foto mais simples."
@@ -2405,7 +2406,7 @@ function bindSettingsView() {
         "error"
       );
     } finally {
-      URL.revokeObjectURL(localURL);
+      preview.removeAttribute("aria-busy");
     }
   });
 
@@ -8251,44 +8252,277 @@ function renderPlannerList() {
   }).join("");
 }
 
+// ── Tarefa: cartão do Planner ───────────────────────────────
+// Título em linha própria (não corta mais "Atividade avaliativa de Micr…"),
+// e embaixo: prioridade, prazo com cor (atrasada, hoje, amanhã), checklist
+// com mini barra e repetição. O check é um anel que enche, desenha o ✓ e
+// risca o título antes de a tarefa mudar de lugar; tocar no corpo abre a
+// tarefa numa folha com todas as ações.
+const PLANNER_PRIORITY_TONE = { Baixa: "low", Media: "mid", Alta: "high", Urgente: "urgent" };
+
+function plannerDaysBetween(fromIso, toIso) {
+  return Math.round((new Date(`${toIso}T12:00:00`) - new Date(`${fromIso}T12:00:00`)) / 86400000);
+}
+
+function plannerDueInfo(task) {
+  const isDone = task.status === "Concluida";
+  if (!task.dueDate) return { text: "Sem data", tone: "muted", icon: "calendar" };
+  const time = task.dueTime ? ` · ${task.dueTime}` : "";
+  if (!isDone && task.dueDate < todayIso) {
+    const late = plannerDaysBetween(task.dueDate, todayIso);
+    return { text: late === 1 ? `Ontem${time}` : `Atrasada há ${late} dias`, tone: "late", icon: "alert" };
+  }
+  if (task.dueDate === todayIso) return { text: task.dueTime ? `Hoje · ${task.dueTime}` : "Hoje", tone: "today", icon: task.dueTime ? "clock" : "calendar" };
+  if (task.dueDate === offsetDate(1)) return { text: `Amanhã${time}`, tone: "soon", icon: "calendar" };
+  return { text: `${plannerShortDate(task.dueDate)}${time}`, tone: "later", icon: "calendar" };
+}
+
+function plannerCheckSvg() {
+  return `<svg class="pt-check-svg" viewBox="0 0 24 24" aria-hidden="true"><circle class="pt-ring" cx="12" cy="12" r="10"/><circle class="pt-fill" cx="12" cy="12" r="10"/><path class="pt-tick" d="M7.4 12.4l3.1 3.1 6.1-6.6"/></svg>`;
+}
+
 function renderPlannerTaskRow(task) {
   const isDone = task.status === "Concluida";
-  const overdue = !isDone && task.status !== "Cancelada" && task.dueDate && task.dueDate < todayIso;
+  const priority = PLANNER_PRIORITY_LABEL[task.priority] ? task.priority : "Media";
+  const due = plannerDueInfo(task);
   const subtasks = task.subtasks || [];
   const doneCount = subtasks.filter((s) => s.done).length;
-  const detailsOpen = plannerExpandedTaskDetails.has(task.id);
-  const priority = PLANNER_PRIORITY_LABEL[task.priority] ? task.priority : "Media";
-  let due;
-  if (!task.dueDate) due = `${bdIcon("clock")}Sem data`;
-  else if (task.dueDate === todayIso) due = task.dueTime ? `${bdIcon("clock")}Até ${escapeHtml(task.dueTime)}` : (isDone ? "" : `${bdIcon("calendar")}Hoje`);
-  else if (task.dueDate === offsetDate(1)) due = `${bdIcon("calendar")}Amanhã`;
-  else due = `${bdIcon(overdue ? "alert" : "calendar")}${escapeHtml(plannerShortDate(task.dueDate))}`;
-  const extras = [
-    task.status === "Em andamento" ? `<em class="bp-status">Em andamento</em>` : "",
-    task.recurrence ? `<span class="bp-meta" title="Repete">${bdIcon("repeat")}</span>` : "",
-    subtasks.length ? `<span class="bp-meta" title="Checklist">${bdIcon("check-circle")}${doneCount}/${subtasks.length}</span>` : "",
+  const title = escapeHtml(task.title);
+  const meta = [
+    `<span class="pt-prio pt-prio--${PLANNER_PRIORITY_TONE[priority]}"><i></i>${PLANNER_PRIORITY_LABEL[priority]}</span>`,
+    `<span class="pt-due is-${due.tone}">${bdIcon(due.icon)}${escapeHtml(due.text)}</span>`,
+    task.status === "Em andamento" ? `<span class="pt-tag">Em andamento</span>` : "",
+    subtasks.length ? `<span class="pt-sub" title="Checklist: ${doneCount} de ${subtasks.length}"><b><i style="width:${Math.round((doneCount / subtasks.length) * 100)}%"></i></b>${doneCount}/${subtasks.length}</span>` : "",
+    task.recurrence ? `<span class="pt-rep" title="Repete">${bdIcon("repeat")}</span>` : "",
   ].join("");
-  return `<article class="bp-task${isDone ? " is-done" : ""}${overdue ? " is-overdue" : ""}" data-task-id="${task.id}" data-priority="${priority}">
-    <div class="bp-task-head">
-      <button type="button" class="bp-check${isDone ? " is-done" : ""}" onclick="toggleTask('${task.id}')" aria-pressed="${isDone}" aria-label="${isDone ? "Reabrir" : "Concluir"} tarefa: ${escapeHtml(task.title)}">${isDone ? bdIcon("check") : ""}</button>
-      <button type="button" class="bp-task-title" title="${escapeHtml(task.title)}" onclick="toggleTaskDetails('${task.id}', event)" aria-expanded="${detailsOpen}"><span>${escapeHtml(task.title)}</span>${extras}</button>
-      <span class="bp-chip bp-chip--${priority}">${PLANNER_PRIORITY_LABEL[priority]}</span>
-      <span class="bp-due">${due}</span>
-      <button type="button" class="bp-kebab" onclick="openPlannerTaskActions('${task.id}', event)" aria-label="Mais opções: ${escapeHtml(task.title)}">${bdIcon("dots-v")}</button>
-    </div>
-    <div class="task-subtasks ${detailsOpen ? "open" : ""}">
-      ${subtasks.map((s) => `
-        <div class="task-subtask-row">
-          <button type="button" class="task-subtask-check ${s.done ? "done" : ""}" onclick="toggleSubtask('${task.id}','${s.id}', event)" aria-label="Alternar item">${s.done ? icon("check", 11) : ""}</button>
-          <span class="${s.done ? "done" : ""}">${escapeHtml(s.title)}</span>
-          <button type="button" class="mini-button" onclick="deleteSubtask('${task.id}','${s.id}', event)" aria-label="Remover item">${icon("x", 11)}</button>
-        </div>`).join("") || `<p class="planner-goal-milestones-empty">Sem itens na checklist ainda.</p>`}
-      <form class="planner-inline-add-form" onsubmit="return submitSubtaskForm('${task.id}', event)">
-        <input type="text" maxlength="80" placeholder="Item da checklist..." autocomplete="off" />
-        <button type="submit" class="mini-button" title="Adicionar item">${icon("plus", 13)}</button>
-      </form>
-    </div>
+  return `<article class="bp-task pt-card${isDone ? " is-done" : ""}${due.tone === "late" ? " is-overdue" : ""}" data-task-id="${task.id}" data-priority="${priority}">
+    <button type="button" class="bp-check pt-check${isDone ? " is-done" : ""}" onclick="plannerCheckTask('${task.id}', this, event)" aria-pressed="${isDone}" aria-label="${isDone ? "Reabrir" : "Concluir"} tarefa: ${title}">${plannerCheckSvg()}</button>
+    <button type="button" class="pt-body" onclick="openTaskSheet('${task.id}')" aria-label="Abrir tarefa: ${title}"><span class="pt-title">${title}</span><span class="pt-meta">${meta}</span></button>
+    <button type="button" class="bp-kebab" onclick="openPlannerTaskActions('${task.id}', event)" aria-label="Mais opções: ${title}">${bdIcon("dots-v")}</button>
   </article>`;
+}
+
+// Concluir com calma: o anel enche e o título é riscado na própria linha
+// (~0,5 s) e só então a tarefa é salva e muda de grupo. Reabrir é imediato.
+function plannerCheckTask(id, button, event) {
+  event?.stopPropagation();
+  const task = state.tasks.find((item) => item.id === id);
+  if (!task) return;
+  const card = button?.closest?.(".pt-card");
+  if (task.status === "Concluida" || !card || prefersReducedMotion()) { toggleTask(id); return; }
+  if (card.classList.contains("is-completing")) return;
+  card.classList.add("is-completing");
+  button.setAttribute("aria-pressed", "true");
+  window.setTimeout(() => toggleTask(id), 520);
+}
+
+// ── Folha da tarefa: abrir e mexer em tudo sem sair do Planner ──
+let taskSheetId = null;
+let taskSheetOpener = null;
+
+function taskSheetHtml(task) {
+  const isDone = task.status === "Concluida";
+  const priority = PLANNER_PRIORITY_LABEL[task.priority] ? task.priority : "Media";
+  const due = plannerDueInfo(task);
+  const subtasks = task.subtasks || [];
+  const doneCount = subtasks.filter((s) => s.done).length;
+  const nextWeek = (() => { const d = new Date(`${todayIso}T12:00:00`); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return toLocalIso(d); })();
+  const dateChoice = !task.dueDate ? "none" : task.dueDate === todayIso ? "today" : task.dueDate === offsetDate(1) ? "tomorrow" : task.dueDate === nextWeek ? "nextweek" : "custom";
+  const seg = (name, value, label, active) => `<button type="button" class="pt-seg-btn${active ? " is-on" : ""}" data-ts-${name}="${value}" aria-pressed="${active}">${label}</button>`;
+  const statusLabel = { Pendente: "A fazer", "Em andamento": "Fazendo", Concluida: "Concluída", Cancelada: "Cancelada" };
+  return `<header class="pt-sheet-head">
+      <button type="button" class="bp-check pt-check pt-check--lg${isDone ? " is-done" : ""}" data-ts-toggle aria-pressed="${isDone}" aria-label="${isDone ? "Reabrir" : "Concluir"} tarefa">${plannerCheckSvg()}</button>
+      <textarea class="pt-sheet-title" id="ptSheetTitle" rows="1" maxlength="160" data-ts-title aria-label="Título da tarefa">${escapeHtml(task.title)}</textarea>
+      <button type="button" class="pt-sheet-x" data-ts-close aria-label="Fechar">${bdIcon("x")}</button>
+    </header>
+    <div class="pt-sheet-chips">
+      <span class="pt-due is-${due.tone}">${bdIcon(due.icon)}${escapeHtml(due.text)}</span>
+      <span class="pt-prio pt-prio--${PLANNER_PRIORITY_TONE[priority]}"><i></i>${PLANNER_PRIORITY_LABEL[priority]}</span>
+      ${task.recurrence ? `<span class="pt-tag">${bdIcon("repeat")}${escapeHtml(RECURRENCE_OPTIONS.find((o) => o.value === task.recurrence)?.label || "Repete")}</span>` : ""}
+    </div>
+    <div class="pt-sheet-scroll">
+      <section class="pt-sec">
+        <h4>${bdIcon("calendar")}Quando</h4>
+        <div class="pt-seg" role="group" aria-label="Data">${seg("date", "today", "Hoje", dateChoice === "today")}${seg("date", "tomorrow", "Amanhã", dateChoice === "tomorrow")}${seg("date", "nextweek", "Próx. semana", dateChoice === "nextweek")}${seg("date", "none", "Sem data", dateChoice === "none")}</div>
+        <div class="pt-fields">
+          <label class="pt-field"><span>Data</span><input type="date" data-ts-date-input value="${escapeHtml(task.dueDate || "")}" /></label>
+          <label class="pt-field"><span>Horário</span><input type="time" data-ts-time value="${escapeHtml(task.dueTime || "")}" /></label>
+        </div>
+      </section>
+      <section class="pt-sec">
+        <h4>${bdIcon("flag")}Prioridade</h4>
+        <div class="pt-seg pt-seg--prio" role="group" aria-label="Prioridade">${["Baixa", "Media", "Alta", "Urgente"].map((p) => `<button type="button" class="pt-seg-btn pt-prio--${PLANNER_PRIORITY_TONE[p]}${priority === p ? " is-on" : ""}" data-ts-prio="${p}" aria-pressed="${priority === p}"><i></i>${PLANNER_PRIORITY_LABEL[p]}</button>`).join("")}</div>
+      </section>
+      <section class="pt-sec">
+        <h4>${bdIcon("pulse-line")}Andamento</h4>
+        <div class="pt-seg pt-seg--row" role="group" aria-label="Situação">${["Pendente", "Em andamento", "Concluida"].map((s) => seg("status", s, statusLabel[s], task.status === s)).join("")}</div>
+      </section>
+      <section class="pt-sec">
+        <h4>${bdIcon("clipboard-list")}Checklist${subtasks.length ? `<small>${doneCount} de ${subtasks.length}</small>` : ""}</h4>
+        ${subtasks.length ? `<div class="pt-progress" aria-hidden="true"><i style="width:${Math.round((doneCount / subtasks.length) * 100)}%"></i></div>` : ""}
+        <div class="pt-subs">${subtasks.map((s) => `<div class="pt-subrow${s.done ? " is-done" : ""}">
+            <button type="button" class="pt-subcheck" data-ts-sub="${escapeHtml(s.id)}" aria-pressed="${!!s.done}" aria-label="${s.done ? "Desmarcar" : "Marcar"} ${escapeHtml(s.title)}">${s.done ? bdIcon("check") : ""}</button>
+            <span>${escapeHtml(s.title)}</span>
+            <button type="button" class="pt-subdel" data-ts-sub-del="${escapeHtml(s.id)}" aria-label="Remover ${escapeHtml(s.title)}">${bdIcon("x")}</button>
+          </div>`).join("")}</div>
+        <form class="pt-subadd" data-ts-sub-form><span>${bdIcon("plus")}</span><input type="text" maxlength="80" placeholder="Adicionar item" autocomplete="off" aria-label="Novo item da checklist" /></form>
+      </section>
+      <section class="pt-sec">
+        <h4>${bdIcon("repeat")}Repetir</h4>
+        <div class="pt-seg pt-seg--row" role="group" aria-label="Repetição">${RECURRENCE_OPTIONS.map((o) => seg("rec", o.value || "none", { "": "Não", diaria: "Diária", semanal: "Semanal", mensal: "Mensal" }[o.value] || o.label, (task.recurrence || "") === o.value)).join("")}</div>
+      </section>
+    </div>
+    <footer class="pt-sheet-foot">
+      <button type="button" class="pt-foot-btn" data-ts-edit>${bdIcon("pencil")}Editar lembrete e detalhes</button>
+      <button type="button" class="pt-foot-btn is-danger" data-ts-delete>${bdIcon("trash")}Excluir</button>
+    </footer>`;
+}
+
+function renderTaskSheet() {
+  const sheet = document.querySelector("#ptSheet .pt-sheet");
+  const task = state.tasks.find((item) => item.id === taskSheetId);
+  if (!sheet || !task) return closeTaskSheet();
+  const scroll = sheet.querySelector(".pt-sheet-scroll")?.scrollTop || 0;
+  const focusedSub = document.activeElement?.closest?.("[data-ts-sub-form]") ? true : false;
+  sheet.innerHTML = taskSheetHtml(task);
+  sheet.querySelector(".pt-sheet-scroll").scrollTop = scroll;
+  autoSizeTaskSheetTitle();
+  if (focusedSub) sheet.querySelector("[data-ts-sub-form] input")?.focus();
+}
+
+function autoSizeTaskSheetTitle() {
+  const title = document.querySelector("#ptSheet [data-ts-title]");
+  if (!title) return;
+  title.style.height = "auto";
+  title.style.height = `${title.scrollHeight}px`;
+}
+
+function taskSheetCommit({ rerender = true } = {}) {
+  saveState();
+  renderTasks();
+  renderPlanner();
+  if (rerender) renderTaskSheet();
+}
+
+function openTaskSheet(id) {
+  const task = state.tasks.find((item) => item.id === id);
+  if (!task) return;
+  closeTaskSheet(true);
+  taskSheetId = id;
+  taskSheetOpener = document.activeElement;
+  const wrap = document.createElement("div");
+  wrap.id = "ptSheet";
+  wrap.className = "pt-sheet-backdrop";
+  wrap.innerHTML = `<div class="pt-sheet" role="dialog" aria-modal="true" aria-labelledby="ptSheetTitle" tabindex="-1"></div>`;
+  document.body.appendChild(wrap);
+  renderTaskSheet();
+  document.documentElement.classList.add("pt-sheet-open");
+  requestAnimationFrame(() => wrap.classList.add("is-open"));
+  wrap.querySelector(".pt-sheet").focus?.({ preventScroll: true });
+  wrap.addEventListener("click", onTaskSheetClick);
+  wrap.addEventListener("change", onTaskSheetChange);
+  wrap.addEventListener("input", (event) => { if (event.target.matches("[data-ts-title]")) autoSizeTaskSheetTitle(); });
+  wrap.addEventListener("submit", onTaskSheetSubmit);
+  wrap.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target.matches("[data-ts-title]")) { event.preventDefault(); event.target.blur(); }
+  });
+  document.addEventListener("keydown", onTaskSheetEscape);
+}
+
+function onTaskSheetEscape(event) {
+  if (event.key !== "Escape" || !document.querySelector("#ptSheet")) return;
+  event.preventDefault();
+  event.stopPropagation();
+  closeTaskSheet();
+}
+
+function closeTaskSheet(instant = false) {
+  const wrap = document.querySelector("#ptSheet");
+  if (!wrap) return;
+  // Guarda o título que estiver sendo digitado antes de fechar.
+  const title = wrap.querySelector("[data-ts-title]");
+  const task = state.tasks.find((item) => item.id === taskSheetId);
+  if (title && task && title.value.trim() && title.value.trim() !== task.title) { task.title = title.value.trim(); saveState(); renderTasks(); renderPlanner(); }
+  taskSheetId = null;
+  document.removeEventListener("keydown", onTaskSheetEscape);
+  document.documentElement.classList.remove("pt-sheet-open");
+  if (instant || prefersReducedMotion()) wrap.remove();
+  else { wrap.classList.remove("is-open"); wrap.classList.add("is-leaving"); window.setTimeout(() => wrap.remove(), 260); }
+  if (taskSheetOpener?.isConnected) taskSheetOpener.focus?.({ preventScroll: true });
+  taskSheetOpener = null;
+}
+
+function onTaskSheetClick(event) {
+  const wrap = event.currentTarget;
+  if (event.target === wrap || event.target.closest("[data-ts-close]")) { closeTaskSheet(); return; }
+  const task = state.tasks.find((item) => item.id === taskSheetId);
+  if (!task) return closeTaskSheet();
+  const hit = (selector) => event.target.closest(selector);
+  let el;
+  if ((el = hit("[data-ts-toggle]"))) {
+    const completing = task.status !== "Concluida";
+    if (completing && !prefersReducedMotion()) {
+      el.classList.add("is-done", "is-popping");
+      window.setTimeout(() => { updateTaskStatus(task.id, "Concluida"); renderTaskSheet(); }, 420);
+    } else { updateTaskStatus(task.id, completing ? "Concluida" : "Pendente"); renderTaskSheet(); }
+    return;
+  }
+  if ((el = hit("[data-ts-date]"))) {
+    const choice = el.dataset.tsDate;
+    if (choice === "none") { task.dueDate = ""; task.dueTime = ""; }
+    else if (choice === "today") task.dueDate = todayIso;
+    else if (choice === "tomorrow") task.dueDate = offsetDate(1);
+    else if (choice === "nextweek") { const d = new Date(`${todayIso}T12:00:00`); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); task.dueDate = toLocalIso(d); }
+    return taskSheetCommit();
+  }
+  if ((el = hit("[data-ts-prio]"))) { task.priority = el.dataset.tsPrio; return taskSheetCommit(); }
+  if ((el = hit("[data-ts-status]"))) { updateTaskStatus(task.id, el.dataset.tsStatus); renderTaskSheet(); return; }
+  if ((el = hit("[data-ts-rec]"))) {
+    task.recurrence = el.dataset.tsRec === "none" ? null : el.dataset.tsRec;
+    if (task.recurrence && !task.dueDate) task.dueDate = todayIso;
+    return taskSheetCommit();
+  }
+  if ((el = hit("[data-ts-sub]"))) {
+    task.subtasks = (task.subtasks || []).map((s) => (s.id === el.dataset.tsSub ? { ...s, done: !s.done } : s));
+    return taskSheetCommit();
+  }
+  if ((el = hit("[data-ts-sub-del]"))) {
+    task.subtasks = (task.subtasks || []).filter((s) => s.id !== el.dataset.tsSubDel);
+    return taskSheetCommit();
+  }
+  if (hit("[data-ts-edit]")) { const id = task.id; closeTaskSheet(true); openPlannerTaskEditor(id); return; }
+  if (hit("[data-ts-delete]")) {
+    const position = state.tasks.indexOf(task);
+    closeTaskSheet(true);
+    deleteTask(task.id);
+    showToast(`Tarefa “${task.title}” excluída.`, {
+      actionLabel: "Desfazer",
+      onAction: () => { state.tasks.splice(Math.max(0, position), 0, task); saveState(); renderAll(); },
+    });
+  }
+}
+
+function onTaskSheetChange(event) {
+  const task = state.tasks.find((item) => item.id === taskSheetId);
+  if (!task) return;
+  if (event.target.matches("[data-ts-date-input]")) { task.dueDate = event.target.value || ""; if (!task.dueDate) task.dueTime = ""; taskSheetCommit(); }
+  else if (event.target.matches("[data-ts-time]")) { task.dueTime = event.target.value || ""; if (task.dueTime && !task.dueDate) task.dueDate = todayIso; taskSheetCommit(); }
+  else if (event.target.matches("[data-ts-title]")) {
+    const value = event.target.value.trim();
+    if (value && value !== task.title) { task.title = value; taskSheetCommit({ rerender: false }); }
+  }
+}
+
+function onTaskSheetSubmit(event) {
+  if (!event.target.matches("[data-ts-sub-form]")) return;
+  event.preventDefault();
+  const input = event.target.querySelector("input");
+  const title = (input?.value || "").trim();
+  const task = state.tasks.find((item) => item.id === taskSheetId);
+  if (!title || !task) return;
+  task.subtasks = [...(task.subtasks || []), { id: crypto.randomUUID(), title, done: false }];
+  taskSheetCommit();
+  document.querySelector("#ptSheet [data-ts-sub-form] input")?.focus();
 }
 
 // ── Compromissos ────────────────────────────────────────────
@@ -8494,6 +8728,17 @@ function bindPlannerNav() {
   document.querySelector("#plannerMonthNext")?.addEventListener("click", () => changePlannerMonth(1));
   document.querySelector("#plannerMonthToday")?.addEventListener("click", goToPlannerThisMonth);
   bindPlannerMonth();
+  bindPlannerDayLens();
+  // Semana: tocar numa coluna da visão geral rola até aquele dia.
+  document.querySelector("#plannerWeekBody")?.addEventListener("click", (event) => {
+    const jump = event.target.closest("[data-week-jump]");
+    if (!jump) return;
+    const section = document.getElementById(`pw-day-${jump.dataset.weekJump}`);
+    section?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+    section?.classList.remove("is-flash");
+    void section?.offsetWidth;
+    section?.classList.add("is-flash");
+  });
   document.querySelector("#plannerNewGoalBtn")?.addEventListener("click", () => { closePlannerGoalsModal(); openPlannerQuickAdd("goal"); });
   document.querySelector("#plannerNewTaskBtn")?.addEventListener("click", () => openPlannerQuickAdd("task"));
 
@@ -8745,26 +8990,54 @@ function selectPlannerDay(iso) {
   renderPlanner();
 }
 
+// Faixa da semana (Dom–Sáb) que contém o dia escolhido. Antes eram 7 dias
+// "em volta" do selecionado: a faixa inteira andava a cada toque e o dia
+// tocado fugia do dedo. Agora a semana fica parada, a pílula desliza até o
+// dia tocado e só troca de semana (com deslize) ao passar do sábado/domingo.
+let plannerStripWeekStart = "";
+const PLANNER_WEEKDAY_SHORT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+function plannerDayLoad(date) {
+  const tasks = state.tasks.filter((t) => t.dueDate === date && t.status !== "Cancelada");
+  const open = tasks.filter((t) => t.status !== "Concluida");
+  const events = state.events.filter((e) => e.date === date);
+  return { tasks: tasks.length, open: open.length, late: date < todayIso ? open.length : 0, events: events.length, done: tasks.length - open.length };
+}
+
 function renderPlannerDayStrip() {
   const el = document.querySelector("#plannerDayStrip");
   if (!el) return;
-  const WEEKDAY_LETTER = ["D", "S", "T", "Q", "Q", "S", "S"]; // Dom Seg Ter Qua Qui Sex Sáb
-  const center = new Date(`${plannerDayDate}T12:00:00`);
-  let html = "";
-  for (let offset = -3; offset <= 3; offset++) {
-    const d = new Date(center);
-    d.setDate(d.getDate() + offset);
-    const iso = toLocalIso(d);
-    const isSelected = iso === plannerDayDate;
-    const isToday = iso === todayIso;
-    html += `
-      <button class="planner-day-chip${isSelected ? " is-selected" : ""}${isToday && !isSelected ? " is-today" : ""}" onclick="selectPlannerDay('${iso}')">
-        <span class="pdc-weekday">${WEEKDAY_LETTER[d.getDay()]}</span>
-        <span class="pdc-num">${d.getDate()}</span>
-      </button>
-    `;
+  const days = getWeekDays(new Date(`${plannerDayDate}T12:00:00`));
+  const weekChanged = plannerStripWeekStart && plannerStripWeekStart !== days[0];
+  const direction = weekChanged ? (days[0] > plannerStripWeekStart ? "next" : "prev") : "";
+  plannerStripWeekStart = days[0];
+  const index = days.indexOf(plannerDayDate);
+  const chips = days.map((iso) => {
+    const d = new Date(`${iso}T12:00:00`);
+    const load = plannerDayLoad(iso);
+    const selected = iso === plannerDayDate;
+    const dots = [
+      load.events ? '<i class="is-event"></i>' : "",
+      load.open - load.late > 0 ? '<i class="is-task"></i>' : "",
+      load.late ? '<i class="is-late"></i>' : "",
+      !load.open && load.done ? '<i class="is-done"></i>' : "",
+    ].join("");
+    const parts = [`${PLANNER_WEEKDAY_NAMES[d.getDay()]}, ${d.getDate()}`];
+    if (load.events) parts.push(`${load.events} compromisso${load.events === 1 ? "" : "s"}`);
+    if (load.open) parts.push(`${load.open} tarefa${load.open === 1 ? "" : "s"} em aberto`);
+    return `<button type="button" role="tab" class="pd-chip${selected ? " is-selected" : ""}${iso === todayIso ? " is-today" : ""}${iso < todayIso ? " is-past" : ""}" data-day-pick="${iso}" aria-selected="${selected}" aria-label="${escapeHtml(parts.join(", "))}" tabindex="${selected ? 0 : -1}">
+      <span class="pd-chip-wd">${PLANNER_WEEKDAY_SHORT[d.getDay()]}</span>
+      <span class="pd-chip-num">${d.getDate()}</span>
+      <span class="pd-chip-dots" aria-hidden="true">${dots}</span>
+    </button>`;
+  }).join("");
+  el.style.setProperty("--sel-i", String(Math.max(0, index)));
+  el.innerHTML = `<span class="pd-strip-pill" aria-hidden="true"></span>${chips}`;
+  if (direction && !prefersReducedMotion()) {
+    el.classList.remove("is-slide-next", "is-slide-prev");
+    void el.offsetWidth;
+    el.classList.add(`is-slide-${direction}`);
   }
-  el.innerHTML = html;
 }
 
 function jumpPlannerToDay(date) {
@@ -8772,87 +9045,215 @@ function jumpPlannerToDay(date) {
   setPlannerTab("day");
 }
 
+// ── Dia: agenda única ────────────────────────────────────────
+// Tarefas e compromissos na MESMA grade: tarefa com horário entra na hora
+// dela (com o check), sem horário fica em "Sem horário" no topo. Antes a
+// grade só mostrava compromissos e a tarefa parecia sumir do dia.
+let plannerDayLastRendered = "";
+let plannerDayScrolledFor = "";
+const PD_HOUR = 64; // px por hora
+const PD_MIN_CARD = 46; // altura mínima de um cartão (px)
+
+function plannerToMinutes(time) {
+  const [h, m] = String(time || "").split(":").map(Number);
+  return Number.isFinite(h) ? h * 60 + (Number.isFinite(m) ? m : 0) : null;
+}
+
+function plannerRelativeDay(date) {
+  if (date === todayIso) return "Hoje";
+  if (date === tomorrowIso) return "Amanhã";
+  if (date === offsetDate(-1)) return "Ontem";
+  const diff = plannerDaysBetween(todayIso, date);
+  return diff > 0 ? `Daqui a ${diff} dias` : `Há ${-diff} dias`;
+}
+
+function plannerDaySummaryHtml(date, tasks, events) {
+  const done = tasks.filter((t) => t.status === "Concluida").length;
+  const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+  const R = 22;
+  const C = 2 * Math.PI * R;
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const upcoming = date === todayIso
+    ? events.filter((e) => e.time && plannerToMinutes(e.time) >= nowMin).sort(sortEvent)[0]
+    : events.filter((e) => e.time).sort(sortEvent)[0];
+  const overdue = date === todayIso ? state.tasks.filter((t) => t.dueDate && t.dueDate < todayIso && !["Concluida", "Cancelada"].includes(t.status)) : [];
+  const headline = !tasks.length && !events.length
+    ? "Dia livre. Toque num horário para planejar."
+    : tasks.length && done === tasks.length ? "Tudo feito por hoje. Mandou bem!" : `${done} de ${tasks.length} tarefa${tasks.length === 1 ? "" : "s"} feita${tasks.length === 1 ? "" : "s"}`;
+  return `<div class="pd-ring${tasks.length && done === tasks.length ? " is-complete" : ""}" role="img" aria-label="${pct}% das tarefas do dia concluídas">
+      <svg viewBox="0 0 56 56"><circle class="pd-ring-track" cx="28" cy="28" r="${R}"/><circle class="pd-ring-value" cx="28" cy="28" r="${R}" style="stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${(C * (1 - pct / 100)).toFixed(1)}"/></svg>
+      <b>${tasks.length ? `${pct}%` : bdIcon("sun")}</b>
+    </div>
+    <div class="pd-sum-copy">
+      <strong>${escapeHtml(headline)}</strong>
+      <span>${[
+        `${events.length} compromisso${events.length === 1 ? "" : "s"}`,
+        upcoming ? `${date === todayIso ? "próximo" : "primeiro"}: ${escapeHtml(upcoming.title)} às ${escapeHtml(upcoming.time)}` : "",
+      ].filter(Boolean).join(" · ")}</span>
+    </div>
+    ${overdue.length ? `<button type="button" class="pd-bring" data-pd-bring>${bdIcon("alert")}${overdue.length} atrasada${overdue.length === 1 ? "" : "s"} · trazer para hoje</button>` : ""}`;
+}
+
 function renderPlannerDay() {
+  const date = plannerDayDate;
+  const direction = plannerDayLastRendered && plannerDayLastRendered !== date ? (date > plannerDayLastRendered ? "next" : "prev") : "";
+  plannerDayLastRendered = date;
   renderPlannerDayStrip();
+  const d = new Date(`${date}T12:00:00`);
   const label = document.querySelector("#plannerDayLabel");
-  if (label) {
-    const date = new Date(`${plannerDayDate}T12:00:00`);
-    const relative = plannerDayDate === todayIso ? "Hoje" : plannerDayDate === tomorrowIso ? "Amanhã" : plannerDayDate === offsetDate(-1) ? "Ontem" : "";
-    label.innerHTML = `${escapeHtml(`${PLANNER_WEEKDAY_NAMES[date.getDay()]}, ${date.getDate()} de ${BD_MONTHS_LONG[date.getMonth()].toLowerCase()}`)}${relative ? `<em class="bp-nav-tag${relative === "Hoje" ? " is-today" : ""}">${relative}</em>` : ""}`;
+  if (label) label.textContent = `${PLANNER_WEEKDAY_NAMES[d.getDay()]}, ${d.getDate()} de ${BD_MONTHS_LONG[d.getMonth()].toLowerCase()}`;
+  const kicker = document.querySelector("#plannerDayKicker");
+  if (kicker) {
+    kicker.textContent = plannerRelativeDay(date);
+    kicker.classList.toggle("is-today", date === todayIso);
   }
   const dayToday = document.querySelector("#plannerDayToday");
-  if (dayToday) dayToday.hidden = plannerDayDate === todayIso;
+  if (dayToday) dayToday.hidden = date === todayIso;
 
-  const dayTasks = state.tasks.filter((t) => t.dueDate === plannerDayDate && t.status !== "Cancelada");
+  const query = (elements.globalSearch.value || "").trim().toLowerCase();
+  const match = (text) => !query || String(text || "").toLowerCase().includes(query);
+  const tasks = state.tasks.filter((t) => t.dueDate === date && t.status !== "Cancelada" && match(t.title))
+    .sort((a, b) => Number(a.status === "Concluida") - Number(b.status === "Concluida") || (a.dueTime || "99:99").localeCompare(b.dueTime || "99:99"));
+  const events = state.events.filter((e) => e.date === date && match(`${e.title} ${e.location || ""}`)).sort(sortEvent);
+
+  const summary = document.querySelector("#plannerDaySummary");
+  if (summary) summary.innerHTML = plannerDaySummaryHtml(date, tasks, events);
+
+  // Sem horário: tarefas e compromissos do dia que não têm hora.
+  const alldayTasks = tasks.filter((t) => !t.dueTime);
+  const alldayEvents = events.filter((e) => !e.time);
   const alldayRoot = document.querySelector("#plannerDayAllday");
+  const alldayCount = document.querySelector("#plannerDayAlldayCount");
+  if (alldayCount) alldayCount.textContent = alldayTasks.length + alldayEvents.length ? String(alldayTasks.length + alldayEvents.length) : "";
   if (alldayRoot) {
-    alldayRoot.innerHTML = dayTasks.length
-      ? dayTasks.map(renderPlannerTaskRow).join("")
-      : emptyStateCompactHtml({ iconName: "calendarCheck", text: "Nenhuma tarefa para este dia." });
+    alldayRoot.innerHTML = alldayTasks.length || alldayEvents.length
+      ? `${alldayEvents.map(renderPlannerEventRow).join("")}${alldayTasks.map(renderPlannerTaskRow).join("")}`
+      : `<p class="pd-empty-line">${bdIcon("check-circle")}Nada sem horário. Tarefas sem hora aparecem aqui.</p>`;
   }
 
-  const dayEvents = state.events.filter((e) => e.date === plannerDayDate).sort(sortEvent);
   const timeline = document.querySelector("#plannerDayTimeline");
   if (timeline) {
-    const startHour = 6;
-    const endHour = 23;
-    // Cartões faziam parte de uma camada absoluta. Como os compromissos não
-    // têm duração obrigatória, um título grande ou os botões podiam invadir
-    // as linhas seguintes da agenda. A agenda agora agrupa os cartões dentro
-    // do horário deles: cresce para baixo quando necessário, sem esconder
-    // nenhum horário nem cobrir outro compromisso.
-    const eventsByHour = new Map();
-    const earlyEvents = [];
-    const lateEvents = [];
-    dayEvents.forEach((event) => {
-      if (!event.time) return;
-      const hour = Number(event.time.split(":")[0]);
-      if (!Number.isFinite(hour) || hour < startHour) earlyEvents.push(event);
-      else if (hour > endHour) lateEvents.push(event);
-      else {
-        const entries = eventsByHour.get(hour) || [];
-        entries.push(event);
-        eventsByHour.set(hour, entries);
-      }
-    });
-    const renderTimelineEvent = (ev) => {
-      const style = plannerEventStyle(ev);
-      return `
-        <article class="planner-event-block planner-event-block--interactive ev-${style.tone}" data-event-id="${ev.id}" onclick="openPlannerEventEditor('${ev.id}')">
-          <div class="planner-event-block-main">
-            <strong>${escapeHtml(plannerTimeRange(ev))} · ${escapeHtml(ev.title)}</strong>
-            ${ev.location && ev.location !== "Sem local" ? `<span>${icon("mapPin", 11)}${escapeHtml(ev.location)}</span>` : ""}
-            ${ev.notes ? `<small>${escapeHtml(ev.notes)}</small>` : ""}
-          </div>
+    const items = [
+      ...events.filter((e) => e.time).map((e) => {
+        const start = plannerToMinutes(e.time);
+        const endRaw = plannerToMinutes(e.endTime);
+        return { kind: "event", data: e, start, end: endRaw && endRaw > start ? endRaw : start + 60 };
+      }),
+      ...tasks.filter((t) => t.dueTime).map((t) => {
+        const start = plannerToMinutes(t.dueTime);
+        return { kind: "task", data: t, start, end: start + 30 };
+      }),
+    ].filter((item) => item.start !== null).sort((a, b) => a.start - b.start || (a.kind === "event" ? -1 : 1));
+    const minPerPx = 60 / PD_HOUR;
+    items.forEach((item) => { item.visualEnd = Math.max(item.end, item.start + PD_MIN_CARD * minPerPx); });
+    const now = new Date();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const isToday = date === todayIso;
+    const startHour = Math.max(0, Math.min(7, ...items.map((i) => Math.floor(i.start / 60)), isToday ? Math.floor(nowMin / 60) : 24));
+    const endHour = Math.min(24, Math.max(22, ...items.map((i) => Math.ceil(i.visualEnd / 60)), isToday ? Math.ceil((nowMin + 30) / 60) : 0));
+    // Colunas para o que se sobrepõe (considerando a altura mínima do cartão).
+    const placed = [];
+    for (const item of items) {
+      const used = placed.filter((p) => p.visualEnd > item.start && p.start < item.visualEnd).map((p) => p.col);
+      let col = 0;
+      while (used.includes(col)) col += 1;
+      placed.push({ ...item, col });
+    }
+    const colsAt = (p) => Math.max(...placed.filter((q) => q.visualEnd > p.start && q.start < p.visualEnd).map((q) => q.col)) + 1;
+    const top = (minutes) => ((minutes - startHour * 60) / 60) * PD_HOUR;
+    const slots = [];
+    for (let h = startHour; h < endHour; h += 1) {
+      slots.push(`<button type="button" class="pd-slot${isToday && h < Math.floor(nowMin / 60) ? " is-past" : ""}" data-pd-slot="${h}" style="top:${h === startHour ? 0 : top(h * 60)}px;height:${PD_HOUR}px" aria-label="Adicionar às ${String(h).padStart(2, "0")}:00"><span>${String(h).padStart(2, "0")}:00</span><i aria-hidden="true">${bdIcon("plus")}</i></button>`);
+    }
+    const cards = placed.map((p) => {
+      const cols = colsAt(p);
+      const y = top(p.start) + 2;
+      const h = Math.max(PD_MIN_CARD - 4, ((p.end - p.start) / 60) * PD_HOUR - 4);
+      const box = `top:${y.toFixed(1)}px;height:${h.toFixed(1)}px;left:calc(${((p.col / cols) * 100).toFixed(3)}% + 2px);width:calc(${(100 / cols).toFixed(3)}% - 4px)`;
+      if (p.kind === "event") {
+        const ev = p.data;
+        const style = plannerEventStyle(ev);
+        return `<article class="pd-item pd-ev ev-${style.tone}" style="${box}" data-event-id="${ev.id}">
+          <button type="button" class="pd-item-main" onclick="openPlannerEventEditor('${ev.id}')">
+            <span class="pd-item-ico">${bdIcon(style.icon)}</span>
+            <span class="pd-item-copy"><strong>${escapeHtml(ev.title)}</strong><small>${escapeHtml(plannerTimeRange(ev))}${ev.location && ev.location !== "Sem local" ? ` · ${escapeHtml(ev.location)}` : ""}</small></span>
+          </button>
           <button type="button" class="bp-kebab" onclick="openPlannerEventActions('${ev.id}', event)" aria-label="Mais opções: ${escapeHtml(ev.title)}">${bdIcon("dots-v")}</button>
-        </article>
-      `;
-    };
-    const hourRows = [...Array(endHour - startHour + 1)]
-      .map((_, i) => {
-        const hour = startHour + i;
-        const events = eventsByHour.get(hour) || [];
-        return `<div class="planner-timeline-hour ${events.length ? "has-events" : ""}">
-          <span>${String(hour).padStart(2, "0")}:00</span>
-          <div class="planner-timeline-slot">
-            <div class="planner-timeline-line"></div>
-            ${events.length ? `<div class="planner-timeline-events">${events.map(renderTimelineEvent).join("")}</div>` : ""}
-          </div>
-        </div>`;
-      })
-      .join("");
-    const noTimeEvents = dayEvents.filter((ev) => !ev.time);
-    const noTimeHtml = noTimeEvents.length ? `<div class="planner-day-notime"><p class="planner-timeline-section-label">Sem horário</p>${noTimeEvents.map(renderPlannerEventRow).join("")}</div>` : "";
-    const earlyHtml = earlyEvents.length ? `<div class="planner-day-notime"><p class="planner-timeline-section-label">Antes das ${String(startHour).padStart(2, "0")}:00</p>${earlyEvents.map(renderTimelineEvent).join("")}</div>` : "";
-    const lateHtml = lateEvents.length ? `<div class="planner-day-notime"><p class="planner-timeline-section-label">Após ${String(endHour).padStart(2, "0")}:00</p>${lateEvents.map(renderTimelineEvent).join("")}</div>` : "";
-    timeline.innerHTML = `
-      ${noTimeHtml}
-      ${earlyHtml}
-      <div class="planner-timeline-wrap"><div class="planner-timeline-hours">${hourRows}</div></div>
-      ${lateHtml}
-      ${!dayEvents.length ? emptyStateCompactHtml({ iconName: "compass", text: "Nenhum compromisso neste dia." }) : ""}
-    `;
+        </article>`;
+      }
+      const task = p.data;
+      const isDone = task.status === "Concluida";
+      const priority = PLANNER_PRIORITY_LABEL[task.priority] ? task.priority : "Media";
+      return `<article class="pd-item pd-task pt-card${isDone ? " is-done" : ""}" style="${box}" data-task-id="${task.id}" data-priority="${priority}">
+        <button type="button" class="bp-check pt-check${isDone ? " is-done" : ""}" onclick="plannerCheckTask('${task.id}', this, event)" aria-pressed="${isDone}" aria-label="${isDone ? "Reabrir" : "Concluir"} tarefa: ${escapeHtml(task.title)}">${plannerCheckSvg()}</button>
+        <button type="button" class="pd-item-main" onclick="openTaskSheet('${task.id}')"><span class="pd-item-copy"><strong class="pt-title">${escapeHtml(task.title)}</strong><small><i class="pt-prio-dot pt-prio--${PLANNER_PRIORITY_TONE[priority]}"></i>Tarefa · ${escapeHtml(task.dueTime)}</small></span></button>
+      </article>`;
+    }).join("");
+    const nowLine = isToday && nowMin >= startHour * 60 && nowMin <= endHour * 60
+      ? `<div class="pd-now" style="top:${top(nowMin).toFixed(1)}px" aria-hidden="true"><b>${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}</b></div>`
+      : "";
+    timeline.innerHTML = `<div class="pd-scroller"><div class="pd-grid" style="height:${(endHour - startHour) * PD_HOUR}px">${slots.join("")}<div class="pd-lane">${cards}</div>${nowLine}</div></div>
+      ${items.length ? "" : `<p class="pd-grid-hint">${bdIcon("sparkle")}Nada com horário. Toque em uma hora para adicionar.</p>`}`;
+    // Ao abrir um dia, a grade já começa perto do que importa: agora (hoje)
+    // ou o primeiro item; trocar de aba não mexe na rolagem que você deixou.
+    if (plannerDayScrolledFor !== date) {
+      plannerDayScrolledFor = date;
+      const scroller = timeline.querySelector(".pd-scroller");
+      const target = isToday ? nowMin - 90 : items.length ? items[0].start - 30 : 8 * 60;
+      if (scroller) scroller.scrollTop = Math.max(0, top(target));
+    }
   }
+
+  if (direction && !prefersReducedMotion()) {
+    const content = document.querySelector("#plannerDayContent");
+    if (content) {
+      content.classList.remove("is-slide-next", "is-slide-prev");
+      void content.offsetWidth;
+      content.classList.add(`is-slide-${direction}`);
+    }
+  }
+}
+
+// Toques na lente Dia: escolher dia na faixa, horário livre e atrasadas.
+function bindPlannerDayLens() {
+  const view = document.querySelector('#plannerView [data-planner-subview="day"]');
+  if (!view || view.dataset.bound) return;
+  view.dataset.bound = "1";
+  view.addEventListener("click", (event) => {
+    const pick = event.target.closest("[data-day-pick]");
+    if (pick) { selectPlannerDay(pick.dataset.dayPick); return; }
+    const slot = event.target.closest("[data-pd-slot]");
+    if (slot) {
+      const hour = Number(slot.dataset.pdSlot);
+      const hh = (value) => `${String(value).padStart(2, "0")}:00`;
+      openPlannerQuickAdd("event");
+      const set = (selector, value) => { const field = document.querySelector(selector); if (field) field.value = value; };
+      set("#pqaEventDate", plannerDayDate);
+      set("#pqaEventTime", hh(hour));
+      set("#pqaEventEndTime", hh(Math.min(23, hour + 1)));
+      set("#pqaTaskDue", plannerDayDate);
+      set("#pqaTaskTime", hh(hour));
+      return;
+    }
+    if (event.target.closest("[data-pd-bring]")) {
+      const moved = state.tasks.filter((t) => t.dueDate && t.dueDate < todayIso && !["Concluida", "Cancelada"].includes(t.status));
+      const before = moved.map((t) => [t.id, t.dueDate]);
+      moved.forEach((t) => { t.dueDate = todayIso; });
+      saveState();
+      renderAll();
+      showToast(`${moved.length} tarefa${moved.length === 1 ? "" : "s"} trazida${moved.length === 1 ? "" : "s"} para hoje.`, {
+        actionLabel: "Desfazer",
+        onAction: () => { before.forEach(([id, due]) => { const t = state.tasks.find((x) => x.id === id); if (t) t.dueDate = due; }); saveState(); renderAll(); },
+      });
+    }
+  });
+  view.querySelector("#plannerDayStrip")?.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    event.preventDefault();
+    changePlannerDay(event.key === "ArrowRight" ? 1 : -1);
+    requestAnimationFrame(() => document.querySelector("#plannerDayStrip .pd-chip.is-selected")?.focus());
+  });
 }
 
 // ── Semana: 7 dias em agenda vertical, cada um levando pro Dia ──
@@ -8890,34 +9291,46 @@ function renderPlannerWeek() {
 
   const root = document.querySelector("#plannerWeekBody");
   if (!root) return;
-  root.innerHTML = days
-    .map((date) => {
-      const dayTasks = state.tasks.filter((t) => t.dueDate === date && t.status !== "Cancelada" && t.status !== "Concluida");
-      const dayEvents = state.events.filter((e) => e.date === date).sort(sortEvent);
-      const isToday = date === todayIso;
-      const d = new Date(`${date}T12:00:00`);
-      let weekdayLabel = safeFormatDate(d, { weekday: "short" }, "-").replace(".", "");
-      weekdayLabel = weekdayLabel.charAt(0).toUpperCase() + weekdayLabel.slice(1);
-      const items = [...dayTasks.map((t) => ({ kind: "task", data: t })), ...dayEvents.map((e) => ({ kind: "event", data: e }))];
-      return `
-        <div class="planner-week-day ${isToday ? "is-today" : ""}">
-          <button class="planner-week-day-header" type="button" onclick="jumpPlannerToDay('${date}')">
-            <span class="planner-week-day-name">${weekdayLabel}</span>
-            <span class="planner-week-day-num">${d.getDate()}</span>
-            ${items.length ? `<span class="pill">${items.length}</span>` : ""}
-            ${icon("chevronRight", 15, "planner-week-day-chevron")}
-          </button>
-          <div class="planner-week-day-body">
-            ${
-              items.length
-                ? items.map((item) => (item.kind === "task" ? renderPlannerTaskRow(item.data) : renderPlannerEventRow(item.data))).join("")
-                : emptyStateCompactHtml({ iconName: "sparkle", text: "Nada por aqui." })
-            }
-          </div>
-        </div>
-      `;
-    })
-    .join("");
+  // Visão geral: 7 colunas com a "carga" de cada dia (barra proporcional),
+  // tocar numa coluna rola até o dia. Embaixo, cada dia em ordem de horário
+  // (compromissos e tarefas juntos, feitas no fim); dia vazio vira uma linha
+  // curta em vez de uma caixa grande.
+  const loads = days.map((date) => ({ date, ...plannerDayLoad(date) }));
+  const maxLoad = Math.max(1, ...loads.map((l) => l.events + l.tasks));
+  const weekTasks = loads.reduce((s, l) => s + l.tasks, 0);
+  const weekDone = loads.reduce((s, l) => s + l.done, 0);
+  const overview = `<div class="pw-overview" role="list" aria-label="Resumo da semana">${loads.map((l) => {
+      const d = new Date(`${l.date}T12:00:00`);
+      const total = l.events + l.tasks;
+      return `<button type="button" role="listitem" class="pw-col${l.date === todayIso ? " is-today" : ""}${l.date < todayIso ? " is-past" : ""}" data-week-jump="${l.date}" aria-label="${escapeHtml(`${PLANNER_WEEKDAY_NAMES[d.getDay()]}, ${d.getDate()}: ${total ? `${l.events} compromissos, ${l.tasks} tarefas` : "livre"}`)}">
+        <span class="pw-col-wd">${PLANNER_WEEKDAY_SHORT[d.getDay()]}</span>
+        <span class="pw-col-bar"><i style="--h:${total ? Math.max(14, Math.round((total / maxLoad) * 100)) : 0}%"><b style="--d:${l.tasks ? Math.round((l.done / Math.max(1, total)) * 100) : 0}%"></b></i></span>
+        <span class="pw-col-num">${d.getDate()}</span>
+        <small>${total || "–"}</small>
+      </button>`;
+    }).join("")}</div>
+    <p class="pw-sum">${weekTasks ? `<b>${weekDone} de ${weekTasks}</b> tarefas feitas na semana` : "Nenhuma tarefa nesta semana"} · ${loads.reduce((s, l) => s + l.events, 0)} compromissos</p>`;
+  const sections = days.map((date) => {
+    const d = new Date(`${date}T12:00:00`);
+    const dayTasks = state.tasks.filter((t) => t.dueDate === date && t.status !== "Cancelada");
+    const dayEvents = state.events.filter((e) => e.date === date);
+    const items = [
+      ...dayEvents.map((e) => ({ kind: "event", data: e, key: e.time || "", done: false })),
+      ...dayTasks.map((t) => ({ kind: "task", data: t, key: t.dueTime || "", done: t.status === "Concluida" })),
+    ].sort((a, b) => Number(a.done) - Number(b.done) || (a.key || "99:99").localeCompare(b.key || "99:99"));
+    const isToday = date === todayIso;
+    const relative = isToday ? "Hoje" : date === tomorrowIso ? "Amanhã" : date === offsetDate(-1) ? "Ontem" : "";
+    const done = dayTasks.filter((t) => t.status === "Concluida").length;
+    return `<section class="pw-day${isToday ? " is-today" : ""}${date < todayIso ? " is-past" : ""}${items.length ? "" : " is-free"}" id="pw-day-${date}">
+      <header class="pw-day-head">
+        <span class="pw-day-date"><b>${d.getDate()}</b><span>${PLANNER_WEEKDAY_NAMES[d.getDay()]}${relative ? `<em>${relative}</em>` : ""}</span></span>
+        <span class="pw-day-meta">${items.length ? `${dayEvents.length ? `${dayEvents.length} comp.` : ""}${dayEvents.length && dayTasks.length ? " · " : ""}${dayTasks.length ? `${done}/${dayTasks.length} tarefas` : ""}` : "Livre"}</span>
+        <button type="button" class="pw-day-open" onclick="jumpPlannerToDay('${date}')" aria-label="Abrir ${escapeHtml(PLANNER_WEEKDAY_NAMES[d.getDay()])}, ${d.getDate()} no Dia">${bdIcon("chev-right")}</button>
+      </header>
+      ${items.length ? `<div class="pw-day-body">${items.map((item) => (item.kind === "task" ? renderPlannerTaskRow(item.data) : renderPlannerEventRow(item.data))).join("")}</div>` : ""}
+    </section>`;
+  }).join("");
+  root.innerHTML = `${overview}<div class="pw-days">${sections}</div>`;
 }
 
 // ── Mês: compromissos e tarefas visíveis, com excesso resumido ──
@@ -11825,13 +12238,34 @@ function getPreviousMonthKey(monthKey) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-// Saldo que "sobrou" do mês imediatamente anterior, para entrar automaticamente
-// no mês seguinte — só entra 1x (no mês seguinte), e só se aquele mês anterior
-// estiver fechado. Se não houver fechamento anterior, não soma nada.
+// Saldo que "sobrou" dos meses anteriores e entra no mês seguinte.
+// Antes só entrava quando o mês anterior estava FECHADO: sem fechamento, a
+// sobra sumia na virada do mês e o saldo começava do zero (ou negativo, com a
+// primeira conta paga), enquanto receitas e despesas recomeçavam juntas.
+// Agora a sobra passa sozinha, mês a mês, como num extrato: um mês fechado
+// usa o valor gravado no fechamento; um mês aberto soma o próprio resultado
+// (receitas − despesas) à sobra que ele já tinha recebido.
 function getCarryOverBalance(monthKey, workspaceId = activeWorkspaceId) {
-  const prevKey = getPreviousMonthKey(monthKey);
-  const prevClosure = (state.monthClosures || []).find((c) => c.monthKey === prevKey && (c.workspaceId || "personal") === workspaceId);
-  return prevClosure ? prevClosure.saldo : 0;
+  const closures = (state.monthClosures || []).filter((c) => (c.workspaceId || "personal") === workspaceId);
+  const closureOf = (key) => closures.find((c) => c.monthKey === key);
+  const net = new Map();
+  let earliest = "";
+  for (const entry of state.finances || []) {
+    if (!entry?.date || (entry.workspaceId || "personal") !== workspaceId) continue;
+    const key = entry.date.slice(0, 7);
+    if (key >= monthKey) continue;
+    net.set(key, (net.get(key) || 0) + (entry.type === "receita" ? 1 : entry.type === "despesa" ? -1 : 0) * (Number(entry.amount) || 0));
+    if (!earliest || key < earliest) earliest = key;
+  }
+  for (const closure of closures) if (closure.monthKey < monthKey && (!earliest || closure.monthKey < earliest)) earliest = closure.monthKey;
+  if (!earliest) return 0;
+  let carried = 0;
+  for (let key = getPreviousMonthKey(monthKey); key >= earliest; key = getPreviousMonthKey(key)) {
+    const closure = closureOf(key);
+    if (closure) return carried + (Number(closure.saldo) || 0);
+    carried += net.get(key) || 0;
+  }
+  return carried;
 }
 
 // Registra o fechamento do mês ativo com um snapshot completo do período
@@ -11975,13 +12409,14 @@ function buildXlsxBlob(monthKey) {
   const receitas = entries.filter((f) => f.type === "receita").reduce((s, f) => s + f.amount, 0);
   const despesas = entries.filter((f) => f.type === "despesa").reduce((s, f) => s + f.amount, 0);
   const saldo    = receitas - despesas;
+  const carry    = getCarryOverBalance(monthKey, activeWorkspaceId);
   const geradoEm = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long" }).format(new Date());
 
   // Distribuição por categoria (despesas)
   const byCat = {};
   entries.filter((f) => f.type === "despesa").forEach((f) => {
     const cat = findCategory(f.category);
-    if (!byCat[f.category]) byCat[f.category] = { label: cat.label.replace(/^\S+\s*/, ""), total: 0 };
+    if (!byCat[f.category]) byCat[f.category] = { label: finCatName(f.category) || cat.label, total: 0 };
     byCat[f.category].total += f.amount;
   });
   const catList = Object.values(byCat).sort((a, b) => b.total - a.total);
@@ -12002,9 +12437,8 @@ function buildXlsxBlob(monthKey) {
   s("Receita"); s("Despesa");
   catList.forEach((c) => s(c.label));
   entries.forEach((f) => {
-    s(formatDate(f.date));
     s(f.description || "");
-    s(findCategory(f.category).label.replace(/^\S+\s*/, ""));
+    s(finCatName(f.category));
   });
 
   // ── Helpers para gerar o XML das células ──────────────────────
@@ -12012,7 +12446,12 @@ function buildXlsxBlob(monthKey) {
   // 0 = default, 1 = header (bold, fundo azul), 2 = receita (verde),
   // 3 = despesa (vermelho), 4 = saldo (azul bold), 5 = número padrão,
   // 6 = número moeda BR
-  const ST = { def: 0, hdr: 1, rec: 2, desp: 3, saldo: 4, num: 5, brl: 6, bold: 7 };
+  const ST = { def: 0, hdr: 1, rec: 2, desp: 3, saldo: 4, num: 5, brl: 6, bold: 7, date: 8 };
+  // Data como número de série do Excel: ordena e filtra como data de verdade.
+  const excelDate = (iso) => {
+    const [yy, mm, dd] = String(iso).split("-").map(Number);
+    return Math.round((Date.UTC(yy, mm - 1, dd) - Date.UTC(1899, 11, 30)) / 86400000);
+  };
 
   function colRef(c) {
     // c = índice de coluna 0-based → letra(s) A, B, …, Z, AA, …
@@ -12046,8 +12485,10 @@ function buildXlsxBlob(monthKey) {
     // Linha 5: Totais
     `<row r="5">${cs(0,5,s("Receitas"),ST.hdr)}${cbrl(1,5,receitas,ST.rec)}</row>`,
     `<row r="6">${cs(0,6,s("Despesas"),ST.hdr)}${cbrl(1,6,despesas,ST.desp)}</row>`,
-    `<row r="7">${cs(0,7,s("Saldo"),ST.hdr)}${cbrl(1,7,saldo,saldo >= 0 ? ST.rec : ST.desp)}</row>`,
-    `<row r="8">${cs(0,8,s("Total de lançamentos"),ST.bold)}${cn(1,8,entries.length,ST.num)}</row>`,
+    `<row r="7">${cs(0,7,s("Saldo do mês"),ST.hdr)}${cbrl(1,7,saldo,saldo >= 0 ? ST.rec : ST.desp)}</row>`,
+    `<row r="8">${cs(0,8,s("Saldo vindo do mês anterior"),ST.bold)}${cbrl(1,8,carry,ST.brl)}</row>`,
+    `<row r="9">${cs(0,9,s("Saldo final"),ST.hdr)}${cbrl(1,9,carry + saldo,carry + saldo >= 0 ? ST.rec : ST.desp)}</row>`,
+    `<row r="10">${cs(0,10,s("Total de lançamentos"),ST.bold)}${cn(1,10,entries.length,ST.num)}</row>`,
   ];
 
   // ── Aba 2: Lançamentos ─────────────────────────────────────────
@@ -12058,7 +12499,7 @@ function buildXlsxBlob(monthKey) {
       const isRec = f.type === "receita";
       const valStyle = isRec ? ST.rec : ST.desp;
       const signedAmt = isRec ? f.amount : -f.amount;
-      return `<row r="${r}">${cs(0,r,s(formatDate(f.date)))}${cs(1,r,s(f.description||""))}${cs(2,r,s(findCategory(f.category).label.replace(/^\S+\s*/, "")))}${cs(3,r,s(isRec ? "Receita" : "Despesa"),isRec ? ST.rec : ST.desp)}${cbrl(4,r,signedAmt,valStyle)}</row>`;
+      return `<row r="${r}">${cn(0,r,excelDate(f.date),ST.date)}${cs(1,r,s(f.description||""))}${cs(2,r,s(finCatName(f.category)))}${cs(3,r,s(isRec ? "Receita" : "Despesa"),isRec ? ST.rec : ST.desp)}${cbrl(4,r,signedAmt,valStyle)}</row>`;
     }),
     // Linha de total
     (() => {
@@ -12089,19 +12530,21 @@ ${strings.map((str) => `<si><t xml:space="preserve">${str.replace(/&/g,"&amp;").
   // Excel, então definimos o formato ISO como reserva e o Excel adapta)
   const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>
-<fonts count="3">
+<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts>
+<fonts count="5">
   <font><sz val="11"/><name val="Calibri"/><color rgb="FF1A1F2E"/></font>
   <font><sz val="11"/><b/><name val="Calibri"/><color rgb="FFFFFFFF"/></font>
   <font><sz val="11"/><b/><name val="Calibri"/><color rgb="FF1A1F2E"/></font>
+  <font><sz val="11"/><b/><name val="Calibri"/><color rgb="FF047857"/></font>
+  <font><sz val="11"/><b/><name val="Calibri"/><color rgb="FFBE123C"/></font>
 </fonts>
 <fills count="7">
   <fill><patternFill patternType="none"/></fill>
   <fill><patternFill patternType="gray125"/></fill>
-  <fill><patternFill patternType="solid"><fgColor rgb="FF2C5282"/></patternFill></fill>
-  <fill><patternFill patternType="solid"><fgColor rgb="FF1A4731"/></patternFill></fill>
-  <fill><patternFill patternType="solid"><fgColor rgb="FF7B1D16"/></patternFill></fill>
-  <fill><patternFill patternType="solid"><fgColor rgb="FF1E3A5F"/></patternFill></fill>
+  <fill><patternFill patternType="solid"><fgColor rgb="FF5B4FF5"/></patternFill></fill>
+  <fill><patternFill patternType="solid"><fgColor rgb="FFE8F8F0"/></patternFill></fill>
+  <fill><patternFill patternType="solid"><fgColor rgb="FFFDEBEF"/></patternFill></fill>
+  <fill><patternFill patternType="solid"><fgColor rgb="FF2B2470"/></patternFill></fill>
   <fill><patternFill patternType="none"/></fill>
 </fills>
 <borders count="2">
@@ -12109,23 +12552,27 @@ ${strings.map((str) => `<si><t xml:space="preserve">${str.replace(/&/g,"&amp;").
   <border><left style="thin"><color rgb="FFE2E8F0"/></left><right style="thin"><color rgb="FFE2E8F0"/></right><top style="thin"><color rgb="FFE2E8F0"/></top><bottom style="thin"><color rgb="FFE2E8F0"/></bottom></border>
 </borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="8">
+<cellXfs count="9">
   <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
   <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
-  <xf numFmtId="164" fontId="0" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1"/>
-  <xf numFmtId="164" fontId="0" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1"/>
+  <xf numFmtId="164" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1"/>
+  <xf numFmtId="164" fontId="4" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1"/>
   <xf numFmtId="164" fontId="1" fillId="5" borderId="0" xfId="0" applyFont="1" applyFill="1" applyNumberFormat="1"/>
   <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
   <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyNumberFormat="1"/>
   <xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>
+  <xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyNumberFormat="1"/>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 
-  function makeSheetXml(rows) {
+  // Larguras de coluna e cabeçalho congelado (a 1ª linha fica fixa ao rolar).
+  function makeSheetXml(rows, widths = [], freeze = false) {
+    const cols = widths.length ? `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>` : "";
+    const view = freeze ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` : "";
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<sheetData>${rows.join("")}</sheetData>
+${view}${cols}<sheetData>${rows.join("")}</sheetData>
 </worksheet>`;
   }
 
@@ -12164,9 +12611,9 @@ ${strings.map((str) => `<si><t xml:space="preserve">${str.replace(/&/g,"&amp;").
 </Relationships>`,
     "xl/styles.xml": stylesXml,
     "xl/sharedStrings.xml": ssXml,
-    "xl/worksheets/sheet1.xml": makeSheetXml(sheet1Rows),
-    "xl/worksheets/sheet2.xml": makeSheetXml(sheet2Rows),
-    "xl/worksheets/sheet3.xml": makeSheetXml(sheet3Rows),
+    "xl/worksheets/sheet1.xml": makeSheetXml(sheet1Rows, [30, 26]),
+    "xl/worksheets/sheet2.xml": makeSheetXml(sheet2Rows, [13, 42, 24, 12, 16], true),
+    "xl/worksheets/sheet3.xml": makeSheetXml(sheet3Rows, [28, 16, 16], true),
   };
 
   return zipFiles(files);
@@ -12180,12 +12627,12 @@ function downloadXlsxReport(monthKey) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `relatorio-${monthKey}.xlsx`;
+  a.download = `PulseNote-relatorio-${monthKey}.xlsx`;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
-  showToast("📊 Excel baixado!");
+  showToast("Planilha do mês baixada.");
 }
 
 // ── Gerador de ZIP puro em JS (sem pako/JSZip) ───────────────
@@ -12299,7 +12746,7 @@ function zipFiles(filesObj) {
 function exportMonthReport(monthKey) {
   const inWs = (f) => (f.workspaceId || "personal") === activeWorkspaceId;
   const entries = (state.finances || []).filter((f) => f.date.startsWith(monthKey) && inWs(f))
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
   if (!entries.length) {
     showToast("Nenhum lançamento no período para exportar.");
     return;
@@ -12311,15 +12758,23 @@ function exportMonthReport(monthKey) {
   const isClosed = isMonthClosed(monthKey);
   const ownerName = (getUser()?.name || "Usuário").split(" ").slice(0, 2).join(" ");
   const geradoEm = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date());
+  const spaceName = activeWorkspaceId === "personal" ? "Espaço pessoal" : "Espaço compartilhado";
 
   const sum = (list, type) => list.filter((f) => f.type === type).reduce((s, f) => s + Number(f.amount || 0), 0);
   const receitas = sum(entries, "receita");
   const despesas = sum(entries, "despesa");
   const saldo    = receitas - despesas;
+  // Sobra que veio dos meses anteriores (mesma regra da tela de Finanças):
+  // o relatório mostra o caminho completo, do saldo inicial ao final.
+  const carry    = getCarryOverBalance(monthKey, activeWorkspaceId);
+  const saldoFinal = carry + saldo;
   const savingsPct = receitas > 0 ? (saldo / receitas) * 100 : 0;
-  const usedPct  = receitas > 0 ? Math.min(100, Math.round((despesas / receitas) * 100)) : (despesas > 0 ? 100 : 0);
+  const usedRaw  = receitas > 0 ? Math.round((despesas / receitas) * 100) : (despesas > 0 ? 100 : 0);
+  const usedPct  = Math.min(100, usedRaw);
+  const countIn  = entries.filter((f) => f.type === "receita").length;
+  const countOut = entries.filter((f) => f.type === "despesa").length;
 
-  // Histórico de 6 meses (gráfico) — o 5º item é o mês anterior.
+  // Histórico de 6 meses (gráfico + tabela) — o 5º item é o mês anterior.
   const months6 = [];
   const [ay, am] = monthKey.split("-").map(Number);
   for (let i = 5; i >= 0; i -= 1) {
@@ -12331,24 +12786,28 @@ function exportMonthReport(monthKey) {
   const prev = months6[4];
   const hasPrev = prev.r > 0 || prev.d > 0;
   const delta = (now, before, goodWhenUp) => {
-    if (!hasPrev || !before) return "";
+    if (!hasPrev || !before) return `<span class="kpi-delta">sem comparação</span>`;
     const pct = ((now - before) / Math.abs(before)) * 100;
-    if (Math.abs(pct) < 0.5) return `<span class="kpi-delta">igual ao mês anterior</span>`;
+    if (Math.abs(pct) < 0.5) return `<span class="kpi-delta">igual a ${esc(prev.lbl)}</span>`;
     const up = pct > 0;
     const good = goodWhenUp ? up : !up;
     return `<span class="kpi-delta ${good ? "is-good" : "is-bad"}">${up ? "▲" : "▼"} ${Math.abs(pct).toFixed(0)}% vs ${esc(prev.lbl)}</span>`;
   };
 
-  // Despesas por categoria
-  const byCat = {};
-  entries.filter((f) => f.type === "despesa").forEach((f) => {
-    const cat = findCategory(f.category);
-    if (!byCat[f.category]) byCat[f.category] = { id: f.category, label: finCatName(f.category), color: cat.color || "#8a9bb0", total: 0, count: 0 };
-    byCat[f.category].total += Number(f.amount || 0);
-    byCat[f.category].count += 1;
-  });
+  // Agrupa por categoria (despesas e receitas separadas).
+  const groupBy = (type) => {
+    const map = {};
+    entries.filter((f) => f.type === type).forEach((f) => {
+      const cat = findCategory(f.category);
+      if (!map[f.category]) map[f.category] = { id: f.category, label: finCatName(f.category), color: cat.color || "#8a9bb0", total: 0, count: 0 };
+      map[f.category].total += Number(f.amount || 0);
+      map[f.category].count += 1;
+    });
+    return map;
+  };
+  const byCat = groupBy("despesa");
   const catList = Object.values(byCat).sort((a, b) => b.total - a.total);
-  const topTx = entries.filter((f) => f.type === "despesa").sort((a, b) => b.amount - a.amount).slice(0, 5);
+  const inList = Object.values(groupBy("receita")).sort((a, b) => b.total - a.total);
 
   // Destaques (leitura rápida do mês)
   const now = new Date();
@@ -12359,28 +12818,36 @@ function exportMonthReport(monthKey) {
   const byDay = {};
   entries.filter((f) => f.type === "despesa").forEach((f) => { byDay[f.date] = (byDay[f.date] || 0) + Number(f.amount || 0); });
   const peakDay = Object.entries(byDay).sort((a, b) => b[1] - a[1])[0];
+  const biggest = entries.filter((f) => f.type === "despesa").sort((a, b) => b.amount - a.amount)[0];
   const insights = [];
   if (catList[0] && despesas > 0) insights.push({ t: "Maior categoria", v: catList[0].label, s: `${money(catList[0].total)} · ${((catList[0].total / despesas) * 100).toFixed(0)}% das despesas` });
-  if (despesas > 0) insights.push({ t: "Gasto médio por dia", v: money(dailyAvg), s: isCurrent ? `em ${daysElapsed} dias até hoje` : `em ${daysInMonth} dias` });
-  if (peakDay) insights.push({ t: "Dia de maior gasto", v: formatDate(peakDay[0]), s: money(peakDay[1]) });
+  if (despesas > 0) insights.push({ t: "Gasto médio por dia", v: money(dailyAvg), s: isCurrent ? `em ${daysElapsed} ${daysElapsed === 1 ? "dia" : "dias"} até hoje` : `em ${daysInMonth} dias` });
+  if (biggest) insights.push({ t: "Maior despesa", v: money(biggest.amount), s: `${biggest.description || "Sem descrição"} · ${formatDate(biggest.date)}` });
+  else if (peakDay) insights.push({ t: "Dia de maior gasto", v: formatDate(peakDay[0]), s: money(peakDay[1]) });
   if (hasPrev && prev.d > 0) {
     const diff = despesas - prev.d;
     insights.push({ t: "Despesas vs mês anterior", v: `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${money(Math.abs(diff))}`, s: diff > 0 ? "gastou mais que no mês anterior" : diff < 0 ? "gastou menos que no mês anterior" : "mesmo valor do mês anterior", tone: diff > 0 ? "bad" : "good" });
   } else {
-    insights.push({ t: "Lançamentos", v: String(entries.length), s: `${entries.filter((f) => f.type === "receita").length} receitas · ${entries.filter((f) => f.type === "despesa").length} despesas` });
+    insights.push({ t: "Lançamentos", v: String(entries.length), s: `${countIn} ${countIn === 1 ? "receita" : "receitas"} · ${countOut} ${countOut === 1 ? "despesa" : "despesas"}` });
   }
+
+  // Frase de leitura do mês (topo do resumo).
+  const verdict = receitas <= 0 && despesas > 0
+    ? `Sem receitas lançadas neste mês; as despesas somaram ${money(despesas)}.`
+    : saldo >= 0
+      ? `Você ${isCurrent ? "está guardando" : "guardou"} ${savingsPct.toFixed(0)}% do que recebeu${isCurrent ? " até agora" : ""}.`
+      : `As despesas ${isCurrent ? "estão" : "ficaram"} ${money(Math.abs(saldo))} acima das receitas.`;
 
   // Gráfico de 6 meses: barras agrupadas com linhas de grade.
   const maxVal = Math.max(...months6.flatMap((m) => [m.r, m.d]), 1);
-  // Escala "redonda" em 4 faixas (ex.: 2,5 mil · 5 mil · 7,5 mil · 10 mil).
   const niceMax = (() => {
     const raw = maxVal / 4;
     const p = 10 ** Math.floor(Math.log10(raw));
     return [1, 2, 2.5, 5, 10].find((m) => m * p >= raw) * p * 4;
   })();
-  const cW = 560; const cH = 190; const left = 54; const top = 12; const bottom = 26;
+  const cW = 560; const cH = 176; const left = 54; const top = 10; const bottom = 24;
   const plotH = cH - top - bottom; const plotW = cW - left - 8;
-  const slot = plotW / months6.length; const bw = Math.min(26, slot * 0.28);
+  const slot = plotW / months6.length; const bw = Math.min(24, slot * 0.26);
   const y = (v) => top + plotH - (v / niceMax) * plotH;
   const short = (v) => (v >= 1000 ? `${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil` : Math.round(v).toLocaleString("pt-BR"));
   const grid = [0, 0.25, 0.5, 0.75, 1].map((k) => {
@@ -12394,9 +12861,9 @@ function exportMonthReport(monthKey) {
     const rH = Math.max(m.r ? 2 : 0, y(0) - y(m.r));
     const dH = Math.max(m.d ? 2 : 0, y(0) - y(m.d));
     return `${act ? `<rect x="${cx - slot / 2 + 4}" y="${top}" width="${slot - 8}" height="${plotH}" rx="8" fill="#f3f1ff"/>` : ""}
-      <rect x="${cx - bw - 2}" y="${y(0) - rH}" width="${bw}" height="${rH}" rx="4" fill="${act ? "#10b981" : "#a7e8cf"}"/>
-      <rect x="${cx + 2}" y="${y(0) - dH}" width="${bw}" height="${dH}" rx="4" fill="${act ? "#f43f5e" : "#fbc2cd"}"/>
-      <text x="${cx}" y="${cH - 8}" text-anchor="middle" font-size="10" font-weight="${act ? 700 : 500}" fill="${act ? "#4338ca" : "#8b90a7"}">${esc(m.lbl)}</text>`;
+      <rect x="${cx - bw - 1}" y="${y(0) - rH}" width="${bw}" height="${rH}" rx="4" fill="${act ? "#10b981" : "#a7e8cf"}"/>
+      <rect x="${cx + 1}" y="${y(0) - dH}" width="${bw}" height="${dH}" rx="4" fill="${act ? "#f43f5e" : "#fbc2cd"}"/>
+      <text x="${cx}" y="${cH - 7}" text-anchor="middle" font-size="10" font-weight="${act ? 700 : 500}" fill="${act ? "#4338ca" : "#8b90a7"}">${esc(m.lbl)}</text>`;
   }).join("");
   const svgNs = ["http:", "", "www.w3.org", "2000", "svg"].join("/");
   const chartSvg = `<svg viewBox="0 0 ${cW} ${cH}" xmlns="${svgNs}" role="img" aria-label="Receitas e despesas dos últimos 6 meses">${grid}${bars}</svg>`;
@@ -12408,7 +12875,7 @@ function exportMonthReport(monthKey) {
     let acc = 0;
     const segs = catList.slice(0, 7).map((c) => {
       const len = (c.total / despesas) * C;
-      const seg = `<circle r="${R}" cx="80" cy="80" fill="none" stroke="${c.color}" stroke-width="20" stroke-dasharray="${Math.max(0, len - 2)} ${C}" stroke-dashoffset="${-acc}" transform="rotate(-90 80 80)"/>`;
+      const seg = `<circle r="${R}" cx="80" cy="80" fill="none" stroke="${esc(c.color)}" stroke-width="20" stroke-dasharray="${Math.max(0, len - 2)} ${C}" stroke-dashoffset="${-acc}" transform="rotate(-90 80 80)"/>`;
       acc += len;
       return seg;
     }).join("");
@@ -12420,26 +12887,65 @@ function exportMonthReport(monthKey) {
       <text x="80" y="92" text-anchor="middle" font-size="14" font-weight="800" fill="#141729">${esc(money(despesas))}</text></svg>`;
   }
 
-  const recurrents = (state.finRecurrents || []).filter((r) => r.type === "despesa" && inWs(r));
-  const recurTotal = recurrents.reduce((s, r) => s + Number(r.amount || 0), 0);
+  // Orçamentos (limites por categoria) com situação por extenso.
   const goals = (state.finGoals || []).filter(inWs).map((g) => {
     const spent = byCat[g.categoryId]?.total || 0;
     const pct = g.limit > 0 ? Math.round((spent / g.limit) * 100) : 0;
-    return { ...g, name: finCatName(g.categoryId), color: findCategory(g.categoryId).color || "#6c5ce7", spent, pct };
-  });
+    const status = pct > 100 ? { k: "over", t: "Estourou" } : pct >= 80 ? { k: "warn", t: "Atenção" } : { k: "ok", t: "No limite" };
+    return { ...g, name: finCatName(g.categoryId), color: findCategory(g.categoryId).color || "#6c5ce7", spent, pct, status, left: Number(g.limit || 0) - spent };
+  }).sort((a, b) => b.pct - a.pct);
 
+  // Compromissos: contas fixas cadastradas e, no mês atual, o que vence nos
+  // próximos 30 dias (a mesma lista da aba "Em controle").
+  const recurrents = (state.finRecurrents || []).filter(inWs).sort((a, b) => Number(a.day || 0) - Number(b.day || 0));
+  const recurOut = recurrents.filter((r) => r.type !== "receita").reduce((s, r) => s + Number(r.amount || 0), 0);
+  const recurIn = recurrents.filter((r) => r.type === "receita").reduce((s, r) => s + Number(r.amount || 0), 0);
+  let upcoming = [];
+  if (isCurrent) {
+    try { upcoming = finUpcomingItems().slice(0, 8); } catch { upcoming = []; }
+  }
+
+  // Extrato agrupado por dia, com o saldo depois de cada dia.
+  const days = [];
+  let running = carry;
+  entries.forEach((f) => {
+    let day = days[days.length - 1];
+    if (!day || day.date !== f.date) { day = { date: f.date, items: [], net: 0 }; days.push(day); }
+    const v = Number(f.amount || 0) * (f.type === "receita" ? 1 : -1);
+    day.items.push(f);
+    day.net += v;
+  });
+  days.forEach((day) => { running += day.net; day.balance = running; });
+  const dayTitle = (iso) => {
+    const t = safeFormatDate(new Date(`${iso}T12:00:00`), { weekday: "long", day: "numeric", month: "long" }, formatDate(iso));
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  };
+  const signed = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""} ${money(Math.abs(v))}`;
   const txRow = (f) => {
     const isRec = f.type === "receita";
     const cat = findCategory(f.category);
     return `<tr>
-      <td class="c-date">${esc(formatDate(f.date))}</td>
-      <td class="c-desc">${esc(f.description || "Sem descrição")}</td>
+      <td class="c-desc">${esc(f.description || "Sem descrição")}${f.source === "whatsapp" ? `<small>via WhatsApp</small>` : ""}</td>
       <td class="c-cat"><span class="dot" style="background:${esc(cat.color || "#8a9bb0")}"></span>${esc(finCatName(f.category))}</td>
       <td class="c-val ${isRec ? "is-in" : "is-out"}">${isRec ? "+" : "−"} ${esc(money(f.amount))}</td>
     </tr>`;
   };
 
-  const logo = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>`;
+  // Logo oficial: o Pulsinho (o mesmo do ícone do app instalado).
+  const logo = `<svg viewBox="0 0 64 64" width="40" height="40" xmlns="${svgNs}" aria-hidden="true">
+    <defs><linearGradient id="pnBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262650"/><stop offset="1" stop-color="#15152e"/></linearGradient>
+    <radialGradient id="pnBall" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#a99bff"/><stop offset=".55" stop-color="#7f6df6"/><stop offset="1" stop-color="#6450e0"/></radialGradient></defs>
+    <rect width="64" height="64" rx="15" fill="url(#pnBg)"/>
+    <path d="M33 11c12.5.4 21 9.6 20.6 22.2C53.2 45.6 44 54 31.6 53.6 19.4 53.2 10.6 44.4 11 32 11.4 19.6 20.6 10.6 33 11z" fill="url(#pnBall)"/>
+    <ellipse cx="25" cy="20" rx="7" ry="4.2" fill="#fff" opacity=".28" transform="rotate(-24 25 20)"/>
+    <circle cx="27" cy="29.5" r="2.4" fill="#0c0d1c"/><circle cx="38" cy="29.5" r="2.4" fill="#0c0d1c"/>
+    <ellipse cx="21.5" cy="36" rx="2.6" ry="1.5" fill="#ff7aa8" opacity=".55"/><ellipse cx="43.5" cy="36" rx="2.6" ry="1.5" fill="#ff7aa8" opacity=".55"/>
+    <path d="M20 38.5h6.2l2.2-4 3.4 7.2 2.6-5.2 1.4 2h8.2" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+
+  const secHead = (n, title, note = "") => `<div class="sec-head"><h2><span class="sec-n">${n}</span>${title}</h2>${note ? `<span>${note}</span>` : ""}</div>`;
+  let secN = 0;
+  const nextSec = () => String(++secN).padStart(2, "0");
 
   const htmlContent = `<!doctype html>
 <html lang="pt-BR">
@@ -12449,65 +12955,84 @@ function exportMonthReport(monthKey) {
 <title>PulseNote · Relatório financeiro · ${esc(label)}</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  :root{--ink:#141729;--ink-2:#4a5068;--ink-3:#8b90a7;--line:#e7e9f2;--soft:#f6f7fb;--brand:#5b4ff5;--in:#059669;--out:#e11d48}
+  :root{--ink:#141729;--ink-2:#4a5068;--ink-3:#8b90a7;--line:#e7e9f2;--soft:#f6f7fb;--brand:#6c5ce7;--brand-2:#c07dff;--in:#059669;--out:#e11d48;--warn:#d97706}
   html{background:#eceef5}
   body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI Variable','Segoe UI',Roboto,sans-serif;color:var(--ink);font-size:12.5px;line-height:1.5;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
   .sheet{max-width:860px;margin:24px auto 48px;background:#fff;border-radius:18px;box-shadow:0 24px 60px -30px rgba(20,23,41,.35);overflow:hidden}
   /* Barra de ações (só na tela) */
   .actions{position:sticky;top:0;z-index:5;display:flex;justify-content:center;gap:8px;padding:12px;background:rgba(236,238,245,.86);backdrop-filter:blur(10px)}
   .actions button{font:inherit;font-weight:600;font-size:13px;border:0;border-radius:999px;padding:9px 18px;cursor:pointer}
-  .btn-primary{background:var(--brand);color:#fff;box-shadow:0 8px 18px -10px rgba(91,79,245,.9)}
+  .btn-primary{background:var(--brand);color:#fff;box-shadow:0 8px 18px -10px rgba(108,92,231,.9)}
   .btn-ghost{background:#fff;color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line)}
-  /* Capa */
-  .cover{position:relative;padding:32px 40px 28px;color:#fff;background:radial-gradient(120% 140% at 100% 0%,#22d3ee33 0%,transparent 45%),linear-gradient(135deg,#1b1840 0%,#2b2470 55%,#4c35c9 100%)}
-  .cover-top{display:flex;justify-content:space-between;align-items:center;gap:16px}
-  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:15px;letter-spacing:-.01em}
-  .brand-mark{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(145deg,#7c6cff,#c07dff);box-shadow:0 6px 16px -6px rgba(124,108,255,.9)}
-  .status{font-size:11px;font-weight:600;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22)}
-  .status.is-closed{background:rgba(16,185,129,.2);border-color:rgba(16,185,129,.45)}
-  .cover h1{margin-top:26px;font-size:30px;line-height:1.1;font-weight:800;letter-spacing:-.03em}
-  .cover h1::first-letter{text-transform:uppercase}
-  .cover p{margin-top:6px;font-size:12.5px;color:rgba(255,255,255,.72)}
-  .cover-meter{margin-top:22px;display:grid;gap:7px}
-  .cover-meter .row{display:flex;justify-content:space-between;gap:12px;font-size:11.5px;color:rgba(255,255,255,.78)}
-  .cover-meter .row b{color:#fff}
-  .meter{height:8px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
+  /* Cabeçalho (papel timbrado) */
+  .head{padding:30px 40px 0}
+  .head-row{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand svg{display:block;flex:none;border-radius:11px;box-shadow:0 8px 18px -10px rgba(38,38,80,.8)}
+  .brand b{display:block;font-size:17px;font-weight:800;letter-spacing:-.02em}
+  .brand small{display:block;font-size:11px;color:var(--ink-3)}
+  .doc{text-align:right}
+  .doc small{display:block;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--brand)}
+  .doc h1{margin-top:2px;font-size:26px;line-height:1.1;font-weight:800;letter-spacing:-.03em}
+  .doc h1::first-letter{text-transform:uppercase}
+  .doc p{margin-top:6px;display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--ink-3)}
+  .status{font-size:10.5px;font-weight:700;padding:3px 10px;border-radius:999px;background:#eef0ff;color:#4338ca}
+  .status.is-closed{background:#dcfce7;color:#047857}
+  .rule{margin-top:20px;height:4px;border-radius:999px;background:linear-gradient(90deg,#7c6cff,#c07dff 55%,#22d3ee)}
+  /* Resumo */
+  .summary{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px}
+  .hero{border-radius:16px;padding:18px 20px;color:#fff;background:radial-gradient(120% 140% at 100% 0%,rgba(34,211,238,.22) 0%,transparent 45%),linear-gradient(135deg,#1b1840 0%,#2b2470 55%,#4c35c9 100%)}
+  .hero small{display:block;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.66)}
+  .hero strong{display:block;margin-top:4px;font-size:30px;line-height:1.1;font-weight:800;letter-spacing:-.03em}
+  .hero strong.is-neg{color:#fda4af}
+  .hero p{margin-top:6px;font-size:12px;color:rgba(255,255,255,.82)}
+  .meter-row{margin-top:16px;display:flex;justify-content:space-between;gap:10px;font-size:11px;color:rgba(255,255,255,.75)}
+  .meter-row b{color:#fff}
+  .meter{margin-top:6px;height:8px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
   .meter i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#34d399,#22d3ee)}
   .meter.is-warn i{background:linear-gradient(90deg,#fbbf24,#fb7185)}
-  /* KPIs */
-  .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:22px 40px 6px}
-  .kpi{border:1px solid var(--line);border-radius:14px;padding:13px 14px;background:#fff;min-width:0}
-  .kpi-lbl{display:flex;align-items:center;gap:7px;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3)}
-  .kpi-lbl i{width:8px;height:8px;border-radius:3px}
-  .kpi-lbl.is-in i{background:var(--in)}.kpi-lbl.is-out i{background:var(--out)}.kpi-lbl.is-brand i{background:var(--brand)}
-  .kpi-lbl.is-in,.kpi-lbl.is-out,.kpi-lbl.is-brand{color:var(--ink-3)}
-  .kpi-val{margin-top:6px;font-size:19px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .kpi-delta{display:block;margin-top:3px;font-size:10.5px;font-weight:600;color:var(--ink-3)}
+  .flow{border:1px solid var(--line);border-radius:16px;padding:8px 16px}
+  .flow-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-bottom:1px dashed var(--line)}
+  .flow-row:last-child{border-bottom:0}
+  .flow-row span{display:flex;align-items:center;gap:8px;color:var(--ink-2)}
+  .flow-row span i{width:18px;height:18px;border-radius:6px;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;background:var(--soft);color:var(--ink-3)}
+  .flow-row b{font-weight:750;white-space:nowrap}
+  .flow-row small{display:block;font-size:10.5px;color:var(--ink-3);text-align:right}
+  .flow-row.is-total{padding-top:10px;border-top:1.5px solid var(--ink);border-bottom:0;margin-top:2px}
+  .flow-row.is-total span{color:var(--ink);font-weight:700}
+  .flow-row.is-total b{font-size:15px}
+  .kpi-delta{display:block;font-size:10.5px;font-weight:600;color:var(--ink-3);text-align:right}
   .kpi-delta.is-good{color:var(--in)}.kpi-delta.is-bad{color:var(--out)}
   .is-in{color:var(--in)}.is-out{color:var(--out)}.is-brand{color:var(--brand)}
   /* Seções */
-  section{padding:22px 40px 4px;break-inside:avoid}
-  section.flow{break-inside:auto}
+  section{padding:24px 40px 2px;break-inside:auto}
+  .card,.summary,.insights,.hero,.flow,.goal,.cat-row,.crow,.day,.hist tr{break-inside:avoid}
+  .card.ext{break-inside:auto}
   .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px;break-after:avoid}
-  h2{font-size:14px;font-weight:750;letter-spacing:-.01em}
-  .sec-head span{font-size:11px;color:var(--ink-3)}
+  h2{display:flex;align-items:center;gap:9px;font-size:14.5px;font-weight:750;letter-spacing:-.01em}
+  .sec-n{display:inline-grid;place-items:center;min-width:26px;height:20px;padding:0 6px;border-radius:7px;font-size:10px;font-weight:800;letter-spacing:.04em;color:var(--brand);background:#f1efff}
+  .sec-head > span{font-size:11px;color:var(--ink-3)}
   .card{border:1px solid var(--line);border-radius:16px;padding:16px 18px;background:#fff}
+  .sub{margin:16px 0 8px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-3)}
   /* Destaques */
-  .insights{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .insights{margin-top:14px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
   .insight{border-radius:14px;padding:12px 14px;background:var(--soft);min-width:0}
-  .insight small{display:block;font-size:10.5px;font-weight:600;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em}
+  .insight small{display:block;font-size:10px;font-weight:700;color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em}
   .insight strong{display:block;margin-top:5px;font-size:14px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .insight span{display:block;margin-top:2px;font-size:11px;color:var(--ink-2)}
+  .insight span{display:block;margin-top:2px;font-size:11px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .insight.is-bad strong{color:var(--out)}.insight.is-good strong{color:var(--in)}
   /* Gráfico */
   .chart svg{display:block;width:100%;height:auto}
-  .legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:8px;font-size:11px;color:var(--ink-2)}
+  .legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:6px;font-size:11px;color:var(--ink-2)}
   .legend span{display:inline-flex;align-items:center;gap:6px}
   .legend i{width:10px;height:10px;border-radius:3px}
+  .hist-card{margin-top:10px;padding:6px 8px}
+  .hist td,.hist th{padding:6px 10px}
+  .hist tr.is-active td{background:#f6f4ff;font-weight:700}
   /* Categorias */
   .cats{display:grid;grid-template-columns:170px minmax(0,1fr);gap:22px;align-items:center}
   .cats svg{width:170px;height:170px;display:block}
-  .cat-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(60px,1fr) 44px 92px;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid var(--soft)}
+  .cat-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(60px,1fr) 44px 96px;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid var(--soft)}
   .cat-row:last-child{border-bottom:0}
   .cat-name{display:flex;align-items:center;gap:8px;font-weight:600;min-width:0}
   .cat-name b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -12518,63 +13043,93 @@ function exportMonthReport(monthKey) {
   .bar i{display:block;height:100%;border-radius:inherit}
   .cat-pct{text-align:right;color:var(--ink-3);font-size:11.5px}
   .cat-val{text-align:right;font-weight:700}
-  /* Limites */
-  .goal{display:grid;gap:6px;padding:8px 0}
+  /* Orçamentos */
+  .goal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:10px 0;align-items:center}
   .goal + .goal{border-top:1px solid var(--soft)}
-  .goal-top{display:flex;justify-content:space-between;gap:12px;font-size:12px}
-  .goal-top b{font-weight:600}
-  .goal-top span{color:var(--ink-3);white-space:nowrap}
-  .goal-top span.over{color:var(--out);font-weight:700}
+  .goal-name{display:flex;align-items:center;gap:8px;font-weight:650;min-width:0}
+  .goal-name b{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chip{font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+  .chip.ok{background:#dcfce7;color:#047857}.chip.warn{background:#fef3c7;color:#b45309}.chip.over{background:#ffe4e6;color:#be123c}
+  .goal-vals{text-align:right;font-size:11.5px;color:var(--ink-2);white-space:nowrap}
+  .goal-vals b{color:var(--ink)}
+  .goal .bar{grid-column:1/-1}
+  .goal-note{grid-column:1/-1;font-size:10.5px;color:var(--ink-3)}
+  .goal-note.over{color:var(--out);font-weight:600}
+  /* Compromissos */
+  .commit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .crow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--soft)}
+  .crow:last-child{border-bottom:0}
+  .crow div{min-width:0}
+  .crow strong{display:block;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .crow span{display:block;font-size:10.5px;color:var(--ink-3)}
+  .crow em{font-style:normal;font-weight:750;white-space:nowrap}
+  .crow.is-late span{color:var(--out);font-weight:600}
+  .totline{display:flex;justify-content:space-between;gap:10px;margin-top:8px;padding-top:8px;border-top:1.5px solid var(--line);font-size:11.5px;color:var(--ink-2)}
+  .totline b{color:var(--ink)}
   /* Tabelas */
   table{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}
   thead{display:table-header-group}
   th{padding:9px 12px;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-3);background:var(--soft)}
   th:first-child{border-radius:10px 0 0 10px}th:last-child{border-radius:0 10px 10px 0;text-align:right}
-  td{padding:9px 12px;border-bottom:1px solid var(--soft);vertical-align:middle}
+  th.r,td.r{text-align:right}
+  td{padding:8px 12px;border-bottom:1px solid var(--soft);vertical-align:middle}
   tr{break-inside:avoid}
   tbody tr:last-child td{border-bottom:0}
-  .c-date{white-space:nowrap;color:var(--ink-2);width:92px}
-  .c-desc{font-weight:600;max-width:290px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .c-cat{white-space:nowrap;color:var(--ink-2)}
-  .c-val{text-align:right;font-weight:700;white-space:nowrap}
-  tfoot td{padding-top:12px;font-weight:700;border-top:1.5px solid var(--line);border-bottom:0}
-  /* Recorrentes */
-  .recur{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-  .recur div{border:1px solid var(--line);border-radius:12px;padding:11px 13px;min-width:0}
-  .recur strong{display:block;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .recur span{display:block;font-size:11px;color:var(--ink-3)}
-  .recur em{display:block;margin-top:4px;font-style:normal;font-weight:750;color:var(--out)}
+  .c-desc{font-weight:600;max-width:330px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .c-desc small{margin-left:8px;font-size:9.5px;font-weight:600;color:var(--ink-3)}
+  .c-cat{white-space:nowrap;color:var(--ink-2);width:180px}
+  .c-val{text-align:right;font-weight:700;white-space:nowrap;width:120px}
+  /* Extrato por dia */
+  .day{break-inside:avoid;margin-top:12px}
+  .day:first-of-type{margin-top:0}
+  .day-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 12px;border-radius:10px;background:var(--soft)}
+  .day-head b{font-size:11.5px;font-weight:700}
+  .day-head span{font-size:10.5px;color:var(--ink-3);white-space:nowrap}
+  .day-head span em{font-style:normal;font-weight:700}
+  .day table{table-layout:fixed}
+  .day table td{padding:7px 12px}
+  .day .c-desc{max-width:none}
+  .ext-start,.ext-end{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;font-size:12px;color:var(--ink-2)}
+  .ext-start{border-bottom:1px dashed var(--line);margin-bottom:12px}
+  .ext-end{margin-top:12px;border-top:1.5px solid var(--ink);font-weight:700;color:var(--ink)}
   /* Rodapé */
-  .foot{margin-top:24px;padding:16px 40px 26px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:10.5px;color:var(--ink-3);border-top:1px solid var(--line)}
+  .foot{margin-top:26px;padding:16px 40px 26px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:10.5px;color:var(--ink-3);border-top:1px solid var(--line)}
   .foot b{color:var(--ink-2)}
   @media (max-width:720px){
     .sheet{margin:0;border-radius:0}
-    .cover,.kpis,section,.foot{padding-left:18px;padding-right:18px}
-    .kpis,.insights{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .head,section,.foot{padding-left:18px;padding-right:18px}
+    .head-row{flex-direction:column;gap:14px}
+    .doc{text-align:left}.doc p{justify-content:flex-start}
+    .summary,.commit{grid-template-columns:1fr}
+    .insights{grid-template-columns:repeat(2,minmax(0,1fr))}
     .cats{grid-template-columns:1fr;justify-items:center}
     .cats > div{width:100%}
     .cats > div:first-child{display:grid;place-items:center}
     .cat-row{grid-template-columns:minmax(0,1fr) 40px 86px}
     .cat-row .bar{display:none}
-    .recur{grid-template-columns:repeat(2,minmax(0,1fr))}
     .c-cat{display:none}
-    .c-desc{max-width:150px}
+    .c-desc{max-width:190px}
+    .hist .h-saldo{display:none}
   }
   @page{size:A4;margin:12mm 11mm 14mm}
-  @page{@bottom-right{content:"Página " counter(page) " de " counter(pages);font-size:9px;color:#8b90a7}}
   @media print{
     html{background:#fff}
     body{-webkit-print-color-adjust:exact;print-color-adjust:exact;font-size:11.5px}
     .actions{display:none}
     .sheet{margin:0;max-width:none;border-radius:0;box-shadow:none;overflow:visible}
-    .cover{border-radius:14px}
-    .kpis,section,.foot{padding-left:2px;padding-right:2px}
-    .kpis,.insights{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .head,section,.foot{padding-left:2px;padding-right:2px}
+    .head{padding-top:0}
+    .foot{display:none}
+    .head-row{flex-direction:row}.doc{text-align:right}.doc p{justify-content:flex-end}
+    .summary{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+    .commit{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .insights{grid-template-columns:repeat(4,minmax(0,1fr))}
     .cats{grid-template-columns:170px minmax(0,1fr);justify-items:stretch}
-    .cat-row{grid-template-columns:minmax(0,1.3fr) minmax(60px,1fr) 44px 92px}
+    .cat-row{grid-template-columns:minmax(0,1.3fr) minmax(60px,1fr) 44px 96px}
     .cat-row .bar{display:block}
     .c-cat{display:table-cell}
-    .c-desc{max-width:290px}
+    .c-desc{max-width:330px}
+    .hist .h-saldo{display:table-cell}
   }
 </style>
 </head>
@@ -12584,44 +13139,58 @@ function exportMonthReport(monthKey) {
   <button class="btn-ghost" type="button" onclick="window.close()">Fechar</button>
 </div>
 <main class="sheet">
-  <header class="cover">
-    <div class="cover-top">
-      <div class="brand"><span class="brand-mark">${logo}</span>PulseNote</div>
-      <span class="status${isClosed ? " is-closed" : ""}">${isClosed ? "Mês fechado" : "Mês em aberto"}</span>
+  <header class="head">
+    <div class="head-row">
+      <div class="brand">${logo}<div><b>PulseNote</b><small>${esc(ownerName)} · ${esc(spaceName)}</small></div></div>
+      <div class="doc">
+        <small>Relatório financeiro</small>
+        <h1>${esc(label)}</h1>
+        <p><span class="status${isClosed ? " is-closed" : ""}">${isClosed ? "Mês fechado" : "Mês em aberto"}</span><span>${entries.length} ${entries.length === 1 ? "lançamento" : "lançamentos"} · gerado em ${esc(geradoEm)}</span></p>
+      </div>
     </div>
-    <h1>${esc(label)}</h1>
-    <p>Relatório financeiro de ${esc(ownerName)} · ${entries.length} ${entries.length === 1 ? "lançamento" : "lançamentos"}</p>
-    <div class="cover-meter">
-      <div class="row"><span>Da renda do mês, você usou <b>${usedPct}%</b></span><span>${esc(money(despesas))} de ${esc(money(receitas))}</span></div>
-      <div class="meter${usedPct >= 90 ? " is-warn" : ""}"><i style="width:${usedPct}%"></i></div>
-    </div>
+    <div class="rule"></div>
   </header>
 
-  <div class="kpis">
-    <div class="kpi"><div class="kpi-lbl is-in"><i></i>Receitas</div><div class="kpi-val is-in">${esc(money(receitas))}</div>${delta(receitas, prev.r, true)}</div>
-    <div class="kpi"><div class="kpi-lbl is-out"><i></i>Despesas</div><div class="kpi-val is-out">${esc(money(despesas))}</div>${delta(despesas, prev.d, false)}</div>
-    <div class="kpi"><div class="kpi-lbl is-brand"><i></i>Saldo</div><div class="kpi-val ${saldo >= 0 ? "" : "is-out"}">${esc(money(saldo))}</div>${hasPrev ? `<span class="kpi-delta">${esc(prev.lbl)}: ${esc(money(prev.r - prev.d))}</span>` : ""}</div>
-    <div class="kpi"><div class="kpi-lbl is-brand"><i></i>Poupança</div><div class="kpi-val ${savingsPct >= 0 ? "is-brand" : "is-out"}">${savingsPct.toFixed(1).replace(".", ",")}%</div><span class="kpi-delta">da renda guardada</span></div>
-  </div>
-
   <section>
-    <div class="sec-head"><h2>Destaques do mês</h2></div>
+    ${secHead(nextSec(), "Resumo do mês")}
+    <div class="summary">
+      <div class="hero">
+        <small>Saldo do mês</small>
+        <strong class="${saldo < 0 ? "is-neg" : ""}">${esc(money(saldo))}</strong>
+        <p>${esc(verdict)}</p>
+        <div class="meter-row"><span>Da renda, ${isCurrent ? "já " : ""}foi usado <b>${usedRaw}%</b></span><span>${esc(money(despesas))} de ${esc(money(receitas))}</span></div>
+        <div class="meter${usedRaw >= 90 ? " is-warn" : ""}"><i style="width:${usedPct}%"></i></div>
+      </div>
+      <div class="flow">
+        <div class="flow-row"><span><i>=</i>Saldo vindo de ${esc(prev.lbl)}</span><b class="${carry < 0 ? "is-out" : ""}">${esc(money(carry))}</b></div>
+        <div class="flow-row"><span><i>+</i>Receitas <small>(${countIn})</small></span><div><b class="is-in">${esc(money(receitas))}</b>${delta(receitas, prev.r, true)}</div></div>
+        <div class="flow-row"><span><i>−</i>Despesas <small>(${countOut})</small></span><div><b class="is-out">${esc(money(despesas))}</b>${delta(despesas, prev.d, false)}</div></div>
+        <div class="flow-row is-total"><span>${isClosed || !isCurrent ? "Saldo final" : "Saldo até agora"}</span><b class="${saldoFinal < 0 ? "is-out" : ""}">${esc(money(saldoFinal))}</b></div>
+      </div>
+    </div>
+    <div class="sub">Destaques do mês</div>
     <div class="insights">
       ${insights.slice(0, 4).map((it) => `<div class="insight${it.tone ? ` is-${it.tone}` : ""}"><small>${esc(it.t)}</small><strong>${esc(it.v)}</strong><span>${esc(it.s)}</span></div>`).join("")}
     </div>
   </section>
 
   <section>
-    <div class="sec-head"><h2>Receitas e despesas</h2><span>últimos 6 meses</span></div>
+    ${secHead(nextSec(), "Evolução", "últimos 6 meses")}
     <div class="card chart">${chartSvg}
       <div class="legend"><span><i style="background:#10b981"></i>Receitas</span><span><i style="background:#f43f5e"></i>Despesas</span><span><i style="background:#f3f1ff;box-shadow:inset 0 0 0 1px #d9d4ff"></i>Mês do relatório</span></div>
     </div>
+    <div class="card hist-card">
+      <table class="hist">
+        <thead><tr><th>Mês</th><th class="r">Receitas</th><th class="r">Despesas</th><th class="r h-saldo">Resultado</th></tr></thead>
+        <tbody>${months6.map((m) => `<tr${m.mk === monthKey ? ' class="is-active"' : ""}><td>${esc(m.lbl)}</td><td class="r is-in">${esc(money(m.r))}</td><td class="r is-out">${esc(money(m.d))}</td><td class="r h-saldo ${m.r - m.d < 0 ? "is-out" : ""}">${esc(signed(m.r - m.d))}</td></tr>`).join("")}</tbody>
+      </table>
+    </div>
   </section>
 
-  ${catList.length ? `
+  ${catList.length || inList.length ? `
   <section>
-    <div class="sec-head"><h2>Para onde foi o dinheiro</h2><span>${catList.length} ${catList.length === 1 ? "categoria" : "categorias"}</span></div>
-    <div class="card cats">
+    ${secHead(nextSec(), "Para onde foi o dinheiro", `${catList.length} ${catList.length === 1 ? "categoria" : "categorias"} de despesa`)}
+    ${catList.length ? `<div class="card cats">
       <div>${donutSvg}</div>
       <div>
         ${catList.slice(0, 10).map((c) => {
@@ -12633,53 +13202,71 @@ function exportMonthReport(monthKey) {
             <span class="cat-val">${esc(money(c.total))}</span>
           </div>`;
         }).join("")}
+        ${catList.length > 10 ? `<div class="cat-row"><span class="cat-name"><span class="dot" style="background:#cbd0e0"></span><b>Outras ${catList.length - 10}</b></span><span class="bar"></span><span class="cat-pct"></span><span class="cat-val">${esc(money(catList.slice(10).reduce((s, c) => s + c.total, 0)))}</span></div>` : ""}
       </div>
-    </div>
+    </div>` : ""}
+    ${inList.length ? `<div class="sub">De onde veio · receitas</div>
+    <div class="card">
+      ${inList.map((c) => {
+        const pct = receitas > 0 ? (c.total / receitas) * 100 : 0;
+        return `<div class="cat-row">
+          <span class="cat-name"><span class="dot" style="background:${esc(c.color)}"></span><b>${esc(c.label)}</b><small>${c.count}×</small></span>
+          <span class="bar"><i style="width:${Math.max(2, Math.round(pct))}%;background:#10b981"></i></span>
+          <span class="cat-pct">${pct.toFixed(0)}%</span>
+          <span class="cat-val is-in">${esc(money(c.total))}</span>
+        </div>`;
+      }).join("")}
+    </div>` : ""}
   </section>` : ""}
 
   ${goals.length ? `
   <section>
-    <div class="sec-head"><h2>Limites por categoria</h2><span>${goals.filter((g) => g.pct > 100).length} acima do limite</span></div>
+    ${secHead(nextSec(), "Orçamentos", `${goals.filter((g) => g.pct > 100).length} acima do limite · ${goals.filter((g) => g.pct >= 80 && g.pct <= 100).length} em atenção`)}
     <div class="card">
       ${goals.map((g) => {
-        const color = g.pct > 100 ? "#e11d48" : g.pct > 80 ? "#f59e0b" : "#10b981";
+        const color = g.pct > 100 ? "#e11d48" : g.pct >= 80 ? "#f59e0b" : "#10b981";
+        const note = g.left >= 0 ? `Restam ${money(g.left)}` : `Passou ${money(Math.abs(g.left))} do limite`;
         return `<div class="goal">
-          <div class="goal-top"><b><span class="dot" style="background:${esc(g.color)}"></span>${esc(g.name)}</b><span class="${g.pct > 100 ? "over" : ""}">${esc(money(g.spent))} de ${esc(money(g.limit))} · ${g.pct}%</span></div>
+          <span class="goal-name"><span class="dot" style="background:${esc(g.color)}"></span><b>${esc(g.name)}</b><span class="chip ${g.status.k}">${g.status.t}</span></span>
+          <span class="goal-vals"><b>${esc(money(g.spent))}</b> de ${esc(money(g.limit))} · ${g.pct}%</span>
           <div class="bar"><i style="width:${Math.min(100, g.pct)}%;background:${color}"></i></div>
+          <span class="goal-note${g.left < 0 ? " over" : ""}">${esc(note)}</span>
         </div>`;
       }).join("")}
     </div>
   </section>` : ""}
 
-  ${topTx.length ? `
+  ${recurrents.length || upcoming.length ? `
   <section>
-    <div class="sec-head"><h2>Maiores despesas</h2><span>top ${topTx.length}</span></div>
-    <div class="card"><table>
-      <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Valor</th></tr></thead>
-      <tbody>${topTx.map(txRow).join("")}</tbody>
-    </table></div>
-  </section>` : ""}
-
-  <section class="flow">
-    <div class="sec-head"><h2>Todos os lançamentos</h2><span>${entries.length} no mês</span></div>
-    <div class="card"><table>
-      <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Valor</th></tr></thead>
-      <tbody>${entries.map(txRow).join("")}</tbody>
-      <tfoot><tr><td colspan="3">Saldo do mês</td><td class="c-val ${saldo >= 0 ? "is-in" : "is-out"}">${esc(money(saldo))}</td></tr></tfoot>
-    </table></div>
-  </section>
-
-  ${recurrents.length ? `
-  <section>
-    <div class="sec-head"><h2>Contas recorrentes</h2><span>${esc(money(recurTotal))} por mês</span></div>
-    <div class="recur">
-      ${recurrents.map((r) => `<div><strong>${esc(r.description || "Recorrente")}</strong><span>${esc(finCatName(r.categoryId))} · todo dia ${esc(String(r.day || "-"))}</span><em>${esc(money(r.amount))}</em></div>`).join("")}
+    ${secHead(nextSec(), "Compromissos", recurrents.length ? `${esc(money(recurOut))} em contas fixas por mês` : "")}
+    <div class="commit">
+      ${recurrents.length ? `<div class="card">
+        <div class="sub" style="margin-top:0">Contas fixas e recorrências</div>
+        ${recurrents.slice(0, 12).map((r) => `<div class="crow"><div><strong>${esc(r.description || "Recorrente")}</strong><span>${esc(finCatName(r.categoryId))} · todo dia ${esc(String(r.day || "-"))}</span></div><em class="${r.type === "receita" ? "is-in" : "is-out"}">${r.type === "receita" ? "+" : "−"} ${esc(money(r.amount))}</em></div>`).join("")}
+        <div class="totline"><span>Entradas fixas <b class="is-in">${esc(money(recurIn))}</b></span><span>Saídas fixas <b class="is-out">${esc(money(recurOut))}</b></span></div>
+      </div>` : ""}
+      ${upcoming.length ? `<div class="card">
+        <div class="sub" style="margin-top:0">Próximos 30 dias</div>
+        ${upcoming.map((it) => `<div class="crow${it.late ? " is-late" : ""}"><div><strong>${esc(it.description || "Conta")}</strong><span>${it.late ? `Venceu em ${esc(formatDate(it.date))}` : esc(formatDate(it.date))}</span></div><em class="${it.type === "receita" ? "is-in" : "is-out"}">${it.type === "receita" ? "+" : "−"} ${esc(money(it.amount))}</em></div>`).join("")}
+      </div>` : ""}
     </div>
   </section>` : ""}
 
+  <section class="flowing">
+    ${secHead(nextSec(), "Extrato do mês", `${entries.length} ${entries.length === 1 ? "lançamento" : "lançamentos"} em ${days.length} ${days.length === 1 ? "dia" : "dias"}`)}
+    <div class="card ext">
+      <div class="ext-start"><span>Saldo inicial (vindo de ${esc(prev.lbl)})</span><b>${esc(money(carry))}</b></div>
+      ${days.map((day) => `<div class="day">
+        <div class="day-head"><b>${esc(dayTitle(day.date))}</b><span>no dia <em class="${day.net < 0 ? "is-out" : "is-in"}">${esc(signed(day.net))}</em> · saldo ${esc(money(day.balance))}</span></div>
+        <table><tbody>${day.items.map(txRow).join("")}</tbody></table>
+      </div>`).join("")}
+      <div class="ext-end"><span>${isClosed || !isCurrent ? "Saldo final" : "Saldo até agora"}</span><span class="${saldoFinal < 0 ? "is-out" : ""}">${esc(money(saldoFinal))}</span></div>
+    </div>
+  </section>
+
   <footer class="foot">
     <span><b>PulseNote</b> · Relatório gerado em ${esc(geradoEm)}</span>
-    <span>${activeWorkspaceId === "personal" ? "Espaço pessoal" : "Espaço compartilhado"} · ${esc(label)}</span>
+    <span>${esc(spaceName)} · ${esc(label)} · valores em reais (R$)</span>
   </footer>
 </main>
 <script>
@@ -12734,8 +13321,20 @@ function bindFinanceMonthControls() {
     reopenMonth(finActiveMonth);
   });
 
+  // Exportar: relatório visual (PDF) ou planilha para conferir/filtrar no
+  // Excel/Google Planilhas — a planilha existia mas não tinha botão.
   document.getElementById("finExportReport")?.addEventListener("click", () => {
-    exportMonthReport(finActiveMonth);
+    const monthKey = finActiveMonth;
+    const hasEntries = (state.finances || []).some((f) => f.date.startsWith(monthKey) && finInWs(f));
+    if (!hasEntries) { showToast("Nenhum lançamento no período para exportar."); return; }
+    finActionSheet({
+      title: "Exportar relatório",
+      sub: `${finMonthLabel(monthKey)} · escolha o formato`,
+      actions: [
+        { label: "Relatório em PDF (resumo, gráficos e extrato)", icon: "note", run: () => exportMonthReport(monthKey) },
+        { label: "Planilha Excel (.xlsx)", icon: "bars", run: () => downloadXlsxReport(monthKey) },
+      ],
+    });
   });
 
 }
@@ -13140,14 +13739,19 @@ function checkFinGoalAlert(categoryId, monthKey) {
   const label = cat.label.replace(/^\S+\s*/, "");
 
   const key100 = `${activeWorkspaceId}:${monthKey}:${categoryId}:100`;
-  const key90  = `${activeWorkspaceId}:${monthKey}:${categoryId}:90`;
+  const key80  = `${activeWorkspaceId}:${monthKey}:${categoryId}:80`;
+  const stats = finBudgetStats(goal, monthKey);
+  const open = () => { setFinBoardTab("controle"); requestAnimationFrame(() => document.querySelector(`#finGoalsList [data-budget-edit="${CSS.escape(categoryId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })); };
 
-  if (pct >= 100 && !shownFinGoalAlerts.has(key100)) {
+  // Aviso aos 80% e ao passar do limite, dizendo o que fazer com isso:
+  // quanto ainda resta (e por dia) ou quanto passou.
+  if (pct > 100 && !shownFinGoalAlerts.has(key100)) {
     shownFinGoalAlerts.add(key100);
-    window.setTimeout(() => showToast(`🚨 Meta de "${label}" ultrapassada: ${formatCurrency(spent)} de ${formatCurrency(goal.limit)}`), 2400);
-  } else if (pct >= 90 && !shownFinGoalAlerts.has(key90)) {
-    shownFinGoalAlerts.add(key90);
-    window.setTimeout(() => showToast(`⚠️ Você já usou ${Math.round(pct)}% da meta de "${label}"`), 2400);
+    window.setTimeout(() => showToast(`🚨 ${label}: limite passou em ${formatCurrency(spent - goal.limit)} (${formatCurrency(spent)} de ${formatCurrency(goal.limit)}).`, { tone: "warn", actionLabel: "Ver limite", onAction: open }), 2400);
+  } else if (pct >= 80 && pct <= 100 && !shownFinGoalAlerts.has(key80)) {
+    shownFinGoalAlerts.add(key80);
+    const perDay = stats.daysLeft > 0 ? ` (≈ ${formatCurrency(stats.perDay)}/dia até o fim do mês)` : "";
+    window.setTimeout(() => showToast(`⚠️ ${label}: ${Math.round(pct)}% do limite usado. Restam ${formatCurrency(goal.limit - spent)}${perDay}.`, { tone: "warn", actionLabel: "Ver limite", onAction: open }), 2400);
   }
 }
 
@@ -13570,14 +14174,15 @@ function finCategoryIconHtml(catId) {
   return bdIcon(finCategoryIconAny(catId));
 }
 
-function finTrendHtml(current, previous, { inverse = false, prevKey } = {}) {
-  if (!previous) return `<span class="bf-trend-muted">Sem base em ${escapeHtml(finMonthShort(prevKey))}</span>`;
+function finTrendHtml(current, previous, { inverse = false, prevKey, label = "" } = {}) {
+  const base = label || finMonthShort(prevKey);
+  if (!previous) return `<span class="bf-trend-muted">Sem base em ${escapeHtml(base)}</span>`;
   const pct = ((current - previous) / Math.abs(previous)) * 100;
   if (!Number.isFinite(pct)) return "";
   const up = pct >= 0;
   const good = inverse ? !up : up;
   const text = `${up ? "+" : "-"}${Math.abs(pct).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
-  return `<b class="${good ? "good" : "bad"}">${bdIcon(up ? "arrow-up" : "arrow-down")}${text}</b> vs. ${escapeHtml(finMonthShort(prevKey))}`;
+  return `<b class="${good ? "good" : "bad"}">${bdIcon(up ? "arrow-up" : "arrow-down")}${text}</b> vs. ${escapeHtml(base)}`;
 }
 
 function finSparkline(svgSelector, values) {
@@ -13595,7 +14200,8 @@ function finSparkline(svgSelector, values) {
 // "Como o mês está indo": sobra acumulada (receitas − despesas) dia a dia
 // no mês escolhido, até hoje (ou até o fim, em meses passados). Começa no
 // zero do dia 1; sobe com cada entrada e desce com cada gasto.
-function finMonthPulseSeries(monthKey) {
+// Com `type` ("receita" ou "despesa"), acumula só aquele lado do mês.
+function finMonthPulseSeries(monthKey, type = "") {
   const [year, month] = monthKey.split("-").map(Number);
   const days = new Date(year, month, 0).getDate();
   const currentKey = todayIso.slice(0, 7);
@@ -13603,9 +14209,10 @@ function finMonthPulseSeries(monthKey) {
   let lastEntryDay = 0;
   bdWorkspaceFinances().forEach((entry) => {
     if (!entry.date.startsWith(monthKey)) return;
+    if (type && entry.type !== type) return;
     const day = Number(entry.date.slice(8, 10));
     if (day >= 1 && day <= days) {
-      net[day] += bdSignedAmount(entry);
+      net[day] += type ? Number(entry.amount) || 0 : bdSignedAmount(entry);
       lastEntryDay = Math.max(lastEntryDay, day);
     }
   });
@@ -13623,15 +14230,30 @@ function finMonthPulseSeries(monthKey) {
   return points;
 }
 
-// Linha verde do cartão Receitas (mesma linguagem do Saldo no Início).
+const finMonthFlowSeries = (monthKey, type) => finMonthPulseSeries(monthKey, type);
+
+// Faixa do Saldo: a sobra do mês dia a dia (fica vermelha se negativa).
+// Parte da sobra que veio do mês anterior, para o fim da linha bater com o
+// valor do cartão (e a cor só ficar vermelha se o saldo estiver negativo).
+function renderFinMonthPulse(monthKey) {
+  const carry = getCarryOverBalance(monthKey, activeWorkspaceId);
+  const series = finMonthPulseSeries(monthKey).map((value) => value + carry);
+  finBandSparkline("#finSaldoSpark", series, { signed: true, label: "Saldo ao longo do mês" });
+}
+
+// Faixa de Receitas e de Despesas: o total acumulado daquele lado do mês.
+function finFlowSparkline(selector, values, color, label) {
+  finBandSparkline(selector, values, { color, label });
+}
+
+// Linha no pé do cartão (mesma linguagem do Saldo no Início).
 // A bolinha final é HTML, não SVG: com preserveAspectRatio="none" um
 // círculo vira elipse, e encostado na borda do cartão ficava cortado.
-function renderFinMonthPulse(monthKey) {
-  const svg = document.querySelector("#finReceitasSpark");
+function finBandSparkline(selector, values, { color: baseColor = "#25d388", signed = false, label = "" } = {}) {
+  const svg = document.querySelector(selector);
   if (!svg) return;
   const card = svg.closest(".bf-kpi");
   let dot = card?.querySelector(".bf-spark-dot");
-  const values = finMonthPulseSeries(monthKey);
   const hasMovement = values.some((value) => value !== 0);
   if (values.length < 2 || !hasMovement) {
     svg.innerHTML = "";
@@ -13654,8 +14276,8 @@ function renderFinMonthPulse(monthKey) {
   const coords = values.map((v, i) => [px(i), py(v)]);
   const line = bdSmoothPath(coords);
   const final = values.at(-1);
-  const negative = final < 0;
-  const color = negative ? "#ef4f6b" : "#25d388";
+  const negative = signed && final < 0;
+  const color = negative ? "#ef4f6b" : baseColor;
   const zeroY = py(0);
   const id = `${svg.id}Fill`;
   svg.innerHTML = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".4"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
@@ -13663,7 +14285,7 @@ function renderFinMonthPulse(monthKey) {
     <path d="${line} L${right} ${H} L${left} ${H} Z" fill="url(#${id})"/>
     <path class="bf-spark-line" d="${line}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
   svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", `Sobra do mês até agora: ${formatCurrency(final)}`);
+  svg.setAttribute("aria-label", `${label}: ${formatCurrency(final)}`);
   if (card) {
     if (!dot) {
       dot = document.createElement("i");
@@ -13674,7 +14296,7 @@ function renderFinMonthPulse(monthKey) {
     dot.style.setProperty("--fx", (right / W).toFixed(4));
     dot.style.setProperty("--fy", (py(final) / H).toFixed(4));
     dot.style.setProperty("--dot", color);
-    dot.title = `Sobra do mês até agora: ${formatCurrency(final)}`;
+    dot.title = `${label}: ${formatCurrency(final)}`;
     card.classList.add("has-pulse");
     card.classList.toggle("is-negative", negative);
   }
@@ -13685,18 +14307,38 @@ function finLastMonths(monthKey, count) {
   return Array.from({ length: count }, (_, i) => toLocalIso(new Date(y, m - count + i, 1)).slice(0, 7));
 }
 
+// Totais do mês anterior só até o mesmo dia (1º a 2 de dezembro contra 1º a
+// 2 de novembro). Comparar dois dias do mês novo com o mês anterior INTEIRO
+// fazia as receitas começarem sempre em "−100%" logo após a virada.
+function finMonthTotalsUntilDay(monthKey, day) {
+  const [y, m] = monthKey.split("-").map(Number);
+  const limit = `${monthKey}-${String(Math.min(day, new Date(y, m, 0).getDate())).padStart(2, "0")}`;
+  const entries = finWorkspaceEntries(monthKey).filter((f) => f.date <= limit);
+  const r = entries.filter((f) => f.type === "receita").reduce((s, f) => s + (Number(f.amount) || 0), 0);
+  const d = entries.filter((f) => f.type === "despesa").reduce((s, f) => s + (Number(f.amount) || 0), 0);
+  return { r, d, saldo: getCarryOverBalance(monthKey, activeWorkspaceId) + r - d, count: entries.length };
+}
+
 function renderFinKpis(monthKey) {
   const prevKey = getPreviousMonthKey(monthKey);
   const cur = finMonthTotals(monthKey);
-  const prev = finMonthTotals(prevKey);
-  const prevHas = prev.count > 0 || isMonthClosed(prevKey);
+  const running = monthKey === todayIso.slice(0, 7);
+  const day = Number(todayIso.slice(8, 10));
+  const prev = running ? finMonthTotalsUntilDay(prevKey, day) : finMonthTotals(prevKey);
+  const prevHas = finMonthTotals(prevKey).count > 0 || isMonthClosed(prevKey);
+  const prevMonthName = BD_MONTHS[Number(prevKey.slice(5, 7)) - 1] || "";
+  const label = running ? `${day === 1 ? "1º" : `1–${day}`} ${prevMonthName}` : finMonthShort(prevKey);
   const set = (sel, html) => { const el = document.querySelector(sel); if (el) el.innerHTML = html; };
-  set("#finReceitasTrend", finTrendHtml(cur.r, prevHas ? prev.r : 0, { prevKey }));
-  set("#finDespesasTrend", finTrendHtml(cur.d, prevHas ? prev.d : 0, { inverse: true, prevKey }));
-  set("#finSaldoTrend", finTrendHtml(cur.saldo, prevHas ? prev.saldo : 0, { prevKey }));
-  const months = finLastMonths(monthKey, 6).map(finMonthTotals);
+  set("#finReceitasTrend", finTrendHtml(cur.r, prevHas ? prev.r : 0, { prevKey, label }));
+  set("#finDespesasTrend", finTrendHtml(cur.d, prevHas ? prev.d : 0, { inverse: true, prevKey, label }));
+  set("#finSaldoTrend", finTrendHtml(cur.saldo, prevHas ? prev.saldo : 0, { prevKey, label }));
+  // Cada cartão desenha o PRÓPRIO número: receitas acumuladas (verde, só
+  // sobe), despesas acumuladas (vermelho, só sobe) e, no Saldo, a sobra do
+  // mês dia a dia (pode ficar negativa). Antes a sobra aparecia no cartão
+  // Receitas, que mostrava "negativo" mesmo sem nenhuma receita negativa.
+  finFlowSparkline("#finReceitasSpark", finMonthFlowSeries(monthKey, "receita"), "#25d388", "Receitas acumuladas no mês");
+  finFlowSparkline("#finDespesasSpark", finMonthFlowSeries(monthKey, "despesa"), "#ef4f6b", "Despesas acumuladas no mês");
   renderFinMonthPulse(monthKey);
-  finSparkline("#finSaldoSpark", months.map((t) => t.saldo));
 
   // Contas compartilhadas: membros e espaços reais (api/finance-spaces)
   const spaces = sharedFinanceSpaces || [];
@@ -14235,6 +14877,20 @@ async function handleFinReceipt(file) {
     const media = isPdf ? { base64: await finBlobToBase64(file), mimeType: "application/pdf" } : await finCompressImage(file);
     const data = await finCallParser({ mode: "image", imageBase64: media.base64, mimeType: media.mimeType });
     if (!data.amount) throw { handled: true, code: "unreadable" };
+    const assessment = data.assessment || {};
+    // Boleto em aberto com vencimento: agendar (entra em "Próximos 30 dias"
+    // e na previsão do mês) ou registrar como pago hoje — a pessoa escolhe.
+    if (assessment.documentKind === "boleto" && assessment.paymentStatus !== "pago" && /^\d{4}-\d{2}-\d{2}$/.test(assessment.dueDate || "") && data.type !== "receita") {
+      finActionSheet({
+        title: "Boleto em aberto",
+        sub: `${data.description || "Boleto"} · ${formatCurrency(data.amount)} · vence ${finDayMonth(assessment.dueDate)}`,
+        actions: [
+          { label: `Agendar para ${finDayMonth(assessment.dueDate)}`, icon: "calendar", run: () => scheduleBillFromReceipt(data, assessment.dueDate) },
+          { label: "Já paguei — lançar hoje", icon: "check", run: () => { fillExpenseFormFrom({ ...data, date: todayIso }, "foto"); showToast("Confira os dados e toque em Registrar."); } },
+        ],
+      });
+      return;
+    }
     fillExpenseFormFrom(data, "foto");
     showToast("Comprovante lido! Confira os dados e toque em Registrar.");
   } catch (err) {
@@ -14243,6 +14899,22 @@ async function handleFinReceipt(file) {
   } finally {
     finMediaBusy(button, false, "Foto / PDF do comprovante");
   }
+}
+
+// Boleto lido por foto/PDF e ainda em aberto vira conta agendada.
+function scheduleBillFromReceipt(data, dueDate) {
+  if (!requireFinanceWorkspaceEdit()) return;
+  state.scheduledFinances ||= [];
+  state.scheduledFinances.push({
+    id: crypto.randomUUID(), description: String(data.description || "Boleto").slice(0, 120), amount: Number(data.amount) || 0, date: dueDate,
+    type: "despesa", categoryId: data.categoryId || "contas", status: "scheduled", workspaceId: activeWorkspaceId, source: "receipt", createdAt: new Date().toISOString(),
+  });
+  finLogActivity("scheduled", `Boleto agendado pela foto: ${data.description || "Boleto"} (${finDayMonth(dueDate)})`);
+  saveState();
+  renderFinances();
+  lastForecastFetchAt = 0;
+  refreshDashboardForecast(true);
+  showToast(`Boleto agendado para ${finDayMonth(dueDate)}. Ele aparece em Controle › Próximos 30 dias.`);
 }
 
 function bindFinanceBoard() {
@@ -14433,7 +15105,22 @@ function renderFinances() {
   renderFinRecurrents();
   renderFinanceAccounts();
   renderCreditCards();
+  renderFinUpcoming();
+  bindFinUpcoming();
+  syncFinAccountFields();
   renderFinAutomationExtras();
+}
+
+// Contas saíram da aba Controle. Quem já tinha contas cadastradas continua
+// escolhendo a conta no lançamento e filtrando por ela; quem não tem não
+// vê mais esses dois campos vazios.
+function syncFinAccountFields() {
+  populateFinanceAccountSelect();
+  const hasAccounts = (state.financeAccounts || []).some((item) => !item.archived && (item.workspaceId || "personal") === activeWorkspaceId);
+  const expense = document.querySelector("#expenseAccount")?.closest(".bf-field") || document.querySelector("#expenseAccount")?.closest(".bf-input");
+  if (expense) expense.hidden = !hasAccounts;
+  const filter = document.querySelector("#finTxAccountFilter")?.closest(".bf-filter");
+  if (filter) filter.hidden = !hasAccounts;
 }
 
 function populateFinanceAccountSelect() {
@@ -15294,24 +15981,88 @@ function renderFinGoals() {
   if (monthLabel) monthLabel.textContent = BD_MONTHS[Number(monthKey.slice(5, 7)) - 1];
   const goals = (state.finGoals || []).filter(finInWs);
   if (!goals.length) {
-    el.innerHTML = `<div class="bf-empty">${bdIcon("target")}<strong>Defina limites por categoria</strong><span>Escolha uma categoria e um teto mensal — a barra avisa quando você se aproxima do limite.</span><button type="button" class="bf-ghost-btn" data-budget-edit="">${bdIcon("plus")}Criar limite</button></div>`;
+    el.innerHTML = `<div class="bf-empty">${bdIcon("target")}<strong>Defina limites por categoria</strong><span>Escolha uma categoria e um teto mensal: você vê quanto ainda pode gastar por dia e recebe um aviso aos 80% e ao passar do limite.</span><button type="button" class="bf-ghost-btn" data-budget-edit="">${bdIcon("plus")}Criar limite</button></div>${finBudgetSuggestionsHtml(goals)}`;
     return;
   }
-  const byCat = finMonthExpensesByCategory(monthKey);
-  el.innerHTML = goals.map((goal) => {
-    const spent = byCat[goal.categoryId] || 0;
-    const limit = Number(goal.limit) || 0;
-    const pct = limit > 0 ? Math.round((spent / limit) * 100) : 0;
-    const tone = pct > 100 ? "red" : pct >= 90 ? "amber" : (FIN_BUDGET_TONES[goal.categoryId] || "blue");
-    const name = finCatName(goal.categoryId);
-    return `<button type="button" class="bf-brow is-${tone}" data-budget-edit="${escapeHtml(goal.categoryId)}" aria-label="${escapeHtml(`${name}: ${formatCurrency(spent)} de ${formatCurrency(limit)} (${pct}%)`)}">
-      <span class="bf-brow-ico">${finCategoryIconHtml(goal.categoryId)}</span>
-      <span class="bf-brow-name">${escapeHtml(name)}</span>
-      <span class="bf-bar"><i style="width:${Math.min(100, pct)}%"></i></span>
-      <span class="bf-brow-val">${formatCurrency(spent)} de ${formatCurrency(limit)}</span>
-      <b class="bf-brow-pct">${pct}%${pct >= 90 ? bdIcon("alert") : ""}</b>
+  // Cada limite mostra o que importa para decidir hoje: quanto ainda pode
+  // gastar (e por dia, até o fim do mês), o ritmo (uma marca na barra indica
+  // onde você "deveria" estar hoje) e a projeção para o fim do mês.
+  const stats = goals.map((goal) => ({ goal, ...finBudgetStats(goal, monthKey) }));
+  const totalLimit = stats.reduce((s, b) => s + b.limit, 0);
+  const totalSpent = stats.reduce((s, b) => s + b.spent, 0);
+  const alerts = stats.filter((b) => b.state !== "ok").length;
+  const totalPct = totalLimit > 0 ? Math.round((totalSpent / totalLimit) * 100) : 0;
+  const head = `<div class="bf-bud-sum">
+      <div><small>Gasto nos limites</small><strong>${formatCurrency(totalSpent)}</strong><span>de ${formatCurrency(totalLimit)} · ${totalPct}%</span></div>
+      <div><small>Ainda pode gastar</small><strong class="${totalLimit - totalSpent < 0 ? "is-neg" : ""}">${formatCurrency(Math.max(0, totalLimit - totalSpent))}</strong><span>${totalLimit - totalSpent < 0 ? `passou ${formatCurrency(totalSpent - totalLimit)}` : "somando os limites"}</span></div>
+      <div class="${alerts ? "is-alert" : "is-calm"}"><small>Em alerta</small><strong>${alerts}</strong><span>${alerts ? `categoria${alerts === 1 ? "" : "s"} no limite ou acima do ritmo` : "Tudo dentro do ritmo"}</span></div>
+    </div>`;
+  const rows = stats.sort((a, b) => (b.state === "over") - (a.state === "over") || (b.state === "risk") - (a.state === "risk") || b.pct - a.pct).map((b) => {
+    const tone = b.state === "over" ? "red" : b.state === "risk" ? "amber" : (FIN_BUDGET_TONES[b.goal.categoryId] || "blue");
+    const name = finCatName(b.goal.categoryId);
+    const left = b.limit - b.spent;
+    const detail = b.state === "over"
+      ? `<b class="is-neg">Passou ${formatCurrency(-left)}</b>`
+      : `Restam <b>${formatCurrency(left)}</b>${b.daysLeft > 0 ? ` · ≈ ${formatCurrency(b.perDay)}/dia` : ""}`;
+    const pace = b.running && b.projected > b.limit * 1.02 && b.state !== "over"
+      ? `<span class="bf-bud-pace">${bdIcon("trend-up")}No ritmo: ${formatCurrency(b.projected)}</span>`
+      : b.running && b.state === "ok" && b.spent > 0 ? `<span class="bf-bud-pace is-ok">${bdIcon("check")}No ritmo</span>` : "";
+    return `<button type="button" class="bf-brow bf-bud is-${tone}" data-budget-edit="${escapeHtml(b.goal.categoryId)}" aria-label="${escapeHtml(`${name}: ${formatCurrency(b.spent)} de ${formatCurrency(b.limit)} (${b.pct}%). ${b.state === "over" ? `Passou ${formatCurrency(-left)}` : `Restam ${formatCurrency(left)}`}`)}">
+      <span class="bf-brow-ico">${finCategoryIconHtml(b.goal.categoryId)}</span>
+      <span class="bf-bud-top"><span class="bf-brow-name">${escapeHtml(name)}</span><span class="bf-brow-val"><b>${formatCurrency(b.spent)}</b> de ${formatCurrency(b.limit)}</span></span>
+      <span class="bf-bar bf-bud-bar"><i style="width:${Math.min(100, b.pct)}%"></i>${b.running ? `<em class="bf-bud-tick" style="left:${b.expectedPct.toFixed(1)}%" title="Onde você deveria estar hoje (${Math.round(b.expectedPct)}% do mês)"></em>` : ""}</span>
+      <span class="bf-bud-meta"><span>${detail}</span>${pace}<b class="bf-brow-pct">${b.pct}%${b.state !== "ok" ? bdIcon("alert") : ""}</b></span>
     </button>`;
   }).join("");
+  el.innerHTML = head + rows + finBudgetSuggestionsHtml(goals);
+}
+
+// Números de um limite no mês: gasto, restante, por dia, ritmo e projeção.
+function finBudgetStats(goal, monthKey) {
+  const limit = Number(goal.limit) || 0;
+  const spent = finMonthExpensesByCategory(monthKey)[goal.categoryId] || 0;
+  const pct = limit > 0 ? Math.round((spent / limit) * 100) : 0;
+  const [y, m] = monthKey.split("-").map(Number);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const currentKey = todayIso.slice(0, 7);
+  const running = monthKey === currentKey;
+  const day = running ? Number(todayIso.slice(8, 10)) : monthKey < currentKey ? daysInMonth : 0;
+  const daysLeft = running ? daysInMonth - day + 1 : monthKey > currentKey ? daysInMonth : 0;
+  const expectedPct = running ? (day / daysInMonth) * 100 : 100;
+  // Projeção só a partir do 5º dia (antes disso um único gasto distorce tudo).
+  const projected = running && day >= 5 ? (spent / day) * daysInMonth : spent;
+  const perDay = daysLeft > 0 ? Math.max(0, limit - spent) / daysLeft : 0;
+  const state = spent > limit ? "over" : pct >= 90 || (running && day >= 5 && projected > limit * 1.02) ? "risk" : "ok";
+  return { limit, spent, pct, running, daysLeft, expectedPct, projected, perDay, state };
+}
+
+// Média de gasto por categoria nos 3 meses anteriores ao mês escolhido.
+function finCategoryAverage(categoryId, monthKey = getActiveFinMonth()) {
+  const months = finLastMonths(monthKey, 4).slice(0, 3);
+  const totals = months.map((key) => finMonthExpensesByCategory(key)[categoryId] || 0);
+  const withSpend = totals.filter((value) => value > 0);
+  return withSpend.length ? withSpend.reduce((s, v) => s + v, 0) / withSpend.length : 0;
+}
+
+// Limite sugerido: a média arredondada para cima (múltiplos de 10/50).
+function finSuggestedLimit(categoryId) {
+  const avg = finCategoryAverage(categoryId);
+  if (!avg) return 0;
+  const step = avg >= 1000 ? 50 : 10;
+  return Math.ceil(avg / step) * step;
+}
+
+function finBudgetSuggestionsHtml(goals) {
+  if (!canEditFinanceWorkspace()) return "";
+  const limited = new Set(goals.map((g) => g.categoryId));
+  const candidates = finExpenseCategoriesForGoals()
+    .filter((c) => !limited.has(c.id))
+    .map((c) => ({ id: c.id, suggestion: finSuggestedLimit(c.id) }))
+    .filter((c) => c.suggestion >= 50)
+    .sort((a, b) => b.suggestion - a.suggestion)
+    .slice(0, 3);
+  if (!candidates.length) return "";
+  return `<div class="bf-bud-suggest"><span>${bdIcon("sparkle")}Sugestões pela sua média</span>${candidates.map((c) => `<button type="button" class="bf-chip-btn" data-budget-suggest="${escapeHtml(c.id)}" data-limit="${c.suggestion}">${bdIcon("plus")}${escapeHtml(finCatName(c.id))} · ${formatCurrency(c.suggestion)}</button>`).join("")}</div>`;
 }
 
 function deleteFinGoal(id) {
@@ -15346,6 +16097,17 @@ function syncFinGoalsModal() {
   if (input) input.value = goal ? String(goal.limit) : "";
   const del = document.querySelector("#finDeleteGoal");
   if (del) { del.hidden = !goal; del.dataset.goalId = goal?.id || ""; }
+  // Contexto para escolher o valor: gasto deste mês, média dos 3 anteriores
+  // e um limite sugerido (média arredondada para cima).
+  const insight = document.querySelector("#finGoalsInsight");
+  if (insight) {
+    const spent = finMonthExpensesByCategory(getActiveFinMonth())[categoryId] || 0;
+    const avg = finCategoryAverage(categoryId);
+    const suggestion = finSuggestedLimit(categoryId);
+    insight.innerHTML = categoryId ? `<div><small>Gasto neste mês</small><strong>${formatCurrency(spent)}</strong></div>
+      <div><small>Média (3 meses)</small><strong>${avg ? formatCurrency(avg) : "—"}</strong></div>
+      ${suggestion ? `<button type="button" class="bf-chip-btn" data-goal-suggest="${suggestion}">${bdIcon("sparkle")}Usar ${formatCurrency(suggestion)}</button>` : ""}` : "";
+  }
   const current = document.querySelector("#finGoalsCurrent");
   const goals = (state.finGoals || []).filter(finInWs);
   if (current) current.innerHTML = goals.length
@@ -15357,6 +16119,13 @@ function bindFinGoalsModal() {
   const modal = document.querySelector("#finGoalsModal");
   document.querySelector("#finOpenGoalsModal")?.addEventListener("click", () => openFinGoalsModal());
   document.querySelector("#finGoalsList")?.addEventListener("click", (event) => {
+    const suggest = event.target.closest("[data-budget-suggest]");
+    if (suggest) {
+      openFinGoalsModal(suggest.dataset.budgetSuggest);
+      const input = document.querySelector("#goalLimit");
+      if (input) input.value = suggest.dataset.limit || "";
+      return;
+    }
     const row = event.target.closest("[data-budget-edit]");
     if (row) openFinGoalsModal(row.dataset.budgetEdit);
   });
@@ -15365,6 +16134,8 @@ function bindFinGoalsModal() {
     if (event.target === modal) modal.hidden = true;
     const pick = event.target.closest("[data-goal-pick]");
     if (pick) { document.querySelector("#goalCategory").value = pick.dataset.goalPick; syncFinGoalsModal(); }
+    const suggested = event.target.closest("[data-goal-suggest]");
+    if (suggested) { const input = document.querySelector("#goalLimit"); if (input) { input.value = suggested.dataset.goalSuggest; input.focus(); } }
   });
   document.querySelector("#goalCategory")?.addEventListener("change", syncFinGoalsModal);
   document.querySelector("#finDeleteGoal")?.addEventListener("click", (event) => {
@@ -15479,6 +16250,104 @@ function deleteFinSavings() {
 }
 
 // ---------- Contas ----------
+// ── Próximos 30 dias (aba Controle) ─────────────────────────
+// Tudo que está previsto para entrar e sair (recorrências ainda não
+// lançadas, contas agendadas, faturas) e o saldo com que o mês termina se
+// tudo se confirmar. Usa a mesma projeção do calendário de Finanças.
+let finUpcomingShowAll = false;
+const FIN_UPCOMING_PREVIEW = 6;
+
+function finUpcomingItems() {
+  const to = offsetDate(30);
+  const months = [...new Set([todayIso.slice(0, 7), to.slice(0, 7)])];
+  const items = [];
+  for (const monthKey of months) {
+    for (const entry of buildClientFinanceProjection(monthKey).projectedEntries) {
+      if (entry.date < todayIso || entry.date > to) continue;
+      const [, source, sourceId] = String(entry.id).split(":");
+      items.push({ ...entry, source: entry.projectionSource || source, sourceId });
+    }
+  }
+  // Contas agendadas que já venceram e não foram pagas aparecem no topo.
+  for (const item of state.scheduledFinances || []) {
+    if (!finInWs(item) || ["cancelled", "paid"].includes(item.status) || !item.date || item.date >= todayIso) continue;
+    items.push({ id: `late:${item.id}`, date: item.date, description: item.description || "Conta agendada", amount: Number(item.amount) || 0, type: item.type === "receita" ? "receita" : "despesa", category: item.categoryId || item.category, source: "scheduled", sourceId: item.id, late: true });
+  }
+  return items.sort((a, b) => Number(!!b.late) - Number(!!a.late) || a.date.localeCompare(b.date) || (a.type === "receita" ? -1 : 1));
+}
+
+function renderFinUpcoming() {
+  const list = document.querySelector("#finUpcomingList");
+  const summary = document.querySelector("#finUpcomingSummary");
+  if (!list || !summary) return;
+  const items = finUpcomingItems();
+  const out = items.filter((item) => item.type === "despesa");
+  const incoming = items.filter((item) => item.type === "receita");
+  const sum = (rows) => rows.reduce((total, item) => total + (Number(item.amount) || 0), 0);
+  const monthKey = todayIso.slice(0, 7);
+  const projection = buildClientFinanceProjection(monthKey);
+  const lastDay = Object.keys(projection.days || {}).sort().at(-1);
+  const endBalance = lastDay ? projection.days[lastDay].balance : getCarryOverBalance(monthKey, activeWorkspaceId);
+  const monthName = BD_MONTHS_LONG[Number(monthKey.slice(5, 7)) - 1].toLowerCase();
+  summary.innerHTML = `
+    <div class="bf-up-box is-out"><small>A pagar</small><strong>${formatCurrency(sum(out))}</strong><span>${out.length ? `${out.length} conta${out.length === 1 ? "" : "s"}` : "Nada previsto"}</span></div>
+    <div class="bf-up-box is-in"><small>A receber</small><strong>${formatCurrency(sum(incoming))}</strong><span>${incoming.length ? `${incoming.length} entrada${incoming.length === 1 ? "" : "s"}` : "Nada previsto"}</span></div>
+    <div class="bf-up-box is-end${endBalance < 0 ? " is-neg" : ""}"><small>Fim de ${escapeHtml(monthName)}</small><strong>${formatCurrency(endBalance)}</strong><span>${endBalance < 0 ? "Fecha no vermelho se nada mudar" : "Se tudo se confirmar"}</span></div>`;
+  if (!items.length) {
+    list.innerHTML = `<div class="bf-empty">${bdIcon("calendar")}<strong>Nada previsto para os próximos 30 dias</strong><span>Cadastre salário, aluguel e assinaturas como recorrência ou agende um boleto: eles aparecem aqui antes de vencer.</span><button type="button" class="bf-ghost-btn" data-up-new>${bdIcon("plus")}Agendar conta</button></div>`;
+    return;
+  }
+  const canEdit = canEditFinanceWorkspace();
+  const visible = finUpcomingShowAll ? items : items.slice(0, FIN_UPCOMING_PREVIEW);
+  const sourceLabel = { recurring: "Recorrência", scheduled: "Agendada", card: "Fatura" };
+  list.innerHTML = visible.map((item) => {
+    const days = plannerDaysBetween(todayIso, item.date);
+    const when = item.late ? `Venceu há ${-days} dia${days === -1 ? "" : "s"}` : days === 0 ? "Hoje" : days === 1 ? "Amanhã" : `Em ${days} dias`;
+    const d = new Date(`${item.date}T12:00:00`);
+    const sameMonth = item.date.slice(0, 7) === monthKey;
+    const action = !canEdit ? ""
+      : item.source === "scheduled" ? `<button type="button" class="bf-up-act" data-up-settle="${escapeHtml(item.sourceId)}">${item.type === "receita" ? "Recebi" : "Paguei"}</button>`
+        : item.source === "recurring" && sameMonth ? `<button type="button" class="bf-up-act" data-up-launch="${escapeHtml(item.sourceId)}">Lançar</button>` : "";
+    return `<div class="bf-up-row${item.late ? " is-late" : ""}${days === 0 ? " is-today" : ""}">
+      <span class="bf-up-date"><b>${d.getDate()}</b><small>${BD_MONTHS[d.getMonth()]}</small></span>
+      <span class="bf-up-copy"><strong title="${escapeHtml(item.description)}">${escapeHtml(item.description)}</strong><small><span class="bf-up-src is-${item.source}">${sourceLabel[item.source] || "Previsto"}</span>${escapeHtml(when)}</small></span>
+      <b class="bf-amt is-${item.type === "receita" ? "in" : "out"}">${finSigned(item.type, item.amount)}</b>
+      ${action}
+    </div>`;
+  }).join("") + (items.length > FIN_UPCOMING_PREVIEW ? `<button type="button" class="bd-link bf-up-more" data-up-more>${finUpcomingShowAll ? "Mostrar menos" : `Ver todos (${items.length})`}</button>` : "");
+}
+
+// Lança agora uma recorrência prevista para este mês (pagou antes do dia).
+function launchRecurrentNow(id) {
+  const rec = (state.finRecurrents || []).find((r) => r.id === id);
+  if (!rec || !requireFinanceWorkspaceEdit(rec.workspaceId || "personal")) return;
+  const monthKey = todayIso.slice(0, 7);
+  if (isMonthClosed(monthKey, rec.workspaceId || "personal")) { showToast("O mês atual está fechado. Reabra-o para lançar."); return; }
+  state.finances ||= [];
+  state.finances.unshift({ id: crypto.randomUUID(), type: rec.type, amount: rec.amount, category: rec.categoryId, description: rec.description, date: todayIso, workspaceId: rec.workspaceId || "personal" });
+  finLogActivity("recurring", `Recorrência lançada antes do dia: ${rec.description} (${formatCurrency(rec.amount)})`, rec.workspaceId || "personal");
+  saveState();
+  renderFinances();
+  lastForecastFetchAt = 0;
+  refreshDashboardForecast(true);
+  showToast(`“${rec.description}” lançada hoje.`);
+}
+
+function bindFinUpcoming() {
+  const list = document.querySelector("#finUpcomingList");
+  if (!list || list.dataset.bound) return;
+  list.dataset.bound = "1";
+  document.querySelector("#finUpcomingSchedule")?.addEventListener("click", () => openFinSchedModal());
+  list.addEventListener("click", (event) => {
+    const settle = event.target.closest("[data-up-settle]");
+    if (settle) return settleFinScheduled(settle.dataset.upSettle);
+    const launch = event.target.closest("[data-up-launch]");
+    if (launch) return launchRecurrentNow(launch.dataset.upLaunch);
+    if (event.target.closest("[data-up-more]")) { finUpcomingShowAll = !finUpcomingShowAll; renderFinUpcoming(); return; }
+    if (event.target.closest("[data-up-new]")) openFinSchedModal();
+  });
+}
+
 function renderFinanceAccounts() {
   const root = document.querySelector("#finAccountsList");
   if (!root) return;
@@ -15835,7 +16704,7 @@ function confirmRecurringSuggestion(key) {
   state.finRecurrents.push({
     id: crypto.randomUUID(), description: suggestion.description, amount: suggestion.amount, type: suggestion.type,
     categoryId: suggestion.categoryId || (suggestion.type === "receita" ? "outros_receita" : "outros"),
-    day: suggestion.day, workspaceId: activeWorkspaceId, skippedMonths: [],
+    day: suggestion.day, workspaceId: activeWorkspaceId, skippedMonths: [], createdAt: todayIso,
   });
   finLogActivity("suggestion", `Sugestão confirmada: ${suggestion.description}`);
   saveState();
@@ -16484,7 +17353,7 @@ function bindFinRecurModal() {
       return;
     }
     if (!state.finRecurrents) state.finRecurrents = [];
-    state.finRecurrents.push({ id: crypto.randomUUID(), description: desc, amount, type, categoryId: catId, day, workspaceId: activeWorkspaceId, skippedMonths: [] });
+    state.finRecurrents.push({ id: crypto.randomUUID(), description: desc, amount, type, categoryId: catId, day, workspaceId: activeWorkspaceId, skippedMonths: [], createdAt: todayIso });
     finLogActivity("recurring", `Recorrência criada: ${desc} (todo dia ${day})`);
     saveState();
     renderFinRecurrents();
@@ -16501,16 +17370,30 @@ function autoApplyRecurrents() {
   const monthKey = today.slice(0, 7);
   const [, , dd] = today.split("-").map(Number);
   let applied = false;
+  let stamped = false;
   let toastDelay = 0;
   (state.finRecurrents || []).forEach((rec) => {
     const workspaceId = rec.workspaceId || "personal";
     if (!canEditFinanceWorkspace(workspaceId)) return;
     if (isMonthClosed(monthKey, workspaceId)) return;
-    if (rec.day !== dd) return;
+    // Recupera o que ficou para trás no mês: antes só lançava se o app fosse
+    // aberto EXATAMENTE no dia (aluguel no dia 1º sumia se a pessoa só
+    // abrisse no dia 3). Agora qualquer dia já passado do mês entra, na data
+    // certa, uma única vez.
+    const [yy, mm] = monthKey.split("-").map(Number);
+    const dueDay = Math.min(Number(rec.day) || 0, new Date(yy, mm, 0).getDate());
+    if (!dueDay || dueDay > dd) return;
     if (rec.active === false) return;
     if (isRecurrentSkipped(rec, monthKey)) return;
+    // Recorrências antigas (sem data de criação) passam a contar de hoje, para
+    // não duplicar um lançamento que a pessoa já tenha feito à mão.
+    if (!rec.createdAt) { rec.createdAt = today; stamped = true; if (dueDay !== dd) return; }
+    // Só recupera a partir do mês em que a recorrência foi criada.
+    if (rec.createdAt && String(rec.createdAt).slice(0, 7) > monthKey) return;
+    const dueDate = `${monthKey}-${String(dueDay).padStart(2, "0")}`;
+    if (rec.createdAt && String(rec.createdAt).slice(0, 10) > dueDate) return;
     const alreadyLaunched = (state.finances || []).some(
-      (f) => f.date === today && f.description === rec.description && f.amount === rec.amount && (f.workspaceId || "personal") === workspaceId
+      (f) => f.date?.startsWith(monthKey) && f.description === rec.description && f.amount === rec.amount && f.type === rec.type && (f.workspaceId || "personal") === workspaceId
     );
     if (alreadyLaunched) return;
     state.finances.unshift({
@@ -16519,7 +17402,7 @@ function autoApplyRecurrents() {
       amount: rec.amount,
       category: rec.categoryId,
       description: rec.description,
-      date: today,
+      date: dueDate,
       workspaceId,
     });
     applied = true;
@@ -16532,7 +17415,7 @@ function autoApplyRecurrents() {
   // Só sincroniza com o servidor se algo foi realmente adicionado —
   // a versão anterior sempre chamava saveState() mesmo sem lançar nada,
   // o que disparava um ciclo de sync desnecessário ao abrir o app.
-  if (applied) saveState();
+  if (applied || stamped) saveState();
 }
 
 window.editNote = editNote;
@@ -16547,6 +17430,8 @@ window.openFinTxActions = openFinTxActions;
 window.exportNoteMarkdown = exportNoteMarkdown;
 window.dragTask = dragTask;
 window.toggleTask = toggleTask;
+window.plannerCheckTask = plannerCheckTask;
+window.openTaskSheet = openTaskSheet;
 window.openTaskMoveMenu = openTaskMoveMenu;
 window.deleteTask = deleteTask;
 window.cycleTaskRecurrence = cycleTaskRecurrence;

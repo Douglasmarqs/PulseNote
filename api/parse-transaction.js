@@ -75,7 +75,7 @@ async function verifyUser(req) {
   if (!token) throw new Error("missing_token");
 
   const fb = getFirebaseAdmin();
-  const decoded = await fb.auth().verifyIdToken(token);
+  const decoded = await fb.auth().verifyIdToken(token, true);
   return decoded.uid;
 }
 
@@ -113,8 +113,9 @@ module.exports = async (req, res) => {
   //      webhook do WhatsApp — ver api/_lib/parseTransactionAI.js) ──
   const { text, categories, today, mode } = req.body || {};
 
-  // Foto/PDF do comprovante e áudio (botões "Foto / PDF do comprovante" e
-  // "Importar por áudio" em Finanças). Usa a mesma IA do WhatsApp e respeita
+  // Foto/PDF do comprovante (botão "Foto / PDF do comprovante" em Finanças).
+  // O modo áudio segue aceito aqui, mas o app não grava mais pelo microfone
+  // (áudio chega só pelo WhatsApp). Usa a mesma IA do WhatsApp e respeita
   // a chave "mediaRecognition" do painel administrativo.
   if (mode === "image" || mode === "audio") {
     return handleMedia(req, res, uid);
@@ -171,7 +172,10 @@ async function handleMedia(req, res, uid) {
     if (mode === "image") {
       const result = await parseTransactionImage({ imageBase64: base64, mimeType, categories, today });
       if (!result.ok) return res.status(result.status).json({ error: result.error });
-      return res.status(200).json(result.entry);
+      // Junto vai o tipo do documento (boleto, cupom…), se está pago e o
+      // vencimento: o app usa isso para AGENDAR um boleto em aberto em vez de
+      // lançar como gasto de hoje (antes essa informação era descartada aqui).
+      return res.status(200).json({ ...result.entry, assessment: result.mediaAssessment || null });
     }
     const heard = await transcribeAudio({ audioBase64: base64, mimeType });
     if (!heard.ok) return res.status(heard.status || 422).json({ error: heard.error || "audio_not_understood" });

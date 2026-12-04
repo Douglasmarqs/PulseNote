@@ -202,11 +202,13 @@ function buildFinanceForecast(state = {}, options = {}) {
   const safeToSpend = Math.max(0, lowestBalance - reserve + purchaseAmount);
   const afterPurchase = running;
   const canAfford = purchaseAmount === 0 ? null : lowestBalance >= reserve;
+  // Sem contas cadastradas (a aba Controle não tem mais Contas/Cartões), o
+  // saldo de partida vem dos próprios lançamentos — o mesmo saldo do app.
   const confidence = starting.source === "accounts"
     ? (commitments.length ? "high" : "medium")
-    : "low";
+    : (commitments.length ? "medium" : "low");
   const reasons = [];
-  if (starting.source !== "accounts") reasons.push("Cadastre o saldo atual das contas para uma projeção mais precisa.");
+  if (starting.source !== "accounts") reasons.push("Saldo calculado pelos seus lançamentos (receitas menos despesas).");
   if (!commitments.length) reasons.push("Nenhuma conta, fatura ou recorrência futura foi encontrada até o fim do período.");
   if (reserve === 0) reasons.push("Defina uma reserva mínima para o valor seguro respeitar sua margem pessoal.");
 

@@ -1,7 +1,7 @@
 "use strict";
 
 const crypto = require("node:crypto");
-const { getAdmin, configuredAdminEmails, saoPauloToday } = require("./admin");
+const { getAdmin, isConfiguredAdminAccount, saoPauloToday } = require("./admin");
 const { getRuntimeConfig } = require("./adminConfig");
 const { publicPlan, sortPlans } = require("./plans");
 
@@ -44,7 +44,7 @@ async function requireUser(req, firebase = getAdmin()) {
   if (user.disabled) throw billingError(403, "account_disabled");
   const status = await firebase.firestore().collection("adminUserStatus").doc(user.uid).get();
   if (status.data()?.disabled === true) throw billingError(403, "account_disabled");
-  return { uid: user.uid, email: user.email || "", displayName: user.displayName || "", createdAt: user.metadata?.creationTime || null };
+  return { uid: user.uid, email: user.email || "", emailVerified: user.emailVerified === true, displayName: user.displayName || "", createdAt: user.metadata?.creationTime || null };
 }
 
 function addDaysIso(isoDate, days) {
@@ -63,7 +63,8 @@ function grantFromCharge(currentEntitlement, charge, today = saoPauloToday()) {
 }
 
 async function isAdminUser(db, user) {
-  if (configuredAdminEmails().has(String(user.email || "").toLowerCase())) return true;
+  // E-mail na lista só vale com e-mail verificado (antes bastava o e-mail).
+  if (isConfiguredAdminAccount(user)) return true;
   const role = await db.collection("adminRoles").doc(user.uid).get();
   return role.data()?.enabled === true;
 }

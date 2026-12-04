@@ -41,7 +41,7 @@ test("simulador não mistura lançamentos de outro espaço", () => {
   assert.equal(forecast.canAfford, false);
 });
 
-test("dados legados continuam funcionando, mas sinalizam baixa confiança", () => {
+test("sem contas cadastradas, o saldo vem dos lançamentos e o motivo diz isso", () => {
   const forecast = buildFinanceForecast({
     finances: [
       { id: "income", type: "receita", amount: 2500, date: "2026-11-01" },
@@ -51,5 +51,5 @@ test("dados legados continuam funcionando, mas sinalizam baixa confiança", () =
 
   assert.equal(forecast.currentBalance, 1600);
   assert.equal(forecast.confidence, "low");
-  assert.match(forecast.reasons[0], /saldo atual das contas/i);
+  assert.match(forecast.reasons[0], /lançamentos/i);
 });

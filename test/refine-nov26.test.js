@@ -147,11 +147,14 @@ test("Notas: checklist de verdade e pasta no lugar de 'Organizar'", () => {
   }
 });
 
-test("Finanças: linha de acompanhamento do mês no cartão Receitas", () => {
-  assert.match(app, /function finMonthPulseSeries\(monthKey\)/);
+test("Finanças: cada cartão desenha o próprio número (sobra do mês no Saldo)", () => {
+  assert.match(app, /function finMonthPulseSeries\(monthKey, type = ""\)/);
   assert.match(app, /function renderFinMonthPulse\(monthKey\)/);
+  assert.match(app, /finBandSparkline\("#finSaldoSpark", series, \{ signed: true/);
+  assert.match(app, /finFlowSparkline\("#finReceitasSpark", finMonthFlowSeries\(monthKey, "receita"\)/);
+  assert.match(app, /finFlowSparkline\("#finDespesasSpark", finMonthFlowSeries\(monthKey, "despesa"\)/);
   assert.match(app, /dot\.className = "bf-spark-dot";/, "bolinha em HTML (não deforma nem corta)");
-  assert.match(refine, /\.bf-kpi--in\.has-pulse \.bf-spark \{/);
+  assert.match(refine, /\.bf-kpi\.has-pulse \.bf-spark \{/);
 });
 
 test("toda função chamada por onclick/onsubmit gerado está exposta em window", () => {

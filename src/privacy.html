@@ -59,7 +59,7 @@
     <a href="/login" class="back">← Voltar</a>
 
     <h1>Privacidade e Termos de Uso</h1>
-    <p class="updated">Última atualização: 27 de novembro de 2026</p>
+    <p class="updated">Última atualização: 4 de dezembro de 2026</p>
 
     <div class="summary">
       <strong>Resumo em poucas linhas</strong>
@@ -106,7 +106,7 @@
           <li><em>No app:</em> a conversa fica salva <strong>apenas no seu aparelho</strong> (armazenamento local do navegador), para continuar de onde parou. O botão de limpar conversa apaga esse histórico.</li>
         </ul>
       </li>
-      <li><strong>Áudios, fotos e PDFs enviados ao Pulsinho ou em Finanças</strong> (“Foto / PDF do comprovante” e “Importar por áudio”): são usados apenas para transcrever ou ler o conteúdo (por exemplo, o valor de um cupom). O PulseNote não guarda o arquivo; fica salvo só o que você confirmar (o lançamento ou a nota).</li>
+      <li><strong>Fotos e PDFs de comprovantes</strong> (em Finanças, “Foto / PDF do comprovante”, ou enviados ao Pulsinho) e <strong>áudios enviados pelo WhatsApp</strong>: são usados apenas para ler ou transcrever o conteúdo (por exemplo, o valor de um cupom). O PulseNote não guarda o arquivo; fica salvo só o que você confirmar. Se a leitura identificar um <strong>boleto em aberto</strong>, o app pergunta se você quer agendar o pagamento para o vencimento (aparece em “Próximos 30 dias”) ou registrar como já pago. O app não grava áudio pelo microfone do aparelho.</li>
       <li><strong>Cópia no aparelho:</strong> para funcionar sem internet e abrir mais rápido, o app guarda uma cópia dos seus dados no próprio aparelho. Em aparelhos compartilhados, saia da conta ao terminar.</li>
       <li><strong>Registros técnicos:</strong> identificadores de mensagens e operações do WhatsApp, usados para não registrar o mesmo gasto duas vezes quando uma mensagem chega repetida.</li>
       <li><strong>Uso operacional:</strong> a última área acessada e contagens agregadas de navegação entre áreas (por exemplo, Planner → Notas). Não registramos nesses indicadores pesquisas, valores, textos de notas ou títulos.</li>
@@ -158,7 +158,7 @@
         <tbody>
           <tr><td><strong>Vercel AI Gateway</strong></td><td>Encaminha as conversas ao modelo escolhido.</td></tr>
           <tr><td><strong>OpenAI (GPT)</strong> e <strong>Anthropic (Claude)</strong></td><td>Entender a mensagem, conversar e propor as ações. Você pode preferir um deles em Configurações → Inteligência; o outro é usado como reserva.</td></tr>
-          <tr><td><strong>Google (Gemini)</strong></td><td>“Lançar por texto” em Finanças, leitura de fotos e PDFs de comprovantes e transcrição de áudios (pelo WhatsApp ou em Finanças). Também pode servir de reserva da conversa quando os outros modelos estiverem indisponíveis.</td></tr>
+          <tr><td><strong>Google (Gemini)</strong></td><td>“Lançar por texto” em Finanças, leitura de fotos e PDFs de comprovantes e transcrição de áudios enviados pelo WhatsApp. Também pode servir de reserva da conversa quando os outros modelos estiverem indisponíveis.</td></tr>
           <tr><td><strong>Google Search (via Gemini)</strong></td><td>Só quando você pergunta algo atual (notícias, cotações, clima): a pergunta é pesquisada na internet e a resposta cita as fontes. Seus dados pessoais não são enviados nessa pesquisa.</td></tr>
         </tbody>
       </table>
@@ -178,6 +178,8 @@
       <strong>Meta (WhatsApp Business Platform)</strong>, responsável pela entrega das mensagens, e pelos
       provedores de IA descritos acima. Você pode desvincular o número a qualquer momento em
       Configurações → Integrações; a partir daí nenhuma mensagem nova passa por esses serviços.
+      Quando você pede o relatório do mês em PDF pelo WhatsApp, o arquivo é montado no servidor só com os
+      seus lançamentos daquele mês, enviado pela própria conversa e não fica guardado no PulseNote.
     </p>
 
     <h2 id="pagamentos">Pagamentos</h2>
@@ -202,6 +204,7 @@
     <ul>
       <li><strong>Conexão sempre segura:</strong> todo o tráfego usa HTTPS, e o navegador é instruído a nunca abrir o PulseNote sem criptografia.</li>
       <li><strong>Isolamento por conta:</strong> as regras do banco de dados só deixam cada conta ler e gravar os próprios dados; todo o resto é bloqueado por padrão.</li>
+      <li><strong>Conta bloqueada perde o acesso na hora:</strong> se o suporte bloquear uma conta (por exemplo, por suspeita de invasão), as sessões abertas são encerradas e o servidor recusa novos pedidos dela.</li>
       <li><strong>Verificação no servidor:</strong> cada pedido ao servidor (Pulsinho, leitura de comprovantes, espaços compartilhados, exclusão de conta) confere a sua sessão antes de fazer qualquer coisa. As chaves de IA, pagamento e WhatsApp ficam só no servidor, nunca no app.</li>
       <li><strong>Mensagens do WhatsApp e da Stripe</strong> só são aceitas com a assinatura digital de quem as enviou.</li>
       <li><strong>Proteção contra golpes no navegador:</strong> o PulseNote não pode ser embutido em outros sites (evita telas falsas por cima do app), e o texto que você digita é sempre exibido como texto — nunca executado como código.</li>
@@ -227,10 +230,10 @@
     <h2 id="direitos">Seus direitos (LGPD)</h2>
     <p>De acordo com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018), você pode:</p>
     <ul>
-      <li><strong>Acessar e levar seus dados:</strong> baixe uma cópia em Configurações → Segurança e dados → Baixar backup.</li>
+      <li><strong>Acessar e levar seus dados:</strong> baixe uma cópia em Configurações → Segurança e dados → Baixar backup. Em Finanças → Exportar, o relatório do mês (PDF) e a planilha (.xlsx) são gerados no seu próprio aparelho — o arquivo não passa pelo servidor.</li>
       <li><strong>Corrigir:</strong> edite qualquer informação direto no app ou pedindo ao Pulsinho.</li>
       <li><strong>Limitar o uso pela IA:</strong> desligue a leitura das notas, desvincule o WhatsApp ou limpe a conversa do app.</li>
-      <li><strong>Excluir:</strong> exclua sua conta em Configurações. Isso remove o conteúdo principal, o vínculo e o histórico de conversa do WhatsApp, a conversa salva no aparelho e os indicadores operacionais ligados à conta.</li>
+      <li><strong>Excluir:</strong> exclua sua conta em Configurações. Isso remove o conteúdo principal, o vínculo e o histórico de conversa do WhatsApp, a conversa salva no aparelho, os indicadores operacionais e os contadores de uso da IA ligados à conta (e, se houver, o papel de administrador dela).</li>
       <li><strong>Tirar dúvidas ou fazer pedidos:</strong> pelo contato de suporte indicado no app.</li>
     </ul>
 

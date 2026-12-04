@@ -243,7 +243,7 @@ async function transcribeAudio({ audioBase64, mimeType }) {
     label: "audio_transcription",
     systemPrompt: "Transcreva o áudio em português brasileiro. Retorne somente JSON. Não invente palavras; se não houver fala compreensível, use uma transcrição vazia.",
     contents: [
-      { inlineData: { mimeType: mimeType || "audio/ogg", data: audioBase64 } },
+      { inlineData: { mimeType: String(mimeType || "").split(";")[0].trim().toLowerCase() || "audio/ogg", data: audioBase64 } },
       { text: "Transcreva a fala deste áudio." },
     ],
     generationConfig: {
