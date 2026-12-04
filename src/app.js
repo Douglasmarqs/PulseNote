@@ -2375,16 +2375,13 @@ function bindSettingsView() {
     }
 
     const preview      = document.getElementById("settingsAvatarPreview");
-    const previousNodes = Array.from(preview.childNodes);
     const progressWrap = document.getElementById("settingsUploadProgress");
     const progressBar  = document.getElementById("settingsUploadProgressBar");
 
-    // Preview local imediato enquanto processa
-    const localURL = URL.createObjectURL(file);
-    const img = document.createElement("img");
-    img.src = localURL;
-    img.alt = "";
-    preview.replaceChildren(img);
+    // Enquanto comprime (leva frações de segundo), a foto atual fica com a
+    // barra de progresso. A nova só aparece já convertida pelo canvas — sem
+    // usar o arquivo bruto como endereço de imagem.
+    preview.setAttribute("aria-busy", "true");
     progressWrap.hidden = false;
     progressBar.style.width = "40%";
 
@@ -2402,7 +2399,6 @@ function bindSettingsView() {
     } catch (err) {
       console.error("Erro ao processar foto:", err);
       progressWrap.hidden = true;
-      preview.replaceChildren(...previousNodes);
       showSettingsMsg(
         err.message === "too-large"
           ? "Essa imagem é muito complexa para comprimir. Tente uma foto mais simples."
@@ -2410,7 +2406,7 @@ function bindSettingsView() {
         "error"
       );
     } finally {
-      URL.revokeObjectURL(localURL);
+      preview.removeAttribute("aria-busy");
     }
   });
 
