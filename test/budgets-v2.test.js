@@ -47,3 +47,14 @@ test("orçamentos: painel do limite com gráfico de ritmo, gastos e ajuste rápi
   assert.match(app, /data-budget-suggest-all/);
   assert.match(app, /openBudgetSheet\(categoryId\); \}\); \};/, "aviso 'Ver limite' abre o painel");
 });
+
+test("orçamentos 2.0: 'hoje você pode gastar', alerta com folga, criar pelo painel e arrastar para fechar", () => {
+  const hero = app.slice(app.indexOf("function finBudgetHeroHtml(stats, monthKey)"), app.indexOf("function finBudgetRowHtml("));
+  assert.match(hero, /label = "Hoje você pode gastar";/);
+  const stats = app.slice(app.indexOf("function finBudgetStats(goal, monthKey)"), app.indexOf("function finCategoryAverage("));
+  assert.match(stats, /running && day >= 7 && projected > limit \* 1\.1 && pct > expectedPct \+ 10/, "acima do ritmo só com folga");
+  assert.match(app, /function finBudgetPickerHtml\(\)/);
+  assert.match(app, /document\.querySelector\("#finOpenGoalsModal"\)\?\.addEventListener\("click", \(\) => openBudgetSheet\(\)\);/);
+  assert.match(app, /function attachSheetDrag\(wrap, onClose\)/);
+  assert.match(app, /if \(\/\^\\d\{1,3\}\(\\\.\\d\{3\}\)\+\$\/\.test\(raw\)\) return Number\(raw\.replace\(\/\\\.\/g, ""\)\);/, "4.550 é milhar");
+});

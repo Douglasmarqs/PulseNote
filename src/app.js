@@ -8423,6 +8423,7 @@ function openTaskSheet(id) {
   wrap.addEventListener("change", onTaskSheetChange);
   wrap.addEventListener("input", (event) => { if (event.target.matches("[data-ts-title]")) autoSizeTaskSheetTitle(); });
   wrap.addEventListener("submit", onTaskSheetSubmit);
+  attachSheetDrag(wrap, () => closeTaskSheet());
   wrap.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && event.target.matches("[data-ts-title]")) { event.preventDefault(); event.target.blur(); }
   });
@@ -16002,6 +16003,11 @@ function finMonthExpensesByCategory(monthKey) {
   return byCat;
 }
 
+// Anima a entrada do cartão só quando muda o mês/espaço ou a área é aberta —
+// salvar um lançamento redesenha a lista sem "replay" das animações.
+let finBudgetsAnimKey = "";
+let finBudgetFlashCat = "";
+
 function renderFinGoals() {
   const el = document.querySelector("#finGoalsList");
   if (!el) return;
@@ -16009,29 +16015,54 @@ function renderFinGoals() {
   const monthLabel = document.querySelector("#finBudgetsMonth");
   if (monthLabel) monthLabel.textContent = BD_MONTHS[Number(monthKey.slice(5, 7)) - 1];
   const goals = (state.finGoals || []).filter(finInWs);
+  const animKey = `${activeWorkspaceId}:${monthKey}:${goals.length ? "on" : "empty"}`;
+  const animate = animKey !== finBudgetsAnimKey && !prefersReducedMotion();
+  finBudgetsAnimKey = animKey;
+  const prevHero = el.querySelector(".bb-hero-main > strong")?.textContent.replace(/\s+/g, " ").trim();
   if (!goals.length) {
-    el.innerHTML = `<div class="bf-empty">${bdIcon("target")}<strong>Defina limites por categoria</strong><span>Escolha uma categoria e um teto mensal: você vê quanto ainda pode gastar por dia e recebe um aviso aos 80% e ao passar do limite.</span><button type="button" class="bf-ghost-btn" data-budget-new>${bdIcon("plus")}Criar limite</button></div>${finBudgetSuggestionsHtml(goals)}`;
+    el.innerHTML = `<div class="bb-empty${animate ? " bb-anim" : ""}">
+      <span class="bb-empty-art" aria-hidden="true">${bdIcon("target")}</span>
+      <strong>Quanto você quer gastar em cada coisa?</strong>
+      <span>Defina um teto por categoria e o PulseNote diz, todo dia, quanto ainda dá para gastar — e avisa antes de estourar.</span>
+      ${canEditFinanceWorkspace() ? `<button type="button" class="primary-button" data-budget-new>${bdIcon("plus")}<span>Criar primeiro limite</span></button>` : ""}
+    </div>${finBudgetSuggestionsHtml(goals)}`;
     return;
   }
   const stats = goals.map((goal) => ({ goal, ...finBudgetStats(goal, monthKey) }));
-  el.innerHTML = finBudgetHeroHtml(stats, monthKey) + finBudgetRowsHtml(stats) + finBudgetSuggestionsHtml(goals);
+  el.innerHTML = `<div class="bb-wrap${animate ? " bb-anim" : ""}">${finBudgetHeroHtml(stats, monthKey)}${finBudgetRowsHtml(stats)}${finBudgetSuggestionsHtml(goals)}</div>`;
+  const hero = el.querySelector(".bb-hero-main > strong");
+  if (hero) {
+    if (animate) window.pnOdoEnter?.(el.querySelector(".bb-hero"));
+    else if (prevHero && prevHero !== hero.textContent.trim()) window.pnOdoRoll?.(hero, prevHero);
+  }
+  if (finBudgetFlashCat) {
+    const row = el.querySelector(`[data-budget-open="${CSS.escape(finBudgetFlashCat)}"]`);
+    finBudgetFlashCat = "";
+    if (row && !prefersReducedMotion()) { row.classList.add("is-flash"); row.addEventListener("animationend", () => row.classList.remove("is-flash"), { once: true }); }
+  }
 }
 
 // Situação de um limite em palavras + tom (sempre ícone + texto, nunca só cor).
 function finBudgetStatus(b) {
   if (b.state === "over") return { tone: "bad", icon: "alert", label: "Estourou" };
-  if (!b.running && b.daysLeft === 0) return { tone: "good", icon: "check", label: "Dentro" };
+  if (!b.running && b.daysLeft === 0) return { tone: "good", icon: "check", label: "Dentro do limite" };
   if (b.state === "risk") return b.pct >= 90 ? { tone: "warn", icon: "alert", label: "Quase no limite" } : { tone: "warn", icon: "trend-up", label: "Acima do ritmo" };
-  if (b.spent <= 0) return { tone: "muted", icon: "clock", label: "Sem gastos" };
+  if (b.spent <= 0) return { tone: "muted", icon: "clock", label: "Sem gastos ainda" };
   return { tone: "good", icon: "check", label: "No ritmo" };
+}
+
+// Valor inteiro sem centavos ("R$ 280"), para rótulos curtos.
+function finMoneyShort(value) {
+  const v = Math.round((Number(value) || 0) * 100) / 100;
+  return Number.isInteger(v) ? `R$ ${v.toLocaleString("pt-BR")}` : formatCurrency(v);
 }
 
 function finBudgetChip(status) {
   return `<span class="bb-chip is-${status.tone}">${bdIcon(status.icon)}${escapeHtml(status.label)}</span>`;
 }
 
-// Resumo: medidor com a marca de "onde deveria estar hoje", quanto ainda dá
-// para gastar (e por dia) e uma frase que diz o que fazer.
+// Resumo: o número que decide o dia ("hoje você pode gastar"), o que sobra
+// no mês e um medidor com a marca de onde deveria estar hoje.
 function finBudgetHeroHtml(stats, monthKey) {
   const totalLimit = stats.reduce((s, b) => s + b.limit, 0);
   const totalSpent = stats.reduce((s, b) => s + b.spent, 0);
@@ -16040,72 +16071,79 @@ function finBudgetHeroHtml(stats, monthKey) {
   const { running, daysLeft, expectedPct } = stats[0];
   const over = stats.filter((b) => b.state === "over");
   const risk = stats.filter((b) => b.state === "risk");
-  const tone = over.length ? "bad" : risk.length || pct > expectedPct + 5 ? "warn" : "good";
+  const tone = over.length ? "bad" : risk.length ? "warn" : "good";
   // Por dia: soma do que resta nos limites que ainda não estouraram.
-  const perDay = daysLeft > 0 ? stats.reduce((s, b) => s + Math.max(0, b.limit - b.spent), 0) / daysLeft : 0;
-  const [y, m] = monthKey.split("-").map(Number);
-  const lastDay = new Date(y, m, 0).getDate();
-  const R = 40;
+  const free = stats.reduce((s, b) => s + Math.max(0, b.limit - b.spent), 0);
+  const perDay = daysLeft > 0 ? free / daysLeft : 0;
+  const future = !running && daysLeft > 0;
+  const R = 42;
   const C = 2 * Math.PI * R;
-  const arc = Math.min(100, pct) / 100 * C;
-  const tickAngle = (Math.min(100, expectedPct) / 100) * 360 - 90;
+  const arc = (Math.min(100, pct) / 100) * C;
+  const tickRad = ((Math.min(100, expectedPct) / 100) * 360 - 90) * (Math.PI / 180);
   const tick = running
-    ? `<line class="bb-gauge-tick" x1="${(50 + 33 * Math.cos(tickAngle * Math.PI / 180)).toFixed(2)}" y1="${(50 + 33 * Math.sin(tickAngle * Math.PI / 180)).toFixed(2)}" x2="${(50 + 47 * Math.cos(tickAngle * Math.PI / 180)).toFixed(2)}" y2="${(50 + 47 * Math.sin(tickAngle * Math.PI / 180)).toFixed(2)}"/>`
+    ? `<line class="bb-gauge-tick" x1="${(50 + 34 * Math.cos(tickRad)).toFixed(2)}" y1="${(50 + 34 * Math.sin(tickRad)).toFixed(2)}" x2="${(50 + 50 * Math.cos(tickRad)).toFixed(2)}" y2="${(50 + 50 * Math.sin(tickRad)).toFixed(2)}"/>`
     : "";
-  let message;
-  if (over.length) {
-    const worst = over.sort((a, b) => (b.spent - b.limit) - (a.spent - a.limit))[0];
-    message = over.length === 1
-      ? `${finCatName(worst.goal.categoryId)} passou ${formatCurrency(worst.spent - worst.limit)} do limite`
-      : `${over.length} categorias passaram do limite`;
-  } else if (risk.length) {
-    message = risk.length === 1
-      ? `${finCatName(risk[0].goal.categoryId)} está acima do ritmo — no ritmo atual fecha em ${formatCurrency(risk[0].projected)}`
-      : `${risk.length} categorias acima do ritmo — vale segurar nos próximos dias`;
-  } else if (running) {
-    message = `Tudo no ritmo: ${pct}% usado com ${Math.round(expectedPct)}% do mês passado`;
-  } else if (daysLeft === 0) {
-    message = `Mês fechado com todos os ${stats.length} limites respeitados`;
+  let label;
+  let value;
+  let sub;
+  if (running && left >= 0) {
+    label = "Hoje você pode gastar";
+    value = formatCurrency(perDay);
+    sub = `${formatCurrency(free)} livres em ${daysLeft} dia${daysLeft === 1 ? "" : "s"}`;
+  } else if (left < 0) {
+    label = running ? "Acima dos limites" : "Passou no mês";
+    value = formatCurrency(-left);
+    sub = `${formatCurrency(totalSpent)} de ${formatCurrency(totalLimit)}`;
+  } else if (future) {
+    label = "Limite do mês";
+    value = formatCurrency(totalLimit);
+    sub = `≈ ${formatCurrency(totalLimit / daysLeft)} por dia`;
   } else {
-    message = "O mês ainda não começou — os limites já estão prontos";
+    label = "Sobrou no mês";
+    value = formatCurrency(left);
+    sub = `${formatCurrency(totalSpent)} de ${formatCurrency(totalLimit)}`;
   }
-  const sub = left < 0
-    ? `Passou ${formatCurrency(-left)} somando os limites`
-    : daysLeft > 0 && running
-      ? `≈ <b>${formatCurrency(perDay)}</b> por dia até ${lastDay}/${String(m).padStart(2, "0")}`
-      : `${formatCurrency(totalSpent)} de ${formatCurrency(totalLimit)}`;
+  let message = "";
+  if (over.length) {
+    const worst = [...over].sort((a, b) => (b.spent - b.limit) - (a.spent - a.limit))[0];
+    message = over.length === 1
+      ? `${finCatName(worst.goal.categoryId)} passou ${formatCurrency(worst.spent - worst.limit)} do limite.`
+      : `${over.length} categorias passaram do limite. A maior diferença é em ${finCatName(worst.goal.categoryId)}.`;
+  } else if (risk.length) {
+    const first = [...risk].sort((a, b) => b.pct - a.pct)[0];
+    message = risk.length === 1
+      ? `Vale segurar ${finCatName(first.goal.categoryId)}: ${first.pct >= 90 ? `restam ${formatCurrency(first.limit - first.spent)}` : `no ritmo atual fecha em ${formatCurrency(first.projected)}`}.`
+      : `${risk.length} categorias acima do ritmo. Comece por ${finCatName(first.goal.categoryId)}.`;
+  } else if (running && totalSpent > 0) {
+    message = `Tudo no ritmo — ${pct}% usado com ${Math.round(expectedPct)}% do mês.`;
+  } else if (!running && !future) {
+    message = `Mês fechado com os ${stats.length} limites respeitados.`;
+  }
   return `<div class="bb-hero is-${tone}">
-    <div class="bb-gauge" role="img" aria-label="${escapeHtml(`${pct}% dos limites usados${running ? `, com ${Math.round(expectedPct)}% do mês passado` : ""}`)}">
-      <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="bb-gauge-track" cx="50" cy="50" r="${R}"/><circle class="bb-gauge-fill" cx="50" cy="50" r="${R}" stroke-dasharray="${arc.toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 50 50)"/>${tick}</svg>
+    <div class="bb-gauge" role="img" aria-label="${escapeHtml(`${pct}% dos limites usados${running ? `; o ideal hoje seria ${Math.round(expectedPct)}%` : ""}`)}">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="bb-gauge-track" cx="50" cy="50" r="${R}"/><circle class="bb-gauge-fill" cx="50" cy="50" r="${R}" style="stroke-dasharray:${arc.toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 50 50)"/>${tick}</svg>
       <span><b>${pct}%</b><small>usado</small></span>
     </div>
     <div class="bb-hero-main">
-      <small>${left < 0 ? "Acima dos limites" : "Ainda pode gastar"}</small>
-      <strong class="${left < 0 ? "is-neg" : ""}">${formatCurrency(Math.abs(left))}</strong>
+      <small>${label}</small>
+      <strong class="${left < 0 ? "is-neg" : ""}">${value}</strong>
       <span>${sub}</span>
-      ${running ? `<em>${formatCurrency(totalSpent)} de ${formatCurrency(totalLimit)} · ${daysLeft} dia${daysLeft === 1 ? "" : "s"} restantes</em>` : ""}
     </div>
-    <p class="bb-hero-msg">${bdIcon(tone === "good" ? "check-circle" : "alert")}<span>${escapeHtml(message)}</span></p>
+    ${message ? `<p class="bb-hero-msg">${bdIcon(tone === "good" ? "check-circle" : "alert")}<span>${escapeHtml(message)}</span></p>` : ""}
   </div>`;
 }
 
-function finBudgetRowHtml(b) {
+function finBudgetRowHtml(b, index) {
   const status = finBudgetStatus(b);
   const name = finCatName(b.goal.categoryId);
   const left = b.limit - b.spent;
-  const detail = b.state === "over"
-    ? `<b class="is-neg">Passou ${formatCurrency(-left)}</b> do limite`
-    : b.state === "risk" && b.projected > b.limit
-      ? `Restam <b>${formatCurrency(left)}</b> · no ritmo atual fecha em <b class="is-warn">${formatCurrency(b.projected)}</b>`
-      : `Restam <b>${formatCurrency(left)}</b>${b.daysLeft > 0 ? ` · ≈ ${formatCurrency(b.perDay)}/dia` : ""}`;
-  const label = `${name}: ${formatCurrency(b.spent)} de ${formatCurrency(b.limit)} (${b.pct}%). ${status.label}. ${b.state === "over" ? `Passou ${formatCurrency(-left)}` : `Restam ${formatCurrency(left)}`}. Toque para ver detalhes.`;
-  return `<button type="button" class="bb-row is-${status.tone}" data-budget-open="${escapeHtml(b.goal.categoryId)}" aria-label="${escapeHtml(label)}">
+  const label = `${name}: ${b.state === "over" ? `passou ${formatCurrency(-left)}` : `restam ${formatCurrency(left)}`} de ${formatCurrency(b.limit)}. ${status.label}. Toque para ver detalhes.`;
+  return `<button type="button" class="bb-row is-${status.tone}" style="--i:${index}" data-budget-open="${escapeHtml(b.goal.categoryId)}" aria-label="${escapeHtml(label)}">
     <span class="bb-ico">${finCategoryIconHtml(b.goal.categoryId)}</span>
     <span class="bb-name">${escapeHtml(name).replace(/\//g, "/<wbr>")}</span>
-    ${finBudgetChip(status)}
+    <span class="bb-left${left < 0 ? " is-neg" : ""}"><b>${left < 0 ? "−" : ""}${formatCurrency(Math.abs(left))}</b><small>${left < 0 ? "passou" : "restam"}</small></span>
     <span class="bb-bar" aria-hidden="true"><i style="width:${Math.min(100, b.pct)}%"></i>${b.running ? `<em style="left:${b.expectedPct.toFixed(1)}%"></em>` : ""}</span>
-    <span class="bb-vals"><span><b>${formatCurrency(b.spent)}</b> de ${formatCurrency(b.limit)}</span><b class="bb-pct">${b.pct}%</b></span>
-    <span class="bb-detail">${detail}</span>
+    <span class="bb-foot"><span class="bb-state">${bdIcon(status.icon)}${escapeHtml(status.label)}</span><span class="bb-of">${b.pct}% de ${finMoneyShort(b.limit)}</span></span>
   </button>`;
 }
 
@@ -16114,8 +16152,10 @@ function finBudgetRowsHtml(stats) {
   const order = (a, b) => (b.state === "over") - (a.state === "over") || b.pct - a.pct;
   const hot = stats.filter((b) => b.state !== "ok").sort(order);
   const calm = stats.filter((b) => b.state === "ok").sort(order);
-  const group = (title, list) => `<div class="bb-group"><h4>${title}<small>${list.length}</small></h4>${list.map(finBudgetRowHtml).join("")}</div>`;
-  if (!hot.length) return `<div class="bb-list">${calm.map(finBudgetRowHtml).join("")}</div>`;
+  let i = 0;
+  const rows = (list) => list.map((b) => finBudgetRowHtml(b, i++)).join("");
+  const group = (title, list) => `<div class="bb-group"><h4>${title}<small>${list.length}</small></h4>${rows(list)}</div>`;
+  if (!hot.length) return `<div class="bb-list">${rows(calm)}</div>`;
   return `<div class="bb-list">${group("Pedem atenção", hot)}${calm.length ? group("Dentro do ritmo", calm) : ""}</div>`;
 }
 
@@ -16139,7 +16179,10 @@ function finBudgetStats(goal, monthKey) {
     .reduce((s, f) => s + (Number(f.amount) || 0), 0) : 0;
   const projected = running && day >= 5 ? ((spent - ahead) / day) * daysInMonth + ahead : spent;
   const perDay = daysLeft > 0 ? Math.max(0, limit - spent) / daysLeft : 0;
-  const level = spent > limit ? "over" : pct >= 90 || (running && day >= 5 && projected > limit * 1.02) ? "risk" : "ok";
+  // "Acima do ritmo" só com folga (10% acima do limite na projeção e 10
+  // pontos à frente do mês) e a partir do 7º dia — antes disso qualquer
+  // compra maior acendia o alerta e a tela inteira ficava amarela.
+  const level = spent > limit ? "over" : pct >= 90 || (running && day >= 7 && projected > limit * 1.1 && pct > expectedPct + 10) ? "risk" : "ok";
   return { limit, spent, pct, running, daysLeft, expectedPct, projected, perDay, state: level };
 }
 
@@ -16260,7 +16303,7 @@ function finBudgetChartHtml(b, monthKey) {
         <line class="bb-c-ideal" x1="${x(0).toFixed(1)}" y1="${yy(0).toFixed(1)}" x2="${x(N).toFixed(1)}" y2="${yy(limit).toFixed(1)}"/>
         ${area ? `<path class="bb-c-area" d="${area}"/>` : ""}
         ${projecting ? `<line class="bb-c-proj" x1="${x(cut).toFixed(1)}" y1="${yy(spent).toFixed(1)}" x2="${x(N).toFixed(1)}" y2="${yy(projected).toFixed(1)}"/>` : ""}
-        ${line ? `<path class="bb-c-line" d="${line}"/>` : ""}
+        ${line ? `<path class="bb-c-line" pathLength="1" d="${line}"/>` : ""}
         ${cut > 0 ? `<circle class="bb-c-dot" cx="${x(cut).toFixed(1)}" cy="${yy(spent).toFixed(1)}" r="4"/>` : ""}
         <line class="bb-c-guide" x1="0" x2="0" y1="${T}" y2="${yy(0).toFixed(1)}" hidden/>
         <circle class="bb-c-hover" r="4" cx="0" cy="0" hidden/>
@@ -16290,6 +16333,7 @@ function finBudgetSheetHtml(categoryId, draftLimit) {
   const entries = (state.finances || [])
     .filter((f) => f.type === "despesa" && f.category === categoryId && f.date?.startsWith(monthKey) && finInWs(f))
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const monthTotal = entries.reduce((s, f) => s + (Number(f.amount) || 0), 0);
   const biggest = entries.reduce((max, f) => Math.max(max, Number(f.amount) || 0), 0);
   const canEdit = canEditFinanceWorkspace();
   let top = "";
@@ -16298,47 +16342,53 @@ function finBudgetSheetHtml(categoryId, draftLimit) {
     const status = finBudgetStatus(b);
     const left = b.limit - b.spent;
     top = `<div class="bb-s-hero is-${status.tone}">
-        <div><small>${left < 0 ? "Passou do limite" : "Ainda pode gastar"}</small><strong class="${left < 0 ? "is-neg" : ""}">${formatCurrency(Math.abs(left))}</strong>
-        <span>${b.daysLeft > 0 && left > 0 ? `≈ ${formatCurrency(b.perDay)} por dia · ${b.daysLeft} dia${b.daysLeft === 1 ? "" : "s"}` : `${formatCurrency(b.spent)} de ${formatCurrency(b.limit)}`}</span></div>
+        <div><small>${left < 0 ? "Passou do limite" : b.running ? "Ainda pode gastar" : "Sobrou"}</small><strong class="${left < 0 ? "is-neg" : ""}">${formatCurrency(Math.abs(left))}</strong>
+        <span>${b.daysLeft > 0 && left > 0 && b.running ? `≈ <b>${formatCurrency(b.perDay)}</b> por dia nos próximos ${b.daysLeft} dia${b.daysLeft === 1 ? "" : "s"}` : `${formatCurrency(b.spent)} de ${formatCurrency(b.limit)} · ${b.pct}%`}</span></div>
         ${finBudgetChip(status)}
       </div>
       ${finBudgetChartHtml(b, monthKey)}`;
+  } else {
+    top = `<div class="bb-s-new">${bdIcon("sparkle")}<span>${avg
+      ? `Nos últimos 3 meses você gastou em média <b>${formatCurrency(avg)}</b> por mês com ${escapeHtml(name)}. Um limite um pouco acima disso costuma funcionar bem.`
+      : `Ainda não há gastos recentes com ${escapeHtml(name)}. Comece com um valor confortável — dá para ajustar quando quiser.`}</span></div>`;
   }
   const facts = [
     ["Mês passado", prevSpent ? formatCurrency(prevSpent) : "—"],
     ["Média 3 meses", avg ? formatCurrency(avg) : "—"],
-    ["Maior gasto", biggest ? formatCurrency(biggest) : "—"],
+    [goal ? "Maior gasto" : `Em ${monthName}`, goal ? (biggest ? formatCurrency(biggest) : "—") : (monthTotal ? formatCurrency(monthTotal) : "—")],
   ];
+  const round10 = (v) => Math.max(10, Math.round(v / 10) * 10);
   const quick = [
-    suggestion ? [`Média · ${formatCurrency(suggestion)}`, suggestion] : null,
-    prevSpent ? [`Mês passado · ${formatCurrency(Math.ceil(prevSpent / 10) * 10)}`, Math.ceil(prevSpent / 10) * 10] : null,
-    limit ? ["−10%", Math.max(10, Math.round(limit * 0.9 / 10) * 10)] : null,
-    limit ? ["+10%", Math.round(limit * 1.1 / 10) * 10] : null,
-  ].filter(Boolean);
-  const value = draftLimit ?? limit ?? suggestion;
+    suggestion ? ["Média", suggestion] : null,
+    prevSpent ? ["Mês passado", Math.ceil(prevSpent / 10) * 10] : null,
+    limit ? ["−10%", round10(limit * 0.9)] : null,
+    limit ? ["+10%", round10(limit * 1.1)] : null,
+  ].filter(Boolean).filter(([, v], i, list) => list.findIndex(([, w]) => w === v) === i);
+  const value = draftLimit ?? (limit || suggestion || "");
   return `<header class="pt-sheet-head bb-s-head">
+      ${budgetSheetFromPicker && !goal ? `<button type="button" class="pt-sheet-x bb-s-back" data-bb-back aria-label="Voltar para as categorias">${bdIcon("arrow-left")}</button>` : ""}
       <span class="bb-ico bb-ico--lg">${finCategoryIconHtml(categoryId)}</span>
-      <div><h2 id="bbSheetTitle">${escapeHtml(name)}</h2><p>${goal ? `Limite de ${monthName} · ${formatCurrency(limit)}` : `Novo limite para ${monthName}`}</p></div>
+      <div class="bb-s-title"><h2 id="bbSheetTitle">${escapeHtml(name)}</h2><p>${goal ? `Limite de ${monthName} · ${formatCurrency(limit)}` : `Novo limite mensal`}</p></div>
       <button type="button" class="pt-sheet-x" data-bb-close aria-label="Fechar">${bdIcon("x")}</button>
     </header>
     <div class="pt-sheet-scroll bb-s-scroll">
       ${top}
       <div class="bb-facts">${facts.map(([k, v]) => `<div><small>${escapeHtml(k)}</small><b>${escapeHtml(v)}</b></div>`).join("")}</div>
       ${canEdit ? `<section class="pt-sec bb-s-edit">
-        <h4>${bdIcon("sliders")}${goal ? "Ajustar limite" : "Definir limite"}</h4>
+        <h4>${bdIcon("sliders")}${goal ? "Ajustar limite" : "Quanto por mês?"}</h4>
         <div class="bb-stepper">
-          <button type="button" data-bb-step="-1" aria-label="Diminuir limite">−</button>
-          <label><span>R$</span><input id="bbLimitInput" inputmode="decimal" autocomplete="off" value="${value ? String(value).replace(".", ",") : ""}" placeholder="0" aria-label="Limite mensal em reais"></label>
-          <button type="button" data-bb-step="1" aria-label="Aumentar limite">+</button>
+          <button type="button" data-bb-step="-1" aria-label="Diminuir limite">${bdIcon("minus")}</button>
+          <label><span>R$</span><input id="bbLimitInput" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${finFormatLimit(value)}" placeholder="0,00" aria-label="Limite mensal em reais"></label>
+          <button type="button" data-bb-step="1" aria-label="Aumentar limite">${bdIcon("plus")}</button>
         </div>
-        ${quick.length ? `<div class="bb-quick">${quick.map(([label, v]) => `<button type="button" data-bb-set="${v}">${escapeHtml(label)}</button>`).join("")}</div>` : ""}
+        ${quick.length ? `<div class="bb-quick">${quick.map(([label, v]) => `<button type="button" data-bb-set="${v}"><span>${escapeHtml(label)}</span><b>${escapeHtml(formatCurrency(v))}</b></button>`).join("")}</div>` : ""}
       </section>` : ""}
-      <section class="pt-sec">
-        <h4>${bdIcon("receipt")}Gastos em ${monthName}<small>${entries.length ? `${entries.length} · ${formatCurrency(entries.reduce((s, f) => s + (Number(f.amount) || 0), 0))}` : ""}</small></h4>
+      ${goal || entries.length ? `<section class="pt-sec">
+        <h4>${bdIcon("receipt")}Gastos em ${monthName}<small>${entries.length ? `${entries.length} · ${formatCurrency(monthTotal)}` : ""}</small></h4>
         ${entries.length
           ? `<ul class="bb-entries">${entries.slice(0, 8).map((f) => `<li><time>${escapeHtml(finDayMonth(f.date))}</time><span>${escapeHtml(f.description || name)}</span><b>${formatCurrency(f.amount)}</b></li>`).join("")}</ul>${entries.length > 8 ? `<p class="bb-more">+ ${entries.length - 8} lançamento${entries.length - 8 === 1 ? "" : "s"} em ${monthName}</p>` : ""}`
           : `<p class="bb-more">Nenhum gasto nesta categoria em ${monthName}.</p>`}
-      </section>
+      </section>` : ""}
     </div>
     ${canEdit ? `<footer class="pt-sheet-foot bb-s-foot">
       ${goal ? `<button type="button" class="bf-danger-btn" data-bb-remove>${bdIcon("trash")}Remover</button>` : ""}
@@ -16346,16 +16396,54 @@ function finBudgetSheetHtml(categoryId, draftLimit) {
     </footer>` : ""}`;
 }
 
+// Escolher a categoria do novo limite: as com mais gasto primeiro.
+function finBudgetPickerHtml() {
+  const goals = (state.finGoals || []).filter(finInWs);
+  const limited = new Set(goals.map((g) => g.categoryId));
+  const cats = finExpenseCategoriesForGoals()
+    .filter((c) => !limited.has(c.id))
+    .map((c) => ({ id: c.id, avg: finCategoryAverage(c.id) }))
+    .sort((a, b) => b.avg - a.avg || finCatName(a.id).localeCompare(finCatName(b.id), "pt-BR"));
+  return `<header class="pt-sheet-head bb-s-head">
+      <span class="bb-ico bb-ico--lg bb-ico--brand">${bdIcon("target")}</span>
+      <div class="bb-s-title"><h2 id="bbSheetTitle">Novo limite</h2><p>Escolha a categoria</p></div>
+      <button type="button" class="pt-sheet-x" data-bb-close aria-label="Fechar">${bdIcon("x")}</button>
+    </header>
+    <div class="pt-sheet-scroll bb-s-scroll">
+      ${cats.length ? `<div class="bb-pick">${cats.map((c, i) => `<button type="button" class="bb-pick-row" style="--i:${i}" data-bb-pick="${escapeHtml(c.id)}">
+        <span class="bb-ico">${finCategoryIconHtml(c.id)}</span>
+        <span class="bb-pick-copy"><b>${escapeHtml(finCatName(c.id)).replace(/\//g, "/<wbr>")}</b><small>${c.avg ? `Média de ${formatCurrency(c.avg)}/mês` : "Sem gastos recentes"}</small></span>
+        ${bdIcon("chev-right")}
+      </button>`).join("")}</div>`
+        : `<p class="bb-more">Todas as categorias de despesa já têm limite. Toque numa delas no cartão para ajustar.</p>`}
+    </div>`;
+}
+
+let budgetSheetFromPicker = false;
+
+function renderBudgetSheet(categoryId, draftLimit, direction = 0) {
+  const sheet = document.querySelector("#bbSheet .pt-sheet");
+  if (!sheet) return;
+  budgetSheetCat = categoryId || null;
+  sheet.innerHTML = categoryId ? finBudgetSheetHtml(categoryId, draftLimit) : finBudgetPickerHtml();
+  if (direction && !prefersReducedMotion()) {
+    sheet.classList.remove("bb-swap-in", "bb-swap-back");
+    void sheet.offsetWidth;
+    sheet.classList.add(direction > 0 ? "bb-swap-in" : "bb-swap-back");
+  }
+}
+
 function openBudgetSheet(categoryId, draftLimit) {
-  if (!categoryId) return;
+  if (!categoryId && !requireFinanceWorkspaceEdit()) return;
   closeBudgetSheet(true);
-  budgetSheetCat = categoryId;
+  budgetSheetFromPicker = !categoryId;
   budgetSheetOpener = document.activeElement;
   const wrap = document.createElement("div");
   wrap.id = "bbSheet";
   wrap.className = "pt-sheet-backdrop";
-  wrap.innerHTML = `<div class="pt-sheet bb-sheet" role="dialog" aria-modal="true" aria-labelledby="bbSheetTitle" tabindex="-1">${finBudgetSheetHtml(categoryId, draftLimit)}</div>`;
+  wrap.innerHTML = `<div class="pt-sheet bb-sheet" role="dialog" aria-modal="true" aria-labelledby="bbSheetTitle" tabindex="-1"></div>`;
   document.body.appendChild(wrap);
+  renderBudgetSheet(categoryId, draftLimit);
   document.documentElement.classList.add("pt-sheet-open");
   requestAnimationFrame(() => wrap.classList.add("is-open"));
   wrap.querySelector(".pt-sheet").focus?.({ preventScroll: true });
@@ -16363,6 +16451,8 @@ function openBudgetSheet(categoryId, draftLimit) {
   wrap.addEventListener("pointermove", onBudgetChartPointer);
   wrap.addEventListener("pointerleave", onBudgetChartPointer, true);
   wrap.addEventListener("keydown", (event) => { if (event.key === "Enter" && event.target.id === "bbLimitInput") { event.preventDefault(); saveBudgetSheet(); } });
+  wrap.addEventListener("focusout", (event) => { if (event.target.id === "bbLimitInput" && event.target.value.trim()) event.target.value = finFormatLimit(budgetSheetLimitValue()); });
+  attachSheetDrag(wrap, () => closeBudgetSheet());
   document.addEventListener("keydown", onBudgetSheetEscape);
 }
 
@@ -16377,40 +16467,115 @@ function closeBudgetSheet(instant = false) {
   const wrap = document.querySelector("#bbSheet");
   if (!wrap) return;
   budgetSheetCat = null;
+  wrap.id = "";
   document.removeEventListener("keydown", onBudgetSheetEscape);
   if (!document.querySelector("#ptSheet")) document.documentElement.classList.remove("pt-sheet-open");
   if (instant || prefersReducedMotion()) wrap.remove();
-  else { wrap.classList.remove("is-open"); wrap.classList.add("is-leaving"); window.setTimeout(() => wrap.remove(), 260); }
+  else { wrap.classList.remove("is-open"); wrap.classList.add("is-leaving"); window.setTimeout(() => wrap.remove(), 300); }
   if (budgetSheetOpener?.isConnected) budgetSheetOpener.focus?.({ preventScroll: true });
   budgetSheetOpener = null;
 }
 
+// Arrastar a folha para baixo (pela alça/cabeçalho) fecha no celular; solta
+// antes do ponto e ela volta com mola.
+function attachSheetDrag(wrap, onClose) {
+  const sheet = wrap.querySelector(".pt-sheet");
+  if (!sheet || !window.matchMedia("(max-width: 760px)").matches) return;
+  let startY = 0;
+  let lastY = 0;
+  let lastT = 0;
+  let speed = 0;
+  let dragging = false;
+  wrap.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button > 0) return;
+    const head = event.target.closest(".pt-sheet-head");
+    const onGrip = event.target === sheet && event.clientY - sheet.getBoundingClientRect().top < 28;
+    if ((!head && !onGrip) || event.target.closest("button, input, textarea, select, a")) return;
+    dragging = true;
+    startY = lastY = event.clientY;
+    lastT = event.timeStamp;
+    speed = 0;
+    sheet.style.transition = "none";
+    sheet.setPointerCapture?.(event.pointerId);
+  });
+  sheet.addEventListener("pointermove", (event) => {
+    if (!dragging) return;
+    const dy = Math.max(0, event.clientY - startY);
+    const dt = Math.max(1, event.timeStamp - lastT);
+    speed = (event.clientY - lastY) / dt;
+    lastY = event.clientY;
+    lastT = event.timeStamp;
+    sheet.style.transform = `translateY(${dy}px)`;
+    wrap.style.opacity = String(1 - Math.min(1, dy / (sheet.offsetHeight || 1)) * 0.6);
+  });
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    const dy = Math.max(0, lastY - startY);
+    sheet.style.transition = "";
+    sheet.style.transform = "";
+    wrap.style.opacity = "";
+    if (dy > Math.min(140, sheet.offsetHeight * 0.28) || speed > 0.6) onClose();
+  };
+  sheet.addEventListener("pointerup", end);
+  sheet.addEventListener("pointercancel", end);
+}
+
+// "4.550" digitado sem vírgula é milhar (não 4,55).
+function finParseLimit(text) {
+  const raw = String(text || "").trim().replace(/\s|R\$/g, "");
+  if (/^\d{1,3}(\.\d{3})+$/.test(raw)) return Number(raw.replace(/\./g, ""));
+  return parseMoneyInput(raw) || 0;
+}
+
+function finFormatLimit(value) {
+  const v = Math.round((Number(value) || 0) * 100) / 100;
+  return v ? v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
+}
+
 function budgetSheetLimitValue() {
-  return parseMoneyInput(document.querySelector("#bbLimitInput")?.value || "") || 0;
+  return finParseLimit(document.querySelector("#bbLimitInput")?.value || "");
 }
 
 function setBudgetSheetLimit(value) {
   const input = document.querySelector("#bbLimitInput");
   if (!input) return;
   const v = Math.max(0, Math.round(value * 100) / 100);
-  input.value = v ? String(v).replace(".", ",") : "";
+  input.value = finFormatLimit(v);
+  if (!prefersReducedMotion()) {
+    const box = input.closest("label");
+    box?.classList.remove("is-bump");
+    void box?.offsetWidth;
+    box?.classList.add("is-bump");
+  }
 }
 
 function saveBudgetSheet() {
   if (!requireFinanceWorkspaceEdit() || !budgetSheetCat) return;
   const limit = budgetSheetLimitValue();
-  if (!limit || limit <= 0) { showToast("Informe um limite maior que zero."); document.querySelector("#bbLimitInput")?.focus(); return; }
+  if (!limit || limit <= 0) {
+    showToast("Informe um limite maior que zero.");
+    const box = document.querySelector("#bbLimitInput")?.closest("label");
+    if (box && !prefersReducedMotion()) { box.classList.remove("is-shake"); void box.offsetWidth; box.classList.add("is-shake"); }
+    document.querySelector("#bbLimitInput")?.focus();
+    return;
+  }
   const categoryId = budgetSheetCat;
+  const existed = (state.finGoals || []).some((g) => g.categoryId === categoryId && finInWs(g));
   finSaveBudgetLimit(categoryId, limit);
   saveState();
-  renderFinances();
+  finBudgetFlashCat = categoryId;
   closeBudgetSheet();
-  showToast(`Limite de ${finCatName(categoryId)}: ${formatCurrency(limit)}.`);
+  renderFinances();
+  showToast(`${existed ? "Limite atualizado" : "Limite criado"}: ${finCatName(categoryId)} · ${formatCurrency(limit)}.`);
 }
 
 function onBudgetSheetClick(event) {
   const wrap = event.currentTarget;
   if (event.target === wrap || event.target.closest("[data-bb-close]")) { closeBudgetSheet(); return; }
+  const pick = event.target.closest("[data-bb-pick]");
+  if (pick) { renderBudgetSheet(pick.dataset.bbPick, undefined, 1); return; }
+  if (event.target.closest("[data-bb-back]")) { renderBudgetSheet(null, undefined, -1); return; }
   const step = event.target.closest("[data-bb-step]");
   if (step) {
     const current = budgetSheetLimitValue();
@@ -16432,33 +16597,36 @@ function onBudgetSheetClick(event) {
 
 // Passar o dedo/mouse no gráfico mostra o acumulado de cada dia.
 function onBudgetChartPointer(event) {
-  const wrap = document.querySelector("#bbSheet");
-  const chart = wrap?.querySelector(".bb-chart");
+  const chart = document.querySelector("#bbSheet .bb-chart");
   if (!chart) return;
   const read = chart.querySelector(".bb-c-read");
   const guide = chart.querySelector(".bb-c-guide");
   const dot = chart.querySelector(".bb-c-hover");
   const plot = event.target.closest?.(".bb-chart-plot");
   if (!plot || event.type === "pointerleave") {
-    guide.setAttribute("hidden", ""); dot.setAttribute("hidden", "");
-    read.innerHTML = read.dataset.default || "";
+    if (!guide.hasAttribute("hidden")) {
+      guide.setAttribute("hidden", ""); dot.setAttribute("hidden", "");
+      read.innerHTML = read.dataset.default || "";
+    }
     return;
   }
-  const data = JSON.parse(chart.dataset.chart || "{}");
+  chart.bbData ||= JSON.parse(chart.dataset.chart || "{}");
+  const data = chart.bbData;
+  chart.bbPts ||= (chart.querySelector(".bb-c-line")?.getAttribute("d") || "").slice(1).split(" L").map((pair) => pair.split(",").map(Number));
   const svg = chart.querySelector("svg");
   const rect = svg.getBoundingClientRect();
   const vb = svg.viewBox.baseVal;
   const L = 6, R = 6;
   const px = ((event.clientX - rect.left) / rect.width) * vb.width;
   const day = Math.max(1, Math.min(data.N, Math.round(((px - L) / (vb.width - L - R)) * data.N)));
+  if (chart.bbDay === day && !guide.hasAttribute("hidden")) return;
+  chart.bbDay = day;
   const x = L + (day / data.N) * (vb.width - L - R);
   guide.setAttribute("x1", x); guide.setAttribute("x2", x); guide.removeAttribute("hidden");
-  // Os pontos da linha já estão no caminho desenhado (um por dia).
-  const pts = (chart.querySelector(".bb-c-line")?.getAttribute("d") || "").slice(1).split(" L").map((pair) => pair.split(",").map(Number));
-  const has = day <= data.cut && pts[day];
-  if (has) { dot.setAttribute("cx", pts[day][0]); dot.setAttribute("cy", pts[day][1]); dot.removeAttribute("hidden"); }
+  const pt = day <= data.cut ? chart.bbPts[day] : null;
+  if (pt) { dot.setAttribute("cx", pt[0]); dot.setAttribute("cy", pt[1]); dot.removeAttribute("hidden"); }
   else dot.setAttribute("hidden", "");
-  read.innerHTML = `<b>Dia ${day}</b><span>${has ? escapeHtml(formatCurrency(data.cum[day] || 0)) : "ainda não chegou"}</span><span class="is-muted">ideal ${escapeHtml(formatCurrency((data.limit * day) / data.N))}</span>`;
+  read.innerHTML = `<b>Dia ${day}</b><span>${pt ? escapeHtml(formatCurrency(data.cum[day] || 0)) : "ainda não chegou"}</span><span class="is-muted">ideal ${escapeHtml(formatCurrency((data.limit * day) / data.N))}</span>`;
 }
 
 function deleteFinGoal(id) {
@@ -16513,12 +16681,12 @@ function syncFinGoalsModal() {
 
 function bindFinGoalsModal() {
   const modal = document.querySelector("#finGoalsModal");
-  document.querySelector("#finOpenGoalsModal")?.addEventListener("click", () => openFinGoalsModal());
+  document.querySelector("#finOpenGoalsModal")?.addEventListener("click", () => openBudgetSheet());
   document.querySelector("#finGoalsList")?.addEventListener("click", (event) => {
     if (event.target.closest("[data-budget-suggest-all]")) { finAddSuggestedBudgets(); return; }
     const suggest = event.target.closest("[data-budget-suggest]");
     if (suggest) { openBudgetSheet(suggest.dataset.budgetSuggest, Number(suggest.dataset.limit) || undefined); return; }
-    if (event.target.closest("[data-budget-new]")) { openFinGoalsModal(); return; }
+    if (event.target.closest("[data-budget-new]")) { openBudgetSheet(); return; }
     const row = event.target.closest("[data-budget-open]");
     if (row) openBudgetSheet(row.dataset.budgetOpen);
   });
