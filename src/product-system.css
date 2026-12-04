@@ -112,7 +112,6 @@ button { touch-action: manipulation; }
 .planner-month-weekdays { font-size: .75rem; }
 .planner-month-cell { min-height: 112px; padding: 9px; border-radius: 14px; background: var(--surface); }
 .planner-month-daynum { font-size: .8125rem; }
-.planner-month-item { min-height: 25px; padding: 5px 7px; border-radius: 7px; font-size: .75rem; }
 
 /* Notas */
 #notesView input, #notesView textarea, #notesView select { font-size: 1rem; }
@@ -208,8 +207,6 @@ button { touch-action: manipulation; }
   .planner-month-weekdays { font-size: .6875rem; }
   .planner-month-cell { min-height: 62px; padding: 5px; border-radius: 9px; }
   .planner-month-daynum { font-size: .75rem; }
-  .planner-month-item { display: none; }
-  .planner-month-more { display: block; padding: 2px 3px; font-size: .6875rem; line-height: 1.25; white-space: normal; }
   #notesView textarea { min-height: 128px; }
   #notesView .form-actions { display: grid; grid-template-columns: minmax(96px, .65fr) minmax(0, 1.35fr); }
   #notesView .form-actions button { width: 100%; min-width: 0; min-height: 46px; }

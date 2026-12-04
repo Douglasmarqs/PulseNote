@@ -155,31 +155,31 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="PulseNote" />
 
-    <link rel="stylesheet" href="/src/styles.css?v=37" />
+    <link rel="stylesheet" href="/src/styles.css?v=38" />
     <link rel="stylesheet" href="/src/auth.css?v=38" />
     <!-- Camada responsiva final: concentra os ajustes mobile do app em um
          único arquivo, carregado depois da base para evitar regras dispersas
          competindo entre si. -->
-    <link rel="stylesheet" href="/src/mobile.css?v=37" />
+    <link rel="stylesheet" href="/src/mobile.css?v=38" />
     <link rel="stylesheet" href="/src/autopilot.css?v=37" />
-    <link rel="stylesheet" href="/src/premium.css?v=38" />
+    <link rel="stylesheet" href="/src/premium.css?v=39" />
     <!-- Sistema visual definitivo. Carrega por ultimo para unificar as
          camadas historicas sem alterar a logica ou os dados do produto. -->
-    <link rel="stylesheet" href="/src/product-system.css?v=3" />
+    <link rel="stylesheet" href="/src/product-system.css?v=4" />
     <!-- Camada de experiência: uma linguagem única para todas as áreas. -->
-    <link rel="stylesheet" href="/src/experience.css?v=4" />
+    <link rel="stylesheet" href="/src/experience.css?v=5" />
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
-    <link rel="stylesheet" href="/src/boards.css?v=23" />
+    <link rel="stylesheet" href="/src/boards.css?v=24" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
-    <link rel="stylesheet" href="/src/refine.css?v=2" />
+    <link rel="stylesheet" href="/src/refine.css?v=3" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
     <link rel="stylesheet" href="/src/finance-v2.css?v=10" />
     <!-- Perfil v3 -->
     <link rel="stylesheet" href="/src/profile-v3.css?v=4" />
     <!-- Experiência no navegador: profundidade, barra lateral viva, movimento -->
     <link rel="stylesheet" href="/src/plan-cards.css?v=2" />
-    <link rel="stylesheet" href="/src/planner-v2.css?v=3" />
-    <link rel="stylesheet" href="/src/web.css?v=21" />
+    <link rel="stylesheet" href="/src/planner-v2.css?v=4" />
+    <link rel="stylesheet" href="/src/web.css?v=22" />
   </head>
   <body class="bd">
     <!-- Tela de abertura já no HTML: aparece na primeira pintura, antes de
@@ -1003,16 +1003,10 @@
               <div class="bp-grid">
                 <div class="bp-main">
                   <section class="bd-card bp-focus" id="plannerFocus" aria-label="Foco da semana"></section>
-                  <div class="bp-two">
-                    <section class="bd-card bp-tasks" aria-label="Tarefas">
-                      <header class="bd-card-head"><h3>Tarefas <span class="bp-count" id="plannerTaskCount">0 tarefas</span></h3></header>
-                      <div id="plannerListBody" class="bp-task-groups"></div>
-                    </section>
-                    <section class="bd-card bp-week" aria-label="Compromissos da semana">
-                      <header class="bd-card-head bp-week-head"><div><h3>Compromissos da semana</h3><p id="plannerWeekRange"></p></div></header>
-                      <div id="plannerWeekAgenda" class="bp-hours"></div>
-                    </section>
-                  </div>
+                  <section class="bd-card bp-tasks" aria-label="Tarefas">
+                    <header class="bd-card-head"><h3>Tarefas <span class="bp-count" id="plannerTaskCount">0 tarefas</span></h3></header>
+                    <div id="plannerListBody" class="bp-task-groups"></div>
+                  </section>
                 </div>
                 <aside class="bd-card bp-agenda" id="plannerAgenda" aria-label="Agenda do dia">
                   <header class="bp-agenda-head">
@@ -1022,12 +1016,8 @@
                       <button type="button" class="bd-icon-btn" id="plannerAgendaNext" aria-label="Próximo dia"><svg class="i"><use href="#i-chev-right"/></svg></button>
                     </div>
                   </header>
-                  <div class="bp-agenda-chips" role="group" aria-label="Mostrar">
-                    <button type="button" class="active" data-agenda-mode="events"><svg class="i"><use href="#i-calendar"/></svg><span id="plannerAgendaEventsChip">0 compromissos</span></button>
-                    <button type="button" data-agenda-mode="tasks"><svg class="i"><use href="#i-check"/></svg><span id="plannerAgendaTasksChip">0 tarefas</span></button>
-                  </div>
                   <div id="plannerAgendaBody" class="bp-agenda-body"></div>
-                  <div class="bp-tip" id="plannerTip"></div>
+                  <button type="button" class="bp-agenda-open" id="plannerAgendaOpen"><svg class="i"><use href="#i-sun"/></svg><span>Ver o dia completo</span><svg class="i"><use href="#i-chev-right"/></svg></button>
                 </aside>
               </div>
             </div>
@@ -2293,8 +2283,8 @@
     <script src="/src/monthly-insights.js?v=1"></script>
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=36" defer></script>
-    <script src="/src/web-motion.js?v=19" defer></script>
-    <script type="module" src="/src/app.js?v=86"></script>
+    <script src="/src/web-motion.js?v=20" defer></script>
+    <script type="module" src="/src/app.js?v=87"></script>
     <script type="module" src="/src/push-notifications.js?v=35"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>

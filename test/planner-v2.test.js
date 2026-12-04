@@ -62,3 +62,29 @@ test("CSS sem atalho de fonte inválido (font: 600 13px inherit derruba a regra)
     assert.doesNotMatch(read(file), /font:\s*\d{3}\s+[\d.]+px[^;]*\binherit;/, file);
   }
 });
+
+test("Planner enxuto: Lista sem blocos repetidos, Semana e Mês compactos", () => {
+  // Lista: Foco + Tarefas + agenda do dia (só compromissos) com atalho para o Dia.
+  for (const gone of ["plannerWeekAgenda", "plannerTip", "data-agenda-mode", "bp-two"]) assert.ok(!html.includes(gone), gone);
+  assert.doesNotMatch(app, /renderPlannerWeekAgenda|renderPlannerTip|plannerAgendaMode/);
+  assert.match(html, /id="plannerAgendaOpen"/);
+  assert.match(app, /#plannerAgendaOpen"\)\?\.addEventListener\("click", \(\) => jumpPlannerToDay\(plannerDayDate\)\)/);
+  // Semana: dias livres seguidos viram uma linha; resumo ao lado no computador.
+  const week = app.slice(app.indexOf("function renderPlannerWeek()"), app.indexOf("// ── Mês: compromissos e tarefas"));
+  assert.match(week, /class="pw-side"/);
+  assert.match(week, /class="pw-free/);
+  assert.match(css, /#plannerView \.planner-week-body \{ display: grid; grid-template-columns: minmax\(280px, 340px\) minmax\(0, 1fr\);[^}]*overflow: visible;/);
+  // Mês: célula = número + bolinhas (sem títulos espremidos).
+  const month = app.slice(app.indexOf("function renderPlannerMonth()"), app.indexOf("function renderPlannerMonthDay()"));
+  assert.doesNotMatch(month, /planner-month-item|planner-month-more|planner-month-count/);
+  assert.match(month, /class="planner-month-dots"/);
+  assert.match(css, /#plannerView \[data-planner-subview="month"\]\.active \{ display: grid;/);
+});
+
+test("barra lateral do computador só anima a largura ao recolher/expandir", () => {
+  const web = read("src/web.css");
+  const motion = read("src/web-motion.js");
+  assert.doesNotMatch(web, /^\s*\.bd-shell \{ transition: grid-template-columns/m, "trocar de aba não pode encolher a barra");
+  assert.match(web, /html\.pn-side-animating \.bd-shell \{ transition: grid-template-columns/);
+  assert.match(motion, /root\.classList\.add\("pn-side-animating"\)/);
+});

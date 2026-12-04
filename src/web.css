@@ -102,7 +102,10 @@
   .bd-topbar { margin-inline: calc(-1 * var(--pn-pad)); padding-inline: var(--pn-pad); }
 
   /* ---------- Barra lateral de vidro ---------- */
-  .bd-shell { transition: grid-template-columns .42s var(--pn-ease-out); }
+  /* Só anima a largura quando a pessoa recolhe/expande a barra: em qualquer
+     outra mudança (barra de rolagem aparecendo ao trocar de aba, janela
+     redimensionada) a coluna animava e a barra encolhia cortando os nomes. */
+  html.pn-side-animating .bd-shell { transition: grid-template-columns .42s var(--pn-ease-out); }
   .bd-sidebar {
     background: var(--pn-glass);
     -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);

@@ -306,16 +306,6 @@ a,
   border-radius: 0;
   box-shadow: none;
 }
-.planner-month-item {
-  min-width: 0;
-  padding: 5px 7px;
-  border-left: 3px solid var(--pn-primary);
-  border-radius: 7px;
-  background: var(--pn-panel-subtle);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 /* Notas — composição editorial: criação focada + biblioteca respirando. */
 
@@ -374,7 +364,6 @@ a,
   .planner-month-weekdays,
   .planner-month-grid { min-width: 644px; }
   .planner-month-cell { min-height: 96px; padding: 5px; }
-  .planner-month-item { max-width: 100%; padding: 4px 5px; font-size: .67rem; }
   #notesView .form-actions { position: sticky; bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px) + 8px); z-index: 4; padding: 8px; margin: 4px -8px -8px; border: 1px solid var(--pn-border); border-radius: 14px; background: color-mix(in srgb, var(--pn-panel) 94%, transparent); backdrop-filter: blur(16px); }
   .fin-tabs { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 60px); margin-inline: calc(var(--mobile-gutter) * -1); padding-inline: var(--mobile-gutter); border-inline: 0; border-radius: 0; }
   .fin-tab-btn { flex: 0 0 auto; min-width: 122px; min-height: 44px; }
