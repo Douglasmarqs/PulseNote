@@ -397,6 +397,11 @@ const appReady = new Promise((resolve) => {
         };
         state = createDesignPreviewState(designPreviewMode);
         observedState = cloneState(state);
+        // Gancho de QA só na demonstração em localhost (nunca em produção nem
+        // nas prévias publicadas): os testes visuais trocam os dados fictícios.
+        if (["localhost", "127.0.0.1"].includes(window.location.hostname)) {
+          window.__pnQA = { get state() { return state; }, set state(value) { state = normalizeState(value); }, render: () => renderAll() };
+        }
         if (!resolved) { resolved = true; resolve(); }
         return;
       }
@@ -11825,13 +11830,34 @@ function getPreviousMonthKey(monthKey) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-// Saldo que "sobrou" do mês imediatamente anterior, para entrar automaticamente
-// no mês seguinte — só entra 1x (no mês seguinte), e só se aquele mês anterior
-// estiver fechado. Se não houver fechamento anterior, não soma nada.
+// Saldo que "sobrou" dos meses anteriores e entra no mês seguinte.
+// Antes só entrava quando o mês anterior estava FECHADO: sem fechamento, a
+// sobra sumia na virada do mês e o saldo começava do zero (ou negativo, com a
+// primeira conta paga), enquanto receitas e despesas recomeçavam juntas.
+// Agora a sobra passa sozinha, mês a mês, como num extrato: um mês fechado
+// usa o valor gravado no fechamento; um mês aberto soma o próprio resultado
+// (receitas − despesas) à sobra que ele já tinha recebido.
 function getCarryOverBalance(monthKey, workspaceId = activeWorkspaceId) {
-  const prevKey = getPreviousMonthKey(monthKey);
-  const prevClosure = (state.monthClosures || []).find((c) => c.monthKey === prevKey && (c.workspaceId || "personal") === workspaceId);
-  return prevClosure ? prevClosure.saldo : 0;
+  const closures = (state.monthClosures || []).filter((c) => (c.workspaceId || "personal") === workspaceId);
+  const closureOf = (key) => closures.find((c) => c.monthKey === key);
+  const net = new Map();
+  let earliest = "";
+  for (const entry of state.finances || []) {
+    if (!entry?.date || (entry.workspaceId || "personal") !== workspaceId) continue;
+    const key = entry.date.slice(0, 7);
+    if (key >= monthKey) continue;
+    net.set(key, (net.get(key) || 0) + (entry.type === "receita" ? 1 : entry.type === "despesa" ? -1 : 0) * (Number(entry.amount) || 0));
+    if (!earliest || key < earliest) earliest = key;
+  }
+  for (const closure of closures) if (closure.monthKey < monthKey && (!earliest || closure.monthKey < earliest)) earliest = closure.monthKey;
+  if (!earliest) return 0;
+  let carried = 0;
+  for (let key = getPreviousMonthKey(monthKey); key >= earliest; key = getPreviousMonthKey(key)) {
+    const closure = closureOf(key);
+    if (closure) return carried + (Number(closure.saldo) || 0);
+    carried += net.get(key) || 0;
+  }
+  return carried;
 }
 
 // Registra o fechamento do mês ativo com um snapshot completo do período
@@ -13570,14 +13596,15 @@ function finCategoryIconHtml(catId) {
   return bdIcon(finCategoryIconAny(catId));
 }
 
-function finTrendHtml(current, previous, { inverse = false, prevKey } = {}) {
-  if (!previous) return `<span class="bf-trend-muted">Sem base em ${escapeHtml(finMonthShort(prevKey))}</span>`;
+function finTrendHtml(current, previous, { inverse = false, prevKey, label = "" } = {}) {
+  const base = label || finMonthShort(prevKey);
+  if (!previous) return `<span class="bf-trend-muted">Sem base em ${escapeHtml(base)}</span>`;
   const pct = ((current - previous) / Math.abs(previous)) * 100;
   if (!Number.isFinite(pct)) return "";
   const up = pct >= 0;
   const good = inverse ? !up : up;
   const text = `${up ? "+" : "-"}${Math.abs(pct).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
-  return `<b class="${good ? "good" : "bad"}">${bdIcon(up ? "arrow-up" : "arrow-down")}${text}</b> vs. ${escapeHtml(finMonthShort(prevKey))}`;
+  return `<b class="${good ? "good" : "bad"}">${bdIcon(up ? "arrow-up" : "arrow-down")}${text}</b> vs. ${escapeHtml(base)}`;
 }
 
 function finSparkline(svgSelector, values) {
@@ -13595,7 +13622,8 @@ function finSparkline(svgSelector, values) {
 // "Como o mês está indo": sobra acumulada (receitas − despesas) dia a dia
 // no mês escolhido, até hoje (ou até o fim, em meses passados). Começa no
 // zero do dia 1; sobe com cada entrada e desce com cada gasto.
-function finMonthPulseSeries(monthKey) {
+// Com `type` ("receita" ou "despesa"), acumula só aquele lado do mês.
+function finMonthPulseSeries(monthKey, type = "") {
   const [year, month] = monthKey.split("-").map(Number);
   const days = new Date(year, month, 0).getDate();
   const currentKey = todayIso.slice(0, 7);
@@ -13603,9 +13631,10 @@ function finMonthPulseSeries(monthKey) {
   let lastEntryDay = 0;
   bdWorkspaceFinances().forEach((entry) => {
     if (!entry.date.startsWith(monthKey)) return;
+    if (type && entry.type !== type) return;
     const day = Number(entry.date.slice(8, 10));
     if (day >= 1 && day <= days) {
-      net[day] += bdSignedAmount(entry);
+      net[day] += type ? Number(entry.amount) || 0 : bdSignedAmount(entry);
       lastEntryDay = Math.max(lastEntryDay, day);
     }
   });
@@ -13623,15 +13652,30 @@ function finMonthPulseSeries(monthKey) {
   return points;
 }
 
-// Linha verde do cartão Receitas (mesma linguagem do Saldo no Início).
+const finMonthFlowSeries = (monthKey, type) => finMonthPulseSeries(monthKey, type);
+
+// Faixa do Saldo: a sobra do mês dia a dia (fica vermelha se negativa).
+// Parte da sobra que veio do mês anterior, para o fim da linha bater com o
+// valor do cartão (e a cor só ficar vermelha se o saldo estiver negativo).
+function renderFinMonthPulse(monthKey) {
+  const carry = getCarryOverBalance(monthKey, activeWorkspaceId);
+  const series = finMonthPulseSeries(monthKey).map((value) => value + carry);
+  finBandSparkline("#finSaldoSpark", series, { signed: true, label: "Saldo ao longo do mês" });
+}
+
+// Faixa de Receitas e de Despesas: o total acumulado daquele lado do mês.
+function finFlowSparkline(selector, values, color, label) {
+  finBandSparkline(selector, values, { color, label });
+}
+
+// Linha no pé do cartão (mesma linguagem do Saldo no Início).
 // A bolinha final é HTML, não SVG: com preserveAspectRatio="none" um
 // círculo vira elipse, e encostado na borda do cartão ficava cortado.
-function renderFinMonthPulse(monthKey) {
-  const svg = document.querySelector("#finReceitasSpark");
+function finBandSparkline(selector, values, { color: baseColor = "#25d388", signed = false, label = "" } = {}) {
+  const svg = document.querySelector(selector);
   if (!svg) return;
   const card = svg.closest(".bf-kpi");
   let dot = card?.querySelector(".bf-spark-dot");
-  const values = finMonthPulseSeries(monthKey);
   const hasMovement = values.some((value) => value !== 0);
   if (values.length < 2 || !hasMovement) {
     svg.innerHTML = "";
@@ -13654,8 +13698,8 @@ function renderFinMonthPulse(monthKey) {
   const coords = values.map((v, i) => [px(i), py(v)]);
   const line = bdSmoothPath(coords);
   const final = values.at(-1);
-  const negative = final < 0;
-  const color = negative ? "#ef4f6b" : "#25d388";
+  const negative = signed && final < 0;
+  const color = negative ? "#ef4f6b" : baseColor;
   const zeroY = py(0);
   const id = `${svg.id}Fill`;
   svg.innerHTML = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".4"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
@@ -13663,7 +13707,7 @@ function renderFinMonthPulse(monthKey) {
     <path d="${line} L${right} ${H} L${left} ${H} Z" fill="url(#${id})"/>
     <path class="bf-spark-line" d="${line}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
   svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", `Sobra do mês até agora: ${formatCurrency(final)}`);
+  svg.setAttribute("aria-label", `${label}: ${formatCurrency(final)}`);
   if (card) {
     if (!dot) {
       dot = document.createElement("i");
@@ -13674,7 +13718,7 @@ function renderFinMonthPulse(monthKey) {
     dot.style.setProperty("--fx", (right / W).toFixed(4));
     dot.style.setProperty("--fy", (py(final) / H).toFixed(4));
     dot.style.setProperty("--dot", color);
-    dot.title = `Sobra do mês até agora: ${formatCurrency(final)}`;
+    dot.title = `${label}: ${formatCurrency(final)}`;
     card.classList.add("has-pulse");
     card.classList.toggle("is-negative", negative);
   }
@@ -13685,18 +13729,38 @@ function finLastMonths(monthKey, count) {
   return Array.from({ length: count }, (_, i) => toLocalIso(new Date(y, m - count + i, 1)).slice(0, 7));
 }
 
+// Totais do mês anterior só até o mesmo dia (1º a 2 de dezembro contra 1º a
+// 2 de novembro). Comparar dois dias do mês novo com o mês anterior INTEIRO
+// fazia as receitas começarem sempre em "−100%" logo após a virada.
+function finMonthTotalsUntilDay(monthKey, day) {
+  const [y, m] = monthKey.split("-").map(Number);
+  const limit = `${monthKey}-${String(Math.min(day, new Date(y, m, 0).getDate())).padStart(2, "0")}`;
+  const entries = finWorkspaceEntries(monthKey).filter((f) => f.date <= limit);
+  const r = entries.filter((f) => f.type === "receita").reduce((s, f) => s + (Number(f.amount) || 0), 0);
+  const d = entries.filter((f) => f.type === "despesa").reduce((s, f) => s + (Number(f.amount) || 0), 0);
+  return { r, d, saldo: getCarryOverBalance(monthKey, activeWorkspaceId) + r - d, count: entries.length };
+}
+
 function renderFinKpis(monthKey) {
   const prevKey = getPreviousMonthKey(monthKey);
   const cur = finMonthTotals(monthKey);
-  const prev = finMonthTotals(prevKey);
-  const prevHas = prev.count > 0 || isMonthClosed(prevKey);
+  const running = monthKey === todayIso.slice(0, 7);
+  const day = Number(todayIso.slice(8, 10));
+  const prev = running ? finMonthTotalsUntilDay(prevKey, day) : finMonthTotals(prevKey);
+  const prevHas = finMonthTotals(prevKey).count > 0 || isMonthClosed(prevKey);
+  const prevMonthName = BD_MONTHS[Number(prevKey.slice(5, 7)) - 1] || "";
+  const label = running ? `${day === 1 ? "1º" : `1–${day}`} ${prevMonthName}` : finMonthShort(prevKey);
   const set = (sel, html) => { const el = document.querySelector(sel); if (el) el.innerHTML = html; };
-  set("#finReceitasTrend", finTrendHtml(cur.r, prevHas ? prev.r : 0, { prevKey }));
-  set("#finDespesasTrend", finTrendHtml(cur.d, prevHas ? prev.d : 0, { inverse: true, prevKey }));
-  set("#finSaldoTrend", finTrendHtml(cur.saldo, prevHas ? prev.saldo : 0, { prevKey }));
-  const months = finLastMonths(monthKey, 6).map(finMonthTotals);
+  set("#finReceitasTrend", finTrendHtml(cur.r, prevHas ? prev.r : 0, { prevKey, label }));
+  set("#finDespesasTrend", finTrendHtml(cur.d, prevHas ? prev.d : 0, { inverse: true, prevKey, label }));
+  set("#finSaldoTrend", finTrendHtml(cur.saldo, prevHas ? prev.saldo : 0, { prevKey, label }));
+  // Cada cartão desenha o PRÓPRIO número: receitas acumuladas (verde, só
+  // sobe), despesas acumuladas (vermelho, só sobe) e, no Saldo, a sobra do
+  // mês dia a dia (pode ficar negativa). Antes a sobra aparecia no cartão
+  // Receitas, que mostrava "negativo" mesmo sem nenhuma receita negativa.
+  finFlowSparkline("#finReceitasSpark", finMonthFlowSeries(monthKey, "receita"), "#25d388", "Receitas acumuladas no mês");
+  finFlowSparkline("#finDespesasSpark", finMonthFlowSeries(monthKey, "despesa"), "#ef4f6b", "Despesas acumuladas no mês");
   renderFinMonthPulse(monthKey);
-  finSparkline("#finSaldoSpark", months.map((t) => t.saldo));
 
   // Contas compartilhadas: membros e espaços reais (api/finance-spaces)
   const spaces = sharedFinanceSpaces || [];
@@ -15835,7 +15899,7 @@ function confirmRecurringSuggestion(key) {
   state.finRecurrents.push({
     id: crypto.randomUUID(), description: suggestion.description, amount: suggestion.amount, type: suggestion.type,
     categoryId: suggestion.categoryId || (suggestion.type === "receita" ? "outros_receita" : "outros"),
-    day: suggestion.day, workspaceId: activeWorkspaceId, skippedMonths: [],
+    day: suggestion.day, workspaceId: activeWorkspaceId, skippedMonths: [], createdAt: todayIso,
   });
   finLogActivity("suggestion", `Sugestão confirmada: ${suggestion.description}`);
   saveState();
@@ -16484,7 +16548,7 @@ function bindFinRecurModal() {
       return;
     }
     if (!state.finRecurrents) state.finRecurrents = [];
-    state.finRecurrents.push({ id: crypto.randomUUID(), description: desc, amount, type, categoryId: catId, day, workspaceId: activeWorkspaceId, skippedMonths: [] });
+    state.finRecurrents.push({ id: crypto.randomUUID(), description: desc, amount, type, categoryId: catId, day, workspaceId: activeWorkspaceId, skippedMonths: [], createdAt: todayIso });
     finLogActivity("recurring", `Recorrência criada: ${desc} (todo dia ${day})`);
     saveState();
     renderFinRecurrents();
@@ -16501,16 +16565,30 @@ function autoApplyRecurrents() {
   const monthKey = today.slice(0, 7);
   const [, , dd] = today.split("-").map(Number);
   let applied = false;
+  let stamped = false;
   let toastDelay = 0;
   (state.finRecurrents || []).forEach((rec) => {
     const workspaceId = rec.workspaceId || "personal";
     if (!canEditFinanceWorkspace(workspaceId)) return;
     if (isMonthClosed(monthKey, workspaceId)) return;
-    if (rec.day !== dd) return;
+    // Recupera o que ficou para trás no mês: antes só lançava se o app fosse
+    // aberto EXATAMENTE no dia (aluguel no dia 1º sumia se a pessoa só
+    // abrisse no dia 3). Agora qualquer dia já passado do mês entra, na data
+    // certa, uma única vez.
+    const [yy, mm] = monthKey.split("-").map(Number);
+    const dueDay = Math.min(Number(rec.day) || 0, new Date(yy, mm, 0).getDate());
+    if (!dueDay || dueDay > dd) return;
     if (rec.active === false) return;
     if (isRecurrentSkipped(rec, monthKey)) return;
+    // Recorrências antigas (sem data de criação) passam a contar de hoje, para
+    // não duplicar um lançamento que a pessoa já tenha feito à mão.
+    if (!rec.createdAt) { rec.createdAt = today; stamped = true; if (dueDay !== dd) return; }
+    // Só recupera a partir do mês em que a recorrência foi criada.
+    if (rec.createdAt && String(rec.createdAt).slice(0, 7) > monthKey) return;
+    const dueDate = `${monthKey}-${String(dueDay).padStart(2, "0")}`;
+    if (rec.createdAt && String(rec.createdAt).slice(0, 10) > dueDate) return;
     const alreadyLaunched = (state.finances || []).some(
-      (f) => f.date === today && f.description === rec.description && f.amount === rec.amount && (f.workspaceId || "personal") === workspaceId
+      (f) => f.date?.startsWith(monthKey) && f.description === rec.description && f.amount === rec.amount && f.type === rec.type && (f.workspaceId || "personal") === workspaceId
     );
     if (alreadyLaunched) return;
     state.finances.unshift({
@@ -16519,7 +16597,7 @@ function autoApplyRecurrents() {
       amount: rec.amount,
       category: rec.categoryId,
       description: rec.description,
-      date: today,
+      date: dueDate,
       workspaceId,
     });
     applied = true;
@@ -16532,7 +16610,7 @@ function autoApplyRecurrents() {
   // Só sincroniza com o servidor se algo foi realmente adicionado —
   // a versão anterior sempre chamava saveState() mesmo sem lançar nada,
   // o que disparava um ciclo de sync desnecessário ao abrir o app.
-  if (applied) saveState();
+  if (applied || stamped) saveState();
 }
 
 window.editNote = editNote;

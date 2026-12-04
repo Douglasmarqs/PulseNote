@@ -27,8 +27,8 @@
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22%);
           mask-image: linear-gradient(90deg, transparent 0, #000 22%);
 }
-.bf-kpi--in.has-pulse { --band-h: 40px; padding-bottom: calc(var(--band-h) + 8px); }
-.bf-kpi--in.has-pulse .bf-spark {
+.bf-kpi.has-pulse { --band-h: 40px; padding-bottom: calc(var(--band-h) + 8px); }
+.bf-kpi.has-pulse .bf-spark {
   display: block; left: 0; right: 0; bottom: 0; width: 100%; height: var(--band-h);
   color: var(--bd-text-2);
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 18%);
@@ -49,11 +49,11 @@
   0%, 70%, 100% { box-shadow: 0 0 0 2px var(--bd-card), 0 0 0 6px color-mix(in srgb, var(--dot, #25d388) 22%, transparent); }
   80% { box-shadow: 0 0 0 2px var(--bd-card), 0 0 0 9px color-mix(in srgb, var(--dot, #25d388) 8%, transparent); }
 }
-.bf-kpi--in.has-pulse.is-negative { background: color-mix(in srgb, var(--bd-red) 6%, var(--bd-card)); border-color: color-mix(in srgb, var(--bd-red) 22%, var(--bd-line)); }
+.bf-kpi.has-pulse.is-negative { background: color-mix(in srgb, var(--bd-red) 6%, var(--bd-card)); border-color: color-mix(in srgb, var(--bd-red) 22%, var(--bd-line)); }
 @media (max-width: 760px) {
   .bd-kpi--balance { padding-bottom: 42px; }
   .bd-kpi--balance .bd-kpi-spark { height: 36px; }
-  .bf-kpi--in.has-pulse { --band-h: 28px; padding-bottom: calc(var(--band-h) + 4px); }
+  .bf-kpi.has-pulse { --band-h: 28px; padding-bottom: calc(var(--band-h) + 4px); }
 }
 
 /* ---------- Pulsinho ----------
