@@ -9050,7 +9050,6 @@ function jumpPlannerToDay(date) {
 // dela (com o check), sem horário fica em "Sem horário" no topo. Antes a
 // grade só mostrava compromissos e a tarefa parecia sumir do dia.
 let plannerDayLastRendered = "";
-let plannerDayScrolledFor = "";
 const PD_HOUR = 64; // px por hora
 const PD_MIN_CARD = 46; // altura mínima de um cartão (px)
 
@@ -9150,7 +9149,11 @@ function renderPlannerDay() {
     const now = new Date();
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const isToday = date === todayIso;
-    const startHour = Math.max(0, Math.min(7, ...items.map((i) => Math.floor(i.start / 60)), isToday ? Math.floor(nowMin / 60) : 24));
+    // A grade começa perto do que importa (hoje: uma hora antes de agora;
+    // outro dia: 8h) ou antes, se houver algo mais cedo — sem horas vazias
+    // sobrando no topo, já que agora é a própria tela que rola.
+    const baseStart = isToday ? Math.max(0, Math.floor(nowMin / 60) - 1) : 8;
+    const startHour = Math.max(0, Math.min(baseStart, ...items.map((i) => Math.floor(i.start / 60))));
     const endHour = Math.min(24, Math.max(22, ...items.map((i) => Math.ceil(i.visualEnd / 60)), isToday ? Math.ceil((nowMin + 30) / 60) : 0));
     // Colunas para o que se sobrepõe (considerando a altura mínima do cartão).
     const placed = [];
@@ -9193,16 +9196,8 @@ function renderPlannerDay() {
     const nowLine = isToday && nowMin >= startHour * 60 && nowMin <= endHour * 60
       ? `<div class="pd-now" style="top:${top(nowMin).toFixed(1)}px" aria-hidden="true"><b>${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}</b></div>`
       : "";
-    timeline.innerHTML = `<div class="pd-scroller"><div class="pd-grid" style="height:${(endHour - startHour) * PD_HOUR}px">${slots.join("")}<div class="pd-lane">${cards}</div>${nowLine}</div></div>
-      ${items.length ? "" : `<p class="pd-grid-hint">${bdIcon("sparkle")}Nada com horário. Toque em uma hora para adicionar.</p>`}`;
-    // Ao abrir um dia, a grade já começa perto do que importa: agora (hoje)
-    // ou o primeiro item; trocar de aba não mexe na rolagem que você deixou.
-    if (plannerDayScrolledFor !== date) {
-      plannerDayScrolledFor = date;
-      const scroller = timeline.querySelector(".pd-scroller");
-      const target = isToday ? nowMin - 90 : items.length ? items[0].start - 30 : 8 * 60;
-      if (scroller) scroller.scrollTop = Math.max(0, top(target));
-    }
+    timeline.innerHTML = `${items.length ? "" : `<p class="pd-grid-hint">${bdIcon("sparkle")}Nada com horário. Toque em uma hora para adicionar.</p>`}
+      <div class="pd-scroller"><div class="pd-grid" style="height:${(endHour - startHour) * PD_HOUR}px">${slots.join("")}<div class="pd-lane">${cards}</div>${nowLine}</div></div>`;
   }
 
   if (direction && !prefersReducedMotion()) {
