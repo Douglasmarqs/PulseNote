@@ -13578,14 +13578,19 @@ function checkFinGoalAlert(categoryId, monthKey) {
   const label = cat.label.replace(/^\S+\s*/, "");
 
   const key100 = `${activeWorkspaceId}:${monthKey}:${categoryId}:100`;
-  const key90  = `${activeWorkspaceId}:${monthKey}:${categoryId}:90`;
+  const key80  = `${activeWorkspaceId}:${monthKey}:${categoryId}:80`;
+  const stats = finBudgetStats(goal, monthKey);
+  const open = () => { setFinBoardTab("controle"); requestAnimationFrame(() => document.querySelector(`#finGoalsList [data-budget-edit="${CSS.escape(categoryId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })); };
 
-  if (pct >= 100 && !shownFinGoalAlerts.has(key100)) {
+  // Aviso aos 80% e ao passar do limite, dizendo o que fazer com isso:
+  // quanto ainda resta (e por dia) ou quanto passou.
+  if (pct > 100 && !shownFinGoalAlerts.has(key100)) {
     shownFinGoalAlerts.add(key100);
-    window.setTimeout(() => showToast(`🚨 Meta de "${label}" ultrapassada: ${formatCurrency(spent)} de ${formatCurrency(goal.limit)}`), 2400);
-  } else if (pct >= 90 && !shownFinGoalAlerts.has(key90)) {
-    shownFinGoalAlerts.add(key90);
-    window.setTimeout(() => showToast(`⚠️ Você já usou ${Math.round(pct)}% da meta de "${label}"`), 2400);
+    window.setTimeout(() => showToast(`🚨 ${label}: limite passou em ${formatCurrency(spent - goal.limit)} (${formatCurrency(spent)} de ${formatCurrency(goal.limit)}).`, { tone: "warn", actionLabel: "Ver limite", onAction: open }), 2400);
+  } else if (pct >= 80 && pct <= 100 && !shownFinGoalAlerts.has(key80)) {
+    shownFinGoalAlerts.add(key80);
+    const perDay = stats.daysLeft > 0 ? ` (≈ ${formatCurrency(stats.perDay)}/dia até o fim do mês)` : "";
+    window.setTimeout(() => showToast(`⚠️ ${label}: ${Math.round(pct)}% do limite usado. Restam ${formatCurrency(goal.limit - spent)}${perDay}.`, { tone: "warn", actionLabel: "Ver limite", onAction: open }), 2400);
   }
 }
 
@@ -15815,24 +15820,88 @@ function renderFinGoals() {
   if (monthLabel) monthLabel.textContent = BD_MONTHS[Number(monthKey.slice(5, 7)) - 1];
   const goals = (state.finGoals || []).filter(finInWs);
   if (!goals.length) {
-    el.innerHTML = `<div class="bf-empty">${bdIcon("target")}<strong>Defina limites por categoria</strong><span>Escolha uma categoria e um teto mensal — a barra avisa quando você se aproxima do limite.</span><button type="button" class="bf-ghost-btn" data-budget-edit="">${bdIcon("plus")}Criar limite</button></div>`;
+    el.innerHTML = `<div class="bf-empty">${bdIcon("target")}<strong>Defina limites por categoria</strong><span>Escolha uma categoria e um teto mensal: você vê quanto ainda pode gastar por dia e recebe um aviso aos 80% e ao passar do limite.</span><button type="button" class="bf-ghost-btn" data-budget-edit="">${bdIcon("plus")}Criar limite</button></div>${finBudgetSuggestionsHtml(goals)}`;
     return;
   }
-  const byCat = finMonthExpensesByCategory(monthKey);
-  el.innerHTML = goals.map((goal) => {
-    const spent = byCat[goal.categoryId] || 0;
-    const limit = Number(goal.limit) || 0;
-    const pct = limit > 0 ? Math.round((spent / limit) * 100) : 0;
-    const tone = pct > 100 ? "red" : pct >= 90 ? "amber" : (FIN_BUDGET_TONES[goal.categoryId] || "blue");
-    const name = finCatName(goal.categoryId);
-    return `<button type="button" class="bf-brow is-${tone}" data-budget-edit="${escapeHtml(goal.categoryId)}" aria-label="${escapeHtml(`${name}: ${formatCurrency(spent)} de ${formatCurrency(limit)} (${pct}%)`)}">
-      <span class="bf-brow-ico">${finCategoryIconHtml(goal.categoryId)}</span>
-      <span class="bf-brow-name">${escapeHtml(name)}</span>
-      <span class="bf-bar"><i style="width:${Math.min(100, pct)}%"></i></span>
-      <span class="bf-brow-val">${formatCurrency(spent)} de ${formatCurrency(limit)}</span>
-      <b class="bf-brow-pct">${pct}%${pct >= 90 ? bdIcon("alert") : ""}</b>
+  // Cada limite mostra o que importa para decidir hoje: quanto ainda pode
+  // gastar (e por dia, até o fim do mês), o ritmo (uma marca na barra indica
+  // onde você "deveria" estar hoje) e a projeção para o fim do mês.
+  const stats = goals.map((goal) => ({ goal, ...finBudgetStats(goal, monthKey) }));
+  const totalLimit = stats.reduce((s, b) => s + b.limit, 0);
+  const totalSpent = stats.reduce((s, b) => s + b.spent, 0);
+  const alerts = stats.filter((b) => b.state !== "ok").length;
+  const totalPct = totalLimit > 0 ? Math.round((totalSpent / totalLimit) * 100) : 0;
+  const head = `<div class="bf-bud-sum">
+      <div><small>Gasto nos limites</small><strong>${formatCurrency(totalSpent)}</strong><span>de ${formatCurrency(totalLimit)} · ${totalPct}%</span></div>
+      <div><small>Ainda pode gastar</small><strong class="${totalLimit - totalSpent < 0 ? "is-neg" : ""}">${formatCurrency(Math.max(0, totalLimit - totalSpent))}</strong><span>${totalLimit - totalSpent < 0 ? `passou ${formatCurrency(totalSpent - totalLimit)}` : "somando os limites"}</span></div>
+      <div class="${alerts ? "is-alert" : "is-calm"}"><small>Em alerta</small><strong>${alerts}</strong><span>${alerts ? `categoria${alerts === 1 ? "" : "s"} no limite ou acima do ritmo` : "Tudo dentro do ritmo"}</span></div>
+    </div>`;
+  const rows = stats.sort((a, b) => (b.state === "over") - (a.state === "over") || (b.state === "risk") - (a.state === "risk") || b.pct - a.pct).map((b) => {
+    const tone = b.state === "over" ? "red" : b.state === "risk" ? "amber" : (FIN_BUDGET_TONES[b.goal.categoryId] || "blue");
+    const name = finCatName(b.goal.categoryId);
+    const left = b.limit - b.spent;
+    const detail = b.state === "over"
+      ? `<b class="is-neg">Passou ${formatCurrency(-left)}</b>`
+      : `Restam <b>${formatCurrency(left)}</b>${b.daysLeft > 0 ? ` · ≈ ${formatCurrency(b.perDay)}/dia` : ""}`;
+    const pace = b.running && b.projected > b.limit * 1.02 && b.state !== "over"
+      ? `<span class="bf-bud-pace">${bdIcon("trend-up")}No ritmo: ${formatCurrency(b.projected)}</span>`
+      : b.running && b.state === "ok" && b.spent > 0 ? `<span class="bf-bud-pace is-ok">${bdIcon("check")}No ritmo</span>` : "";
+    return `<button type="button" class="bf-brow bf-bud is-${tone}" data-budget-edit="${escapeHtml(b.goal.categoryId)}" aria-label="${escapeHtml(`${name}: ${formatCurrency(b.spent)} de ${formatCurrency(b.limit)} (${b.pct}%). ${b.state === "over" ? `Passou ${formatCurrency(-left)}` : `Restam ${formatCurrency(left)}`}`)}">
+      <span class="bf-brow-ico">${finCategoryIconHtml(b.goal.categoryId)}</span>
+      <span class="bf-bud-top"><span class="bf-brow-name">${escapeHtml(name)}</span><span class="bf-brow-val"><b>${formatCurrency(b.spent)}</b> de ${formatCurrency(b.limit)}</span></span>
+      <span class="bf-bar bf-bud-bar"><i style="width:${Math.min(100, b.pct)}%"></i>${b.running ? `<em class="bf-bud-tick" style="left:${b.expectedPct.toFixed(1)}%" title="Onde você deveria estar hoje (${Math.round(b.expectedPct)}% do mês)"></em>` : ""}</span>
+      <span class="bf-bud-meta"><span>${detail}</span>${pace}<b class="bf-brow-pct">${b.pct}%${b.state !== "ok" ? bdIcon("alert") : ""}</b></span>
     </button>`;
   }).join("");
+  el.innerHTML = head + rows + finBudgetSuggestionsHtml(goals);
+}
+
+// Números de um limite no mês: gasto, restante, por dia, ritmo e projeção.
+function finBudgetStats(goal, monthKey) {
+  const limit = Number(goal.limit) || 0;
+  const spent = finMonthExpensesByCategory(monthKey)[goal.categoryId] || 0;
+  const pct = limit > 0 ? Math.round((spent / limit) * 100) : 0;
+  const [y, m] = monthKey.split("-").map(Number);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const currentKey = todayIso.slice(0, 7);
+  const running = monthKey === currentKey;
+  const day = running ? Number(todayIso.slice(8, 10)) : monthKey < currentKey ? daysInMonth : 0;
+  const daysLeft = running ? daysInMonth - day + 1 : monthKey > currentKey ? daysInMonth : 0;
+  const expectedPct = running ? (day / daysInMonth) * 100 : 100;
+  // Projeção só a partir do 5º dia (antes disso um único gasto distorce tudo).
+  const projected = running && day >= 5 ? (spent / day) * daysInMonth : spent;
+  const perDay = daysLeft > 0 ? Math.max(0, limit - spent) / daysLeft : 0;
+  const state = spent > limit ? "over" : pct >= 90 || (running && day >= 5 && projected > limit * 1.02) ? "risk" : "ok";
+  return { limit, spent, pct, running, daysLeft, expectedPct, projected, perDay, state };
+}
+
+// Média de gasto por categoria nos 3 meses anteriores ao mês escolhido.
+function finCategoryAverage(categoryId, monthKey = getActiveFinMonth()) {
+  const months = finLastMonths(monthKey, 4).slice(0, 3);
+  const totals = months.map((key) => finMonthExpensesByCategory(key)[categoryId] || 0);
+  const withSpend = totals.filter((value) => value > 0);
+  return withSpend.length ? withSpend.reduce((s, v) => s + v, 0) / withSpend.length : 0;
+}
+
+// Limite sugerido: a média arredondada para cima (múltiplos de 10/50).
+function finSuggestedLimit(categoryId) {
+  const avg = finCategoryAverage(categoryId);
+  if (!avg) return 0;
+  const step = avg >= 1000 ? 50 : 10;
+  return Math.ceil(avg / step) * step;
+}
+
+function finBudgetSuggestionsHtml(goals) {
+  if (!canEditFinanceWorkspace()) return "";
+  const limited = new Set(goals.map((g) => g.categoryId));
+  const candidates = finExpenseCategoriesForGoals()
+    .filter((c) => !limited.has(c.id))
+    .map((c) => ({ id: c.id, suggestion: finSuggestedLimit(c.id) }))
+    .filter((c) => c.suggestion >= 50)
+    .sort((a, b) => b.suggestion - a.suggestion)
+    .slice(0, 3);
+  if (!candidates.length) return "";
+  return `<div class="bf-bud-suggest"><span>${bdIcon("sparkle")}Sugestões pela sua média</span>${candidates.map((c) => `<button type="button" class="bf-chip-btn" data-budget-suggest="${escapeHtml(c.id)}" data-limit="${c.suggestion}">${bdIcon("plus")}${escapeHtml(finCatName(c.id))} · ${formatCurrency(c.suggestion)}</button>`).join("")}</div>`;
 }
 
 function deleteFinGoal(id) {
@@ -15867,6 +15936,17 @@ function syncFinGoalsModal() {
   if (input) input.value = goal ? String(goal.limit) : "";
   const del = document.querySelector("#finDeleteGoal");
   if (del) { del.hidden = !goal; del.dataset.goalId = goal?.id || ""; }
+  // Contexto para escolher o valor: gasto deste mês, média dos 3 anteriores
+  // e um limite sugerido (média arredondada para cima).
+  const insight = document.querySelector("#finGoalsInsight");
+  if (insight) {
+    const spent = finMonthExpensesByCategory(getActiveFinMonth())[categoryId] || 0;
+    const avg = finCategoryAverage(categoryId);
+    const suggestion = finSuggestedLimit(categoryId);
+    insight.innerHTML = categoryId ? `<div><small>Gasto neste mês</small><strong>${formatCurrency(spent)}</strong></div>
+      <div><small>Média (3 meses)</small><strong>${avg ? formatCurrency(avg) : "—"}</strong></div>
+      ${suggestion ? `<button type="button" class="bf-chip-btn" data-goal-suggest="${suggestion}">${bdIcon("sparkle")}Usar ${formatCurrency(suggestion)}</button>` : ""}` : "";
+  }
   const current = document.querySelector("#finGoalsCurrent");
   const goals = (state.finGoals || []).filter(finInWs);
   if (current) current.innerHTML = goals.length
@@ -15878,6 +15958,13 @@ function bindFinGoalsModal() {
   const modal = document.querySelector("#finGoalsModal");
   document.querySelector("#finOpenGoalsModal")?.addEventListener("click", () => openFinGoalsModal());
   document.querySelector("#finGoalsList")?.addEventListener("click", (event) => {
+    const suggest = event.target.closest("[data-budget-suggest]");
+    if (suggest) {
+      openFinGoalsModal(suggest.dataset.budgetSuggest);
+      const input = document.querySelector("#goalLimit");
+      if (input) input.value = suggest.dataset.limit || "";
+      return;
+    }
     const row = event.target.closest("[data-budget-edit]");
     if (row) openFinGoalsModal(row.dataset.budgetEdit);
   });
@@ -15886,6 +15973,8 @@ function bindFinGoalsModal() {
     if (event.target === modal) modal.hidden = true;
     const pick = event.target.closest("[data-goal-pick]");
     if (pick) { document.querySelector("#goalCategory").value = pick.dataset.goalPick; syncFinGoalsModal(); }
+    const suggested = event.target.closest("[data-goal-suggest]");
+    if (suggested) { const input = document.querySelector("#goalLimit"); if (input) { input.value = suggested.dataset.goalSuggest; input.focus(); } }
   });
   document.querySelector("#goalCategory")?.addEventListener("change", syncFinGoalsModal);
   document.querySelector("#finDeleteGoal")?.addEventListener("click", (event) => {
