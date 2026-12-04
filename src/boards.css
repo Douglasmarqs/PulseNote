@@ -2839,7 +2839,11 @@ html.pn-ptr-enabled, html.pn-ptr-enabled body { overscroll-behavior-y: none; }
 }
 
 /* ---------- v23: trava de rolagem segura no iPhone ---------- */
-html.pn-scroll-locked, html.pn-scroll-locked body { overflow: hidden; }
+/* No body é "clip", não "hidden": hidden transformava o body num contêiner
+   de rolagem e o topo grudado (sticky) soltava — o cabeçalho sumia e a
+   página pulava ao abrir o Pulsinho ou uma nota. */
+html.pn-scroll-locked { overflow: hidden; }
+html.pn-scroll-locked body { overflow: clip; }
 .bn-detail-wrap { overscroll-behavior: contain; }
 .bn-detail-scroll { overscroll-behavior: contain; }
 
@@ -3007,7 +3011,11 @@ html.pn-scroll-locked, html.pn-scroll-locked body { overflow: hidden; }
   .bd-chat.is-convo .bd-chat-form { border-radius: 0 0 22px 22px; padding: 10px 12px 12px; }
   .bd-chat.is-convo.has-keyboard .bd-chat-form { padding-bottom: 10px; }
   /* Nada por cima da conversa nem "recortes" para o fixed */
-  body.bd-chat-convo .bd-tabbar, body.bd-chat-convo .pn-ptr, body.bd-chat-convo .bp-fab { visibility: hidden !important; }
+  /* A barra de baixo desce e some com a abertura e volta junto com o
+     fechamento (antes sumia/aparecia de uma vez). */
+  .bd-tabbar { transition: transform .34s cubic-bezier(.2,.8,.2,1), opacity .26s ease; }
+  body.bd-chat-convo:not(.bd-chat-leaving) .bd-tabbar { transform: translateY(105%); opacity: 0; pointer-events: none; transition-duration: .3s, .2s; }
+  body.bd-chat-convo .pn-ptr, body.bd-chat-convo .bp-fab { visibility: hidden !important; }
   body.bd-chat-convo .view,
 body.bd-chat-convo .bd-dash,
 body.bd-chat-convo .bd-main,
@@ -3015,8 +3023,11 @@ body.bd-chat-convo main { transform: none !important; filter: none !important; c
   /* Mensagens apoiadas embaixo, perto do campo (como num app de mensagens) */
   .bd-chat.is-convo .bd-chat-body { display: flex; flex-direction: column; }
   .bd-chat.is-convo .bd-chat-body > :first-child { margin-top: auto; }
+  /* Na conversa aberta, a confirmação fica no fim da lista (não presa à
+     tela): não cobre a última mensagem e não pula durante as animações. */
+  .bd-chat.is-convo .bd-confirm.is-sheet { position: relative; left: auto; right: auto; bottom: auto; z-index: auto; flex: none; margin: 10px 0 2px; box-shadow: var(--bd-shadow); }
 }
-@media (prefers-reduced-motion: reduce) { .bd-chat.is-convo, .bd-chat-suggest button { transition: none; animation: none; } }
+@media (prefers-reduced-motion: reduce) { .bd-chat.is-convo, .bd-chat-suggest button, .bd-tabbar { transition: none; animation: none; } }
 /* Etapas nomeadas: chips alinhados à esquerda; no celular, lista tocável */
 #plannerFocus .pf-chips, .gm-card .pf-chips { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: stretch; overflow: visible; }
 #plannerFocus .pf-chips li, .gm-card .pf-chips li { display: block; width: auto; margin: 0; padding: 0; text-align: left; }
@@ -3322,74 +3333,4 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
   .bd-msg.is-new, .bd-typing.bd-typing--pulse { animation: none; }
   .bd-typing--pulse .bd-typing-beat { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; }
   .bd-composer .bd-send, .bd-composer .bd-send .i { transition: none; }
-}
-
-/* =========================================================
-   Início — cartão "Hoje" (pode gastar, próximo da agenda, próxima conta)
-   ========================================================= */
-.bd-hoje { --hj-ease: cubic-bezier(.2, .8, .2, 1); position: relative; padding: 14px 14px 12px; overflow: hidden; background: radial-gradient(140% 120% at 0% 0%, color-mix(in srgb, var(--bd-primary) 10%, transparent), transparent 55%), var(--bd-card); }
-.bd-hoje[hidden] { display: none; }
-.bd-hoje-head { display: flex; align-items: baseline; gap: 10px; margin: 0 4px 10px; }
-.bd-hoje-head h3 { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 750; letter-spacing: -.01em; }
-.bd-hoje-date { font-size: 12.5px; font-weight: 600; color: var(--bd-text-3); }
-/* Ponto "ao vivo": respira devagar, sem chamar atenção. */
-.bd-hoje-pulse { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--bd-green); }
-.bd-hoje-pulse::after { content: ""; position: absolute; inset: -4px; border-radius: inherit; background: var(--bd-green); opacity: 0; }
-.bd-hoje-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.bd-hoje-tile { --hj-c: var(--bd-text-2); position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-width: 0; padding: 12px 10px 12px 12px; border: 1px solid var(--bd-line); border-radius: 16px; background: var(--bd-card-2); color: var(--bd-text); font: inherit; text-align: left; cursor: pointer; transition: border-color .2s ease, background-color .2s ease, transform .25s var(--hj-ease); -webkit-tap-highlight-color: transparent; }
-.bd-hoje-tile:hover { border-color: color-mix(in srgb, var(--hj-c) 45%, var(--bd-line)); }
-.bd-hoje-tile:active { transform: scale(.98); transition-duration: .08s; }
-.bd-hoje-tile:focus-visible { outline: none; box-shadow: var(--bd-focus); }
-.bd-hoje-tile.is-good { --hj-c: var(--bd-green); }
-.bd-hoje-tile.is-warn { --hj-c: var(--bd-amber, #f59e0b); }
-.bd-hoje-tile.is-bad { --hj-c: var(--bd-red); border-color: color-mix(in srgb, var(--bd-red) 30%, var(--bd-line)); background: color-mix(in srgb, var(--bd-red) 5%, var(--bd-card-2)); }
-.bd-hoje-tile.is-brand { --hj-c: var(--bd-primary); }
-.bd-hoje-ico { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: color-mix(in srgb, var(--hj-c) 14%, transparent); color: var(--hj-c); }
-.bd-hoje-tile.is-neutral .bd-hoje-ico { background: color-mix(in srgb, var(--bd-text) 7%, transparent); color: var(--bd-text-2); }
-.bd-hoje-ico .i { width: 19px; height: 19px; }
-.bd-hoje-copy { display: grid; gap: 2px; min-width: 0; }
-.bd-hoje-copy small { overflow: hidden; font-size: 11px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--bd-text-3); text-overflow: ellipsis; white-space: nowrap; }
-.bd-hoje-val { overflow: hidden; font-size: 19px; font-weight: 800; letter-spacing: -.03em; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.bd-hoje-val.is-text { font-size: 15px; font-weight: 700; letter-spacing: -.01em; line-height: 1.3; }
-.bd-hoje-tile.is-bad .bd-hoje-money { color: var(--bd-red); }
-.bd-hoje-copy > span { overflow: hidden; font-size: 12px; color: var(--bd-text-3); text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.bd-hoje-go { width: 16px; height: 16px; color: var(--bd-text-3); opacity: .55; transition: transform .25s var(--hj-ease), opacity .2s ease; }
-.bd-hoje-tile:hover .bd-hoje-go { opacity: 1; transform: translateX(2px); }
-@media (prefers-reduced-motion: no-preference) {
-  .bd-hoje-pulse::after { animation: bdHojeBreath 2.8s ease-out infinite; }
-  .bd-hoje.is-anim { animation: bdHojeIn .55s var(--hj-ease) both; }
-  .bd-hoje.is-anim .bd-hoje-head { animation: bdHojeFade .4s .1s ease both; }
-  .bd-hoje.is-anim .bd-hoje-tile { animation: bdHojeRise .55s var(--hj-ease) both; animation-delay: calc(120ms + var(--i, 0) * 70ms); }
-  .bd-hoje.is-anim .bd-hoje-ico { animation: bdHojePop .5s var(--hj-ease) both; animation-delay: calc(220ms + var(--i, 0) * 70ms); }
-}
-@keyframes bdHojeIn { from { opacity: 0; transform: translateY(8px); } }
-@keyframes bdHojeFade { from { opacity: 0; } }
-@keyframes bdHojeRise { from { opacity: 0; transform: translateY(10px); } }
-@keyframes bdHojePop { from { opacity: 0; transform: scale(.6); } }
-@keyframes bdHojeBreath { 0% { opacity: .45; transform: scale(.6); } 70%, 100% { opacity: 0; transform: scale(1.7); } }
-@media (max-width: 1180px) and (min-width: 761px) {
-  .bd-hoje-tile { grid-template-columns: minmax(0, 1fr) auto; }
-  .bd-hoje-ico { display: none; }
-}
-@media (max-width: 760px) {
-  .bd-hoje { padding: 12px 12px 10px; }
-  .bd-hoje-head { margin: 0 2px 8px; }
-  .bd-hoje-tiles { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  /* Celular: lista compacta (linhas finas), valor à direita da descrição. */
-  .bd-hoje-tile { gap: 12px; padding: 10px 4px; border: 0; border-top: 1px solid var(--bd-line); border-radius: 0; background: transparent; }
-  .bd-hoje-tile:first-child { border-top: 0; }
-  .bd-hoje-tile.is-bad { border-color: var(--bd-line); background: transparent; }
-  .bd-hoje-ico { width: 34px; height: 34px; border-radius: 11px; }
-  .bd-hoje-ico .i { width: 17px; height: 17px; }
-  .bd-hoje-val { font-size: 17px; }
-  .bd-hoje-val.is-text { font-size: 14.5px; }
-}
-/* Computador: sem a seta (a borda já indica o toque) — sobra espaço para o texto. */
-@media (min-width: 761px) {
-  .bd-hoje-tile { grid-template-columns: auto minmax(0, 1fr); gap: 11px; }
-  .bd-hoje-go { display: none; }
-  .bd-hoje-ico { width: 36px; height: 36px; }
-}
-@media (max-width: 1180px) and (min-width: 761px) {
-  .bd-hoje-tile { grid-template-columns: minmax(0, 1fr); }
 }

@@ -664,13 +664,6 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
   .bd-cat-row.is-active { transform: none; }
 }
 
-/* Pulsinho: brilho que se espalha do balão ao abrir a conversa */
-.bd-chat-glow {
-  position: absolute; z-index: 5; width: 180px; height: 180px; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(circle, rgba(124, 107, 255, .55), rgba(34, 211, 238, .22) 45%, transparent 70%);
-  mix-blend-mode: screen;
-}
-
 /* Pulsinho voando do balão para o cabeçalho (e de volta) */
 .bd-mascot-fly {
   position: fixed !important; z-index: 9999; margin: 0 !important; pointer-events: none;
@@ -678,10 +671,6 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
   filter: drop-shadow(0 10px 18px rgba(91, 79, 245, .45));
 }
 #bdChatAvatar { position: relative; }
-.bd-chat-land-ring {
-  position: absolute; inset: -3px; border-radius: 50%; pointer-events: none;
-  border: 2px solid rgba(124, 107, 255, .75); box-shadow: 0 0 14px rgba(34, 211, 238, .45);
-}
 
 /* ==========================================================================
    NOTA ABERTA — DIREÇÃO A ("Limpa")
