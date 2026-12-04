@@ -722,3 +722,42 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
   .cat-sheet { transform: none !important; filter: none !important; transition: opacity 200ms ease !important; }
 }
 @keyframes rmFade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── Próximos 30 dias (aba Controle) ─────────────────────────────── */
+.bf-up-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.bf-up-box { display: grid; gap: 2px; min-width: 0; padding: 12px 14px; border: 1px solid var(--bd-line); border-radius: 14px; background: var(--bd-card-2); }
+.bf-up-box small { font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--bd-text-3); }
+.bf-up-box strong { overflow: hidden; font-size: 18px; font-weight: 800; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--bd-text); }
+.bf-up-box span { font-size: 12px; color: var(--bd-text-3); }
+.bf-up-box.is-out strong { color: var(--bd-red); }
+.bf-up-box.is-in strong { color: var(--bd-green); }
+.bf-up-box.is-end { border-color: color-mix(in srgb, var(--bd-primary) 35%, var(--bd-line)); background: linear-gradient(160deg, color-mix(in srgb, var(--bd-primary) 12%, var(--bd-card)), var(--bd-card-2)); }
+.bf-up-box.is-end.is-neg { border-color: color-mix(in srgb, var(--bd-red) 40%, var(--bd-line)); background: linear-gradient(160deg, color-mix(in srgb, var(--bd-red) 10%, var(--bd-card)), var(--bd-card-2)); }
+.bf-up-box.is-end.is-neg strong { color: var(--bd-red); }
+.bf-up-list { display: grid; gap: 2px; }
+.bf-up-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; min-height: 56px; padding: 6px 4px; border-bottom: 1px solid var(--bd-line); }
+.bf-up-row:last-of-type { border-bottom: 0; }
+.bf-up-date { display: grid; place-items: center; width: 42px; height: 44px; border-radius: 12px; background: color-mix(in srgb, var(--bd-text) 6%, transparent); line-height: 1; }
+.bf-up-date b { font-size: 16px; font-weight: 800; color: var(--bd-text); }
+.bf-up-date small { margin-top: 2px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: var(--bd-text-3); }
+.bf-up-row.is-today .bf-up-date { background: color-mix(in srgb, var(--bd-primary) 16%, transparent); }
+.bf-up-row.is-today .bf-up-date b { color: var(--bd-primary-ink, var(--bd-primary)); }
+.bf-up-row.is-late .bf-up-date { background: color-mix(in srgb, var(--bd-red) 14%, transparent); }
+.bf-up-row.is-late .bf-up-date b, .bf-up-row.is-late .bf-up-copy small { color: var(--bd-red); }
+.bf-up-copy { display: grid; gap: 3px; min-width: 0; }
+.bf-up-copy strong { overflow: hidden; font-size: 14px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; color: var(--bd-text); }
+.bf-up-copy small { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--bd-text-3); }
+.bf-up-src { padding: 1px 7px; border-radius: 99px; font-size: 11px; font-weight: 700; background: color-mix(in srgb, var(--bd-text) 8%, transparent); color: var(--bd-text-2); }
+.bf-up-src.is-recurring { background: color-mix(in srgb, var(--bd-primary) 14%, transparent); color: var(--bd-primary-ink, var(--bd-primary)); }
+.bf-up-src.is-card { background: color-mix(in srgb, #f472b6 16%, transparent); color: #db2777; }
+.bf-up-act { height: 32px; padding: 0 12px; border: 1px solid var(--bd-line-strong); border-radius: 10px; background: transparent; color: var(--bd-text); font-family: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; transition: background-color .15s ease, border-color .15s ease, transform .2s ease; }
+.bf-up-act:hover { border-color: var(--bd-green); background: color-mix(in srgb, var(--bd-green) 10%, transparent); }
+.bf-up-act:active { transform: scale(.96); }
+.bf-up-more { justify-self: start; margin-top: 6px; }
+@media (max-width: 760px) {
+  .bf-up-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bf-up-box.is-end { grid-column: 1 / -1; }
+  .bf-up-box strong { font-size: 16px; }
+  .bf-up-row { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 4px; }
+  .bf-up-act { grid-column: 2 / -1; justify-self: start; height: 30px; }
+}

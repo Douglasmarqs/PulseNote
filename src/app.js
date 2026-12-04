@@ -14909,7 +14909,22 @@ function renderFinances() {
   renderFinRecurrents();
   renderFinanceAccounts();
   renderCreditCards();
+  renderFinUpcoming();
+  bindFinUpcoming();
+  syncFinAccountFields();
   renderFinAutomationExtras();
+}
+
+// Contas saíram da aba Controle. Quem já tinha contas cadastradas continua
+// escolhendo a conta no lançamento e filtrando por ela; quem não tem não
+// vê mais esses dois campos vazios.
+function syncFinAccountFields() {
+  populateFinanceAccountSelect();
+  const hasAccounts = (state.financeAccounts || []).some((item) => !item.archived && (item.workspaceId || "personal") === activeWorkspaceId);
+  const expense = document.querySelector("#expenseAccount")?.closest(".bf-field") || document.querySelector("#expenseAccount")?.closest(".bf-input");
+  if (expense) expense.hidden = !hasAccounts;
+  const filter = document.querySelector("#finTxAccountFilter")?.closest(".bf-filter");
+  if (filter) filter.hidden = !hasAccounts;
 }
 
 function populateFinanceAccountSelect() {
@@ -15955,6 +15970,104 @@ function deleteFinSavings() {
 }
 
 // ---------- Contas ----------
+// ── Próximos 30 dias (aba Controle) ─────────────────────────
+// Tudo que está previsto para entrar e sair (recorrências ainda não
+// lançadas, contas agendadas, faturas) e o saldo com que o mês termina se
+// tudo se confirmar. Usa a mesma projeção do calendário de Finanças.
+let finUpcomingShowAll = false;
+const FIN_UPCOMING_PREVIEW = 6;
+
+function finUpcomingItems() {
+  const to = offsetDate(30);
+  const months = [...new Set([todayIso.slice(0, 7), to.slice(0, 7)])];
+  const items = [];
+  for (const monthKey of months) {
+    for (const entry of buildClientFinanceProjection(monthKey).projectedEntries) {
+      if (entry.date < todayIso || entry.date > to) continue;
+      const [, source, sourceId] = String(entry.id).split(":");
+      items.push({ ...entry, source: entry.projectionSource || source, sourceId });
+    }
+  }
+  // Contas agendadas que já venceram e não foram pagas aparecem no topo.
+  for (const item of state.scheduledFinances || []) {
+    if (!finInWs(item) || ["cancelled", "paid"].includes(item.status) || !item.date || item.date >= todayIso) continue;
+    items.push({ id: `late:${item.id}`, date: item.date, description: item.description || "Conta agendada", amount: Number(item.amount) || 0, type: item.type === "receita" ? "receita" : "despesa", category: item.categoryId || item.category, source: "scheduled", sourceId: item.id, late: true });
+  }
+  return items.sort((a, b) => Number(!!b.late) - Number(!!a.late) || a.date.localeCompare(b.date) || (a.type === "receita" ? -1 : 1));
+}
+
+function renderFinUpcoming() {
+  const list = document.querySelector("#finUpcomingList");
+  const summary = document.querySelector("#finUpcomingSummary");
+  if (!list || !summary) return;
+  const items = finUpcomingItems();
+  const out = items.filter((item) => item.type === "despesa");
+  const incoming = items.filter((item) => item.type === "receita");
+  const sum = (rows) => rows.reduce((total, item) => total + (Number(item.amount) || 0), 0);
+  const monthKey = todayIso.slice(0, 7);
+  const projection = buildClientFinanceProjection(monthKey);
+  const lastDay = Object.keys(projection.days || {}).sort().at(-1);
+  const endBalance = lastDay ? projection.days[lastDay].balance : getCarryOverBalance(monthKey, activeWorkspaceId);
+  const monthName = BD_MONTHS_LONG[Number(monthKey.slice(5, 7)) - 1].toLowerCase();
+  summary.innerHTML = `
+    <div class="bf-up-box is-out"><small>A pagar</small><strong>${formatCurrency(sum(out))}</strong><span>${out.length ? `${out.length} conta${out.length === 1 ? "" : "s"}` : "Nada previsto"}</span></div>
+    <div class="bf-up-box is-in"><small>A receber</small><strong>${formatCurrency(sum(incoming))}</strong><span>${incoming.length ? `${incoming.length} entrada${incoming.length === 1 ? "" : "s"}` : "Nada previsto"}</span></div>
+    <div class="bf-up-box is-end${endBalance < 0 ? " is-neg" : ""}"><small>Fim de ${escapeHtml(monthName)}</small><strong>${formatCurrency(endBalance)}</strong><span>${endBalance < 0 ? "Fecha no vermelho se nada mudar" : "Se tudo se confirmar"}</span></div>`;
+  if (!items.length) {
+    list.innerHTML = `<div class="bf-empty">${bdIcon("calendar")}<strong>Nada previsto para os próximos 30 dias</strong><span>Cadastre salário, aluguel e assinaturas como recorrência ou agende um boleto: eles aparecem aqui antes de vencer.</span><button type="button" class="bf-ghost-btn" data-up-new>${bdIcon("plus")}Agendar conta</button></div>`;
+    return;
+  }
+  const canEdit = canEditFinanceWorkspace();
+  const visible = finUpcomingShowAll ? items : items.slice(0, FIN_UPCOMING_PREVIEW);
+  const sourceLabel = { recurring: "Recorrência", scheduled: "Agendada", card: "Fatura" };
+  list.innerHTML = visible.map((item) => {
+    const days = plannerDaysBetween(todayIso, item.date);
+    const when = item.late ? `Venceu há ${-days} dia${days === -1 ? "" : "s"}` : days === 0 ? "Hoje" : days === 1 ? "Amanhã" : `Em ${days} dias`;
+    const d = new Date(`${item.date}T12:00:00`);
+    const sameMonth = item.date.slice(0, 7) === monthKey;
+    const action = !canEdit ? ""
+      : item.source === "scheduled" ? `<button type="button" class="bf-up-act" data-up-settle="${escapeHtml(item.sourceId)}">${item.type === "receita" ? "Recebi" : "Paguei"}</button>`
+        : item.source === "recurring" && sameMonth ? `<button type="button" class="bf-up-act" data-up-launch="${escapeHtml(item.sourceId)}">Lançar</button>` : "";
+    return `<div class="bf-up-row${item.late ? " is-late" : ""}${days === 0 ? " is-today" : ""}">
+      <span class="bf-up-date"><b>${d.getDate()}</b><small>${BD_MONTHS[d.getMonth()]}</small></span>
+      <span class="bf-up-copy"><strong title="${escapeHtml(item.description)}">${escapeHtml(item.description)}</strong><small><span class="bf-up-src is-${item.source}">${sourceLabel[item.source] || "Previsto"}</span>${escapeHtml(when)}</small></span>
+      <b class="bf-amt is-${item.type === "receita" ? "in" : "out"}">${finSigned(item.type, item.amount)}</b>
+      ${action}
+    </div>`;
+  }).join("") + (items.length > FIN_UPCOMING_PREVIEW ? `<button type="button" class="bd-link bf-up-more" data-up-more>${finUpcomingShowAll ? "Mostrar menos" : `Ver todos (${items.length})`}</button>` : "");
+}
+
+// Lança agora uma recorrência prevista para este mês (pagou antes do dia).
+function launchRecurrentNow(id) {
+  const rec = (state.finRecurrents || []).find((r) => r.id === id);
+  if (!rec || !requireFinanceWorkspaceEdit(rec.workspaceId || "personal")) return;
+  const monthKey = todayIso.slice(0, 7);
+  if (isMonthClosed(monthKey, rec.workspaceId || "personal")) { showToast("O mês atual está fechado. Reabra-o para lançar."); return; }
+  state.finances ||= [];
+  state.finances.unshift({ id: crypto.randomUUID(), type: rec.type, amount: rec.amount, category: rec.categoryId, description: rec.description, date: todayIso, workspaceId: rec.workspaceId || "personal" });
+  finLogActivity("recurring", `Recorrência lançada antes do dia: ${rec.description} (${formatCurrency(rec.amount)})`, rec.workspaceId || "personal");
+  saveState();
+  renderFinances();
+  lastForecastFetchAt = 0;
+  refreshDashboardForecast(true);
+  showToast(`“${rec.description}” lançada hoje.`);
+}
+
+function bindFinUpcoming() {
+  const list = document.querySelector("#finUpcomingList");
+  if (!list || list.dataset.bound) return;
+  list.dataset.bound = "1";
+  document.querySelector("#finUpcomingSchedule")?.addEventListener("click", () => openFinSchedModal());
+  list.addEventListener("click", (event) => {
+    const settle = event.target.closest("[data-up-settle]");
+    if (settle) return settleFinScheduled(settle.dataset.upSettle);
+    const launch = event.target.closest("[data-up-launch]");
+    if (launch) return launchRecurrentNow(launch.dataset.upLaunch);
+    if (event.target.closest("[data-up-more]")) { finUpcomingShowAll = !finUpcomingShowAll; renderFinUpcoming(); return; }
+    if (event.target.closest("[data-up-new]")) openFinSchedModal();
+  });
+}
+
 function renderFinanceAccounts() {
   const root = document.querySelector("#finAccountsList");
   if (!root) return;

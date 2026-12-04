@@ -173,7 +173,7 @@
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
     <link rel="stylesheet" href="/src/refine.css?v=2" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
-    <link rel="stylesheet" href="/src/finance-v2.css?v=2" />
+    <link rel="stylesheet" href="/src/finance-v2.css?v=3" />
     <!-- Perfil v3 -->
     <link rel="stylesheet" href="/src/profile-v3.css?v=4" />
     <!-- Experiência no navegador: profundidade, barra lateral viva, movimento -->
@@ -1541,45 +1541,16 @@
 
                 <div class="bf-sim-slot" data-sim-slot="controle"></div>
 
-                <section class="bd-card bf-accounts" aria-labelledby="finAccountsTitle">
+                <!-- Próximos 30 dias: contas a pagar e a receber (recorrências,
+                     agendadas e faturas) e quanto o mês termina se tudo se
+                     confirmar. Substitui as listas de Contas e Cartões. -->
+                <section class="bd-card bf-upcoming" aria-labelledby="finUpcomingTitle">
                   <header class="bd-card-head">
-                    <h3 id="finAccountsTitle">Contas <span class="bd-info" title="Saldos das suas contas. Eles alimentam o simulador “Posso gastar?”."><svg class="i"><use href="#i-info"/></svg></span></h3>
-                    <button type="button" class="bf-head-btn" id="finAddAccount"><svg class="i"><use href="#i-plus"/></svg><span>Nova conta</span></button>
+                    <h3 id="finUpcomingTitle">Próximos 30 dias <span class="bd-info" title="O que está previsto para entrar e sair: recorrências, contas agendadas e faturas. O saldo de fim de mês considera tudo isso."><svg class="i"><use href="#i-info"/></svg></span></h3>
+                    <button type="button" class="bf-head-btn" id="finUpcomingSchedule"><svg class="i"><use href="#i-plus"/></svg><span>Agendar conta</span></button>
                   </header>
-                  <div id="finAccountFormWrap" class="bf-pop" hidden>
-                    <form id="finAccountForm" class="bf-pop-card">
-                      <h4 class="bf-pop-title">Conta</h4>
-                      <input id="finAccountId" type="hidden" />
-                      <label>Nome<input id="finAccountName" maxlength="50" placeholder="Ex.: Conta Corrente" required /></label>
-                      <label>Instituição<input id="finAccountInstitution" maxlength="40" placeholder="Ex.: Itaú, Nubank, XP" /></label>
-                      <label>Tipo<select id="finAccountType"><option value="checking">Conta corrente</option><option value="savings">Poupança</option><option value="cash">Carteira</option><option value="investment">Investimentos</option><option value="other">Outra conta</option></select></label>
-                      <label>Espaço<select id="finAccountWorkspace"><option value="personal">Pessoal</option><option value="couple">Casal</option><option value="family">Família</option><option value="business">Empresa</option></select></label>
-                      <label>Saldo atual<input id="finAccountBalance" inputmode="decimal" placeholder="0,00" /></label>
-                      <div class="fin-account-form-actions"><button type="button" id="finAccountCancel">Cancelar</button><button type="submit">Salvar conta</button></div>
-                    </form>
-                  </div>
-                  <div id="finAccountsList" class="bf-rows"></div>
-                </section>
-
-                <section class="bd-card bf-cards" aria-labelledby="finCardsTitle">
-                  <header class="bd-card-head">
-                    <h3 id="finCardsTitle">Cartões <span class="bd-info" title="Faturas abertas e compras parceladas distribuídas nos próximos meses."><svg class="i"><use href="#i-info"/></svg></span></h3>
-                    <button type="button" class="bf-head-btn" id="finAddCard"><svg class="i"><use href="#i-plus"/></svg><span>Novo cartão</span></button>
-                  </header>
-                  <div class="bf-pop" id="finCardFormWrap" hidden>
-                    <form id="finCardForm" class="bf-pop-card">
-                      <h4 class="bf-pop-title">Novo cartão</h4>
-                      <div class="bf-cc-preview" id="finCardPreview" aria-hidden="true"></div>
-                      <label>Nome<input id="finCardName" maxlength="40" placeholder="Ex.: Nubank" required /></label>
-                      <label>Final<input id="finCardLast4" inputmode="numeric" maxlength="4" pattern="[0-9]{0,4}" placeholder="1234" /></label>
-                      <label>Bandeira<select id="finCardNetwork"><option value="">Detectar pelo nome</option><option value="visa">Visa</option><option value="master">Mastercard</option><option value="elo">Elo</option><option value="amex">American Express</option><option value="hiper">Hipercard</option><option value="other">Outra</option></select></label>
-                      <label>Limite<input id="finCardLimit" inputmode="decimal" placeholder="0,00" required /></label>
-                      <label>Fecha dia<input id="finCardClosingDay" type="number" min="1" max="31" value="1" required /></label>
-                      <label>Vence dia<input id="finCardDueDay" type="number" min="1" max="31" value="10" required /></label>
-                      <div class="fin-card-form-actions"><button type="button" id="finCardCancel">Cancelar</button><button type="submit">Salvar cartão</button></div>
-                    </form>
-                  </div>
-                  <div id="finCardsList" class="bf-cardlist"></div>
+                  <div id="finUpcomingSummary" class="bf-up-sum"></div>
+                  <div id="finUpcomingList" class="bf-up-list"></div>
                 </section>
 
                 <section class="bd-card bf-members" aria-labelledby="finSharedSpacesTitle">
@@ -2284,7 +2255,7 @@
     </div>
 
     <script src="/src/pwa-install.js" defer></script>
-    <script src="/src/finance-projection.js?v=1"></script>
+    <script src="/src/finance-projection.js?v=2"></script>
     <script src="/src/recurring-detector.js?v=1"></script>
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=36" defer></script>

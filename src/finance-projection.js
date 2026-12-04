@@ -44,7 +44,8 @@
     }
 
     for (const item of list(scheduledFinances)) {
-      if (workspaceOf(item) !== workspaceId || item.status === "cancelled" || !item?.date?.startsWith(monthKey)) continue;
+      // Paga já virou lançamento real: projetá-la de novo contava a conta duas vezes.
+      if (workspaceOf(item) !== workspaceId || item.status === "cancelled" || item.status === "paid" || !item?.date?.startsWith(monthKey)) continue;
       projectedEntries.push({
         id: `projection:scheduled:${item.id || item.description}:${item.date}`,
         date: item.date,

@@ -19,9 +19,8 @@ function block(source, start, end) {
 test("abas Controle e Automação mantêm todos os campos e botões usados pelo app", () => {
   for (const id of [
     "finGoalsList", "finOpenGoalsModal", "finBudgetsMonth", "finSavingsList", "finOpenSavingsModal",
-    "finAccountsList", "finAddAccount", "finAccountFormWrap", "finAccountForm", "finAccountId", "finAccountName", "finAccountInstitution",
-    "finAccountType", "finAccountWorkspace", "finAccountBalance", "finAccountCancel",
-    "finCardsList", "finAddCard", "finCardFormWrap", "finCardForm", "finCardName", "finCardLast4", "finCardLimit", "finCardClosingDay", "finCardDueDay", "finCardCancel",
+    // Contas e Cartões saíram da aba Controle; no lugar, "Próximos 30 dias".
+    "finUpcomingSummary", "finUpcomingList", "finUpcomingSchedule",
     "finMembersList", "finSpacesManage", "finSpacesManager", "finSpacesManagerClose", "finSharedSpacesList", "finSharedInvites",
     "finCreateSpaceToggle", "finCreateSpaceForm", "finSharedSpaceName", "finSharedSpaceType", "finCreateSpaceCancel",
     "finAutoBoard", "finOpenRecurModal", "finOpenRuleModal", "finReviewSuggestions", "finSuggestActionText",
@@ -41,11 +40,17 @@ test("abas Controle e Automação mantêm todos os campos e botões usados pelo 
   assert.match(html, /data-sim-slot="controle"/);
 });
 
-test("cada id usado pelo módulo de Controle/Automação existe na página", () => {
+test("cada id usado pelo módulo de Controle/Automação existe na página (exceto telas aposentadas)", () => {
   const module = block(app, "// CONTROLE E AUTOMAÇÃO (quadros 07 e 08)", "// LANÇAMENTOS RECORRENTES");
   const ids = new Set([...module.matchAll(/["'`]#([A-Za-z][\w-]*)/g)].map((m) => m[1]));
   assert.ok(ids.size > 40);
   const dynamic = new Set(["finActionSheet", "finAutoCloseToggle"]); // folha criada pelo próprio módulo
+  // Telas de Contas e Cartões aposentadas da aba Controle: as funções que as
+  // desenhavam saem cedo quando a lista não existe (dados antigos seguem
+  // intactos, e faturas continuam em Automação › Contas agendadas).
+  for (const id of ["finAccountsList", "finAccountFormWrap", "finAccountForm", "finAccountId", "finAccountName", "finAccountInstitution", "finAccountType",
+    "finAccountWorkspace", "finAccountBalance", "finCardsList", "finCardFormWrap", "finCardForm", "finCardName", "finCardLast4", "finCardNetwork",
+    "finCardLimit", "finCardClosingDay", "finCardDueDay", "finCardPreview", "finAddAccount", "finAddCard", "finAccountCancel", "finCardCancel"]) dynamic.add(id);
   for (const id of ids) if (!dynamic.has(id)) assert.match(html, new RegExp(`id="${id}"`), id);
 });
 
