@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { appSource } = require("./helpers/app-source");
 
 const loadDeletion = () => import("../src/account-deletion.mjs");
 
@@ -74,7 +75,7 @@ test("ausência de cópia confirmada impede remoção dos dados e do login", asy
 });
 
 test("app impede recriação do documento durante exclusão e só limpa cache após Auth", () => {
-  const source = fs.readFileSync(path.join(__dirname, "..", "src", "app.js"), "utf8");
+  const source = appSource();
   const start = source.indexOf("// ── Excluir conta permanentemente");
   const end = source.indexOf("// Atualiza todos os pontos da UI", start);
   assert.ok(start >= 0 && end > start, "fluxo de exclusão encontrado");
@@ -95,7 +96,7 @@ test("app impede recriação do documento durante exclusão e só limpa cache ap
 });
 
 test("exclusão reautentica contas Google sem pedir uma senha inexistente", () => {
-  const source = fs.readFileSync(path.join(__dirname, "..", "src", "app.js"), "utf8");
+  const source = appSource();
   const start = source.indexOf("// ── Excluir conta permanentemente");
   const end = source.indexOf("// Atualiza todos os pontos da UI", start);
   const flow = source.slice(start, end);

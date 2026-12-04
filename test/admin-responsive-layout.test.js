@@ -2,11 +2,12 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
+const { appSource } = require("./helpers/app-source");
 
 const css = readFileSync(join(__dirname, "..", "src", "admin.css"), "utf8");
 const html = readFileSync(join(__dirname, "..", "src", "admin.html"), "utf8");
 const js = readFileSync(join(__dirname, "..", "src", "admin.js"), "utf8");
-const appJs = readFileSync(join(__dirname, "..", "src", "app.js"), "utf8");
+const appJs = appSource();
 
 function baseRule(selector) {
   return css.split("\n").find((line) => line.startsWith(`${selector}{`)) || "";

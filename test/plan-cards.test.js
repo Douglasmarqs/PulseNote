@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { appSource } = require("./helpers/app-source");
 // O projeto é CommonJS e o componente é ES: copia como .mjs e importa de lá.
 let loaded = null;
 const load = () => {
@@ -54,7 +55,7 @@ test("sem vantagens escritas, a vitrine usa as do próprio plano; comparação e
 });
 
 test("app usa o componente na vitrine e na página Planos", () => {
-  const app = fs.readFileSync(path.join(__dirname, "../src/app.js"), "utf8");
+  const app = appSource();
   const html = fs.readFileSync(path.join(__dirname, "../src/index.html"), "utf8");
   assert.match(app, /from "\.\/plan-cards\.js"/);
   assert.match(app, /function openPlansSheet\(\)/);

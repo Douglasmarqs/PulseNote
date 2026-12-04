@@ -7,6 +7,7 @@ const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8")
 // O projeto é CommonJS; os módulos de src/ são ES. Copiamos para uma pasta
 // temporária com extensão .mjs (ajustando o import relativo) e importamos de lá.
 const os = require("node:os");
+const { appSource } = require("./helpers/app-source");
 let tmpDir = null;
 function load(file) {
   if (!tmpDir) tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "pulsenote-esm-"));
@@ -195,7 +196,7 @@ test("servidor de lembretes respeita as categorias desligadas", () => {
 });
 
 test("app registra a configuração inicial e as preferências no estado e nos arquivos de cache", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   const html = read("src/index.html");
   const sw = read("src/sw.js");
   assert.match(html, /id="onboardingRoot"/);

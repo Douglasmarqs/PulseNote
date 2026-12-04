@@ -2,10 +2,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { appSource } = require("./helpers/app-source");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 const html = read("src/index.html");
-const app = read("src/app.js");
+const app = appSource();
 
 test("tela de Notas mantém todos os campos usados pelo app", () => {
   for (const id of ["noteForm", "noteId", "noteTitle", "noteDescription", "notePriority", "noteChecklistBuilder", "noteChecklistItems", "noteChecklistAdd", "noteFolderPicker",

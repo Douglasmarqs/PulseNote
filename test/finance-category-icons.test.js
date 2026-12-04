@@ -5,8 +5,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES } = require("../api/_lib/financeCategories");
+const { appSource } = require("./helpers/app-source");
 
-const app = fs.readFileSync(path.join(__dirname, "../src/app.js"), "utf8");
+const app = appSource();
 const html = fs.readFileSync(path.join(__dirname, "../src/index.html"), "utf8");
 const symbols = new Set([...html.matchAll(/<symbol id="i-([a-z0-9-]+)"/g)].map((m) => m[1]));
 

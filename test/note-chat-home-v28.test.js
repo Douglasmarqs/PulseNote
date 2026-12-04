@@ -2,9 +2,10 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { appSource } = require("./helpers/app-source");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
-const app = read("src/app.js");
+const app = appSource();
 const css = read("src/boards.css");
 const html = read("src/index.html");
 

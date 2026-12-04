@@ -3,9 +3,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const { appSource: readAppSource } = require("./helpers/app-source");
 
 const source = fs.readFileSync(path.join(__dirname, "../src/notifications.js"), "utf8");
-const appSource = fs.readFileSync(path.join(__dirname, "../src/app.js"), "utf8");
+const appSource = readAppSource();
 const dueAt = new Date("2026-09-10T09:00:00").getTime();
 
 function loadNotifications({ permission = "granted", notificationSupported = true, now = dueAt, state, localToday, localHour, pushResult = true } = {}) {

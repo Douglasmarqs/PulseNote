@@ -2,10 +2,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
+const { appSource } = require("./helpers/app-source");
 
 const source = (name) => readFileSync(join(__dirname, "..", "src", name), "utf8");
 const html = source("index.html");
-const app = source("app.js");
+const app = appSource();
 const css = source("styles.css");
 
 test("dashboard panels stay open without expand or collapse controls", () => {

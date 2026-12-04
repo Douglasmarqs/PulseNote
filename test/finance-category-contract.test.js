@@ -6,11 +6,12 @@ const vm = require("node:vm");
 
 const { localExpenseFallback } = require("../api/_lib/localTextFallback");
 const { parseTextIntent } = require("../api/_lib/parseCommandIntent");
+const { appSource } = require("./helpers/app-source");
 
 // O app roda como módulo no navegador e importa Firebase; executar apenas o
 // parser local real evita mocks da interface e testa o mesmo código de produção.
 function appFinanceParser(categories, todayIso) {
-  const source = fs.readFileSync(path.join(__dirname, "..", "src", "app.js"), "utf8");
+  const source = appSource();
   const start = source.indexOf("const FIN_CATEGORY_KEYWORDS = {");
   const endMarker = "return { type, amount, categoryId, description, date };";
   const end = source.indexOf(endMarker, start);

@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { appSource } = require("./helpers/app-source");
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 
 test("cartão Hoje fica no topo do Início, antes dos KPIs", () => {
@@ -13,7 +14,7 @@ test("cartão Hoje fica no topo do Início, antes dos KPIs", () => {
 });
 
 test("cartão Hoje: três blocos, navegação, odômetro e animação só no 1º render do dia", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   assert.match(app, /const tiles = \[bdHojeSpendTile\(\), bdHojeAgendaTile\(snapshot\), bdHojeBillTile\(upcoming\)\];/);
   assert.match(app, /renderBdHoje\(\);\n  bindBdHoje\(\);\n\}/);
   assert.match(app, /const animKey = `\$\{todayIso\}:\$\{activeWorkspaceId\}`;/);
@@ -26,7 +27,7 @@ test("cartão Hoje: três blocos, navegação, odômetro e animação só no 1º
 });
 
 test("número na bolinha do ícone usa a Badging API com segurança", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   assert.match(app, /function updateAppBadge\(count\)/);
   assert.match(app, /typeof navigator\.setAppBadge === "function"\) navigator\.setAppBadge\(value\)\.catch\(\(\) => \{\}\)/);
   assert.match(app, /navigator\.clearAppBadge\(\)\.catch\(\(\) => \{\}\)/);
@@ -37,7 +38,7 @@ test("atalhos ao segurar o ícone apontam para ações tratadas pelo app", () =>
   const manifest = JSON.parse(read("src/manifest.json"));
   const actions = manifest.shortcuts.map((s) => new URL(s.url, "https://x").searchParams.get("action"));
   assert.deepEqual(actions, ["new-expense", "new-task", "chat", "new-note"]);
-  const app = read("src/app.js");
+  const app = appSource();
   for (const action of actions) assert.ok(app.includes(`action === "${action}"`), action);
   assert.ok(manifest.shortcuts.every((s) => s.name && s.short_name && s.icons?.length));
 });

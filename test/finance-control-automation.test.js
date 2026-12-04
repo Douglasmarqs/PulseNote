@@ -2,10 +2,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { appSource } = require("./helpers/app-source");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 const html = read("src/index.html");
-const app = read("src/app.js");
+const app = appSource();
 const css = read("src/boards.css");
 
 function block(source, start, end) {
@@ -55,7 +56,7 @@ test("cada id usado pelo módulo de Controle/Automação existe na página (exce
 });
 
 test("recorrência pausada não é lançada nem aparece como compromisso", () => {
-  const auto = block(app, "function autoApplyRecurrents()", "\nwindow.editNote");
+  const auto = block(app, "function autoApplyRecurrents()", "\nexport {");
   assert.match(auto, /if \(rec\.active === false\) return;/);
   assert.match(app, /if \(item\.active === false \|\| isRecurrentSkipped\(item, monthKey\)\) continue;/);
   assert.match(app, /if \(item\.active === false \|\| isRecurrentSkipped\(item, monthKey\)\) return false;/);

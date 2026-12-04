@@ -5,6 +5,7 @@ const path = require("node:path");
 const { learnedCategoryId, categoryHabits, buildCategoryList } = require("../api/_lib/financeCategories");
 const { normalizeAction } = require("../api/_lib/pulsinhoActions");
 const { guessSpecificCategoryId } = require("../api/_lib/localTextFallback");
+const { appSource } = require("./helpers/app-source");
 
 const history = {
   finances: [
@@ -108,7 +109,7 @@ test("'Lançar por texto' do app usa o gateway (GPT/Claude) primeiro", async () 
 });
 
 test("app: toda função chamada por onclick existe na página (erro do Planner)", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "src", "app.js"), "utf8");
+  const app = appSource();
   const html = fs.readFileSync(path.join(__dirname, "..", "src", "index.html"), "utf8");
   const names = new Set([...`${app}\n${html}`.matchAll(/on(?:click|change|input|submit)="([a-zA-Z_]\w*)\(/g)].map((m) => m[1]));
   for (const ignore of ["if", "return", "event", "this", "document", "fn"]) names.delete(ignore);
@@ -119,7 +120,7 @@ test("app: toda função chamada por onclick existe na página (erro do Planner)
 });
 
 test("app: categoria sugerida pela descrição, sem sobrescrever escolha manual", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "src", "app.js"), "utf8");
+  const app = appSource();
   assert.match(app, /function finSuggestCategory\(description/);
   assert.match(app, /select\.dataset\.userPicked === "1"/);
   assert.match(app, /select\.dataset\.userPicked = "1";/);
