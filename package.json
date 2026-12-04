@@ -15,7 +15,8 @@
     "@grpc/grpc-js": "1.14.6",
     "jwks-rsa": {
       "jose": "5.10.0"
-    }
+    },
+    "rimraf": "6.1.4"
   },
   "allowScripts": {
     "@firebase/util@1.15.3": false,

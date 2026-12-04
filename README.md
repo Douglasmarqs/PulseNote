@@ -12,13 +12,12 @@ npm run dev
 npm run build
 ```
 
-`npm run build` executa a suíte de testes. As funções Firebase em `functions/` têm dependências próprias; execute `npm ci` nessa pasta quando trabalhar nelas.
+`npm run build` executa a suíte de testes.
 
 ## Estrutura
 
 - `src/`: interface web e PWA.
 - `api/`: endpoints da Vercel.
-- `functions/`: Cloud Functions do Firebase.
 - `firestore.rules` e `storage.rules`: regras de acesso aos dados.
 - `test/`: testes automatizados.
 - `vercel.json`: rotas, cabeçalhos e configuração de deploy.
