@@ -283,11 +283,6 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 /* Entrada encenada (só ao abrir Finanças ou trocar de aba) */
 .bf.bf-anim .bf-bar i,
 .bf.bf-anim .bd-progress > i { animation: barGrow 900ms var(--ease-smooth-out) both; }
-.bf.bf-anim .bf-brow:nth-child(2) .bf-bar i { animation-delay: 50ms; }
-.bf.bf-anim .bf-brow:nth-child(3) .bf-bar i { animation-delay: 100ms; }
-.bf.bf-anim .bf-brow:nth-child(4) .bf-bar i { animation-delay: 150ms; }
-.bf.bf-anim .bf-brow:nth-child(5) .bf-bar i { animation-delay: 200ms; }
-.bf.bf-anim .bf-brow:nth-child(n+6) .bf-bar i { animation-delay: 250ms; }
 @keyframes barGrow { from { transform: scaleX(0); filter: brightness(1.6); } to { transform: scaleX(1); filter: none; } }
 .bd-progress > i { animation: barGrow 900ms var(--ease-smooth-out) both; }
 
@@ -300,23 +295,6 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 .bf.bf-anim .fin-tab-panel:not([hidden]) .bd-card:nth-child(n+5) { animation-delay: 180ms; }
 @keyframes cardRise { from { opacity: 0; transform: translateY(10px) scale(.985); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
 
-/* Linhas de orçamento: alerta como selo, não como ícone solto */
-.bf-brow-pct .i { color: currentColor; }
-.bf-brow.is-amber .bf-brow-pct, .bf-brow.is-red .bf-brow-pct {
-  justify-self: end;
-  padding: 2px 7px;
-  border-radius: 99px;
-  background: color-mix(in srgb, currentColor 14%, transparent);
-  font-size: 12px;
-}
-.bf-brow-pct .i { width: 13px; height: 13px; }
-.bf-brow-ico {
-  width: 26px; height: 26px; border-radius: 8px;
-  background: color-mix(in srgb, var(--bd-text) 6%, transparent);
-}
-.bf-brow-ico .i { width: 15px; height: 15px; }
-.bf-brow { grid-template-columns: 26px minmax(84px, 108px) minmax(70px, 1fr) auto 64px; transition: background .2s, transform .2s var(--ease-smooth-out); }
-.bf-brow:hover { transform: translateX(2px); }
 
 /* --------------------------------------------------------------------------
    ABAS — pílula deslizante (tabs-sliding)
@@ -380,7 +358,6 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 /* --------------------------------------------------------------------------
    CARTÕES DE CRÉDITO v2
    -------------------------------------------------------------------------- */
-.bf-cardlist { display: grid; gap: 10px; }
 .bf-ccard.v2 {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

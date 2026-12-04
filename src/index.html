@@ -135,7 +135,7 @@
     </style>
 
     <!-- PWA: instalação e ícone na tela inicial -->
-    <link rel="manifest" href="manifest.json?v=20261119" />
+    <link rel="manifest" href="manifest.json?v=20261204" />
     <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png" />
     <link rel="shortcut icon" href="favicon.ico" />
@@ -169,7 +169,7 @@
     <!-- Camada de experiência: uma linguagem única para todas as áreas. -->
     <link rel="stylesheet" href="/src/experience.css?v=4" />
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
-    <link rel="stylesheet" href="/src/boards.css?v=19" />
+    <link rel="stylesheet" href="/src/boards.css?v=20" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
     <link rel="stylesheet" href="/src/refine.css?v=2" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
@@ -422,6 +422,16 @@
                 <button type="button" class="bd-ws-option" data-workspace="couple" aria-pressed="false"><svg class="i"><use href="#i-users"/></svg>Casal</button>
                 <button type="button" class="bd-ws-option" data-workspace="family" aria-pressed="false"><svg class="i"><use href="#i-house"/></svg>Família</button>
               </div>
+
+              <!-- Hoje: quanto dá para gastar, o próximo da agenda e a próxima
+                   conta. Cada bloco abre a tela onde se resolve. -->
+              <section class="bd-card bd-hoje" id="bdHoje" aria-labelledby="bdHojeTitle" hidden>
+                <header class="bd-hoje-head">
+                  <h3 id="bdHojeTitle"><span class="bd-hoje-pulse" aria-hidden="true"></span>Hoje</h3>
+                  <span class="bd-hoje-date" id="bdHojeDate"></span>
+                </header>
+                <div class="bd-hoje-tiles" id="bdHojeTiles"></div>
+              </section>
 
               <div class="bd-kpis" id="bdKpis">
                 <article class="bd-card bd-kpi bd-kpi--balance">
@@ -2280,8 +2290,8 @@
     <script src="/src/subscription-detector.js?v=1"></script>
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=36" defer></script>
-    <script src="/src/web-motion.js?v=17" defer></script>
-    <script type="module" src="/src/app.js?v=80"></script>
+    <script src="/src/web-motion.js?v=18" defer></script>
+    <script type="module" src="/src/app.js?v=81"></script>
     <script type="module" src="/src/push-notifications.js?v=35"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>

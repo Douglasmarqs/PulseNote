@@ -217,7 +217,7 @@
     // redor se mexe — a contagem antiga mudava de largura e "tremia".
     // Roda ao abrir a área (de 0 até o valor) e sempre que o valor muda
     // (do valor antigo para o novo, ex.: ao registrar um gasto).
-    const ODO_SEL = ".bd-kpi-value, .bf-kpi-body > strong, #bdResTotal, #bdResIn, #bdResOut, .bb-hero-main > strong, .bs-hero-main > strong";
+    const ODO_SEL = ".bd-kpi-value, .bf-kpi-body > strong, #bdResTotal, #bdResIn, #bdResOut, .bb-hero-main > strong, .bs-hero-main > strong, .bd-hoje-money";
     const ODO_MONEY = /^([+\-−]\s?)?R\$\s?[\d.]+,\d{2}$/;
     const odoLast = new WeakMap();
     const odoRolling = new Map();
@@ -828,7 +828,9 @@
       let lastFit = "";
       const fitChat = () => {
         if (!dashMain.offsetHeight) return;
-        const top = Math.max(0, dashKpis.offsetTop - dashMain.offsetTop);
+        // Começa no primeiro cartão de resumo: o "Hoje" (quando aparece) ou os KPIs.
+        const anchor = dash.querySelector(".bd-hoje:not([hidden])") || dashKpis;
+        const top = Math.max(0, anchor.offsetTop - dashMain.offsetTop);
         const h = Math.max(0, dashMain.offsetHeight - top);
         const key = `${top}|${h}`;
         if (key === lastFit) return;
