@@ -173,7 +173,7 @@
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
     <link rel="stylesheet" href="/src/refine.css?v=2" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
-    <link rel="stylesheet" href="/src/finance-v2.css?v=5" />
+    <link rel="stylesheet" href="/src/finance-v2.css?v=6" />
     <!-- Perfil v3 -->
     <link rel="stylesheet" href="/src/profile-v3.css?v=4" />
     <!-- Experiência no navegador: profundidade, barra lateral viva, movimento -->
@@ -1525,8 +1525,8 @@
               <div class="bf-ctl">
                 <section class="bd-card bf-budgets" aria-labelledby="finBudgetsTitle">
                   <header class="bd-card-head">
-                    <h3 id="finBudgetsTitle"><span class="bf-h3t"><span class="bf-hide-m">Orçamentos por categoria</span><span class="bf-show-m">Orçamentos</span> (<span id="finBudgetsMonth">mês</span>)</span> <span class="bd-info bf-hide-m" title="Limite mensal de gasto por categoria. A barra fica amarela perto do limite e vermelha quando ultrapassa."><svg class="i"><use href="#i-info"/></svg></span></h3>
-                    <button type="button" class="bf-head-btn" id="finOpenGoalsModal"><svg class="i bf-hide-m"><use href="#i-pencil"/></svg><span>Editar limites</span><svg class="i bf-show-m"><use href="#i-chev-right"/></svg></button>
+                    <h3 id="finBudgetsTitle"><span class="bf-h3t"><span class="bf-hide-m">Orçamentos por categoria</span><span class="bf-show-m">Orçamentos</span> (<span id="finBudgetsMonth">mês</span>)</span> <span class="bd-info bf-hide-m" title="Limite mensal de gasto por categoria. A marca na barra mostra onde você deveria estar hoje; toque numa categoria para ver o ritmo e ajustar."><svg class="i"><use href="#i-info"/></svg></span></h3>
+                    <button type="button" class="bf-head-btn" id="finOpenGoalsModal"><svg class="i"><use href="#i-plus"/></svg><span>Novo limite</span></button>
                   </header>
                   <div id="finGoalsList" class="bf-budget-list"></div>
                 </section>
@@ -2261,7 +2261,7 @@
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=36" defer></script>
     <script src="/src/web-motion.js?v=15" defer></script>
-    <script type="module" src="/src/app.js?v=76"></script>
+    <script type="module" src="/src/app.js?v=77"></script>
     <script type="module" src="/src/push-notifications.js?v=35"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>
