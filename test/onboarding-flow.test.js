@@ -101,7 +101,7 @@ test("fluxo completo: espaço, WhatsApp, notificações e conclusão gravam no e
   const patch = calls.patches.at(-1);
   assert.equal(patch.onboardingDone, true);
   assert.equal(patch.preferredWorkspace, "family");
-  assert.deepEqual(patch.notificationPrefs, { tasks: true, agenda: true, spending: false, dailySummary: true });
+  assert.deepEqual(patch.notificationPrefs, { tasks: true, agenda: true, spending: false, budgetPace: true, dailySummary: true });
   assert.equal(patch.appReminderOptIn, true);
   assert.equal(controller._view.done, true);
   assert.match(root.innerHTML, /Tudo pronto/);
@@ -157,14 +157,16 @@ test("formata telefones brasileiros do WhatsApp", async () => {
 test("preferências de notificação: módulo do navegador e do servidor concordam", async () => {
   const client = await load("src/notification-prefs.js");
   const server = require("../api/_lib/notificationPrefs");
-  const keys = ["tasksOverdue", "tasksToday", "task_1", "event_7", "goal_x_almost", "goalDue_2", "financeWarning", "financeCritical", "outro"];
-  const prefSets = [null, {}, { tasks: false }, { agenda: false }, { spending: false }, { dailySummary: false }, { tasks: false, agenda: false, spending: false, dailySummary: false }];
+  const keys = ["tasksOverdue", "tasksToday", "task_1", "event_7", "goal_x_almost", "goalDue_2", "financeWarning", "financeCritical", "budget_mercado_over", "budgetPace", "outro"];
+  const prefSets = [null, {}, { tasks: false }, { agenda: false }, { spending: false }, { budgetPace: false }, { spending: false, budgetPace: true }, { dailySummary: false }, { tasks: false, agenda: false, spending: false, budgetPace: false, dailySummary: false }];
   for (const prefs of prefSets) for (const key of keys) {
     assert.equal(client.isNotificationEnabled(prefs, key), server.isNotificationEnabled(prefs, key), `${JSON.stringify(prefs)} ${key}`);
     assert.equal(client.notificationCategory(key), server.notificationCategory(key));
   }
-  assert.deepEqual(client.normalizeNotificationPrefs({ spending: false, tasks: "x" }), { tasks: true, agenda: true, spending: false, dailySummary: true });
-  assert.deepEqual(client.normalizeNotificationPrefs(null), { tasks: true, agenda: true, spending: true, dailySummary: true });
+  assert.deepEqual(client.normalizeNotificationPrefs({ spending: false, tasks: "x" }), { tasks: true, agenda: true, spending: false, budgetPace: true, dailySummary: true });
+  assert.deepEqual(client.normalizeNotificationPrefs(null), { tasks: true, agenda: true, spending: true, budgetPace: true, dailySummary: true });
+  assert.deepEqual(client.NOTIFICATION_PREF_KEYS, server.NOTIFICATION_PREF_KEYS);
+  assert.deepEqual(client.NOTIFICATION_PREF_PARENT, server.NOTIFICATION_PREF_PARENT);
 });
 
 test("servidor de lembretes respeita as categorias desligadas", () => {

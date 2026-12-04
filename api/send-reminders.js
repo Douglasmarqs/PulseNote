@@ -47,6 +47,7 @@
 
 const { FieldValue, getFirebaseAdmin } = require("./_lib/firebaseAdmin");
 const { isNotificationEnabled } = require("./_lib/notificationPrefs");
+const { buildBudgetAlerts, mergeBudgetAlerts } = require("./_lib/budgetPace");
 const crypto = require("node:crypto");
 const { Receiver } = require("@upstash/qstash");
 const { getRuntimeConfig } = require("./_lib/adminConfig");
@@ -95,7 +96,7 @@ const COOLDOWN_HOURS = {
 };
 
 function cooldownHoursFor(key) {
-  if (key.startsWith("task_") || key.startsWith("goalDue_")) return 0;
+  if (key.startsWith("task_") || key.startsWith("goalDue_") || key.startsWith("budget")) return 0;
   if (key.startsWith("event_")) return COOLDOWN_HOURS.event;
   if (key.startsWith("goal_")) return COOLDOWN_HOURS.goalAlmost;
   return COOLDOWN_HOURS[key] ?? 24;
@@ -364,16 +365,23 @@ function buildNotifications(state, todayIso, now, timeZone = DEFAULT_TIME_ZONE) 
     }
   }
 
+  // Ritmo do orçamento por categoria (sub-opção de "Alertas de gastos").
+  results.push(...buildBudgetAlerts(state, todayIso));
+
   return results.filter((item) => isNotificationEnabled(state.notificationPrefs, item.key));
 }
 
 // Receipts live outside the app snapshot, so a stale browser cannot erase them.
 // Claim each channel transactionally; simultaneous cron invocations share a lease.
-async function deliverChannel(db, uid, notification, channel, now, send) {
+function receiptRef(db, uid, notification, channel) {
   const id = crypto.createHash("sha256").update(JSON.stringify([
     uid, notification.key, notification.occurrence || "", channel,
   ])).digest("hex");
-  const ref = db.collection("reminderDeliveries").doc(id);
+  return db.collection("reminderDeliveries").doc(id);
+}
+
+async function deliverChannel(db, uid, notification, channel, now, send) {
+  const ref = receiptRef(db, uid, notification, channel);
   const leaseId = crypto.randomUUID();
   const claimed = await db.runTransaction(async (tx) => {
     const previous = (await tx.get(ref)).data() || {};
@@ -431,6 +439,34 @@ async function deliverChannel(db, uid, notification, channel, now, send) {
     error.retryDeferred = retryDelayMs > 0;
     throw error;
   }
+}
+
+// Alertas de orçamento de várias categorias que ficam prontos juntos saem
+// numa mensagem só, por canal. Cada categoria/nível continua com o próprio
+// recibo: o que já foi avisado não volta, mesmo dentro de um grupo novo.
+async function deliverBudgetAlerts(db, uid, alerts, channel, now, sendFor) {
+  if (!alerts.length) return false;
+  const refs = alerts.map((alert) => receiptRef(db, uid, alert, channel));
+  const receipts = await Promise.all(refs.map((ref) => ref.get()));
+  const pending = alerts.filter((_, i) => !(receipts[i].exists && receipts[i].data()?.acceptedAt));
+  if (!pending.length) return false;
+  if (pending.length === 1) return deliverChannel(db, uid, pending[0], channel, now, sendFor(pending[0]));
+  const merged = mergeBudgetAlerts(pending);
+  if (!(await deliverChannel(db, uid, merged, channel, now, sendFor(merged)))) return false;
+  const acceptedAt = now.toISOString();
+  await Promise.all(pending.map((alert) => receiptRef(db, uid, alert, channel).set({
+    acceptedAt,
+    updatedAt: acceptedAt,
+    uid,
+    channel,
+    notificationKey: String(alert.key).slice(0, 120),
+    status: "accepted",
+    bundled: true,
+    leaseUntil: 0,
+    retryAfter: 0,
+    lastError: null,
+  }, { merge: true })));
+  return true;
 }
 
 function hasValidLegacySecret(req) {
@@ -543,11 +579,10 @@ module.exports = async (req, res) => {
         }
       }
       let invalidTokens = [];
-      for (const n of notifications) {
-        let anyAccepted = false;
-        const channels = [];
-        if (runtime.features.pushNotifications && planAllows("pushNotifications")
-          && state.appReminderOptIn !== false && tokens.length) channels.push(["push", async () => {
+      const pushAllowed = runtime.features.pushNotifications && planAllows("pushNotifications")
+        && state.appReminderOptIn !== false && tokens.length > 0;
+      const senders = {
+        push: (n) => async () => {
           let successes = 0;
           for (let i = 0; i < tokens.length; i += 500) {
             const result = await sendPush(fb, tokens.slice(i, i + 500), n);
@@ -555,19 +590,38 @@ module.exports = async (req, res) => {
             successes += result.accepted;
           }
           if (!successes) throw new Error("push_no_tokens_accepted");
-        }]);
-        if (verifiedWhatsAppPhone) {
-          channels.push(["whatsapp", () => sendWhatsAppReminder(verifiedWhatsAppPhone, n.plain)]);
-        }
-        if (!channels.length) skippedNoChannel++;
-        for (const [channel, send] of channels) {
+        },
+        whatsapp: (n) => () => sendWhatsAppReminder(verifiedWhatsAppPhone, n.plain),
+      };
+      const channelNames = [...(pushAllowed ? ["push"] : []), ...(verifiedWhatsAppPhone ? ["whatsapp"] : [])];
+      const budgetAlerts = notifications.filter((n) => n.budget);
+      for (const n of notifications.filter((item) => !item.budget)) {
+        let anyAccepted = false;
+        if (!channelNames.length) skippedNoChannel++;
+        for (const channel of channelNames) {
           try {
-            if (await deliverChannel(db, uid, n, channel, now, send)) {
+            if (await deliverChannel(db, uid, n, channel, now, senders[channel](n))) {
               accepted[channel]++;
               anyAccepted = true;
             }
           } catch (err) {
             const entry = { uid, key: n.key, channel, error: err.message };
+            (err.retryDeferred ? deferredErrors : errors).push(entry);
+          }
+        }
+        if (anyAccepted) notified++;
+      }
+      if (budgetAlerts.length) {
+        let anyAccepted = false;
+        if (!channelNames.length) skippedNoChannel++;
+        for (const channel of channelNames) {
+          try {
+            if (await deliverBudgetAlerts(db, uid, budgetAlerts, channel, now, senders[channel])) {
+              accepted[channel]++;
+              anyAccepted = true;
+            }
+          } catch (err) {
+            const entry = { uid, key: "budgetPace", channel, error: err.message };
             (err.retryDeferred ? deferredErrors : errors).push(entry);
           }
         }
@@ -608,5 +662,5 @@ module.exports = async (req, res) => {
 
 // Exportados como propriedades da function para testes determinísticos,
 // sem expor nenhuma rota adicional em produção.
-module.exports._test = { buildNotifications, todayInTimeZone, zonedDateTimeToUtc, validTimeZone, verifiedReminderWhatsAppPhone, deliverChannel, sendWhatsAppReminder, sendPush, bundleDailyTasks, digestWindowOpen, isTimedReminder, cooldownHoursFor };
+module.exports._test = { buildNotifications, todayInTimeZone, zonedDateTimeToUtc, validTimeZone, verifiedReminderWhatsAppPhone, deliverChannel, deliverBudgetAlerts, sendWhatsAppReminder, sendPush, bundleDailyTasks, digestWindowOpen, isTimedReminder, cooldownHoursFor };
 
