@@ -169,7 +169,7 @@
     <!-- Camada de experiência: uma linguagem única para todas as áreas. -->
     <link rel="stylesheet" href="/src/experience.css?v=4" />
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
-    <link rel="stylesheet" href="/src/boards.css?v=20" />
+    <link rel="stylesheet" href="/src/boards.css?v=21" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
     <link rel="stylesheet" href="/src/refine.css?v=2" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
@@ -2004,6 +2004,11 @@
               </label>
                     <p class="task-meta" id="appReminderStatus" role="status"></p>
                   </div>
+                  <div class="st-block st-prefs">
+                    <h3 class="st-block-title"><svg class="i"><use href="#i-bars"/></svg>O que avisar</h3>
+                    <p class="task-meta">Vale para as notificações deste aparelho e para o WhatsApp. Ligue só o que for útil para você.</p>
+                    <div class="st-pref-list" id="stNotifPrefs"></div>
+                  </div>
                 </section>
 
                 <section class="st-panel" data-st-panel="seguranca" aria-label="Segurança e dados">
@@ -2291,7 +2296,7 @@
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=36" defer></script>
     <script src="/src/web-motion.js?v=18" defer></script>
-    <script type="module" src="/src/app.js?v=81"></script>
+    <script type="module" src="/src/app.js?v=82"></script>
     <script type="module" src="/src/push-notifications.js?v=35"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>

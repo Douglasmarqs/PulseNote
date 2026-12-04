@@ -2257,6 +2257,13 @@ body[data-active-view="autopilot"] .bd-date-pill { display: none; }
 .st-switch[aria-checked="true"] { background: var(--bd-green); }
 .st-switch[aria-checked="true"] i { transform: translateX(18px); }
 .st-switch:focus-visible { outline: 0; box-shadow: var(--bd-focus); }
+.st-switch:disabled { cursor: not-allowed; opacity: .45; }
+.st-pref-list { display: grid; gap: 8px; }
+.st-pref { transition: opacity .2s; }
+.st-pref .st-row-copy small { white-space: normal; line-height: 1.4; }
+.st-pref.is-child { position: relative; margin-left: 22px; }
+.st-pref.is-child::before { content: ""; position: absolute; top: -9px; left: -13px; width: 9px; height: calc(50% + 9px); border: solid var(--bd-line-strong); border-width: 0 0 1.5px 1.5px; border-bottom-left-radius: 8px; }
+.st-pref.is-off .st-row-ico, .st-pref.is-off .st-row-copy { opacity: .55; }
 .st-chev { display: grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--bd-text-2); cursor: pointer; }
 .st-chev .i { width: 16px; height: 16px; }
 .st-chev:hover { background: color-mix(in srgb, var(--bd-text) 8%, transparent); }

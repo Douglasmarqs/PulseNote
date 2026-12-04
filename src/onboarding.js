@@ -9,7 +9,7 @@
 // Passo 3 — Notificações: quatro categorias, respeitadas pelo app e pelo
 //           servidor de lembretes (ver notification-prefs.js).
 // ============================================================
-import { NOTIFICATION_PREF_KEYS, normalizeNotificationPrefs } from "./notification-prefs.js";
+import { NOTIFICATION_PREF_KEYS, NOTIFICATION_PREF_PARENT, normalizeNotificationPrefs } from "./notification-prefs.js";
 
 export const ONBOARDING_SPACES = [
   { id: "personal", label: "Pessoal", icon: "user", description: "Organize sua rotina, metas e finanças individuais." },
@@ -277,7 +277,8 @@ export function createOnboarding(ctx) {
   }
 
   async function finish() {
-    const anyOn = NOTIFICATION_PREF_KEYS.some((key) => view.prefs[key]);
+    // Sub-opções (ritmo do orçamento) só contam com a opção principal ligada.
+    const anyOn = NOTIFICATION_PREF_KEYS.some((key) => view.prefs[key] && view.prefs[NOTIFICATION_PREF_PARENT[key]] !== false);
     const patch = { onboardingDone: true, preferredWorkspace: view.space, notificationPrefs: { ...view.prefs } };
     if (anyOn) {
       let allowed = false;

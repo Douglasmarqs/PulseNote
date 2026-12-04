@@ -2,12 +2,14 @@
 // Espelha src/notification-prefs.js (o navegador usa módulos ES; as functions
 // da Vercel usam CommonJS). Um teste garante que as duas versões concordam.
 //
-// Categorias (as 4 chaves que a pessoa liga/desliga):
+// Categorias (as chaves que a pessoa liga/desliga):
 //   tasks        → lembretes de tarefas (com hora, atrasadas) e de metas
 //   agenda       → compromissos da agenda
-//   spending     → alertas de gastos / orçamento
+//   spending     → alertas de gastos (% das receitas do mês)
+//   budgetPace   → ritmo do orçamento por categoria; sub-opção de spending
 //   dailySummary → resumo diário da rotina ("Tarefas para hoje")
-const NOTIFICATION_PREF_KEYS = ["tasks", "agenda", "spending", "dailySummary"];
+const NOTIFICATION_PREF_KEYS = ["tasks", "agenda", "spending", "budgetPace", "dailySummary"];
+const NOTIFICATION_PREF_PARENT = { budgetPace: "spending" };
 
 function notificationCategory(key) {
   const value = String(key || "");
@@ -16,6 +18,7 @@ function notificationCategory(key) {
   if (value.startsWith("event")) return "agenda";
   if (value.startsWith("goal")) return "tasks";
   if (value.startsWith("finance")) return "spending";
+  if (value.startsWith("budget")) return "budgetPace";
   return null;
 }
 
@@ -23,7 +26,9 @@ function notificationCategory(key) {
 function isNotificationEnabled(prefs, key) {
   const category = notificationCategory(key);
   if (!category) return true;
-  return !(prefs && typeof prefs === "object" && prefs[category] === false);
+  if (!prefs || typeof prefs !== "object") return true;
+  const parent = NOTIFICATION_PREF_PARENT[category];
+  return prefs[category] !== false && !(parent && prefs[parent] === false);
 }
 
-module.exports = { NOTIFICATION_PREF_KEYS, notificationCategory, isNotificationEnabled };
+module.exports = { NOTIFICATION_PREF_KEYS, NOTIFICATION_PREF_PARENT, notificationCategory, isNotificationEnabled };

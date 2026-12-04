@@ -1716,7 +1716,64 @@ function renderSettingsBoard() {
   const notesSwitch = document.getElementById("stAiNotesSwitch");
   if (notesSwitch) notesSwitch.setAttribute("aria-checked", String(state?.aiReadNotes !== false));
 
+  renderNotifPrefs();
   if (typeof renderAutopilotAiPreference === "function") renderAutopilotAiPreference();
+}
+
+// "O que avisar" (Configurações › Notificações): liga/desliga cada tipo
+// de aviso. O ritmo do orçamento é sub-opção dos alertas de gastos.
+const ST_NOTIF_PREFS = [
+  { key: "tasks", icon: "bell", label: "Lembretes de tarefas", hint: "Tarefas com hora, atrasadas e metas perto do alvo." },
+  { key: "agenda", icon: "calendar", label: "Compromissos da agenda", hint: "Na antecedência escolhida em cada compromisso." },
+  { key: "dailySummary", icon: "star", label: "Resumo do dia", hint: "O que vence hoje, entre 8h e 22h." },
+  { key: "spending", icon: "wallet", label: "Alertas de gastos", hint: "Quando as despesas passam de 70% e 90% das receitas do mês." },
+  { key: "budgetPace", parent: "spending", icon: "trend-up", label: "Ritmo do orçamento", hint: "Quando uma categoria sai do ritmo, chega a 90% ou passa do limite — no máximo um aviso por etapa no mês." },
+];
+
+function renderNotifPrefs() {
+  const root = document.getElementById("stNotifPrefs");
+  if (!root) return;
+  if (!root.firstElementChild) {
+    root.innerHTML = ST_NOTIF_PREFS.map((item) => `<div class="st-row st-pref${item.parent ? " is-child" : ""}" data-pref-row="${item.key}">
+      <span class="st-row-ico">${bdIcon(item.icon)}</span>
+      <span class="st-row-copy"><strong id="stPref-${item.key}">${escapeHtml(item.label)}</strong><small></small></span>
+      <button type="button" class="st-switch" role="switch" aria-checked="false" aria-labelledby="stPref-${item.key}" data-notif-pref="${item.key}"><i></i></button>
+    </div>`).join("");
+  }
+  // Atualiza no lugar: a bolinha da chave desliza em vez de "pular".
+  const prefs = normalizeNotificationPrefs(state?.notificationPrefs);
+  for (const item of ST_NOTIF_PREFS) {
+    const row = root.querySelector(`[data-pref-row="${item.key}"]`);
+    if (!row) continue;
+    const parentOff = Boolean(item.parent) && prefs[item.parent] === false;
+    const on = String(prefs[item.key] !== false && !parentOff);
+    const button = row.querySelector(".st-switch");
+    const hint = parentOff ? "Ligue os alertas de gastos para usar." : item.hint;
+    row.classList.toggle("is-off", parentOff);
+    if (button.getAttribute("aria-checked") !== on) button.setAttribute("aria-checked", on);
+    if (button.disabled !== parentOff) button.disabled = parentOff;
+    const small = row.querySelector("small");
+    if (small.textContent !== hint) small.textContent = hint;
+  }
+}
+
+function bindNotifPrefs() {
+  const root = document.getElementById("stNotifPrefs");
+  if (!root || root.dataset.bound) return;
+  root.dataset.bound = "1";
+  root.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-notif-pref]");
+    if (!button || button.disabled) return;
+    const key = button.dataset.notifPref;
+    const item = ST_NOTIF_PREFS.find((entry) => entry.key === key);
+    if (!item) return;
+    const prefs = normalizeNotificationPrefs(state.notificationPrefs);
+    prefs[key] = !prefs[key];
+    state.notificationPrefs = prefs;
+    saveState();
+    renderNotifPrefs();
+    showToast(prefs[key] ? `${item.label}: ligado.` : `${item.label}: desligado. Dá para religar aqui quando quiser.`);
+  });
 }
 
 function stSetActiveNav(key) {
@@ -1836,6 +1893,7 @@ function bindSettingsBoard() {
     setTimeout(renderSettingsBoard, 300);
   });
   document.getElementById("appReminderOptIn")?.addEventListener("change", () => setTimeout(renderSettingsBoard, 0));
+  bindNotifPrefs();
   window.matchMedia("(max-width: 760px)").addEventListener?.("change", () => { if (stOpenKey) closeSettingsDrawer(); stSetActiveNav(stIsMobile() ? "" : "conta"); });
   if (stIsMobile()) stSetActiveNav("");
 }
@@ -16115,6 +16173,19 @@ function handlePwaShortcutAction() {
 // Rola até o cartão/linha exata referenciada por uma notificação e dá um
 // destaque pulsante por alguns segundos, pra deixar bem claro "é aqui".
 function highlightItem(itemId) {
+  // Alerta de orçamento (push): abre o limite da categoria em Controle.
+  if (String(itemId).startsWith("budget:")) {
+    const categoryId = String(itemId).slice(7);
+    if (activeView !== "finances") setView("finances");
+    setFinBoardTab("controle");
+    if ((state.finGoals || []).some((goal) => finInWs(goal) && goal.categoryId === categoryId)) {
+      setTimeout(() => {
+        document.querySelector(`#finGoalsList [data-budget-open="${CSS.escape(categoryId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+        openBudgetSheet(categoryId);
+      }, 260);
+    }
+    return;
+  }
   // Se for uma tarefa e o mobile estiver mostrando outra aba de status,
   // troca para a aba certa antes de tentar rolar até ela.
   const task = state.tasks?.find((t) => t.id === itemId);
