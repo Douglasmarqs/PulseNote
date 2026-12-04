@@ -265,9 +265,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   #plannerView .planner-month-grid { gap: 4px; }
   #plannerView .planner-month-cell { min-height: 62px; padding: 5px; gap: 3px; border-radius: 9px; }
   #plannerView .planner-month-daynum { font-size: .75rem; }
-  #plannerView .planner-month-count { min-width: 17px; height: 17px; padding-inline: 4px; font-size: .58rem; }
-  #plannerView .planner-month-item { display: none; }
-  #plannerView .planner-month-more { padding: 2px 0; font-size: .57rem; white-space: normal; line-height: 1.1; }
   #notesView .form-actions { display: grid; grid-template-columns: minmax(88px, .55fr) minmax(0, 1.45fr); width: 100%; }
   #notesView .form-actions button { width: 100%; min-width: 0; }
   #financesView .fin-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }

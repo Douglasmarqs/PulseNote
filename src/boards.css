@@ -634,9 +634,8 @@ body.bdo-open { overflow: hidden; }
 
 .bp-grid { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 14px; align-items: stretch; }
 .bp-main { display: grid; gap: 14px; min-width: 0; }
-.bp-two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
-.bp-tasks, .bp-week { padding: 16px 16px 14px; max-height: 520px; display: flex; flex-direction: column; }
-.bp-tasks .bd-card-head, .bp-week .bd-card-head { flex: none; }
+.bp-tasks { padding: 16px 16px 14px; display: flex; flex-direction: column; }
+.bp-tasks .bd-card-head { flex: none; }
 .bp-count { display: inline-grid; place-items: center; height: 22px; padding: 0 9px; border-radius: 8px; background: var(--bd-card-2); border: 1px solid var(--bd-line); font-size: 11.5px; font-weight: 600; color: var(--bd-text-2); }
 
 /* Foco da semana */
@@ -681,24 +680,12 @@ body.bdo-open { overflow: hidden; }
 .ev-amber { --ev: #f0b13a; --ev-bg: color-mix(in srgb, #f0b13a 20%, var(--bd-card)); }
 .bp-event-ico { display: grid; place-items: center; flex: none; width: 24px; height: 24px; color: var(--ev); }
 .bp-event-ico .i { width: 16px; height: 16px; }
-.bp-event, .bp-agenda-card, .bp-hour-event { border: 1px solid color-mix(in srgb, var(--ev) 38%, transparent); border-left: 3px solid var(--ev); border-radius: 10px; background: var(--ev-bg); }
+.bp-event, .bp-agenda-card { border: 1px solid color-mix(in srgb, var(--ev) 38%, transparent); border-left: 3px solid var(--ev); border-radius: 10px; background: var(--ev-bg); }
 .bp-event { display: flex; align-items: center; gap: 10px; padding: 8px 6px 8px 10px; margin-bottom: 8px; }
-.bp-event-main, .bp-agenda-main, .bp-hour-main { display: grid; min-width: 0; flex: 1; padding: 0; border: 0; background: none; color: var(--bd-text); text-align: left; }
-.bp-event-main strong, .bp-agenda-main strong, .bp-hour-main strong { font-size: 13px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bp-event-main small, .bp-agenda-main small, .bp-hour-main small { font-size: 11.5px; color: var(--bd-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bp-event-main, .bp-agenda-main { display: grid; min-width: 0; flex: 1; padding: 0; border: 0; background: none; color: var(--bd-text); text-align: left; }
+.bp-event-main strong, .bp-agenda-main strong { font-size: 13px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bp-event-main small, .bp-agenda-main small { font-size: 11.5px; color: var(--bd-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Semana por hora */
-.bp-week-head p { margin-top: 3px; font-size: 12px; color: var(--bd-text-2); font-weight: 400; }
-.bp-hours { position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr); min-height: 0; padding-top: 9px; overflow-y: auto; scrollbar-width: thin; }
-.bp-hour { display: flex; align-items: flex-start; }
-.bp-hour span { margin-top: -7px; font-size: 11px; color: var(--bd-text-3); }
-.bp-hours-events { position: relative; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 35px, var(--bd-line) 35px, var(--bd-line) 36px); }
-.bp-hour-event { position: absolute; display: flex; align-items: flex-start; padding: 3px 2px 3px 7px; overflow: hidden; }
-.bp-hour-event strong { font-size: 12px; line-height: 1.2; }
-.bp-hour-event small { font-size: 11px; line-height: 1.2; }
-.bp-hour-main { display: flex; align-items: flex-start; gap: 7px; }
-.bp-hour-main > span:last-child { display: grid; min-width: 0; }
-.bp-hours-empty { grid-column: 1 / -1; padding: 12px 0 4px; font-size: 12.5px; color: var(--bd-text-3); text-align: center; }
 
 /* Agenda do dia */
 .bp-agenda { display: flex; flex-direction: column; gap: 12px; padding: 16px; min-height: 440px; }
@@ -706,20 +693,10 @@ body.bdo-open { overflow: hidden; }
 .bp-agenda-head h3 { font-size: 16px; font-weight: 700; }
 .bp-agenda-head p { margin-top: 2px; font-size: 12.5px; color: var(--bd-text-2); }
 .bp-agenda-nav { display: flex; gap: 2px; }
-.bp-agenda-chips { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 6px; }
-.bp-agenda-chips button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; height: 34px; padding: 0 6px; border: 1px solid var(--bd-line); border-radius: 10px; background: var(--bd-card-2); color: var(--bd-text-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
-.bp-agenda-chips button .i { width: 14px; height: 14px; flex: none; }
-.bp-agenda-chips button span { overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; }
-.bp-agenda-chips button.active { background: var(--bd-primary-soft); border-color: color-mix(in srgb, var(--bd-primary) 40%, transparent); color: var(--bd-primary-ink); }
 .bp-agenda-body { display: grid; gap: 10px; align-content: start; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .bp-agenda-item { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: center; }
 .bp-agenda-time { font-size: 13px; font-weight: 600; color: var(--bd-text); }
 .bp-agenda-card { display: flex; align-items: center; gap: 6px; padding: 9px 4px 9px 11px; min-height: 52px; }
-.bp-tip { margin-top: auto; padding: 12px 14px; border: 1px solid var(--bd-line); border-radius: 13px; background: var(--bd-card-2); }
-.bp-tip-head { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; }
-.bp-tip-head .i { width: 16px; height: 16px; color: var(--bd-violet); }
-.bp-tip-head strong { font-size: 13.5px; font-weight: 700; }
-.bp-tip p { font-size: 12.5px; line-height: 1.45; color: var(--bd-text-2); }
 
 /* Dia / Semana / Mês */
 .bp-nav { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 14px; }
@@ -736,14 +713,7 @@ body.bdo-open { overflow: hidden; }
 .bp-shell .planner-month-cell { display: grid; align-content: start; gap: 4px; min-height: 88px; padding: 6px; border: 1px solid var(--bd-line); border-radius: 10px; background: var(--bd-card-2); color: var(--bd-text); text-align: left; }
 .bp-shell .planner-month-cell.is-blank { background: transparent; border-color: transparent; }
 .bp-shell .planner-month-cell.is-today { border-color: var(--bd-primary); box-shadow: 0 0 0 1px var(--bd-primary) inset; }
-.bp-shell .planner-month-cell-head { display: flex; justify-content: space-between; align-items: center; }
 .bp-shell .planner-month-daynum { font-size: 12.5px; font-weight: 700; }
-.bp-shell .planner-month-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 6px; background: var(--bd-primary-soft); color: var(--bd-primary-ink); font-size: 10.5px; font-weight: 700; }
-.bp-shell .planner-month-items { display: grid; gap: 3px; }
-.bp-shell .planner-month-item { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 5px; border-radius: 5px; font-size: 10.5px; }
-.bp-shell .planner-month-item.is-event { background: color-mix(in srgb, var(--bd-blue) 20%, transparent); color: var(--bd-text); }
-.bp-shell .planner-month-item.is-task { background: var(--bd-green-soft); color: var(--bd-text); }
-.bp-shell .planner-month-more { font-size: 10.5px; color: var(--bd-text-3); }
 .bp-fab { display: none; }
 
 /* Metas (modal) */
@@ -799,10 +769,6 @@ body.bdo-open { overflow: hidden; }
   .bp-grid { grid-template-columns: minmax(0, 1fr); }
   .bp-agenda { position: static; max-height: none; min-height: 0; }
 }
-@media (max-width: 920px) {
-  .bp-two { grid-template-columns: minmax(0, 1fr); }
-}
-
 /* Planner — mobile (390) */
 @media (max-width: 760px) {
   .bp-shell { gap: 12px; }
@@ -813,14 +779,13 @@ body.bdo-open { overflow: hidden; }
   .bp-tabs { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: repeat(4, 1fr); }
   .bp-tabs button { padding: 0 4px; gap: 5px; font-size: 13px; }
   .bp-grid { display: flex; flex-direction: column; gap: 12px; }
-  .bp-main, .bp-two { display: contents; }
+  .bp-main { display: contents; }
   .bp-focus { order: 1; padding: 14px; }
   .bp-tasks { order: 2; max-height: none; padding: 14px; }
   .bp-agenda { order: 3; padding: 14px; gap: 10px; }
-  .bp-week { order: 4; max-height: none; padding: 14px; }
   .bp-agenda-head h3 { font-size: 0; }
   .bp-agenda-head h3::before { content: attr(data-mobile-title); font-size: 15px; font-weight: 700; }
-  .bp-agenda-head p, .bp-agenda-nav, .bp-agenda-chips, .bp-tip { display: none; }
+  .bp-agenda-head p, .bp-agenda-nav { display: none; }
   .bp-tasks { padding: 14px 10px 12px; }
   .bp-agenda-item { grid-template-columns: 42px minmax(0, 1fr); }
   .bp-fab { position: fixed; right: 18px; bottom: calc(94px + env(safe-area-inset-bottom)); z-index: 45; display: grid; place-items: center; width: 52px; height: 52px; border: 0; border-radius: 50%; background: linear-gradient(135deg, #6a5cff, #4d40f9); color: #fff; box-shadow: 0 14px 28px -8px rgba(77,64,249,.8); }
@@ -828,7 +793,6 @@ body.bdo-open { overflow: hidden; }
   .bp-shell .planner-week-body { grid-template-columns: minmax(0, 1fr); }
   .bp-shell .planner-month-weekdays, .bp-shell .planner-month-grid { min-width: 0; gap: 3px; }
   .bp-shell .planner-month-cell { min-height: 62px; padding: 4px; }
-  .bp-shell .planner-month-items { display: none; }
   .modal-backdrop { align-items: end; padding: 0; }
   .modal-backdrop .modal-card { width: 100%; max-height: 92dvh; border-radius: 22px 22px 0 0; padding-bottom: env(safe-area-inset-bottom); }
 }

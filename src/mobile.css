@@ -205,30 +205,8 @@ body,
     border-radius: 9px;
   }
 
-  #plannerView .planner-month-cell-head {
-    gap: 2px;
-  }
-
   #plannerView .planner-month-daynum {
     font-size: 0.72rem;
-  }
-
-  #plannerView .planner-month-count {
-    min-width: 16px;
-    height: 16px;
-    padding-inline: 4px;
-    font-size: 0.58rem;
-  }
-
-  #plannerView .planner-month-item,
-  #plannerView .planner-month-more {
-    padding: 3px;
-    border-radius: 5px;
-    font-size: 0.58rem;
-  }
-
-  #plannerView .planner-month-items > :nth-child(n + 2) {
-    display: none;
   }
 }
 

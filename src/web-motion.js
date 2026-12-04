@@ -160,7 +160,13 @@
     toggle.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-chev-left"/></svg>';
     if (!doc.getElementById("i-chev-left")) toggle.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg>';
     brand?.after(toggle);
+    let sideAnimTimer = 0;
     function setCollapsed(on, { save = true } = {}) {
+      if (save && !calm()) {
+        root.classList.add("pn-side-animating");
+        clearTimeout(sideAnimTimer);
+        sideAnimTimer = setTimeout(() => root.classList.remove("pn-side-animating"), 480);
+      }
       root.classList.toggle("pn-side-collapsed", on);
       toggle.setAttribute("aria-label", on ? "Expandir barra lateral" : "Recolher barra lateral");
       toggle.setAttribute("aria-expanded", String(!on));

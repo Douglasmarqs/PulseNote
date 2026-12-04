@@ -3218,14 +3218,7 @@ mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border
 .planner-month-cell.is-today { border-color: var(--accent); background: var(--accent-soft); }
 .planner-month-cell.is-today .planner-month-daynum { color: var(--accent); }
 .planner-month-cell.has-items { font-weight: 800; }
-.planner-month-cell-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
 .planner-month-daynum { font-size: 0.86rem; line-height: 1; }
-.planner-month-count { display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.66rem; font-weight: 800; }
-.planner-month-items { display: grid; gap: 4px; min-width: 0; }
-.planner-month-item, .planner-month-more { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 7px; padding: 4px 6px; font-size: 0.69rem; line-height: 1.15; font-weight: 700; }
-.planner-month-item.is-event { background: color-mix(in srgb, var(--accent) 15%, var(--surface)); color: var(--accent); }
-.planner-month-item.is-task { background: color-mix(in srgb, var(--teal) 14%, var(--surface)); color: color-mix(in srgb, var(--teal) 78%, var(--text)); }
-.planner-month-more { color: var(--muted); padding-left: 2px; }
 
 @media (max-width: 720px) {
   .planner-month-scroll { overflow: visible; }
@@ -3234,10 +3227,6 @@ mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border
   .planner-month-grid { gap: 4px; }
   .planner-month-cell { min-height: 66px; border-radius: 9px; gap: 4px; padding: 5px; }
   .planner-month-daynum { font-size: 0.76rem; }
-  .planner-month-count { min-width: 16px; height: 16px; padding: 0 4px; font-size: 0.58rem; }
-  .planner-month-items { display: flex; align-items: center; gap: 3px; min-height: 6px; }
-  .planner-month-item { width: 6px; height: 6px; flex: 0 0 6px; overflow: visible; padding: 0; font-size: 0; border-radius: 50%; }
-  .planner-month-more { display: none; }
 }
 
 @media (max-width: 380px) {
