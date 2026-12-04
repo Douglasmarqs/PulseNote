@@ -107,6 +107,13 @@ function createCanvas() {
       ops.push(`${hex(color)} RG ${width} w 1 J 1 j ${path} S`);
       return api;
     },
+    // Elipse preenchida (4 curvas de Bézier).
+    ellipse(cx, cy, rx, ry, color) {
+      const k = 0.5523;
+      const p = (n) => n.toFixed(2);
+      ops.push(`${hex(color)} rg ${p(cx + rx)} ${p(cy)} m ${p(cx + rx)} ${p(cy + ry * k)} ${p(cx + rx * k)} ${p(cy + ry)} ${p(cx)} ${p(cy + ry)} c ${p(cx - rx * k)} ${p(cy + ry)} ${p(cx - rx)} ${p(cy + ry * k)} ${p(cx - rx)} ${p(cy)} c ${p(cx - rx)} ${p(cy - ry * k)} ${p(cx - rx * k)} ${p(cy - ry)} ${p(cx)} ${p(cy - ry)} c ${p(cx + rx * k)} ${p(cy - ry)} ${p(cx + rx)} ${p(cy - ry * k)} ${p(cx + rx)} ${p(cy)} c f`);
+      return api;
+    },
     line(x1, y1, x2, y2, color, width = 0.6) { ops.push(`${hex(color)} RG ${width} w ${x1.toFixed(2)} ${y1.toFixed(2)} m ${x2.toFixed(2)} ${y2.toFixed(2)} l S`); return api; },
     text(x, y, value, { size = 10, bold = false, color = "#141729", align = "left" } = {}) {
       const w = textWidth(value, size, bold);
@@ -181,17 +188,29 @@ function generatedAt() {
   return new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 }
 
+// Logo oficial: o Pulsinho dentro do quadrado escuro, igual ao ícone do app
+// instalado (bolinha roxa, olhos, bochechas e o traço de pulso na boca).
+// (x, y) é o canto inferior esquerdo; s é o lado do quadrado.
+function drawMascot(c, x, y, s) {
+  const u = s / 64;
+  const P = (px, py) => [x + px * u, y + (64 - py) * u];
+  c.roundRect(x, y, s, s, 15 * u, "#1d1d40");
+  const [bx, by] = P(32.3, 32.3);
+  c.ellipse(bx, by, 21.3 * u, 21.3 * u, "#7f6df6");
+  const [hx, hy] = P(25, 20);
+  c.ellipse(hx, hy, 6.4 * u, 3.6 * u, "#a596fb");
+  [[27, 29.5], [38, 29.5]].forEach(([ex, ey]) => { const [cx, cy] = P(ex, ey); c.ellipse(cx, cy, 2.5 * u, 2.5 * u, "#0c0d1c"); });
+  [[21.5, 36], [43.5, 36]].forEach(([ex, ey]) => { const [cx, cy] = P(ex, ey); c.ellipse(cx, cy, 2.6 * u, 1.5 * u, "#c98ad8"); });
+  c.polyline([[20, 38.5], [26.2, 38.5], [28.4, 34.5], [31.8, 41.7], [34.4, 36.5], [35.8, 38.5], [44, 38.5]].map(([px, py]) => P(px, py)), "#ffffff", Math.max(0.8, 2.3 * u));
+}
+
 // Cabeçalho escuro da primeira página.
 function drawCover(c, { kicker, title, subtitle, badge }) {
   c.rect(0, PAGE_H - 150, PAGE_W, 150, "#1f1a52");
   c.rect(PAGE_W - 220, PAGE_H - 150, 220, 150, "#2b2470");
   c.rect(PAGE_W - 110, PAGE_H - 150, 110, 150, "#3a2fa0");
-  c.roundRect(MARGIN, PAGE_H - 58, 24, 24, 6, "#7c6cff");
-  // Traço de pulso do logo (mesmo desenho do ícone do app).
-  const lx = MARGIN + 2;
-  const ly = PAGE_H - 36;
-  c.polyline([[3, 12], [7, 12], [9.5, 6], [13.5, 18], [16, 12], [21, 12]].map(([px, py]) => [lx + px * 0.84, ly - py * 0.84]), "#ffffff", 1.8);
-  c.text(MARGIN + 32, PAGE_H - 50, "PulseNote", { size: 12, bold: true, color: "#ffffff" });
+  drawMascot(c, MARGIN, PAGE_H - 62, 28);
+  c.text(MARGIN + 36, PAGE_H - 51, "PulseNote", { size: 12, bold: true, color: "#ffffff" });
   if (badge) {
     const w = textWidth(badge, 8.5, true) + 18;
     c.roundRect(PAGE_W - MARGIN - w, PAGE_H - 57, w, 20, 10, "#4a3fc0");
@@ -203,7 +222,8 @@ function drawCover(c, { kicker, title, subtitle, badge }) {
 }
 
 function drawRunningHeader(c, label) {
-  c.text(MARGIN, PAGE_H - 34, "PulseNote", { size: 9, bold: true, color: BRAND });
+  drawMascot(c, MARGIN, PAGE_H - 39, 14);
+  c.text(MARGIN + 19, PAGE_H - 34, "PulseNote", { size: 9, bold: true, color: BRAND });
   c.text(PAGE_W - MARGIN, PAGE_H - 34, label, { size: 9, color: INK_3, align: "right" });
   c.line(MARGIN, PAGE_H - 44, PAGE_W - MARGIN, PAGE_H - 44, LINE);
 }
@@ -315,40 +335,54 @@ function buildPdfReportBuffer({ monthLabel, isClosed, entries }) {
     });
   }
 
-  // Tabela de lançamentos
-  const cols = { date: MARGIN + 10, desc: MARGIN + 58, cat: MARGIN + 300, val: PAGE_W - MARGIN - 10 };
-  const tableHeader = () => {
-    c.roundRect(MARGIN, y - 6, CONTENT_W, 20, 6, SOFT);
-    c.text(cols.date, y, "DATA", { size: 7.5, bold: true, color: INK_3 });
-    c.text(cols.desc, y, "DESCRIÇÃO", { size: 7.5, bold: true, color: INK_3 });
-    c.text(cols.cat, y, "CATEGORIA", { size: 7.5, bold: true, color: INK_3 });
-    c.text(cols.val, y, "VALOR", { size: 7.5, bold: true, color: INK_3, align: "right" });
-    y -= 22;
+  // Extrato agrupado por dia: faixa com a data, o resultado do dia e o
+  // saldo acumulado; abaixo, os lançamentos daquele dia.
+  const WEEKDAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+  const dayLabel = (iso) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+    if (!m) return "Sem data";
+    return `${WEEKDAYS[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()]}, ${m[3]}/${m[2]}`;
   };
-  y -= 40;
-  if (y < 120) { c.addPage(); drawRunningHeader(c, label); y = PAGE_H - 74; }
-  c.text(MARGIN, y, "Lançamentos", { size: 12, bold: true, color: INK });
-  c.text(PAGE_W - MARGIN, y, `${sorted.length} no mês`, { size: 8.5, color: INK_3, align: "right" });
-  y -= 24;
-  tableHeader();
-  sorted.forEach((e, i) => {
-    if (y < 62) {
-      c.addPage();
-      drawRunningHeader(c, label);
-      y = PAGE_H - 74;
-      tableHeader();
-    }
-    if (i % 2 === 1) c.rect(MARGIN, y - 6, CONTENT_W, 19, "#fafbfd");
-    const isIn = e.type === "receita";
-    c.text(cols.date, y, shortDate(e.date), { size: 9, color: INK_2 });
-    c.text(cols.desc, y, fitText(e.description || "Sem descrição", cols.cat - cols.desc - 12, 9, true), { size: 9, bold: true, color: INK });
-    c.text(cols.cat, y, fitText(e.categoryLabel || "Outros", 120, 9), { size: 9, color: INK_2 });
-    c.text(cols.val, y, `${isIn ? "+" : "-"} ${formatCurrency(e.amount)}`, { size: 9, bold: true, color: isIn ? IN : OUT, align: "right" });
-    y -= 19;
+  const days = [];
+  sorted.forEach((e) => {
+    let day = days[days.length - 1];
+    if (!day || day.date !== String(e.date || "").slice(0, 10)) { day = { date: String(e.date || "").slice(0, 10), items: [], net: 0 }; days.push(day); }
+    day.items.push(e);
+    day.net += (e.type === "receita" ? 1 : -1) * (Number(e.amount) || 0);
   });
-  if (y < 70) { c.addPage(); drawRunningHeader(c, label); y = PAGE_H - 74; }
-  c.line(MARGIN, y + 8, PAGE_W - MARGIN, y + 8, LINE, 1);
-  c.text(cols.date, y - 6, "Saldo do mês", { size: 9.5, bold: true, color: INK });
+  const cols = { desc: MARGIN + 12, cat: MARGIN + 300, val: PAGE_W - MARGIN - 10 };
+  const newPage = () => { c.addPage(); drawRunningHeader(c, label); y = PAGE_H - 74; };
+  y -= 40;
+  if (y < 140) newPage();
+  c.text(MARGIN, y, "Extrato do mês", { size: 12, bold: true, color: INK });
+  c.text(PAGE_W - MARGIN, y, `${sorted.length} ${sorted.length === 1 ? "lançamento" : "lançamentos"} em ${days.length} ${days.length === 1 ? "dia" : "dias"}`, { size: 8.5, color: INK_3, align: "right" });
+  y -= 26;
+  let running = 0;
+  days.forEach((day) => {
+    running += day.net;
+    // A faixa do dia nunca fica sozinha no pé da página.
+    if (y < 62 + 22 + 18) newPage();
+    c.roundRect(MARGIN, y - 6, CONTENT_W, 20, 6, SOFT);
+    c.text(cols.desc - 2, y, dayLabel(day.date), { size: 8.5, bold: true, color: INK });
+    const net = `${day.net >= 0 ? "+" : "-"} ${formatCurrency(Math.abs(day.net))}`;
+    const bal = `saldo ${formatCurrency(running)}`;
+    c.text(cols.val, y, bal, { size: 8, color: INK_3, align: "right" });
+    c.text(cols.val - textWidth(bal, 8) - 10, y, net, { size: 8, bold: true, color: day.net >= 0 ? IN : OUT, align: "right" });
+    y -= 22;
+    day.items.forEach((e) => {
+      if (y < 62) newPage();
+      const isIn = e.type === "receita";
+      c.text(cols.desc, y, fitText(e.description || "Sem descrição", cols.cat - cols.desc - 12, 9, true), { size: 9, bold: true, color: INK });
+      c.text(cols.cat, y, fitText(e.categoryLabel || "Outros", 120, 9), { size: 9, color: INK_2 });
+      c.text(cols.val, y, `${isIn ? "+" : "-"} ${formatCurrency(e.amount)}`, { size: 9, bold: true, color: isIn ? IN : OUT, align: "right" });
+      c.line(cols.desc, y - 6, PAGE_W - MARGIN - 10, y - 6, "#f0f1f6", 0.5);
+      y -= 18;
+    });
+    y -= 4;
+  });
+  if (y < 70) newPage();
+  c.line(MARGIN, y + 8, PAGE_W - MARGIN, y + 8, INK, 1);
+  c.text(cols.desc - 2, y - 6, "Saldo do mês", { size: 9.5, bold: true, color: INK });
   c.text(cols.val, y - 6, formatCurrency(balance), { size: 9.5, bold: true, color: balance >= 0 ? IN : OUT, align: "right" });
 
   drawFooters(c, `PulseNote · ${label}`);
