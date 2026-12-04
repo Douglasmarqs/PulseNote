@@ -30,15 +30,15 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=85";
+} from "./app/profile.js?v=86";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=85";
+} from "./app/xlsx-export.js?v=86";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=85";
+} from "./app/recurring.js?v=86";
 
 // ============================================================
 // Rede de segurança: mostra erros na TELA em vez de falhar calado
@@ -8783,9 +8783,85 @@ function jumpPlannerToDay(date) {
 // dela (com o check), sem horário fica em "Sem horário" no topo. Antes a
 // grade só mostrava compromissos e a tarefa parecia sumir do dia.
 let plannerDayLastRendered = "";
-const PD_HOUR = 64; // px por hora
-const PD_MIN_CARD = 46; // altura mínima de um cartão (px)
-const PD_GAP = 40; // altura da faixa que resume horas livres seguidas (px)
+// ── Agenda do dia: linha do tempo em fluxo ──────────────────────────────
+// Cada hora é uma linha que cresce com o que começa nela. Itens do mesmo
+// horário ficam empilhados em largura total — nunca colunas espremidas nem
+// cartões encavalados. Um compromisso que dura mais de uma hora deixa uma
+// faixa na cor dele nas horas seguintes (dá para ver que está ocupado), e
+// horas livres em sequência viram uma faixa "Livre até…" que se abre ao tocar.
+function plannerDayTimelineHtml(date, tasks, events) {
+  const items = [
+    ...events.filter((e) => e.time).map((e) => {
+      const start = plannerToMinutes(e.time);
+      const endRaw = plannerToMinutes(e.endTime);
+      return { kind: "event", data: e, start, end: endRaw && endRaw > start ? endRaw : start + 60, tone: plannerEventStyle(e).tone };
+    }),
+    ...tasks.filter((t) => t.dueTime).map((t) => {
+      const start = plannerToMinutes(t.dueTime);
+      return { kind: "task", data: t, start, end: start };
+    }),
+  ].filter((item) => item.start !== null).sort((a, b) => a.start - b.start || (a.kind === "event" ? -1 : 1));
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const isToday = date === todayIso;
+  const nowHour = Math.floor(nowMin / 60);
+  // Começa perto do que importa (hoje: uma hora antes de agora; outro dia:
+  // 8h) ou antes, se houver algo mais cedo; vai até 22h ou o último item.
+  const baseStart = isToday ? Math.max(0, nowHour - 1) : 8;
+  const startHour = Math.max(0, Math.min(baseStart, ...items.map((i) => Math.floor(i.start / 60))));
+  const endHour = Math.min(24, Math.max(22, ...items.map((i) => Math.ceil(Math.max(i.end, i.start + 1) / 60))));
+  const startsIn = (h) => items.filter((i) => Math.floor(i.start / 60) === h);
+  // Compromissos que começaram antes desta hora e ainda não acabaram.
+  const ongoingIn = (h) => items.filter((i) => i.kind === "event" && Math.floor(i.start / 60) < h && i.end > h * 60);
+  const keep = (h) => h === startHour || (isToday && h === nowHour) || startsIn(h).length || ongoingIn(h).length;
+  const rows = [];
+  for (let h = startHour; h < endHour;) {
+    if (keep(h)) { rows.push({ hour: h }); h += 1; continue; }
+    let to = h;
+    while (to < endHour && !keep(to)) to += 1;
+    if (to - h >= 2 && !plannerDayOpenGaps.has(`${date}:${h}`)) rows.push({ gap: true, from: h, to });
+    else for (let k = h; k < to; k += 1) rows.push({ hour: k });
+    h = to;
+  }
+  const hh = (value) => `${String(value).padStart(2, "0")}:00`;
+  const duration = (min) => (min >= 60 ? `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, "0") : ""}` : `${min} min`);
+  const card = (item, index) => {
+    if (item.kind === "event") {
+      const ev = item.data;
+      const style = plannerEventStyle(ev);
+      const meta = [`${plannerTimeRange(ev)}${ev.endTime ? ` · ${duration(item.end - item.start)}` : ""}`, ev.location && ev.location !== "Sem local" ? ev.location : ""].filter(Boolean).join(" · ");
+      return `<article class="pd-item pd-ev ev-${style.tone}" style="--i:${index}" data-event-id="${ev.id}">
+        <button type="button" class="pd-item-main" onclick="openPlannerEventEditor('${ev.id}')">
+          <span class="pd-item-ico">${bdIcon(style.icon)}</span>
+          <span class="pd-item-copy"><strong>${escapeHtml(ev.title)}</strong><small>${escapeHtml(meta)}</small></span>
+        </button>
+        <button type="button" class="bp-kebab" onclick="openPlannerEventActions('${ev.id}', event)" aria-label="Mais opções: ${escapeHtml(ev.title)}">${bdIcon("dots-v")}</button>
+      </article>`;
+    }
+    const task = item.data;
+    const isDone = task.status === "Concluida";
+    const priority = PLANNER_PRIORITY_LABEL[task.priority] ? task.priority : "Media";
+    return `<article class="pd-item pd-task pt-card${isDone ? " is-done" : ""}" style="--i:${index}" data-task-id="${task.id}" data-priority="${priority}">
+      <button type="button" class="bp-check pt-check${isDone ? " is-done" : ""}" onclick="plannerCheckTask('${task.id}', this, event)" aria-pressed="${isDone}" aria-label="${isDone ? "Reabrir" : "Concluir"} tarefa: ${escapeHtml(task.title)}">${plannerCheckSvg()}</button>
+      <button type="button" class="pd-item-main" onclick="openTaskSheet('${task.id}')"><span class="pd-item-copy"><strong class="pt-title">${escapeHtml(task.title)}</strong><small><i class="pt-prio-dot pt-prio--${PLANNER_PRIORITY_TONE[priority]}"></i>${escapeHtml(task.dueTime)} · ${PLANNER_PRIORITY_LABEL[priority]}</small></span></button>
+    </article>`;
+  };
+  let index = 0;
+  const html = rows.map((row) => {
+    if (row.gap) {
+      return `<li class="pd-row is-gap"><button type="button" class="pd-gap" data-pd-gap="${row.from}" aria-label="Mostrar horários livres de ${hh(row.from)} a ${hh(row.to)}"><span class="pd-hour">${hh(row.from)}</span><em>Livre até ${hh(row.to)}</em>${bdIcon("chev-down")}</button></li>`;
+    }
+    const h = row.hour;
+    const here = startsIn(h);
+    const rails = ongoingIn(h).slice(0, 3).map((i) => `<i class="ev-${i.tone}" title="${escapeHtml(i.data.title)} até ${escapeHtml(i.data.endTime || "")}"></i>`).join("");
+    const state = [isToday && h < nowHour ? "is-past" : "", isToday && h === nowHour ? "is-now" : "", here.length ? "has-items" : "", rails ? "is-busy" : ""].filter(Boolean).join(" ");
+    const body = here.length
+      ? `<div class="pd-row-items">${here.map((item) => card(item, index++)).join("")}</div>`
+      : `<button type="button" class="pd-slot" data-pd-slot="${h}" aria-label="Adicionar às ${hh(h)}">${bdIcon("plus")}<span>Adicionar</span></button>`;
+    return `<li class="pd-row ${state}" data-hour="${h}"><span class="pd-hour">${isToday && h === nowHour ? `<b>${hh(h)}</b><small>agora</small>` : hh(h)}</span>${rails ? `<span class="pd-rails" aria-hidden="true">${rails}</span>` : ""}<div class="pd-row-body">${body}</div></li>`;
+  }).join("");
+  return `${items.length ? "" : `<p class="pd-grid-hint">${bdIcon("sparkle")}Nada com horário. Toque em uma hora para adicionar.</p>`}<ol class="pd-flow">${html}</ol>`;
+}
 // Faixas livres que a pessoa abriu ("data:hora inicial"); vale até recarregar.
 const plannerDayOpenGaps = new Set();
 
@@ -8868,98 +8944,7 @@ function renderPlannerDay() {
   }
 
   const timeline = document.querySelector("#plannerDayTimeline");
-  if (timeline) {
-    const items = [
-      ...events.filter((e) => e.time).map((e) => {
-        const start = plannerToMinutes(e.time);
-        const endRaw = plannerToMinutes(e.endTime);
-        return { kind: "event", data: e, start, end: endRaw && endRaw > start ? endRaw : start + 60 };
-      }),
-      ...tasks.filter((t) => t.dueTime).map((t) => {
-        const start = plannerToMinutes(t.dueTime);
-        return { kind: "task", data: t, start, end: start + 30 };
-      }),
-    ].filter((item) => item.start !== null).sort((a, b) => a.start - b.start || (a.kind === "event" ? -1 : 1));
-    const minPerPx = 60 / PD_HOUR;
-    items.forEach((item) => { item.visualEnd = Math.max(item.end, item.start + PD_MIN_CARD * minPerPx); });
-    const now = new Date();
-    const nowMin = now.getHours() * 60 + now.getMinutes();
-    const isToday = date === todayIso;
-    // A grade começa perto do que importa (hoje: uma hora antes de agora;
-    // outro dia: 8h) ou antes, se houver algo mais cedo — sem horas vazias
-    // sobrando no topo, já que agora é a própria tela que rola.
-    const baseStart = isToday ? Math.max(0, Math.floor(nowMin / 60) - 1) : 8;
-    const startHour = Math.max(0, Math.min(baseStart, ...items.map((i) => Math.floor(i.start / 60))));
-    const endHour = Math.min(24, Math.max(22, ...items.map((i) => Math.ceil(i.visualEnd / 60)), isToday ? Math.ceil((nowMin + 30) / 60) : 0));
-    // Colunas para o que se sobrepõe (considerando a altura mínima do cartão).
-    const placed = [];
-    for (const item of items) {
-      const used = placed.filter((p) => p.visualEnd > item.start && p.start < item.visualEnd).map((p) => p.col);
-      let col = 0;
-      while (used.includes(col)) col += 1;
-      placed.push({ ...item, col });
-    }
-    const colsAt = (p) => Math.max(...placed.filter((q) => q.visualEnd > p.start && q.start < p.visualEnd).map((q) => q.col)) + 1;
-    // Horas vazias em sequência (2 ou mais) viram uma faixa fina "livre", para
-    // a agenda não ficar comprida; tocar na faixa abre aquelas horas.
-    // Ficam sempre abertas: horas com algo marcado, a hora atual e a primeira.
-    const busy = (h) => h === startHour
-      || (isToday && h === Math.floor(nowMin / 60))
-      || items.some((i) => i.start < (h + 1) * 60 && i.visualEnd > h * 60);
-    const rows = [];
-    for (let h = startHour; h < endHour;) {
-      if (busy(h)) { rows.push({ hour: h }); h += 1; continue; }
-      let to = h;
-      while (to < endHour && !busy(to)) to += 1;
-      if (to - h >= 2 && !plannerDayOpenGaps.has(`${date}:${h}`)) rows.push({ gap: true, from: h, to });
-      else for (let k = h; k < to; k += 1) rows.push({ hour: k });
-      h = to;
-    }
-    const hourTop = new Map();
-    let gridHeight = 0;
-    for (const row of rows) {
-      row.y = gridHeight;
-      if (!row.gap) hourTop.set(row.hour, gridHeight);
-      gridHeight += row.gap ? PD_GAP : PD_HOUR;
-    }
-    const top = (minutes) => {
-      const h = Math.min(Math.floor(minutes / 60), endHour - 1);
-      return (hourTop.get(h) ?? 0) + ((minutes - h * 60) / 60) * PD_HOUR;
-    };
-    const hh = (value) => `${String(value).padStart(2, "0")}:00`;
-    const slots = rows.map((row) => (row.gap
-      ? `<button type="button" class="pd-gap" data-pd-gap="${row.from}" style="top:${row.y}px;height:${PD_GAP}px" aria-label="Mostrar horários livres de ${hh(row.from)} a ${hh(row.to)}"><span>${hh(row.from)}</span><em>Livre até ${hh(row.to)}</em><i aria-hidden="true">${bdIcon("chev-down")}</i></button>`
-      : `<button type="button" class="pd-slot${isToday && row.hour < Math.floor(nowMin / 60) ? " is-past" : ""}" data-pd-slot="${row.hour}" style="top:${row.y}px;height:${PD_HOUR}px" aria-label="Adicionar às ${hh(row.hour)}"><span>${hh(row.hour)}</span><i aria-hidden="true">${bdIcon("plus")}</i></button>`));
-    const cards = placed.map((p) => {
-      const cols = colsAt(p);
-      const y = top(p.start) + 2;
-      const h = Math.max(PD_MIN_CARD - 4, ((p.end - p.start) / 60) * PD_HOUR - 4);
-      const box = `top:${y.toFixed(1)}px;height:${h.toFixed(1)}px;left:calc(${((p.col / cols) * 100).toFixed(3)}% + 2px);width:calc(${(100 / cols).toFixed(3)}% - 4px)`;
-      if (p.kind === "event") {
-        const ev = p.data;
-        const style = plannerEventStyle(ev);
-        return `<article class="pd-item pd-ev ev-${style.tone}" style="${box}" data-event-id="${ev.id}">
-          <button type="button" class="pd-item-main" onclick="openPlannerEventEditor('${ev.id}')">
-            <span class="pd-item-ico">${bdIcon(style.icon)}</span>
-            <span class="pd-item-copy"><strong>${escapeHtml(ev.title)}</strong><small>${escapeHtml(plannerTimeRange(ev))}${ev.location && ev.location !== "Sem local" ? ` · ${escapeHtml(ev.location)}` : ""}</small></span>
-          </button>
-          <button type="button" class="bp-kebab" onclick="openPlannerEventActions('${ev.id}', event)" aria-label="Mais opções: ${escapeHtml(ev.title)}">${bdIcon("dots-v")}</button>
-        </article>`;
-      }
-      const task = p.data;
-      const isDone = task.status === "Concluida";
-      const priority = PLANNER_PRIORITY_LABEL[task.priority] ? task.priority : "Media";
-      return `<article class="pd-item pd-task pt-card${isDone ? " is-done" : ""}" style="${box}" data-task-id="${task.id}" data-priority="${priority}">
-        <button type="button" class="bp-check pt-check${isDone ? " is-done" : ""}" onclick="plannerCheckTask('${task.id}', this, event)" aria-pressed="${isDone}" aria-label="${isDone ? "Reabrir" : "Concluir"} tarefa: ${escapeHtml(task.title)}">${plannerCheckSvg()}</button>
-        <button type="button" class="pd-item-main" onclick="openTaskSheet('${task.id}')"><span class="pd-item-copy"><strong class="pt-title">${escapeHtml(task.title)}</strong><small><i class="pt-prio-dot pt-prio--${PLANNER_PRIORITY_TONE[priority]}"></i>Tarefa · ${escapeHtml(task.dueTime)}</small></span></button>
-      </article>`;
-    }).join("");
-    const nowLine = isToday && nowMin >= startHour * 60 && nowMin <= endHour * 60
-      ? `<div class="pd-now" style="top:${top(nowMin).toFixed(1)}px" aria-hidden="true"><b>${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}</b></div>`
-      : "";
-    timeline.innerHTML = `${items.length ? "" : `<p class="pd-grid-hint">${bdIcon("sparkle")}Nada com horário. Toque em uma hora para adicionar.</p>`}
-      <div class="pd-scroller"><div class="pd-grid" style="height:${gridHeight}px">${slots.join("")}<div class="pd-lane">${cards}</div>${nowLine}</div></div>`;
-  }
+  if (timeline) timeline.innerHTML = plannerDayTimelineHtml(date, tasks, events);
 
   if (direction && !prefersReducedMotion()) {
     const content = document.querySelector("#plannerDayContent");

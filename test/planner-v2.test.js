@@ -22,10 +22,17 @@ test("Planner: cartão de tarefa com check animado e folha da tarefa", () => {
 
 test("Dia: tarefas com horário entram na grade junto dos compromissos", () => {
   const block = app.slice(app.indexOf("function renderPlannerDay()"), app.indexOf("function bindPlannerDayLens()"));
-  assert.match(block, /tasks\.filter\(\(t\) => t\.dueTime\)\.map/);
-  assert.match(block, /class="pd-item pd-task pt-card/);
-  assert.match(block, /class="pd-now"/, "linha do agora");
-  assert.match(block, /data-pd-slot/, "toque num horário livre adiciona");
+  const flow = app.slice(app.indexOf("function plannerDayTimelineHtml("), app.indexOf("function renderPlannerDay()"));
+  assert.match(block, /timeline\.innerHTML = plannerDayTimelineHtml\(date, tasks, events\);/);
+  assert.match(flow, /tasks\.filter\(\(t\) => t\.dueTime\)\.map/);
+  assert.match(flow, /class="pd-item pd-task pt-card/);
+  assert.match(flow, /data-pd-slot/, "toque num horário livre adiciona");
+  // Linha do tempo em fluxo: nada de colunas/posições absolutas que encavalam,
+  // e sem a linha vermelha do "agora" (a hora atual vira o rótulo "Agora").
+  assert.doesNotMatch(flow, /pd-now|left:calc|width:calc|colsAt/);
+  assert.match(flow, /<small>agora<\/small>/);
+  assert.doesNotMatch(css, /\.pd-now|\.pd-lane/);
+  assert.match(css, /\.pd-row \{ position: relative; display: grid; grid-template-columns: 52px minmax\(0, 1fr\);/);
   assert.match(html, /id="plannerDayContent"/);
   assert.match(html, /id="plannerDaySummary"/);
 });
