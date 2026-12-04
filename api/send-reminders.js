@@ -47,7 +47,8 @@
 
 const { FieldValue, getFirebaseAdmin } = require("./_lib/firebaseAdmin");
 const { isNotificationEnabled } = require("./_lib/notificationPrefs");
-const { buildBudgetAlerts, mergeBudgetAlerts } = require("./_lib/budgetPace");
+const { buildBudgetAlerts, mergeBudgetAlerts, categoryName } = require("./_lib/budgetPace");
+const { buildMonthlyReport, reportPlainText, shiftMonth } = require("../src/monthly-insights.js");
 const crypto = require("node:crypto");
 const { Receiver } = require("@upstash/qstash");
 const { getRuntimeConfig } = require("./_lib/adminConfig");
@@ -96,7 +97,7 @@ const COOLDOWN_HOURS = {
 };
 
 function cooldownHoursFor(key) {
-  if (key.startsWith("task_") || key.startsWith("goalDue_") || key.startsWith("budget")) return 0;
+  if (key.startsWith("task_") || key.startsWith("goalDue_") || key.startsWith("budget") || key === "monthlyReport") return 0;
   if (key.startsWith("event_")) return COOLDOWN_HOURS.event;
   if (key.startsWith("goal_")) return COOLDOWN_HOURS.goalAlmost;
   return COOLDOWN_HOURS[key] ?? 24;
@@ -368,7 +369,35 @@ function buildNotifications(state, todayIso, now, timeZone = DEFAULT_TIME_ZONE) 
   // Ritmo do orçamento por categoria (sub-opção de "Alertas de gastos").
   results.push(...buildBudgetAlerts(state, todayIso));
 
+  // Relatório do mês anterior: sai uma vez, nos 3 primeiros dias do mês
+  // (se a pessoa estiver sem sinal no dia 1, ainda chega depois).
+  const monthlyReport = buildMonthlyReportNotification(state, todayIso);
+  if (monthlyReport) results.push(monthlyReport);
+
   return results.filter((item) => isNotificationEnabled(state.notificationPrefs, item.key));
+}
+
+function buildMonthlyReportNotification(state, todayIso) {
+  if (Number(todayIso.slice(8, 10)) > 3) return null;
+  const monthKey = shiftMonth(todayIso.slice(0, 7), -1);
+  const report = buildMonthlyReport({
+    finances: state.finances,
+    finGoals: state.finGoals,
+    monthKey,
+    categoryName: (id) => categoryName(state, id),
+  });
+  if (!report || !report.ready || !report.insights.length) return null;
+  const month = report.monthName.charAt(0).toUpperCase() + report.monthName.slice(1);
+  return {
+    key: "monthlyReport",
+    occurrence: monthKey,
+    title: `${month} em 3 aprendizados`,
+    body: report.insights.map((item) => item.title).join(" · "),
+    plain: `${reportPlainText(report)} Para não receber o relatório: Configurações › Notificações.`,
+    tag: "monthly-report",
+    view: "finances",
+    itemId: `report:${monthKey}`,
+  };
 }
 
 // Receipts live outside the app snapshot, so a stale browser cannot erase them.
@@ -662,5 +691,5 @@ module.exports = async (req, res) => {
 
 // Exportados como propriedades da function para testes determinísticos,
 // sem expor nenhuma rota adicional em produção.
-module.exports._test = { buildNotifications, todayInTimeZone, zonedDateTimeToUtc, validTimeZone, verifiedReminderWhatsAppPhone, deliverChannel, deliverBudgetAlerts, sendWhatsAppReminder, sendPush, bundleDailyTasks, digestWindowOpen, isTimedReminder, cooldownHoursFor };
+module.exports._test = { buildNotifications, buildMonthlyReportNotification, todayInTimeZone, zonedDateTimeToUtc, validTimeZone, verifiedReminderWhatsAppPhone, deliverChannel, deliverBudgetAlerts, sendWhatsAppReminder, sendPush, bundleDailyTasks, digestWindowOpen, isTimedReminder, cooldownHoursFor };
 

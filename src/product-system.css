@@ -113,7 +113,6 @@ button { touch-action: manipulation; }
 .planner-month-cell { min-height: 112px; padding: 9px; border-radius: 14px; background: var(--surface); }
 .planner-month-daynum { font-size: .8125rem; }
 .planner-month-item { min-height: 25px; padding: 5px 7px; border-radius: 7px; font-size: .75rem; }
-.planner-event-block { min-height: 70px; border-radius: 14px; }
 
 /* Notas */
 #notesView input, #notesView textarea, #notesView select { font-size: 1rem; }
@@ -211,7 +210,6 @@ button { touch-action: manipulation; }
   .planner-month-daynum { font-size: .75rem; }
   .planner-month-item { display: none; }
   .planner-month-more { display: block; padding: 2px 3px; font-size: .6875rem; line-height: 1.25; white-space: normal; }
-  .planner-event-block { min-height: 64px; padding: 11px; }
   #notesView textarea { min-height: 128px; }
   #notesView .form-actions { display: grid; grid-template-columns: minmax(96px, .65fr) minmax(0, 1.35fr); }
   #notesView .form-actions button { width: 100%; min-width: 0; min-height: 46px; }
@@ -221,7 +219,6 @@ button { touch-action: manipulation; }
   .fin-simulator { grid-template-columns: minmax(0, 1fr); padding: 20px; }
   .fin-simulator-control { grid-template-columns: auto minmax(0, 1fr); }
   .fin-simulator-control button { grid-column: 1 / -1; min-height: 44px; }
-  .fin-card-form-actions { grid-column: 1 / -1; }
   .fin-card-purchase-grid { grid-template-columns: minmax(0, 1fr); }
   .fin-shared-space-card { grid-template-columns: 42px minmax(0, 1fr); }
   .fin-shared-open { grid-column: 1 / -1; width: 100%; }
@@ -476,10 +473,6 @@ button, a, [role="button"], summary, .tab, .chip {
   border-color: var(--glass-border);
   background: var(--glass-subtle);
 }
-#plannerView .planner-event-block {
-  border-color: var(--product-border);
-  box-shadow: 0 10px 26px rgba(0,0,0,.12), inset 0 1px var(--glass-highlight);
-}
 #plannerView .planner-month-cell {
   border: 1px solid color-mix(in srgb, var(--product-border) 78%, transparent);
   background: color-mix(in srgb, var(--surface) 92%, transparent);
@@ -565,7 +558,7 @@ p { line-height: var(--leading-body); }
 
 :where(.pulse-timeline-copy, .fin-shared-space-copy) { min-width: 0; }
 
-:where(.pulse-timeline-copy strong, .pulse-timeline-copy span, .planner-event-block strong, .planner-event-block span, .fin-shared-space-copy strong, .settings-form label) { overflow-wrap: anywhere; }
+:where(.pulse-timeline-copy strong, .pulse-timeline-copy span, .fin-shared-space-copy strong, .settings-form label) { overflow-wrap: anywhere; }
 
 :where(.pill, .priority-pill, .status-pill, .event-countdown, .fin-workspace-label) {
   flex: 0 0 auto;
@@ -594,8 +587,6 @@ p { line-height: var(--leading-body); }
 
 /* Planner: metadados quebram abaixo do titulo, nunca por cima das acoes. */
 .planner-goals-panel { padding: var(--space-6); }
-#plannerView .planner-event-block { padding: var(--space-4); }
-#plannerView .planner-event-block > div:first-child { min-width: 0; }
 
 /* Notas: campos, filtros, cartoes e rodape seguem uma coluna de leitura. */
 
