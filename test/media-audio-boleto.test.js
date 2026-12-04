@@ -3,10 +3,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { appSource } = require("./helpers/app-source");
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 
 test("áudio continua só pelo WhatsApp (decisão de 15/11 e termos de privacidade)", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   const html = read("src/index.html");
   assert.doesNotMatch(html, /id="finAudioBtn"/);
   assert.doesNotMatch(app, /getUserMedia/);
@@ -16,7 +17,7 @@ test("áudio continua só pelo WhatsApp (decisão de 15/11 e termos de privacida
 test("foto de boleto: o servidor devolve tipo/situação/vencimento e o app agenda", () => {
   const api = read("api/parse-transaction.js");
   assert.match(api, /json\(\{ \.\.\.result\.entry, assessment: result\.mediaAssessment \|\| null \}\)/);
-  const app = read("src/app.js");
+  const app = appSource();
   assert.match(app, /assessment\.documentKind === "boleto" && assessment\.paymentStatus !== "pago"/);
   assert.match(app, /function scheduleBillFromReceipt\(data, dueDate\)/);
 });

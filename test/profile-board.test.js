@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { appSource } = require("./helpers/app-source");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 
@@ -16,7 +17,7 @@ test("perfil mantém os IDs usados pelo app e ganha a nova estrutura", () => {
 
 test("perfil v3: compacto, útil e sem colidir com o cartão de foco do Planner", () => {
   const html = read("src/index.html");
-  const app = read("src/app.js");
+  const app = appSource();
   const css = read("src/profile-v3.css");
   const view = html.slice(html.indexOf('id="profileView"'), html.indexOf("<!-- ===== SETTINGS VIEW"));
   // Classe própria: ".pf" também é o "Foco da semana" do Planner e quebrava o layout.
@@ -41,7 +42,7 @@ test("perfil v3: compacto, útil e sem colidir com o cartão de foco do Planner"
 });
 
 test("perfil v3: maior sequência conta dias consecutivos com tarefa concluída", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   const start = app.indexOf("function pfxBestStreak()");
   const body = app.slice(start, app.indexOf("\n}\n", start) + 2);
   const best = new Function("state", `${body}; return pfxBestStreak();`);
@@ -51,7 +52,7 @@ test("perfil v3: maior sequência conta dias consecutivos com tarefa concluída"
 });
 
 test("conquistas expõem progresso (current/target) para as barras do perfil", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   const block = app.slice(app.indexOf("function getAchievementsList()"), app.indexOf("function getAchievementsList()") + 2600);
   const entries = block.match(/\{ title: "[^"]+"[^}]*\}/g) || [];
   assert.equal(entries.length, 12);

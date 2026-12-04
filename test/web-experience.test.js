@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { appSource } = require("./helpers/app-source");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 
@@ -26,7 +27,7 @@ test("Finanças no celular: três resumos em grade, sem vão à direita", () => 
 test("movimento respeita 'reduzir movimento' e o tema usa revelação circular", () => {
   const css = read("src/web.css");
   const js = read("src/web-motion.js");
-  const app = read("src/app.js");
+  const app = appSource();
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(js, /prefers-reduced-motion: reduce/);
   assert.match(js, /startViewTransition/);
@@ -124,7 +125,7 @@ test("moldura sem riscas: barra lateral e topo sem linhas, sem letrinhas de atal
 });
 
 test("troca de tela sem piscar: título nunca some e só uma animação", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   const js = read("src/web-motion.js");
   // título só clareia (0,55 → 1), sem deslizar
   assert.match(app, /el\.__pnTitleAnim = el\.animate\?\.\(\[\{ opacity: 0\.55 \}, \{ opacity: 1 \}\]/);
@@ -133,14 +134,14 @@ test("troca de tela sem piscar: título nunca some e só uma animação", () => 
 });
 
 test("Perfil abre estável: mapa desenhado no mesmo quadro e sem números contando", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   const js = read("src/web-motion.js");
   assert.match(app, /if \(view === "profile"\) pfxRenderHeatmap\(\{ fromView: true \}\);/);
   assert.doesNotMatch(js, /COUNT_SEL = "[^"]*pfx-stat/);
 });
 
 test("nota aberta: concluir comemora, ferramentas recolhem e checklist renovado", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   const js = read("src/web-motion.js");
   const css = read("src/web.css");
   assert.match(app, /window\.pnCelebrate\(document\.querySelector\("#ndSaveBtn"\)\);\s*setTimeout\(\(\) => \{ saveNoteDetail\.closing = false; closeNoteDetail\(\); \}, 380\);/);
@@ -149,7 +150,7 @@ test("nota aberta: concluir comemora, ferramentas recolhem e checklist renovado"
 });
 
 test("gráfico de evolução: leitura ao passar o mouse sem redesenhar e sem brilho pesado", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   const js = read("src/web-motion.js");
   assert.match(app, /function bindBalanceChartHover\(host\)/);
   assert.match(app, /if \(!frame\) frame = requestAnimationFrame\(paint\);/);
@@ -158,7 +159,7 @@ test("gráfico de evolução: leitura ao passar o mouse sem redesenhar e sem bri
 });
 
 test("gráfico redondo: fatia ativa não move a área de clique e não pisca", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   const css = read("src/web.css");
   // só o traço visível se desloca; o grupo (com a área de clique) fica parado
   assert.match(css, /\.bd-donut-seg-g\.is-active \{ transform: none !important; \}/);
@@ -174,7 +175,7 @@ test("gráfico redondo: fatia ativa não move a área de clique e não pisca", (
 test("site sem tremidinha: um movimento só por bloco, sem encolher ao tocar", () => {
   const js = read("src/web-motion.js");
   const css = read("src/web.css");
-  const app = read("src/app.js");
+  const app = appSource();
   // linhas não deslizam mais em sentido contrário à tela
   assert.doesNotMatch(js, /cascadeRows/);
   // revelar ao rolar: sem escala
@@ -197,7 +198,7 @@ test("site sem tremidinha: um movimento só por bloco, sem encolher ao tocar", (
 test("nota aberta (direção A): topo limpo, detalhes numa linha, formatação acima do teclado", () => {
   const js = read("src/web-motion.js");
   const css = read("src/web.css");
-  const app = read("src/app.js");
+  const app = appSource();
   const html = read("src/index.html");
   // topo: status discreto, sem contagem de palavras, sem ícone ao lado do título
   assert.match(css, /\.bn-detail \.bn-nd-count \{ display: none !important; \}/);
@@ -232,7 +233,7 @@ test("checklist leve e prático", () => {
 
 test("nota: Anotação e Checklist em abas separadas", () => {
   const html = read("src/index.html");
-  const app = read("src/app.js");
+  const app = appSource();
   const css = read("src/web.css");
   assert.match(html, /id="ndTabs" role="tablist"/);
   assert.match(html, /data-nd-tab="text"/);
@@ -247,7 +248,7 @@ test("nota: Anotação e Checklist em abas separadas", () => {
 });
 
 test("Pulsinho: abertura e fechamento com coreografia", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   assert.match(app, /function playPulsinhoOpenChoreography\(chat, from, to, \{ backdrop, teaserMascot, mascotFrom \} = \{\}\)/);
   assert.match(app, /glow\.className = "bd-chat-glow";/);
   assert.match(app, /querySelector\("\.bd-teaser-mascot"\)\?\.animate\?\./);
@@ -263,7 +264,7 @@ test("Pulsinho: abertura e fechamento com coreografia", () => {
 test("Pulsinho no Início: coluna proporcional, alinhada aos cartões e com sugestões", () => {
   const css = read("src/web.css");
   const js = read("src/web-motion.js");
-  const app = read("src/app.js");
+  const app = appSource();
   const html = read("src/index.html");
   assert.match(css, /\.bd-dash \{ grid-template-columns: minmax\(0, 1fr\) clamp\(360px, 22vw, 420px\); \}/);
   assert.match(css, /margin-top: var\(--pn-chat-top, 52px\)/);
@@ -288,7 +289,7 @@ test("valores em odômetro: largura fixa, rola ao abrir e ao mudar o valor", () 
 });
 
 test("abertura: Pulsinho voa até o logo e a tela se revela em círculo", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   const html = read("src/index.html");
   assert.match(app, /function playSplashExit\(overlay\)/);
   assert.match(app, /if \(reduceMotion \|\| !playSplashExit\(overlay\)\)/);
@@ -298,7 +299,7 @@ test("abertura: Pulsinho voa até o logo e a tela se revela em círculo", () => 
 });
 
 test("criar nota = nota em branco na mesma tela (sem formulário)", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   const css = read("src/web.css");
   const html = read("src/index.html");
   assert.match(app, /function startNewNote\(\{ focusTitle = true, openFolders = false \} = \{\}\)/);
@@ -324,7 +325,7 @@ test("tarefa concluída: faíscas na caixinha", () => {
 });
 
 test("fluidez: trocar de tela não força recálculo de layout nem anima sem parar", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   const js = read("src/web-motion.js");
   const css = read("src/web.css");
   // abas respondem no toque (pointerdown), sem esperar o clique
@@ -353,7 +354,7 @@ test("fluidez: odômetro mede tudo antes de montar e usa uma coluna de texto", (
 });
 
 test("fluidez: Configurações e janelas abrem e fecham com movimento", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   const css = read("src/web.css");
   // painel das Configurações: sai deslizando e só depois devolve o conteúdo
   assert.match(app, /let stDrawerExit = null;/);
@@ -366,7 +367,7 @@ test("fluidez: Configurações e janelas abrem e fecham com movimento", () => {
 });
 
 test("abertura lisa: app monta em pedaços antes do voo do Pulsinho", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   const js = read("src/web-motion.js");
   // a montagem roda com a abertura parada; o voo só começa depois
   assert.match(app, /try \{\s*await mountAppAfterSplashData\(\);\s*\} finally \{\s*leaveSplash\(\);\s*\}/);
@@ -383,7 +384,7 @@ test("abertura lisa: app monta em pedaços antes do voo do Pulsinho", () => {
 });
 
 test("sem 'voltar' arrastando a tela: trocar de área não cria histórico", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   assert.match(app, /if \(!fromHistory && previousView !== view\) \{\s*history\.replaceState\(\{ \.\.\.\(history\.state \|\| \{\}\), pnView: view, noteDetail: false \}, ""\);/);
   assert.doesNotMatch(app, /history\.pushState\(\{ \.\.\.\(history\.state \|\| \{\}\), pnView: view, noteDetail: false \}/);
   // nota aberta também não cria entrada, em nenhum aparelho

@@ -3,7 +3,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const app = fs.readFileSync(path.join(__dirname, "..", "src/app.js"), "utf8");
+const { appSource } = require("./helpers/app-source");
+const app = appSource();
 const html = fs.readFileSync(path.join(__dirname, "..", "src/index.html"), "utf8");
 
 test("orçamentos: restante, por dia, ritmo e projeção por categoria", () => {

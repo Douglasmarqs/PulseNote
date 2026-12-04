@@ -2,9 +2,10 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { appSource } = require("./helpers/app-source");
 
 const html = fs.readFileSync(path.join(__dirname, "../src/index.html"), "utf8");
-const app = fs.readFileSync(path.join(__dirname, "../src/app.js"), "utf8");
+const app = appSource();
 const css = fs.readFileSync(path.join(__dirname, "../src/product-system.css"), "utf8");
 
 test("evolução do saldo oferece gráfico acessível e intervalos de período", () => {

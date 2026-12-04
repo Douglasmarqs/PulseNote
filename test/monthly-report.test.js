@@ -5,6 +5,7 @@ const path = require("node:path");
 const { buildMonthlyReport, reportPlainText, shiftMonth } = require("../src/monthly-insights.js");
 const { buildNotifications, buildMonthlyReportNotification, cooldownHoursFor } = require("../api/send-reminders")._test;
 const serverPrefs = require("../api/_lib/notificationPrefs");
+const { appSource } = require("./helpers/app-source");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 let seq = 0;
@@ -106,7 +107,7 @@ test("texto do WhatsApp em uma linha e aviso do dia 1 ao 3", () => {
 
 test("cartão do relatório na aba Análise, aviso de novo e opção de desligar", () => {
   const html = read("src/index.html");
-  const app = read("src/app.js");
+  const app = appSource();
   const css = read("src/finance-v2.css");
   assert.match(html, /<div class="bf-an">\s*<section class="bd-card bf-rep" id="finReport" aria-labelledby="finRepTitle">[\s\S]*?<div id="finRepBody" class="bf-rep-body"><\/div>/);
   assert.match(html, /<script src="\/src\/monthly-insights\.js\?v=\d+"><\/script>/);

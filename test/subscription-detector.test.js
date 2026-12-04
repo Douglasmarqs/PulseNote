@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { detectSubscriptions, isSubscriptionLike, subscriptionKey } = require("../src/subscription-detector.js");
+const { appSource } = require("./helpers/app-source");
 
 const TODAY = "2026-12-14";
 const tx = (date, amount, description, category = "lazer", extra = {}) => ({ id: `${description}-${date}`, type: "despesa", amount, description, category, date, workspaceId: "personal", ...extra });
@@ -90,7 +91,7 @@ const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8")
 
 test("cartão de Assinaturas está ligado na aba Controle", () => {
   const html = read("src/index.html");
-  const app = read("src/app.js");
+  const app = appSource();
   const css = read("src/finance-v2.css");
   assert.match(html, /<script src="\/src\/subscription-detector\.js\?v=\d+"><\/script>/);
   assert.match(html, /<section class="bd-card bf-subs" aria-labelledby="finSubsTitle">[\s\S]*?<div id="finSubsList" class="bs-wrap"><\/div>/);

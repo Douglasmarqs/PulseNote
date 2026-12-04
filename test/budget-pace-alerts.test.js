@@ -5,6 +5,7 @@ const path = require("node:path");
 const { buildBudgetAlerts, mergeBudgetAlerts, OPT_OUT_HINT } = require("../api/_lib/budgetPace");
 const { buildNotifications, deliverBudgetAlerts, cooldownHoursFor } = require("../api/send-reminders")._test;
 const serverPrefs = require("../api/_lib/notificationPrefs");
+const { appSource } = require("./helpers/app-source");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 const exp = (date, amount, category, extra = {}) => ({ id: `${category}-${date}-${amount}`, type: "despesa", amount, category, date, ...extra });
@@ -163,7 +164,7 @@ test("servidor inclui o ritmo do orçamento e respeita a opção de desligar", (
 
 test("Configurações › Notificações tem as chaves de cada aviso", () => {
   const html = read("src/index.html");
-  const app = read("src/app.js");
+  const app = appSource();
   const css = read("src/boards.css");
   assert.match(html, /<div class="st-block st-prefs">[\s\S]*?O que avisar[\s\S]*?<div class="st-pref-list" id="stNotifPrefs"><\/div>/);
   assert.match(app, /\{ key: "budgetPace", parent: "spending", icon: "trend-up", label: "Ritmo do orçamento"/);

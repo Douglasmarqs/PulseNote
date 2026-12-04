@@ -7,6 +7,7 @@ const { buildPdfReportBuffer, buildTextPdfBuffer, textWidth, fitText, toWinAnsi 
 const { normalizeBrainOutput, normalizeFiles, honestReplyFor, buildSystemPrompt } = require("../api/_lib/pulsinhoBrain");
 const { parseTextIntent } = require("../api/_lib/parseCommandIntent");
 const { buildCategoryList } = require("../api/_lib/financeCategories");
+const { appSource } = require("./helpers/app-source");
 
 const root = path.join(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
@@ -110,7 +111,7 @@ test("webhook envia os arquivos do Pulsinho com o mesmo fluxo do PDF do mês", (
 });
 
 test("relatório de Finanças no app: novo layout para salvar em PDF", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   const start = app.indexOf("function exportMonthReport(");
   const body = app.slice(start, app.indexOf("\nfunction bindFinanceMonthControls", start));
   assert.match(body, /Salvar como PDF/);
@@ -127,7 +128,7 @@ test("relatório de Finanças no app: novo layout para salvar em PDF", () => {
 });
 
 test("perfil: mapa de atividade se ajusta à largura e a foto não fica coberta", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   assert.match(app, /function pfxWatchHeatmap\(wrapEl\)/);
   assert.match(app, /new ResizeObserver/);
   assert.match(app, /wrapEl\.style\.setProperty\("--cell", `\$\{cell\}px`\)/);
@@ -146,7 +147,7 @@ test("Início: gráfico de evolução não entra em ciclo de crescimento no app 
 });
 
 test("Exportar oferece PDF ou planilha; planilha legível com datas de verdade", () => {
-  const app = read("src/app.js");
+  const app = appSource();
   assert.match(app, /title: "Exportar relatório"/);
   assert.match(app, /run: \(\) => exportMonthReport\(monthKey\)/);
   assert.match(app, /run: \(\) => downloadXlsxReport\(monthKey\)/);

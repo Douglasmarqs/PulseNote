@@ -8,6 +8,7 @@ const { normalizeAction, normalizeActions, applyActionToState } = require("../ap
 const { askPulsinho } = require("../api/_lib/pulsinhoAssistant");
 const { buildCategoryList } = require("../api/_lib/financeCategories");
 const { looksCompound, parseDeterministicIntent } = require("../api/_lib/parseCommandIntent");
+const { appSource } = require("./helpers/app-source");
 
 const now = { today: "2025-01-24", time: "09:05", hour: 9, weekday: "sexta-feira" };
 const categories = buildCategoryList({});
@@ -228,7 +229,7 @@ test("frases compostas saem do atalho de comando único quando a IA está dispon
 });
 
 test("chat do app aplica ações com desfazer e pede confirmação para exclusões", () => {
-  const app = fs.readFileSync(path.join(__dirname, "..", "src", "app.js"), "utf8");
+  const app = appSource();
   assert.match(app, /function handlePulsinhoPayload\(payload\)/);
   assert.match(app, /action\.risk !== "auto" \|\| action\.lowConfidence/);
   assert.match(app, /data-pulsinho-undo/);
