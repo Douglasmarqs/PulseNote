@@ -217,7 +217,7 @@
     // redor se mexe — a contagem antiga mudava de largura e "tremia".
     // Roda ao abrir a área (de 0 até o valor) e sempre que o valor muda
     // (do valor antigo para o novo, ex.: ao registrar um gasto).
-    const ODO_SEL = ".bd-kpi-value, .bf-kpi-body > strong, #bdResTotal, #bdResIn, #bdResOut, .bb-hero-main > strong";
+    const ODO_SEL = ".bd-kpi-value, .bf-kpi-body > strong, #bdResTotal, #bdResIn, #bdResOut, .bb-hero-main > strong, .bs-hero-main > strong";
     const ODO_MONEY = /^([+\-−]\s?)?R\$\s?[\d.]+,\d{2}$/;
     const odoLast = new WeakMap();
     const odoRolling = new Map();

@@ -2957,6 +2957,11 @@ function createDesignPreviewState(mode = "1") {
         { id: `preview-sug-phone-${n}`, type: "despesa", amount: 89.9, category: "contas", description: "Plano de celular", date: dayOf(monthsBack(n), 14) },
         { id: `preview-sug-soft-${n}`, type: "despesa", amount: 59.9, category: "assinaturas", description: "Assinatura de software", date: dayOf(monthsBack(n), 17) },
       ]),
+      // Assinaturas: uma mensal que ficou mais cara e uma anual.
+      { id: "preview-subs-spotify-2", type: "despesa", amount: 21.9, category: "lazer", description: "Spotify", date: dayOf(monthsBack(2), 18) },
+      { id: "preview-subs-spotify-1", type: "despesa", amount: 23.9, category: "lazer", description: "Spotify", date: dayOf(prevKey, 18) },
+      { id: "preview-subs-prime-21", type: "despesa", amount: 166.8, category: "assinaturas", description: "Amazon Prime", date: dayOf(monthsBack(21), 3) },
+      { id: "preview-subs-prime-9", type: "despesa", amount: 166.8, category: "assinaturas", description: "Amazon Prime", date: dayOf(monthsBack(9), 3) },
     ],
     monthClosures: [
       { id: "preview-close-1", monthKey: prevPrevKey, workspaceId: "personal", receitas: 0, despesas: 0, saldo: 6000 },
@@ -15146,6 +15151,8 @@ function renderFinances() {
   renderCreditCards();
   renderFinUpcoming();
   bindFinUpcoming();
+  renderFinSubscriptions();
+  bindFinSubscriptions();
   syncFinAccountFields();
   renderFinAutomationExtras();
 }
@@ -16986,6 +16993,193 @@ function bindFinUpcoming() {
     if (launch) return launchRecurrentNow(launch.dataset.upLaunch);
     if (event.target.closest("[data-up-more]")) { finUpcomingShowAll = !finUpcomingShowAll; renderFinUpcoming(); return; }
     if (event.target.closest("[data-up-new]")) openFinSchedModal();
+  });
+}
+
+// ============================================================
+// ASSINATURAS (aba Controle) — detector em src/subscription-detector.js
+// ============================================================
+// O que se repete todo mês/ano: quanto custa por mês e por ano, o que ficou
+// mais caro e o que é novo (para confirmar ou ignorar). As escolhas ficam
+// em financialSettings, por espaço ("<espaço>|<chave>").
+let finSubsShowAll = false;
+let finSubsAnimKey = "";
+const FIN_SUBS_PREVIEW = 5;
+
+function finSubsPrefs(field) {
+  const prefix = `${activeWorkspaceId}|`;
+  return (state.financialSettings?.[field] || []).filter((k) => String(k).startsWith(prefix)).map((k) => String(k).slice(prefix.length));
+}
+
+function finSubsData() {
+  const detect = window.PulseSubscriptions?.detectSubscriptions;
+  if (typeof detect !== "function") return null;
+  return detect({
+    finances: state.finances || [],
+    recurrents: state.finRecurrents || [],
+    workspaceId: activeWorkspaceId,
+    today: todayIso,
+    dismissed: finSubsPrefs("subsDismissed"),
+    confirmed: finSubsPrefs("subsConfirmed"),
+  });
+}
+
+// Média das despesas dos 3 meses fechados anteriores (para o "x% do que
+// você gasta"). Sem histórico suficiente, não mostra.
+function finSubsMonthlySpend() {
+  const months = new Set(finLastMonths(todayIso.slice(0, 7), 4).slice(0, 3));
+  const total = (state.finances || []).reduce((sum, f) => (finInWs(f) && f.type !== "receita" && months.has(String(f.date || "").slice(0, 7)) ? sum + (Number(f.amount) || 0) : sum), 0);
+  return total > 0 ? total / months.size : 0;
+}
+
+function finSubsWhen(item) {
+  const days = plannerDaysBetween(todayIso, item.nextDate);
+  const d = new Date(`${item.nextDate}T12:00:00`);
+  const date = `${d.getDate()} ${BD_MONTHS[d.getMonth()]}`;
+  if (item.cadence === "annual") return days <= 45 && days >= 0 ? `Anual · renova em ${days === 0 ? "hoje" : `${days} dia${days === 1 ? "" : "s"}`}` : `Anual · renova em ${date}`;
+  const base = `Todo dia ${item.day}`;
+  if (days < 0) return `${base} · esperada em ${date}`;
+  return `${base} · ${days === 0 ? "cobra hoje" : days === 1 ? "cobra amanhã" : `próxima em ${days} dias`}`;
+}
+
+function finSubsRowHtml(item, index, canEdit) {
+  const isNew = item.source === "detected";
+  const pc = item.priceChange;
+  const annual = item.cadence === "annual";
+  const change = pc ? `<span class="bs-delta ${pc.diff > 0 ? "is-up" : "is-down"}">${bdIcon(pc.diff > 0 ? "trend-up" : "trend-down")}${pc.diff > 0 ? "+" : "−"}${formatCurrency(Math.abs(pc.diff))}</span>` : "";
+  const label = `${item.name}: ${formatCurrency(item.amount)} ${annual ? "por ano" : "por mês"}. ${finSubsWhen(item)}.${pc ? ` ${pc.diff > 0 ? "Subiu" : "Baixou"} ${formatCurrency(Math.abs(pc.diff))}.` : ""}${isNew ? " Encontrada nos lançamentos." : ""}`;
+  return `<li class="bs-row${isNew ? " is-new" : ""}" style="--i:${index}" data-subs-key="${escapeHtml(item.key)}" aria-label="${escapeHtml(label)}">
+    <span class="bs-ico">${finTxIconHtml({ description: item.description, category: item.categoryId, type: "despesa" })}</span>
+    <span class="bs-copy">
+      <strong>${escapeHtml(item.name)}${isNew ? `<em class="bs-tag">${bdIcon("sparkle")}Nova</em>` : ""}</strong>
+      <small>${escapeHtml(finSubsWhen(item))}</small>
+    </span>
+    <span class="bs-amt"><b>${formatCurrency(item.amount)}</b><small>${annual ? `≈ ${formatCurrency(item.monthly)}/mês` : "por mês"}</small>${change}</span>
+    ${isNew && canEdit ? `<span class="bs-acts">
+      <button type="button" class="bs-btn is-primary" data-subs-confirm="${escapeHtml(item.key)}">${bdIcon("check")}<span>${annual ? "É assinatura" : "Confirmar"}</span></button>
+      <button type="button" class="bs-btn" data-subs-dismiss="${escapeHtml(item.key)}"><span>Não é assinatura</span></button>
+    </span>` : ""}
+  </li>`;
+}
+
+function renderFinSubscriptions() {
+  const root = document.querySelector("#finSubsList");
+  if (!root) return;
+  const data = finSubsData();
+  const count = document.querySelector("#finSubsCount");
+  if (!data) { root.innerHTML = ""; return; }
+  const { items, monthlyTotal, yearlyTotal, increases, detectedCount } = data;
+  if (count) {
+    count.hidden = !detectedCount;
+    count.textContent = detectedCount ? `${detectedCount} nova${detectedCount === 1 ? "" : "s"}` : "";
+  }
+  const animKey = `${activeWorkspaceId}:${items.length ? "on" : "empty"}`;
+  const animate = animKey !== finSubsAnimKey && !prefersReducedMotion();
+  finSubsAnimKey = animKey;
+  const prevHero = root.querySelector(".bs-hero-main > strong")?.textContent.replace(/\s+/g, " ").trim();
+  if (!items.length) {
+    root.innerHTML = `<div class="bs-empty${animate ? " bs-anim" : ""}">
+      <span class="bs-empty-art" aria-hidden="true">${bdIcon("repeat")}</span>
+      <strong>Nenhuma assinatura por aqui</strong>
+      <span>Quando um serviço como streaming, app ou academia aparecer em dois meses seguidos, ele surge aqui com o custo por mês e por ano.</span>
+    </div>`;
+    return;
+  }
+  const spend = finSubsMonthlySpend();
+  const share = spend > 0 ? Math.round((monthlyTotal / spend) * 100) : 0;
+  let alert = "";
+  if (increases.length === 1) {
+    const { name, priceChange: pc } = increases[0];
+    alert = `${name} ficou mais cara: de ${formatCurrency(pc.from)} para ${formatCurrency(pc.to)}.`;
+  } else if (increases.length > 1) {
+    const extra = increases.reduce((sum, item) => sum + item.priceChange.diff * (item.cadence === "annual" ? 1 : 12), 0);
+    alert = `${increases.length} assinaturas ficaram mais caras — ${formatCurrency(extra)} a mais por ano.`;
+  }
+  const canEdit = canEditFinanceWorkspace();
+  const visible = finSubsShowAll ? items : items.slice(0, FIN_SUBS_PREVIEW);
+  root.innerHTML = `<div class="bs-card${animate ? " bs-anim" : ""}">
+    <div class="bs-hero">
+      <div class="bs-hero-main">
+        <small>Você paga por mês</small>
+        <strong>${formatCurrency(monthlyTotal)}</strong>
+        <span><b>${formatCurrency(yearlyTotal)}</b> por ano · ${items.length} assinatura${items.length === 1 ? "" : "s"}</span>
+      </div>
+      ${share > 0 ? `<div class="bs-share" role="img" aria-label="${escapeHtml(`${share}% do que você gasta por mês`)}">
+        <svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bs-share-track" cx="18" cy="18" r="15.5"/><circle class="bs-share-fill" cx="18" cy="18" r="15.5" pathLength="100" style="stroke-dasharray:${Math.min(100, share)} 100" transform="rotate(-90 18 18)"/></svg>
+        <span><b>${share}%</b><small>dos gastos</small></span>
+      </div>` : ""}
+    </div>
+    ${alert ? `<p class="bs-alert">${bdIcon("trend-up")}<span>${escapeHtml(alert)}</span></p>` : ""}
+    <ul class="bs-list">${visible.map((item, index) => finSubsRowHtml(item, index, canEdit)).join("")}</ul>
+    ${items.length > FIN_SUBS_PREVIEW ? `<button type="button" class="bd-link bs-more" data-subs-more>${finSubsShowAll ? "Mostrar menos" : `Ver todas (${items.length})`}</button>` : ""}
+  </div>`;
+  const hero = root.querySelector(".bs-hero-main > strong");
+  if (hero) {
+    if (animate) window.pnOdoEnter?.(root.querySelector(".bs-hero"));
+    else if (prevHero && prevHero !== hero.textContent.trim()) window.pnOdoRoll?.(hero, prevHero);
+  }
+}
+
+function finSubsRemember(field, key) {
+  state.financialSettings ||= { safetyReserve: 0 };
+  const list = Array.isArray(state.financialSettings[field]) ? state.financialSettings[field] : [];
+  const entry = `${activeWorkspaceId}|${key}`;
+  // Guarda as 200 escolhas mais recentes (sem crescer para sempre).
+  state.financialSettings[field] = [...list.filter((k) => k !== entry), entry].slice(-200);
+}
+
+// Some da lista com a linha encolhendo; depois salva e redesenha.
+function finSubsLeave(row, done) {
+  if (!row || prefersReducedMotion()) return done();
+  row.style.height = `${row.offsetHeight}px`;
+  row.classList.add("is-leaving");
+  requestAnimationFrame(() => { row.style.height = "0px"; });
+  let finished = false;
+  const finish = () => { if (finished) return; finished = true; done(); };
+  row.addEventListener("transitionend", (event) => { if (event.propertyName === "height") finish(); });
+  setTimeout(finish, 420);
+}
+
+function confirmFinSubscription(key) {
+  if (!requireFinanceWorkspaceEdit()) return;
+  const item = finSubsData()?.items.find((entry) => entry.key === key && entry.source === "detected");
+  if (!item) return renderFinSubscriptions();
+  if (item.cadence === "monthly") {
+    // Mensal vira recorrência: aparece em "Próximos 30 dias" e é lançada
+    // sozinha a partir do próximo vencimento (sem duplicar o deste mês).
+    state.finRecurrents ||= [];
+    state.finRecurrents.push({ id: crypto.randomUUID(), description: item.description, amount: item.amount, type: "despesa", categoryId: item.categoryId || "assinaturas", day: item.day, workspaceId: activeWorkspaceId, skippedMonths: [], createdAt: todayIso });
+    finLogActivity("recurring", `Assinatura confirmada: ${item.name} (todo dia ${item.day})`);
+  } else {
+    finSubsRemember("subsConfirmed", key);
+  }
+  saveState();
+  renderFinances();
+  const row = document.querySelector(`#finSubsList [data-subs-key="${CSS.escape(key)}"]`);
+  if (row && !prefersReducedMotion()) { row.classList.add("is-confirmed"); row.addEventListener("animationend", () => row.classList.remove("is-confirmed"), { once: true }); }
+  showToast(item.cadence === "monthly" ? `${item.name} confirmada: entra sozinha todo dia ${item.day}.` : `${item.name} marcada como assinatura anual.`);
+}
+
+function dismissFinSubscription(key, row) {
+  if (!requireFinanceWorkspaceEdit()) return;
+  finSubsLeave(row, () => {
+    finSubsRemember("subsDismissed", key);
+    saveState();
+    renderFinSubscriptions();
+    showToast("Ok, não aparece mais como assinatura.");
+  });
+}
+
+function bindFinSubscriptions() {
+  const root = document.querySelector("#finSubsList");
+  if (!root || root.dataset.bound) return;
+  root.dataset.bound = "1";
+  root.addEventListener("click", (event) => {
+    const confirm = event.target.closest("[data-subs-confirm]");
+    if (confirm) return confirmFinSubscription(confirm.dataset.subsConfirm);
+    const dismiss = event.target.closest("[data-subs-dismiss]");
+    if (dismiss) return dismissFinSubscription(dismiss.dataset.subsDismiss, dismiss.closest(".bs-row"));
+    if (event.target.closest("[data-subs-more]")) { finSubsShowAll = !finSubsShowAll; renderFinSubscriptions(); }
   });
 }
 

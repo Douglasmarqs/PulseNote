@@ -1528,16 +1528,19 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
 /* =========================================================
    Finanças — Controle e Automação (quadros 07 e 08)
    ========================================================= */
-.bf-ctl { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
-.bf-ctl > * { min-width: 0; }
-.bf-budgets { grid-column: span 11; }
-.bf-savings { grid-column: span 8; }
-.bf-ctl > .bf-sim-slot { grid-column: span 5; }
-.bf-accounts, .bf-cards, .bf-members { grid-column: span 8; }
+/* Duas colunas independentes: Orçamentos (+ Membros) à esquerda; Metas +
+   "Posso gastar?", Assinaturas e Próximos 30 dias à direita. Cada coluna
+   cresce sozinha — antes era uma grade única e o cartão alto de Orçamentos
+   esticava os vizinhos (e "Próximos 30 dias" ficava com 1 coluna). */
+.bf-ctl { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 13fr); gap: 14px; align-items: start; }
+.bf-ctl-col { display: grid; gap: 14px; min-width: 0; align-content: start; }
+.bf-ctl-pair { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); gap: 14px; align-items: stretch; min-width: 0; }
+.bf-ctl-col > *, .bf-ctl-pair > * { min-width: 0; }
+.bf-accounts, .bf-cards { grid-column: span 8; }
 .bf-h3t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 1500px) and (min-width: 1181px) { .bf-hide-narrow { display: none; } }
 @media (max-width: 760px) { .bf-hide-narrow { display: none; } }
-.bf-ctl > .bd-card, .bf-auto .bd-card.bf-auto-sec { padding: 14px 16px 14px; }
+.bf-ctl-col > .bd-card, .bf-ctl-pair > .bd-card, .bf-auto .bd-card.bf-auto-sec { padding: 14px 16px 14px; }
 .bf-ctl .bd-card-head, .bf-auto .bd-card-head { margin-bottom: 10px; min-height: 30px; }
 .bf-ctl .bd-card-head h3, .bf-auto .bd-card-head h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .bf-show-m { display: none; }
@@ -1796,11 +1799,13 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
   .bf-arow-next { display: none; }
 }
 @media (max-width: 1180px) {
-  .bf-budgets { grid-column: 1 / -1; }
-  .bf-savings { grid-column: span 14; }
-  .bf-ctl > .bf-sim-slot { grid-column: span 10; }
+  /* Uma coluna: as colunas "somem" e a ordem segue o uso. */
+  .bf-ctl { grid-template-columns: minmax(0, 1fr); }
+  .bf-ctl-col { display: contents; }
+  .bf-ctl-pair { grid-template-columns: minmax(0, 14fr) minmax(0, 10fr); }
+  .bf-ctl .bf-budgets { order: 1; } .bf-ctl .bf-ctl-pair { order: 2; } .bf-ctl .bf-subs { order: 3; }
+  .bf-ctl .bf-upcoming { order: 4; } .bf-ctl .bf-members { order: 5; }
   .bf-accounts, .bf-cards { grid-column: span 12; }
-  .bf-members { grid-column: 1 / -1; }
   .bf-auto-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .bf-auto-col:nth-child(3) { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bf-auto-col:nth-child(3) > [data-auto-sec="log"] { grid-column: 1 / -1; }
@@ -1814,8 +1819,12 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
 
 /* Mobile */
 @media (max-width: 760px) {
-  .bf-ctl { display: flex; flex-direction: column; gap: 12px; }
-  .bf-ctl > .bd-card, .bf-auto .bd-card.bf-auto-sec { padding: 12px 12px 10px; }
+  .bf-ctl { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+  /* Celular: uma fila só, na ordem de uso (as colunas "somem"). */
+  .bf-ctl-col, .bf-ctl-pair { display: contents; }
+  .bf-ctl .bf-budgets { order: 1; } .bf-ctl .bf-savings { order: 2; } .bf-ctl .bf-sim-slot { order: 3; }
+  .bf-ctl .bf-subs { order: 4; } .bf-ctl .bf-upcoming { order: 5; } .bf-ctl .bf-members { order: 6; }
+  .bf-ctl-col > .bd-card, .bf-ctl-pair > .bd-card, .bf-auto .bd-card.bf-auto-sec { padding: 12px 12px 10px; }
   .bf-hide-m { display: none !important; }
   .bf-show-m { display: inline; }
   .bf-budgets .bf-head-btn { height: auto; padding: 0; border: 0; background: none; }

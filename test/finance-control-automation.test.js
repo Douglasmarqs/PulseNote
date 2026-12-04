@@ -90,8 +90,14 @@ test("novos dados financeiros são normalizados e sincronizados item a item", ()
 });
 
 test("layout responsivo de Controle e Automação", () => {
-  assert.match(css, /\.bf-ctl \{ display: grid; grid-template-columns: repeat\(24, minmax\(0, 1fr\)\)/);
-  assert.match(css, /@media \(max-width: 760px\) \{\n  \.bf-ctl \{ display: flex; flex-direction: column;/);
+  // Duas colunas independentes (o cartão alto de Orçamentos não estica os vizinhos).
+  assert.match(css, /\.bf-ctl \{ display: grid; grid-template-columns: minmax\(0, 11fr\) minmax\(0, 13fr\); gap: 14px; align-items: start; \}/);
+  assert.match(css, /\.bf-ctl-pair \{ display: grid; grid-template-columns: minmax\(0, 8fr\) minmax\(0, 5fr\)/);
+  assert.doesNotMatch(css, /\.bf-ctl > \.bf-sim-slot/);
+  // Uma coluna (tablet/celular): a ordem segue o uso, Membros por último.
+  assert.match(css, /\.bf-ctl-col \{ display: contents; \}/);
+  assert.match(css, /\.bf-ctl \.bf-members \{ order: 6; \}/);
+  assert.match(css, /@media \(max-width: 760px\) \{\n  \.bf-ctl \{ display: flex; flex-direction: column; align-items: stretch;/);
   assert.match(css, /\.bf-auto\[data-open\]:not\(\[data-open=""\]\) \.bf-auto-nav \{ display: none; \}/);
   assert.match(css, /#globalPaletteInput, #categoryPickerSearch \{/);
 });
