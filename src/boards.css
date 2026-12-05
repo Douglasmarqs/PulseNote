@@ -1024,6 +1024,7 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
 .bf-trend b { display: inline-flex; align-items: center; gap: 2px; font-weight: 650; }
 .bf-trend b.good { color: var(--bd-green); }
 .bf-trend b.bad { color: var(--bd-red); }
+.bf-trend b.flat { color: var(--bd-text-2); }
 .bf-trend .i { width: 12px; height: 12px; stroke-width: 2.6; }
 .bf-trend-muted { color: var(--bd-text-3); }
 .bf-spark { position: absolute; right: 0; bottom: 0; width: 46%; height: 64%; pointer-events: none; }

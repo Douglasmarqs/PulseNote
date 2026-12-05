@@ -782,17 +782,8 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
 .bn-ds-info { margin: 2px 0 0; font-size: 12.5px; color: var(--bd-text-3); }
 @media (max-width: 420px) { .bn-ds-prios { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* Valores em reais: dígitos de largura igual (o odômetro não muda a largura) */
-.bd-kpi-value, .bf-kpi-body > strong, #bdResTotal, #bdResIn, #bdResOut { font-variant-numeric: tabular-nums; }
-.pn-odo { display: inline-block; vertical-align: top; white-space: nowrap; line-height: var(--lh); }
-.pn-odo-c, .pn-odo-d { display: inline-block; vertical-align: top; height: var(--lh); line-height: var(--lh); }
-.pn-odo-d {
-  overflow: hidden;
-  /* o dígito some suave nas bordas enquanto gira (sem "pedaços" de vizinhos) */
-  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 12%, #000 88%, transparent 100%);
-          mask-image: linear-gradient(180deg, transparent 0, #000 12%, #000 88%, transparent 100%);
-}
-.pn-odo-s { display: block; white-space: pre; line-height: var(--lh); text-align: center; will-change: transform; }
+/* Valores em reais: dígitos de largura igual — a contagem não muda a largura */
+.bd-kpi-value, .bf-kpi-body > strong, #bdResTotal, #bdResIn, #bdResOut, .bb-hero-main > strong, .bs-hero-main > strong { font-variant-numeric: tabular-nums; }
 
 /* ==========================================================================
    CRIAR NOTA = NOTA EM BRANCO NA MESMA TELA

@@ -26,6 +26,6 @@ test("percentuais legíveis: nada de 22295% ou +36.609,8% nos cartões", () => {
   assert.equal(pctLabel(42.4), "42%");
   assert.equal(pctLabel(4.25), "4,3%");
   assert.equal(pctLabel(Number.NaN), "—");
-  assert.match(app, /const text = pctLabel\(pct, \{ sign: true \}\);/);
+  assert.match(app, /const text = pctLabel\(Math\.abs\(pct\)\); \/\/ a seta já diz/);
   assert.match(app, /\$\{pctLabel\(pct\)\} dos limites/);
 });

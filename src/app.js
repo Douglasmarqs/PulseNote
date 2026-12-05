@@ -30,15 +30,15 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=88";
+} from "./app/profile.js?v=89";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=88";
+} from "./app/xlsx-export.js?v=89";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=88";
+} from "./app/recurring.js?v=89";
 
 // ============================================================
 // Rede de segurança: mostra erros na TELA em vez de falhar calado
@@ -6186,7 +6186,9 @@ function renderBoardsSparkline(series) {
   const span = max - min || 1;
   const coords = pts.map((p, i) => [2 + (i / (pts.length - 1)) * 194, 58 - ((p.value - min) / span) * 46]);
   const line = bdSmoothPath(coords);
-  svg.innerHTML = `<defs><linearGradient id="bdSparkFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#25d388" stop-opacity=".45"/><stop offset="1" stop-color="#25d388" stop-opacity="0"/></linearGradient></defs><path d="${line} L200 70 L0 70 Z" fill="url(#bdSparkFill)"/><path d="${line}" fill="none" stroke="#25d388" stroke-width="1.8" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+  // Verde com saldo positivo, vermelho quando o saldo atual está negativo.
+  const color = pts.at(-1).value < 0 ? "#ef4f6b" : "#25d388";
+  svg.innerHTML = `<defs><linearGradient id="bdSparkFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".45"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs><path d="${line} L200 70 L0 70 Z" fill="url(#bdSparkFill)"/><path d="${line}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
 }
 
 // ── Gastos por categoria: rosca + ranking ───────────────────────
@@ -6650,7 +6652,7 @@ function bdTrendHtml(pct, { inverse = false } = {}) {
   if (!Number.isFinite(pct)) return "";
   const up = pct >= 0;
   const good = inverse ? !up : up;
-  const text = pctLabel(pct, { sign: true });
+  const text = pctLabel(Math.abs(pct)); // a seta já diz se subiu ou desceu
   return `<b class="${good ? "" : "down"}">${bdIcon(up ? "arrow-up" : "arrow-down")}${text}</b> vs. mês anterior`;
 }
 
@@ -12953,15 +12955,18 @@ function finCategoryIconHtml(catId) {
   return bdIcon(finCategoryIconAny(catId));
 }
 
-function finTrendHtml(current, previous, { inverse = false, prevKey, label = "" } = {}) {
+// Linha de baixo do cartão. Com mês anterior para comparar: "↑ 20% vs.
+// 1–4 nov". Sem comparação possível, um fato do próprio mês (quantas
+// entradas, quantos gastos, quanto sobrou) — nunca um "sem base" vazio.
+function finTrendHtml(current, previous, { inverse = false, prevKey, label = "", fallback = "" } = {}) {
   const base = label || finMonthShort(prevKey);
-  if (!previous) return `<span class="bf-trend-muted">Sem base em ${escapeHtml(base)}</span>`;
-  const pct = ((current - previous) / Math.abs(previous)) * 100;
-  if (!Number.isFinite(pct)) return "";
+  const pct = previous ? ((current - previous) / Math.abs(previous)) * 100 : Number.NaN;
+  if (!Number.isFinite(pct)) return fallback ? `<span class="bf-trend-muted">${escapeHtml(fallback)}</span>` : "";
+  const flat = Math.abs(pct) < 0.5;
   const up = pct >= 0;
   const good = inverse ? !up : up;
-  const text = `${up ? "+" : "-"}${Math.abs(pct).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
-  return `<b class="${good ? "good" : "bad"}">${bdIcon(up ? "arrow-up" : "arrow-down")}${text}</b> vs. ${escapeHtml(base)}`;
+  if (flat) return `<b class="flat">${bdIcon("minus")}igual</b> a ${escapeHtml(base)}`;
+  return `<b class="${good ? "good" : "bad"}">${bdIcon(up ? "arrow-up" : "arrow-down")}${pctLabel(Math.abs(pct))}</b> vs. ${escapeHtml(base)}`;
 }
 
 function finSparkline(svgSelector, values) {
@@ -13014,21 +13019,27 @@ const finMonthFlowSeries = (monthKey, type) => finMonthPulseSeries(monthKey, typ
 // Faixa do Saldo: a sobra do mês dia a dia (fica vermelha se negativa).
 // Parte da sobra que veio do mês anterior, para o fim da linha bater com o
 // valor do cartão (e a cor só ficar vermelha se o saldo estiver negativo).
-function renderFinMonthPulse(monthKey) {
+function renderFinMonthPulse(monthKey, prevKey = "") {
   const carry = getCarryOverBalance(monthKey, activeWorkspaceId);
   const series = finMonthPulseSeries(monthKey).map((value) => value + carry);
-  finBandSparkline("#finSaldoSpark", series, { signed: true, label: "Saldo ao longo do mês" });
+  let ghost = null;
+  if (prevKey && series.length >= 2) {
+    const prevCarry = getCarryOverBalance(prevKey, activeWorkspaceId);
+    const prevSeries = finMonthPulseSeries(prevKey).map((value) => value + prevCarry);
+    if (prevSeries.length >= 2) ghost = series.map((_, i) => prevSeries[Math.min(i, prevSeries.length - 1)]);
+  }
+  finBandSparkline("#finSaldoSpark", series, { signed: true, label: "Saldo ao longo do mês", ghost });
 }
 
 // Faixa de Receitas e de Despesas: o total acumulado daquele lado do mês.
-function finFlowSparkline(selector, values, color, label) {
-  finBandSparkline(selector, values, { color, label });
+function finFlowSparkline(selector, values, color, label, ghost = null) {
+  finBandSparkline(selector, values, { color, label, ghost });
 }
 
 // Linha no pé do cartão (mesma linguagem do Saldo no Início).
 // A bolinha final é HTML, não SVG: com preserveAspectRatio="none" um
 // círculo vira elipse, e encostado na borda do cartão ficava cortado.
-function finBandSparkline(selector, values, { color: baseColor = "#25d388", signed = false, label = "" } = {}) {
+function finBandSparkline(selector, values, { color: baseColor = "#25d388", signed = false, label = "", ghost = null } = {}) {
   const svg = document.querySelector(selector);
   if (!svg) return;
   const card = svg.closest(".bf-kpi");
@@ -13047,8 +13058,9 @@ function finBandSparkline(selector, values, { color: baseColor = "#25d388", sign
   const right = W - 12; // espaço para a bolinha final
   const top = 12;
   const bottom = H - 16; // folga para a bolinha (e o halo) não encostarem na borda
-  const min = Math.min(0, ...values);
-  const max = Math.max(0, ...values);
+  const compare = Array.isArray(ghost) && ghost.length === values.length && ghost.some((v) => v !== 0) ? ghost : null;
+  const min = Math.min(0, ...values, ...(compare || []));
+  const max = Math.max(0, ...values, ...(compare || []));
   const span = max - min || 1;
   const px = (i) => left + (i / (values.length - 1)) * (right - left);
   const py = (v) => bottom - ((v - min) / span) * (bottom - top);
@@ -13061,6 +13073,7 @@ function finBandSparkline(selector, values, { color: baseColor = "#25d388", sign
   const id = `${svg.id}Fill`;
   svg.innerHTML = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".4"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
     ${min < 0 && max > 0 ? `<line x1="${left}" x2="${right}" y1="${zeroY.toFixed(1)}" y2="${zeroY.toFixed(1)}" stroke="currentColor" stroke-opacity=".22" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : ""}
+    ${compare ? `<path class="bf-spark-ghost" d="${bdSmoothPath(compare.map((v, i) => [px(i), py(v)]))}" fill="none" stroke="currentColor" stroke-opacity=".38" stroke-width="1.4" stroke-dasharray="3 4" stroke-linecap="round" vector-effect="non-scaling-stroke"><title>Mês anterior até o mesmo dia</title></path>` : ""}
     <path d="${line} L${right} ${H} L${left} ${H} Z" fill="url(#${id})"/>
     <path class="bf-spark-line" d="${line}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
   svg.setAttribute("role", "img");
@@ -13108,16 +13121,30 @@ function renderFinKpis(monthKey) {
   const prevMonthName = BD_MONTHS[Number(prevKey.slice(5, 7)) - 1] || "";
   const label = running ? `${day === 1 ? "1º" : `1–${day}`} ${prevMonthName}` : finMonthShort(prevKey);
   const set = (sel, html) => { const el = document.querySelector(sel); if (el) el.innerHTML = html; };
-  set("#finReceitasTrend", finTrendHtml(cur.r, prevHas ? prev.r : 0, { prevKey, label }));
-  set("#finDespesasTrend", finTrendHtml(cur.d, prevHas ? prev.d : 0, { inverse: true, prevKey, label }));
-  set("#finSaldoTrend", finTrendHtml(cur.saldo, prevHas ? prev.saldo : 0, { prevKey, label }));
+  const entries = finWorkspaceEntries(monthKey);
+  const countOf = (type) => entries.filter((f) => f.type === type).length;
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const nIn = countOf("receita");
+  const nOut = countOf("despesa");
+  const net = cur.r - cur.d;
+  set("#finReceitasTrend", finTrendHtml(cur.r, prevHas ? prev.r : 0, { prevKey, label, fallback: nIn ? `${plural(nIn, "entrada", "entradas")} no mês` : "Nenhuma entrada ainda" }));
+  set("#finDespesasTrend", finTrendHtml(cur.d, prevHas ? prev.d : 0, { inverse: true, prevKey, label, fallback: nOut ? `${plural(nOut, "gasto", "gastos")} no mês` : "Nenhum gasto ainda" }));
+  set("#finSaldoTrend", finTrendHtml(cur.saldo, prevHas ? prev.saldo : 0, { prevKey, label, fallback: nIn || nOut ? `${net >= 0 ? "Sobra" : "Falta"} de ${formatCurrency(Math.abs(net))} no mês` : "Mês sem lançamentos" }));
   // Cada cartão desenha o PRÓPRIO número: receitas acumuladas (verde, só
   // sobe), despesas acumuladas (vermelho, só sobe) e, no Saldo, a sobra do
   // mês dia a dia (pode ficar negativa). Antes a sobra aparecia no cartão
   // Receitas, que mostrava "negativo" mesmo sem nenhuma receita negativa.
-  finFlowSparkline("#finReceitasSpark", finMonthFlowSeries(monthKey, "receita"), "#25d388", "Receitas acumuladas no mês");
-  finFlowSparkline("#finDespesasSpark", finMonthFlowSeries(monthKey, "despesa"), "#ef4f6b", "Despesas acumuladas no mês");
-  renderFinMonthPulse(monthKey);
+  // Linha tracejada: o mesmo número no mês anterior, até o mesmo dia — dá
+  // para ver se este mês está subindo mais rápido ou mais devagar.
+  const ghostOf = (series, length) => {
+    if (!prevHas || series.length < 2 || length < 2) return null;
+    return Array.from({ length }, (_, i) => series[Math.min(i, series.length - 1)]);
+  };
+  const inSeries = finMonthFlowSeries(monthKey, "receita");
+  const outSeries = finMonthFlowSeries(monthKey, "despesa");
+  finFlowSparkline("#finReceitasSpark", inSeries, "#25d388", "Receitas acumuladas no mês", ghostOf(finMonthFlowSeries(prevKey, "receita"), inSeries.length));
+  finFlowSparkline("#finDespesasSpark", outSeries, "#ef4f6b", "Despesas acumuladas no mês", ghostOf(finMonthFlowSeries(prevKey, "despesa"), outSeries.length));
+  renderFinMonthPulse(monthKey, prevHas ? prevKey : "");
 
   // Contas compartilhadas: membros e espaços reais (api/finance-spaces)
   const spaces = sharedFinanceSpaces || [];
@@ -14972,8 +14999,8 @@ function renderFinGoals() {
   el.innerHTML = `<div class="bb-wrap${animate ? " bb-anim" : ""}">${finBudgetHeroHtml(stats, monthKey)}${finBudgetRowsHtml(stats)}${finBudgetSuggestionsHtml(goals)}</div>`;
   const hero = el.querySelector(".bb-hero-main > strong");
   if (hero) {
-    if (animate) window.pnOdoEnter?.(el.querySelector(".bb-hero"));
-    else if (prevHero && prevHero !== hero.textContent.trim()) window.pnOdoRoll?.(hero, prevHero);
+    if (animate) window.pnCountEnter?.(el.querySelector(".bb-hero"));
+    else if (prevHero && prevHero !== hero.textContent.trim()) window.pnCountTo?.(hero, prevHero);
   }
   if (finBudgetFlashCat) {
     const row = el.querySelector(`[data-budget-open="${CSS.escape(finBudgetFlashCat)}"]`);
@@ -15968,8 +15995,8 @@ function renderFinSubscriptions() {
   </div>`;
   const hero = root.querySelector(".bs-hero-main > strong");
   if (hero) {
-    if (animate) window.pnOdoEnter?.(root.querySelector(".bs-hero"));
-    else if (prevHero && prevHero !== hero.textContent.trim()) window.pnOdoRoll?.(hero, prevHero);
+    if (animate) window.pnCountEnter?.(root.querySelector(".bs-hero"));
+    else if (prevHero && prevHero !== hero.textContent.trim()) window.pnCountTo?.(hero, prevHero);
   }
 }
 

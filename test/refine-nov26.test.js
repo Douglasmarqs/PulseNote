@@ -150,10 +150,15 @@ test("Notas: checklist de verdade e pasta no lugar de 'Organizar'", () => {
 
 test("Finanças: cada cartão desenha o próprio número (sobra do mês no Saldo)", () => {
   assert.match(app, /function finMonthPulseSeries\(monthKey, type = ""\)/);
-  assert.match(app, /function renderFinMonthPulse\(monthKey\)/);
+  assert.match(app, /function renderFinMonthPulse\(monthKey, prevKey = ""\)/);
   assert.match(app, /finBandSparkline\("#finSaldoSpark", series, \{ signed: true/);
-  assert.match(app, /finFlowSparkline\("#finReceitasSpark", finMonthFlowSeries\(monthKey, "receita"\)/);
-  assert.match(app, /finFlowSparkline\("#finDespesasSpark", finMonthFlowSeries\(monthKey, "despesa"\)/);
+  assert.match(app, /const inSeries = finMonthFlowSeries\(monthKey, "receita"\);/);
+  assert.match(app, /const outSeries = finMonthFlowSeries\(monthKey, "despesa"\);/);
+  assert.match(app, /finFlowSparkline\("#finReceitasSpark", inSeries, /);
+  assert.match(app, /finFlowSparkline\("#finDespesasSpark", outSeries, /);
+  // sem "Sem base em …": sem comparação, um fato do próprio mês
+  assert.doesNotMatch(app, /Sem base em/);
+  assert.match(app, /class="bf-spark-ghost"/, "mês anterior tracejado para comparar");
   assert.match(app, /dot\.className = "bf-spark-dot";/, "bolinha em HTML (não deforma nem corta)");
   assert.match(refine, /\.bf-kpi\.has-pulse \.bf-spark \{/);
 });
