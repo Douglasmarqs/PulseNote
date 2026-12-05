@@ -1997,23 +1997,12 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
 
 /* Aba Análise: por categoria + gráfico dos últimos 6 meses lado a lado
    em telas largas, empilhados em telas estreitas. */
-.fin-insights-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
-.fin-insight-card { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); }
-.fin-insight-card.primary { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent-soft) 58%, var(--surface)); }
-.fin-insight-card.warning { border-color: color-mix(in srgb, var(--red) 38%, var(--line)); }
-.fin-insight-card.positive { border-color: color-mix(in srgb, var(--green) 42%, var(--line)); }
-.fin-insight-label { display: block; color: var(--muted); font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
-.fin-insight-card strong { display: block; overflow-wrap: anywhere; margin: 7px 0 5px; color: var(--text); font-size: 1.05rem; }
-.fin-insight-card small { display: block; color: var(--text2); line-height: 1.4; }
 
 /* Os dois gráficos ficam lado a lado, com a mesma altura (align-items:
    stretch acima), e o conteúdo do gráfico ocupa o espaço disponível em
    vez de deixar sobra em branco — era isso que fazia a aba parecer
    "esquisita"/desalinhada no desktop. */
 
-@media (max-width: 900px) {
-  .fin-insights-grid { grid-template-columns: 1fr; }
-}
 
 /* Layout: 2 colunas em desktop, 1 coluna em mobile/tablet */
 

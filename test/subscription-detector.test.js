@@ -104,6 +104,5 @@ test("cartão de Assinaturas está ligado na aba Controle", () => {
   assert.match(app, /state\.finRecurrents\.push\(\{ id: crypto\.randomUUID\(\), description: item\.description, amount: item\.amount, type: "despesa"[^\n]*createdAt: todayIso \}\)/);
   // Faixas de aviso vencem o reset genérico ".bd-shell p".
   assert.match(css, /^\.bs-card \.bs-alert \{/m);
-  assert.match(css, /^\.bb-hero \.bb-hero-msg \{/m);
   assert.match(css, /@keyframes bsArc/);
 });

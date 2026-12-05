@@ -333,9 +333,9 @@ html.pn-side-collapsed .bd-user-chev { display: none; }
   --pn-div-inset: 0px;
 }
 /* Linhas com ícone à esquerda: o traço começa alinhado ao texto */
-:is(.bf-tx, .bd-agenda .bd-ag, .bd-res-row, .bf-row, .bf-member, .bf-arow, .bf-rrow, .bf-srow, .bf-mini) { --pn-div-inset: 52px; }
+:is(.bf-tx, .bd-agenda .bd-ag, .bd-res-row, .bf-row, .bf-member, .bf-arow, .bf-rrow, .bf-srow) { --pn-div-inset: 52px; }
 .bp-task { --pn-div-inset: 34px; }
-:is(.bd-list li, .bf-tx, .bf-mini, .bd-agenda .bd-ag, .st-profile-row, .gm-steps, .pfx-theme,
+:is(.bd-list li, .bf-tx, .bd-agenda .bd-ag, .st-profile-row, .gm-steps, .pfx-theme,
     .ap-metrics li + li, .ap-confirm-rows li + li, .bd-res-row + .bd-res-row, .bn-more, .st-nav-item + .st-nav-item) {
   border-top-color: transparent !important;
   background-image: var(--pn-divider);
@@ -354,7 +354,7 @@ html.pn-side-collapsed .bd-user-chev { display: none; }
 }
 /* "Ver mais" e o primeiro item de cada lista não precisam de traço */
 .bd-ag-more { border-top-color: transparent !important; background-image: none !important; }
-:is(.bd-list li, .bf-tx, .bf-mini, .bd-agenda .bd-ag):first-child { background-image: none; }
+:is(.bd-list li, .bf-tx, .bd-agenda .bd-ag):first-child { background-image: none; }
 /* Último item sem traço solto embaixo */
 :is(.bp-task, .bf-brow, .bf-row, .bf-member, .bf-arow, .bf-rrow, .bf-srow):last-child { background-image: none; }
 /* Abas de Finanças já têm a pílula: sem a linha reta embaixo */
@@ -783,7 +783,7 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
 @media (max-width: 420px) { .bn-ds-prios { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Valores em reais: dígitos de largura igual — a contagem não muda a largura */
-.bd-kpi-value, .bf-kpi-body > strong, #bdResTotal, #bdResIn, #bdResOut, .bb-hero-main > strong, .bs-hero-main > strong { font-variant-numeric: tabular-nums; }
+.bd-kpi-value, .bf-kpi-body > strong, #bdResTotal, #bdResIn, #bdResOut, .bf-plan-hero > strong, .bs-hero-main > strong { font-variant-numeric: tabular-nums; }
 
 /* ==========================================================================
    CRIAR NOTA = NOTA EM BRANCO NA MESMA TELA
@@ -1033,10 +1033,10 @@ button, a, [role="button"], [role="tab"], .bd-tab, .bd-nav-item, .bn-card, .bf-t
 /* Toque: a linha acende e o cartão afunda de leve ao pressionar */
 /* Toque: só um leve acender (sem encolher — o encolher dava "tremidinha"
    ao rolar a tela). */
-:is(.bd-list li, .bf-tx, .bf-mini, .bd-agenda .bd-ag, .bp-task, .bf-brow, .bf-row, .bf-member, .bf-arow, .bf-rrow, .bf-srow, .bd-res-row, .pfx-row) {
+:is(.bd-list li, .bf-tx, .bd-agenda .bd-ag, .bp-task, .bf-brow, .bf-row, .bf-member, .bf-arow, .bf-rrow, .bf-srow, .bd-res-row, .pfx-row) {
   transition: background-color .2s ease;
 }
-:is(.bd-list li, .bf-tx, .bf-mini, .bd-agenda .bd-ag, .bp-task, .bf-brow, .bf-row, .bf-member, .bf-arow, .bf-rrow, .bf-srow, .bd-res-row, .pfx-row).pn-press {
+:is(.bd-list li, .bf-tx, .bd-agenda .bd-ag, .bp-task, .bf-brow, .bf-row, .bf-member, .bf-arow, .bf-rrow, .bf-srow, .bd-res-row, .pfx-row).pn-press {
   background-color: color-mix(in srgb, var(--bd-primary) 9%, transparent) !important;
   border-radius: 12px;
 }

@@ -124,14 +124,8 @@ button { touch-action: manipulation; }
 .fin-tabs { position: sticky; top: 96px; z-index: 16; padding: 5px; border-radius: 15px; background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(20px); }
 .fin-tab-btn { min-height: 44px; font-size: .8125rem; }
 .fin-form-card { position: sticky; top: 160px; }
-.fin-insights-grid { gap: 14px; }
-.fin-insight-card { min-height: 150px; padding: 20px; border-radius: 17px; }
-.fin-insight-card strong { font-size: 1.4rem; }
 .fin-chart6m { min-height: 245px; }
 .fin-cat-row { min-height: 54px; }
-.fin-simulator { grid-template-columns: minmax(0, 1fr) minmax(280px, .7fr); gap: 24px; padding: 26px; }
-.fin-simulator-copy h2 { font-size: 1.4rem; }
-.fin-simulator-copy p { font-size: .9375rem; line-height: 1.6; }
 .fin-shared-invite-form input,
 .fin-shared-invite-form select {
   width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid var(--product-border); border-radius: 11px; color: var(--text); background: var(--surface);
@@ -212,10 +206,6 @@ button { touch-action: manipulation; }
   #notesView .form-actions button { width: 100%; min-width: 0; min-height: 46px; }
   .fin-tabs { top: 75px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: hidden; }
   .fin-tab-btn { min-width: 0; padding: 0 3px; font-size: .6875rem; }
-  .fin-insights-grid { grid-template-columns: minmax(0, 1fr); }
-  .fin-simulator { grid-template-columns: minmax(0, 1fr); padding: 20px; }
-  .fin-simulator-control { grid-template-columns: auto minmax(0, 1fr); }
-  .fin-simulator-control button { grid-column: 1 / -1; min-height: 44px; }
   .fin-card-purchase-grid { grid-template-columns: minmax(0, 1fr); }
   .fin-shared-space-card { grid-template-columns: 42px minmax(0, 1fr); }
   .fin-shared-open { grid-column: 1 / -1; width: 100%; }
@@ -551,7 +541,7 @@ p { line-height: var(--leading-body); }
 
 /* Todo descendente que participa de grid/flex pode encolher sem
    empurrar botoes, valores ou colunas para fora da viewport. */
-:where(.view, .panel, .fin-insight-card) > * { min-width: 0; }
+:where(.view, .panel) > * { min-width: 0; }
 
 :where(.pulse-timeline-copy, .fin-shared-space-copy) { min-width: 0; }
 
@@ -562,7 +552,7 @@ p { line-height: var(--leading-body); }
   white-space: nowrap;
 }
 
-:where(.fin-insight-card strong, time, input[type="number"]) { font-variant-numeric: tabular-nums lining-nums; }
+:where(time, input[type="number"]) { font-variant-numeric: tabular-nums lining-nums; }
 
 :where(button, .primary-button, .ghost-button, .mini-button, .icon-button) > svg,
 :where(button, .primary-button, .ghost-button, .mini-button, .icon-button) > .icon {
@@ -589,9 +579,6 @@ p { line-height: var(--leading-body); }
 
 /* Financas: valores mantem destaque, descricoes ganham largura de leitura. */
 #financesView .fin-tabs { margin-bottom: var(--space-6); }
-#financesView .fin-insights-grid { gap: var(--space-4); }
-#financesView .fin-insight-card { display: grid; align-content: start; gap: var(--space-2); padding: var(--space-5); }
-#financesView .fin-insight-card strong { margin: 0; }
 
 @media (max-width: 720px) {
   .panel-header { margin-bottom: var(--space-4); }

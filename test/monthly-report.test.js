@@ -111,7 +111,7 @@ test("cartão do relatório na aba Análise, aviso de novo e opção de desligar
   const css = read("src/finance-v2.css");
   assert.match(html, /<div class="bf-an">\s*<section class="bd-card bf-rep" id="finReport" aria-labelledby="finRepTitle">[\s\S]*?<div id="finRepBody" class="bf-rep-body"><\/div>/);
   assert.match(html, /<script src="\/src\/monthly-insights\.js\?v=\d+"><\/script>/);
-  assert.match(app, /renderFinInsights\(monthKey, entries, receitas, despesas, byCat\);\n  renderFinReport\(\);/);
+  assert.match(app, /renderFinCategoryBars\(entries, despesas, monthKey\);\n  renderFinReport\(\);\n  renderFinAnalysisExtras\(monthKey\);/);
   assert.match(app, /if \(target === "analise"\) markFinReportSeen\(\);/);
   assert.match(app, /\{ key: "monthlyReport", icon: "sparkle", label: "Relatório do mês"/);
   assert.match(app, /if \(String\(itemId\)\.startsWith\("report:"\)\) \{/);

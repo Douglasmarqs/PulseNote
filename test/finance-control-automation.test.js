@@ -20,8 +20,9 @@ function block(source, start, end) {
 test("abas Controle e Automação mantêm todos os campos e botões usados pelo app", () => {
   for (const id of [
     "finGoalsList", "finOpenGoalsModal", "finBudgetsMonth", "finSavingsList", "finOpenSavingsModal",
-    // Contas e Cartões saíram da aba Controle; no lugar, "Próximos 30 dias".
-    "finUpcomingSummary", "finUpcomingList", "finUpcomingSchedule",
+    // Controle 3.0: plano do mês no topo; "Próximas contas" sem os quadros de resumo.
+    "finPlan", "finPlanBody", "finPlanTest", "finPlanTestAmount", "finPlanTestClear", "finPlanTestResult", "finPlanAi",
+    "finUpcomingList", "finUpcomingSchedule",
     "finMembersList", "finSpacesManage", "finSpacesManager", "finSpacesManagerClose", "finSharedSpacesList", "finSharedInvites",
     "finCreateSpaceToggle", "finCreateSpaceForm", "finSharedSpaceName", "finSharedSpaceType", "finCreateSpaceCancel",
     "finAutoBoard", "finOpenRecurModal", "finOpenRuleModal", "finReviewSuggestions", "finSuggestActionText",
@@ -38,14 +39,14 @@ test("abas Controle e Automação mantêm todos os campos e botões usados pelo 
     assert.match(html, new RegExp(`data-auto-open="${key}"`), `nav ${key}`);
     assert.match(html, new RegExp(`data-auto-sec="${key}"`), `seção ${key}`);
   }
-  assert.match(html, /data-sim-slot="controle"/);
+  assert.doesNotMatch(html, /data-sim-slot|finSimulator|finUpcomingSummary|finBudgetCard|finRecentMini|finInsights/);
 });
 
 test("cada id usado pelo módulo de Controle/Automação existe na página (exceto telas aposentadas)", () => {
   const module = block(app, "// CONTROLE E AUTOMAÇÃO (quadros 07 e 08)", "// LANÇAMENTOS RECORRENTES");
   const ids = new Set([...module.matchAll(/["'`]#([A-Za-z][\w-]*)/g)].map((m) => m[1]));
   assert.ok(ids.size > 40);
-  const dynamic = new Set(["finActionSheet", "finAutoCloseToggle", "bbSheet", "bbLimitInput", "ptSheet"]); // folhas criadas pelo próprio módulo
+  const dynamic = new Set(["finActionSheet", "finAutoCloseToggle", "bbSheet", "bbLimitInput", "ptSheet", "finPlanSaveInput"]); // folhas criadas pelo próprio módulo
   // Telas de Contas e Cartões aposentadas da aba Controle: as funções que as
   // desenhavam saem cedo quando a lista não existe (dados antigos seguem
   // intactos, e faturas continuam em Automação › Contas agendadas).
@@ -91,14 +92,17 @@ test("novos dados financeiros são normalizados e sincronizados item a item", ()
 });
 
 test("layout responsivo de Controle e Automação", () => {
-  // Duas colunas independentes (o cartão alto de Orçamentos não estica os vizinhos).
-  assert.match(css, /\.bf-ctl \{ display: grid; grid-template-columns: minmax\(0, 11fr\) minmax\(0, 13fr\); gap: 14px; align-items: start; \}/);
-  assert.match(css, /\.bf-ctl-pair \{ display: grid; grid-template-columns: minmax\(0, 8fr\) minmax\(0, 5fr\)/);
-  assert.doesNotMatch(css, /\.bf-ctl > \.bf-sim-slot/);
-  // Uma coluna (tablet/celular): a ordem segue o uso, Membros por último.
-  assert.match(css, /\.bf-ctl-col \{ display: contents; \}/);
-  assert.match(css, /\.bf-ctl \.bf-members \{ order: 6; \}/);
-  assert.match(css, /@media \(max-width: 760px\) \{\n  \.bf-ctl \{ display: flex; flex-direction: column; align-items: stretch;/);
+  const v2 = read("src/finance-v2.css");
+  // Plano do mês ocupa a largura toda; embaixo, duas colunas independentes.
+  assert.match(v2, /\.bf-control \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\); gap: 14px; align-items: start; \}/);
+  assert.match(v2, /\.bf-control > \.bf-plan \{ grid-column: 1 \/ -1; \}/);
+  // Uma coluna (tablet/celular): contas, limites, metas e assinaturas, nessa ordem.
+  assert.match(v2, /\.bf-control-col \{ display: contents; \}/);
+  assert.match(v2, /\.bf-control \.bf-upcoming \{ order: 1; \} \.bf-control \.bf-budgets \{ order: 2; \}/);
+  // O controle antigo saiu por completo do CSS.
+  for (const file of ["boards.css", "finance-v2.css", "premium.css", "product-system.css", "experience.css", "styles.css", "web.css"]) {
+    assert.doesNotMatch(read(`src/${file}`), /\.bf-ctl\b|fin-simulator|\.bf-sim\b|\.bb-hero|\.bb-gauge|\.bb-group|\.bf-up-box|fin-insight/, file);
+  }
   assert.match(css, /\.bf-auto\[data-open\]:not\(\[data-open=""\]\) \.bf-auto-nav \{ display: none; \}/);
   assert.match(css, /#globalPaletteInput, #categoryPickerSearch \{/);
 });

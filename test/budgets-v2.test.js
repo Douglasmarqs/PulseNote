@@ -12,9 +12,8 @@ test("orçamentos: restante, por dia, ritmo e projeção por categoria", () => {
   assert.match(block, /const perDay = daysLeft > 0 \? Math\.max\(0, limit - spent\) \/ daysLeft : 0;/);
   assert.match(block, /day >= 5 \? \(\(spent - ahead\) \/ day\) \* daysInMonth \+ ahead : spent/, "projeção só depois do 5º dia, contas futuras contam uma vez");
   assert.match(block, /level = spent > limit \? "over"/);
-  assert.match(app, /class="bb-gauge-tick"/, "marca de onde deveria estar hoje no medidor");
   assert.match(app, /class="bb-bar" aria-hidden="true"><i style="width:\$\{Math\.min\(100, b\.pct\)\}%"><\/i>\$\{b\.running \? `<em style="left:/, "marca do ritmo em cada barra");
-  assert.match(app, /function finBudgetHeroHtml\(stats, monthKey\)/);
+  assert.doesNotMatch(app, /function finBudgetHeroHtml|bb-gauge/, "o medidor saiu: o plano do mês responde quanto dá para gastar");
 });
 
 test("orçamentos: sugestão de limite pela média e contexto no modal", () => {
@@ -31,10 +30,11 @@ test("orçamentos: aviso aos 80% e ao passar, com restante por dia e atalho", ()
   assert.match(block, /\/dia até o fim do mês/);
 });
 
-test("orçamentos: situação com ícone + texto e grupo de atenção primeiro", () => {
+test("orçamentos: situação com ícone + texto e quem pede atenção primeiro (lista única)", () => {
   const block = app.slice(app.indexOf("function finBudgetStatus(b)"), app.indexOf("function finBudgetChip("));
   for (const label of ["Estourou", "Quase no limite", "Acima do ritmo", "Sem gastos", "No ritmo"]) assert.match(block, new RegExp(label));
-  assert.match(app, /group\("Pedem atenção", hot\)/);
+  assert.doesNotMatch(app, /Pedem atenção|Dentro do ritmo<|bb-group/);
+  assert.match(app, /const rank = \(b\) => \(b\.state === "over" \? 2 : b\.state === "risk" \? 1 : 0\);/);
 });
 
 test("orçamentos: painel do limite com gráfico de ritmo, gastos e ajuste rápido", () => {
@@ -49,9 +49,7 @@ test("orçamentos: painel do limite com gráfico de ritmo, gastos e ajuste rápi
   assert.match(app, /openBudgetSheet\(categoryId\); \}\); \};/, "aviso 'Ver limite' abre o painel");
 });
 
-test("orçamentos 2.0: 'hoje você pode gastar', alerta com folga, criar pelo painel e arrastar para fechar", () => {
-  const hero = app.slice(app.indexOf("function finBudgetHeroHtml(stats, monthKey)"), app.indexOf("function finBudgetRowHtml("));
-  assert.match(hero, /label = "Hoje você pode gastar";/);
+test("orçamentos 2.0: alerta com folga, criar pelo painel e arrastar para fechar", () => {
   const stats = app.slice(app.indexOf("function finBudgetStats(goal, monthKey)"), app.indexOf("function finCategoryAverage("));
   assert.match(stats, /running && day >= 7 && projected > limit \* 1\.1 && pct > expectedPct \+ 10/, "acima do ritmo só com folga");
   assert.match(app, /function finBudgetPickerHtml\(\)/);
