@@ -64,8 +64,15 @@
 .pt-check.is-done .pt-tick, .pt-card.is-completing .pt-tick { stroke: #fff; stroke-dashoffset: 0; }
 .pt-check.is-done .pt-ring, .pt-card.is-completing .pt-ring { stroke: var(--bd-green); }
 .pt-check:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--bd-focus); }
-.pt-card.is-completing { animation: ptDone .52s var(--pv-ease) both; }
-@keyframes ptDone { 60% { background: color-mix(in srgb, var(--bd-green) 10%, transparent); } 100% { background: transparent; } }
+.pt-card.is-completing .pt-fill { transition-duration: .26s; }
+.pt-card.is-completing .pt-tick { transition: stroke-dashoffset .2s var(--pv-ease) .08s; }
+.pt-card.is-completing .pt-title::after { transition: transform .3s var(--pv-ease); }
+/* Faíscas do concluir (posição fixa no centro do círculo). */
+.pt-sparks { position: fixed; z-index: 60; width: 0; height: 0; pointer-events: none; }
+.pt-sparks i { position: absolute; left: 0; top: 0; width: 5px; height: 5px; border-radius: 50%; opacity: 0; }
+/* Redesenho "silencioso" ao concluir: nada de entrada em cascata de novo. */
+#plannerView.is-quiet-render .pd-item, #plannerView.is-quiet-render .pd-content > *, #plannerView.is-quiet-render .pd-chip, #plannerView.is-quiet-render .bp-group, #plannerView.is-quiet-render .pt-card { animation: none !important; }
+#plannerView.is-quiet-render .pt-card.is-done .pt-title::after { transition: none; }
 
 /* ── Folha da tarefa ──────────────────────────────────────────────── */
 .pt-sheet-backdrop { position: fixed; inset: 0; z-index: 1300; display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, #050814 55%, transparent); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); opacity: 0; transition: opacity .25s ease; }

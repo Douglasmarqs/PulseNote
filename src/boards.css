@@ -816,7 +816,6 @@ body.bdo-open { overflow: hidden; }
    Notas — nova nota, minha biblioteca e nota aberta
    ========================================================================== */
 .bn-shell { padding-top: 6px; }
-.bn-entries { display: none; }
 .bn-grid { display: grid; grid-template-columns: 262px minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
 .bn-head, .bn-lib-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 .bn-head h3, .bn-lib-head h3 { font-size: 16px; font-weight: 700; flex: 1; }
@@ -942,12 +941,6 @@ body.bdo-open { overflow: hidden; }
 
 /* Notas — mobile (390) */
 @media (max-width: 760px) {
-  .bn-entries { display: grid; gap: 10px; margin-bottom: 12px; }
-  .bn-entry { display: flex; align-items: center; gap: 12px; width: 100%; height: 50px; padding: 0 14px; border: 1px solid var(--bd-line); border-radius: 14px; background: var(--bd-card-grad); color: var(--bd-text); font-size: 14.5px; text-align: left; }
-  .bn-entry strong { flex: 1; font-weight: 650; }
-  .bn-entry > .i { width: 18px; height: 18px; color: var(--bd-text-2); }
-  .bn-entry-ico { display: grid; place-items: center; color: var(--bd-violet); }
-  .bn-entry-ico .i { width: 20px; height: 20px; }
   .bn-grid { display: block; }
   .bn-form-wrap { position: fixed; left: 0; right: 0; bottom: 0; z-index: 330; max-height: 92dvh; overflow-y: auto; transform: translateY(105%); transition: transform .25s ease; }
   .bn-form-wrap.is-open { transform: none; }
@@ -956,8 +949,25 @@ body.bdo-open { overflow: hidden; }
   .bn-sheet-backdrop { position: fixed; inset: 0; z-index: 325; display: block; background: rgba(4, 8, 20, .55); }
   .bn-sheet-backdrop[hidden] { display: none; }
   .bn-library { padding: 0; min-height: 0; border: 0; background: transparent; box-shadow: none; }
-  .bn-lib-head, .bn-chips-row { display: none; }
-  .bn-library.is-expanded .bn-lib-head, .bn-library.is-expanded .bn-chips-row { display: flex; }
+  /* Uma faixa só no topo: pastas numa linha que desliza + botão redondo
+     de nova nota. (Antes: duas barras "Nova nota"/"Minha biblioteca" e,
+     ao abrir a biblioteca, um terceiro botão de nova nota.) */
+  .bn-library { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; }
+  .bn-lib-head { display: contents; }
+  .bn-lib-head > .bn-head-ico, .bn-lib-head > h3 { display: none; }
+  .bn-lib-head .bn-new-note { grid-column: 2; grid-row: 1; width: 40px; height: 40px; padding: 0; border-radius: 999px; justify-content: center; }
+  .bn-lib-head .bn-new-note span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .bn-lib-head .bn-new-note .i { width: 20px; height: 20px; margin: 0; }
+  .bn-chips-row { grid-column: 1; grid-row: 1; margin: 0; min-width: 0; }
+  .bn-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -4px 0; padding: 4px 18px 4px 0; scroll-padding-inline: 0 18px;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
+  .bn-chips::-webkit-scrollbar { display: none; }
+  .bn-chip { height: 36px; }
+  .bn-chips-row .bn-filter { display: none; }
+  .bn-library > :not(.bn-lib-head):not(.bn-chips-row) { grid-column: 1 / -1; }
+  .bn-library > .bn-cards { margin-top: 14px; }
+  .bn-library.is-empty .bn-lib-head, .bn-library.is-empty .bn-chips-row { display: none; }
+  .bn-library.is-empty > .bn-cards { margin-top: 0; }
   .bn-cards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .bn-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 9px; row-gap: 8px; min-height: 0; border-left: 3px solid var(--nc); }
   .bn-card header { display: contents; }
@@ -1127,6 +1137,15 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
 
 .bf-recent { padding: 14px 14px 10px; }
 .bf-filters { display: flex; gap: 6px; margin-bottom: 8px; }
+/* Tipo do lançamento: segmento (cabe sempre; nada de "To…" cortado). */
+.bf-type-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex: 0 0 auto; gap: 2px; height: 34px; padding: 3px; border: 1px solid var(--bd-line); border-radius: 11px; background: var(--bd-card-2); }
+.bf-type-seg button { min-width: 0; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--bd-text-2); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: background-color .18s ease, color .18s ease; -webkit-tap-highlight-color: transparent; }
+.bf-type-seg button[aria-checked="true"] { background: var(--bd-card); color: var(--bd-text); box-shadow: 0 1px 2px rgba(15,23,42,.08), 0 0 0 1px var(--bd-line); }
+.bf-type-seg button[data-fin-type="despesa"][aria-checked="true"] { color: var(--bd-red); }
+.bf-type-seg button[data-fin-type="receita"][aria-checked="true"] { color: var(--bd-green); }
+.bf-type-seg button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--bd-focus); }
+.bf-filter.is-active { border-color: color-mix(in srgb, var(--bd-primary) 45%, var(--bd-line)); background: color-mix(in srgb, var(--bd-primary) 8%, var(--bd-card)); }
+.bf-filter.is-active > .i:first-child, .bf-filter.is-active select { color: var(--bd-primary-ink); }
 .bf-filter { flex: 1 1 0; height: 34px; padding: 0 22px 0 10px; border-radius: 10px; gap: 6px; }
 .bf-filter > .i:first-child { width: 14px; height: 14px; }
 #financesView .bf-filter select { font-size: 12px; font-weight: 550; text-overflow: ellipsis; }
@@ -1164,7 +1183,7 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
 .bf-evo-chart .tip text { fill: var(--bd-text); font-weight: 650; font-size: 11px; }
 .bf-evo-chart .dot { fill: var(--bd-cyan); stroke: var(--bd-card); stroke-width: 2; }
 .bf-cat-list { display: grid; gap: 10px; }
-.bf-cat-row { display: grid; grid-template-columns: 20px minmax(76px, auto) minmax(0, 1fr) 36px; align-items: center; gap: 9px; padding: 2px 0; font-size: 12.5px; cursor: pointer; border-radius: 8px; }
+.bf-cat-row { display: grid; grid-template-columns: 20px minmax(76px, max-content) minmax(56px, 1fr) 36px; align-items: center; gap: 9px; padding: 2px 0; font-size: 12.5px; cursor: pointer; border-radius: 8px; }
 .bf-cat-row:hover .bf-cat-name { color: var(--bd-primary-ink); }
 .bf-cat-ico { display: grid; place-items: center; color: var(--bd-text-2); }
 .bf-cat-ico .i { width: 15px; height: 15px; }
@@ -2311,7 +2330,8 @@ html, body { overflow-x: clip; }
   #financesView .bf-tx .bp-kebab { width: 28px; height: 28px; margin-right: -4px; }
   #financesView .bf-filters { display: flex; flex-wrap: wrap; overflow: visible; }
   #financesView .bf-filter { flex: 1 1 140px; min-width: 0; }
-  #financesView .bf-filter:first-child { flex: 0 1 112px; }
+  #financesView .bf-type-seg { flex: 1 1 100%; height: 40px; }
+  #financesView .bf-type-seg button { font-size: 14px; }
   #financesView .bf-filter select { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 }
 

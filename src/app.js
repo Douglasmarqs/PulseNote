@@ -30,15 +30,15 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=91";
+} from "./app/profile.js?v=92";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=91";
+} from "./app/xlsx-export.js?v=92";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=91";
+} from "./app/recurring.js?v=92";
 
 // ============================================================
 // Rede de segurança: mostra erros na TELA em vez de falhar calado
@@ -790,7 +790,7 @@ function playSplashExit(overlay) {
     { transform: "translateY(10px) scale(1.1, .88)", offset: 0.16 },
     { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - lift}px) scale(${(1 + scale) / 2}) rotate(-12deg)`, offset: 0.58 },
     { transform: `translate(${dx}px, ${dy}px) scale(${scale}) rotate(0deg)` },
-  ], { duration: 640, easing: "cubic-bezier(.45,0,.2,1)", fill: "forwards" });
+  ], { duration: 820, easing: "cubic-bezier(.45,0,.2,1)", fill: "forwards" });
   // A tela aparece por baixo: o fundo da abertura esmaece enquanto a tela
   // assenta com um zoom leve (de 98,5% para 100%) e os blocos chegam em
   // sequência. Só opacidade e transform — quem desenha é a placa de vídeo,
@@ -805,30 +805,30 @@ function playSplashExit(overlay) {
   const veil = document.createElement("i");
   veil.className = "app-loading-veil";
   overlay.prepend(veil);
-  veil.animate([{ opacity: 1 }, { opacity: 1, offset: 0.2 }, { opacity: 0 }], { duration: 620, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
+  veil.animate([{ opacity: 1 }, { opacity: 1, offset: 0.28 }, { opacity: 0 }], { duration: 800, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
   const view = document.querySelector(".view.active-view");
   if (view) {
     const origin = `${cx - view.getBoundingClientRect().left}px 0px`;
     view.animate([
       { transform: "translateY(10px) scale(.985)", transformOrigin: origin },
       { transform: "none", transformOrigin: origin },
-    ], { duration: 720, delay: 60, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards" });
+    ], { duration: 900, delay: 140, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards" });
   }
   const blocks = view ? [...(view.children.length === 1 ? view.firstElementChild.children : view.children)].filter((el) => el.getClientRects().length).slice(0, 8) : [];
-  blocks.forEach((el, i) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 140 + i * 50, easing: "cubic-bezier(.33,1,.68,1)", fill: "backwards" }));
+  blocks.forEach((el, i) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 480, delay: 240 + i * 60, easing: "cubic-bezier(.33,1,.68,1)", fill: "backwards" }));
   flight.finished.then(() => {
     logo.animate([
       { transform: "scale(.7)" },
       { transform: "scale(1.22) rotate(-8deg)", offset: 0.45 },
       { transform: "scale(.94) rotate(3deg)", offset: 0.75 },
       { transform: "none" },
-    ], { duration: 420, easing: "cubic-bezier(.34,1.5,.5,1)" });
+    ], { duration: 520, easing: "cubic-bezier(.34,1.5,.5,1)" });
     const ring = document.createElement("i");
     ring.className = "app-loading-land";
     ring.style.left = `${cx}px`;
     ring.style.top = `${cy}px`;
     document.body.appendChild(ring);
-    ring.animate([{ transform: "translate(-50%,-50%) scale(.5)", opacity: 0.9 }, { transform: "translate(-50%,-50%) scale(2.6)", opacity: 0 }], { duration: 640, easing: "cubic-bezier(.2,.7,.3,1)", fill: "forwards" })
+    ring.animate([{ transform: "translate(-50%,-50%) scale(.5)", opacity: 0.9 }, { transform: "translate(-50%,-50%) scale(2.6)", opacity: 0 }], { duration: 760, easing: "cubic-bezier(.2,.7,.3,1)", fill: "forwards" })
       .finished.then(() => ring.remove(), () => ring.remove());
     overlay.remove();
   }, () => overlay.remove());
@@ -877,7 +877,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // começava e, no mesmo instante, a montagem de todas as telas travava o
   // processador por meio segundo (no celular): a saída nascia congelada.
   const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  const minShow = reduceMotion ? 900 : 1050;
+  const minShow = reduceMotion ? 900 : 1250;
   let splashLeaving = false;
   const leaveSplash = async () => {
     if (splashLeaving) return;
@@ -8040,8 +8040,14 @@ function renderPlannerTaskRow(task) {
   </article>`;
 }
 
-// Concluir com calma: o anel enche e o título é riscado na própria linha
-// (~0,5 s) e só então a tarefa é salva e muda de grupo. Reabrir é imediato.
+// Concluir tarefa — resposta imediata e lisa:
+// 1. no toque, o círculo dá um "clique" (encolhe e volta), enche de verde,
+//    o visto se desenha, o título é riscado e faíscas saem do círculo;
+// 2. ~0,36 s depois a tarefa é salva, só o Planner é redesenhado e as
+//    linhas DESLIZAM do lugar antigo para o novo (FLIP: só transform);
+// 3. o resto do app (Início, Perfil…) se atualiza depois, fora da animação.
+// Antes: espera de 0,52 s, redesenho do app inteiro (o "travado") e
+// confete em tela cheia por cima.
 function plannerCheckTask(id, button, event) {
   event?.stopPropagation();
   const task = state.tasks.find((item) => item.id === id);
@@ -8051,7 +8057,59 @@ function plannerCheckTask(id, button, event) {
   if (card.classList.contains("is-completing")) return;
   card.classList.add("is-completing");
   button.setAttribute("aria-pressed", "true");
-  window.setTimeout(() => toggleTask(id), 520);
+  button.animate?.([
+    { transform: "scale(1)" },
+    { transform: "scale(.82)", offset: 0.3 },
+    { transform: "scale(1.08)", offset: 0.7 },
+    { transform: "scale(1)" },
+  ], { duration: 320, easing: "cubic-bezier(.3,.7,.4,1)" });
+  plannerCheckSparks(button);
+  window.setTimeout(() => commitTaskDoneSmooth(id), 360);
+}
+
+// Faíscas curtas em volta do círculo (6 pontinhos, ~0,45 s).
+function plannerCheckSparks(button) {
+  const rect = button.getBoundingClientRect();
+  if (!rect.width) return;
+  const host = document.createElement("span");
+  host.className = "pt-sparks";
+  host.setAttribute("aria-hidden", "true");
+  host.style.left = `${rect.left + rect.width / 2}px`;
+  host.style.top = `${rect.top + rect.height / 2}px`;
+  const colors = ["var(--bd-green)", "#7c6cff", "#22c3a6", "#ffb020", "var(--bd-green)", "#5b8cff"];
+  colors.forEach((color, index) => {
+    const dot = document.createElement("i");
+    dot.style.background = color;
+    host.append(dot);
+    const angle = (index / colors.length) * Math.PI * 2 - Math.PI / 2 + 0.3;
+    const dist = 20 + (index % 2) * 6;
+    dot.animate([
+      { transform: "translate(-50%, -50%) scale(.4)", opacity: 1 },
+      { transform: `translate(calc(-50% + ${Math.cos(angle) * dist}px), calc(-50% + ${Math.sin(angle) * dist}px)) scale(1)`, opacity: 1, offset: 0.55 },
+      { transform: `translate(calc(-50% + ${Math.cos(angle) * (dist + 6)}px), calc(-50% + ${Math.sin(angle) * (dist + 6)}px)) scale(.2)`, opacity: 0 },
+    ], { duration: 460, delay: 60, easing: "cubic-bezier(.2,.7,.3,1)", fill: "both" });
+  });
+  document.body.append(host);
+  window.setTimeout(() => host.remove(), 600);
+}
+
+function commitTaskDoneSmooth(id) {
+  const view = document.querySelector("#plannerView");
+  const cardsIn = () => [...(view?.querySelectorAll(".pt-card[data-task-id]") || [])].filter((el) => el.getClientRects().length);
+  const before = new Map(cardsIn().map((el) => [el.dataset.taskId, el.getBoundingClientRect().top]));
+  view?.classList.add("is-quiet-render");
+  updateTaskStatus(id, "Concluida", { smooth: true });
+  const moved = cardsIn();
+  moved.forEach((el) => {
+    const old = before.get(el.dataset.taskId);
+    if (old == null) return;
+    const delta = old - el.getBoundingClientRect().top;
+    if (Math.abs(delta) < 1) return;
+    el.animate([{ transform: `translateY(${delta}px)` }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+  });
+  const done = moved.find((el) => el.dataset.taskId === id);
+  done?.animate([{ backgroundColor: "color-mix(in srgb, var(--bd-green) 12%, transparent)" }, { backgroundColor: "transparent" }], { duration: 700, easing: "ease-out" });
+  window.setTimeout(() => view?.classList.remove("is-quiet-render"), 420);
 }
 
 // ── Folha da tarefa: abrir e mexer em tudo sem sair do Planner ──
@@ -9488,6 +9546,8 @@ function renderNotes() {
   renderNoteFolders();
 
   const isFiltering = Boolean(searchQuery) || filter !== "all" || notesFolderFilter !== "all";
+  // Sem nenhuma nota: só o convite "Sua primeira nota" (sem barra de pastas).
+  document.querySelector("#notesLibrary")?.classList.toggle("is-empty", !state.notes.some((note) => !note.draft));
   renderList(
     "#notesList",
     notes,
@@ -10864,16 +10924,9 @@ function openNoteDetailsSheet(noteId) {
 
 // Tela de Notas: atalhos do celular, busca própria, pastas e "+ Pasta".
 function bindNotesBoard() {
-  document.querySelector("#notesOpenForm")?.addEventListener("click", () => startNewNote());
   document.querySelector("#notesNewNote")?.addEventListener("click", () => startNewNote());
   document.querySelector("#notesCloseForm")?.addEventListener("click", closeNotesFormSheet);
   document.querySelector("#noteFormBackdrop")?.addEventListener("click", closeNotesFormSheet);
-  document.querySelector("#notesOpenLibrary")?.addEventListener("click", (event) => {
-    const library = document.querySelector("#notesLibrary");
-    const open = !library.classList.contains("is-expanded");
-    library.classList.toggle("is-expanded", open);
-    event.currentTarget.setAttribute("aria-expanded", String(open));
-  });
   document.querySelector("#noteFolders")?.addEventListener("click", (event) => {
     if (event.target.closest("[data-new-folder]")) {
       // Nova nota já com a folha de pastas aberta (lá dá para criar a pasta).
@@ -11353,7 +11406,7 @@ function toggleTask(id) {
   updateTaskStatus(id, nextStatus);
 }
 
-function updateTaskStatus(id, status) {
+function updateTaskStatus(id, status, { smooth = false } = {}) {
   const previous = state.tasks.find((task) => task.id === id)?.status;
   state.tasks = state.tasks.map((task) =>
     task.id === id
@@ -11365,9 +11418,16 @@ function updateTaskStatus(id, status) {
       : task
   );
   saveState();
-  renderAll();
+  if (smooth) {
+    // Só o Planner agora (a linha desliza); o resto depois da animação.
+    renderPlanner();
+    window.setTimeout(() => { renderDashboard(); renderTasks(); renderCalendar(); renderGoals(); renderProfile(); }, 460);
+  } else {
+    renderAll();
+  }
   if (status === "Concluida" && previous !== "Concluida") {
-    celebrate("Tarefa concluida. XP ganho.");
+    if (smooth) showToast("Tarefa concluída. +XP", { tone: "success", actionLabel: "Desfazer", onAction: () => updateTaskStatus(id, previous || "Pendente") });
+    else celebrate("Tarefa concluída. XP ganho.");
     const task = state.tasks.find((t) => t.id === id);
     if (task?.recurrence) spawnNextRecurringTask(task);
   }
@@ -13242,19 +13302,21 @@ function populateFinTxFilters(entries) {
   const cat = document.querySelector("#finTxCatFilter");
   const acc = document.querySelector("#finTxAccountFilter");
   const type = document.querySelector("#finTxTypeFilter");
-  if (type) type.value = finTxTypeFilter;
+  type?.querySelectorAll("[data-fin-type]").forEach((button) => button.setAttribute("aria-checked", String(button.dataset.finType === finTxTypeFilter)));
   if (cat) {
     const ids = [...new Set(entries.map((f) => f.category).filter(Boolean))];
     if (finTxCatFilter !== "all" && !ids.includes(finTxCatFilter)) ids.push(finTxCatFilter);
-    cat.innerHTML = `<option value="all">Todas as categorias</option>${ids.map((id) => `<option value="${escapeHtml(id)}">${escapeHtml(finCatName(id))}</option>`).join("")}`;
+    cat.innerHTML = `<option value="all">Categorias</option>${ids.map((id) => `<option value="${escapeHtml(id)}">${escapeHtml(finCatName(id))}</option>`).join("")}`;
     cat.value = finTxCatFilter;
   }
   if (acc) {
     const accounts = (state.financeAccounts || []).filter((a) => !a.archived && (a.workspaceId || "personal") === activeWorkspaceId);
-    acc.innerHTML = `<option value="all">Todas as contas</option><option value="none">Sem conta</option>${accounts.map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)}</option>`).join("")}`;
+    acc.innerHTML = `<option value="all">Contas</option><option value="none">Sem conta</option>${accounts.map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)}</option>`).join("")}`;
     if (![...acc.options].some((o) => o.value === finTxAccountFilter)) finTxAccountFilter = "all";
     acc.value = finTxAccountFilter;
   }
+  // Filtro em uso fica destacado (o rótulo curto "Categorias"/"Contas" vale "todas").
+  [cat, acc].forEach((select) => select?.closest(".bf-filter")?.classList.toggle("is-active", Boolean(select.value) && select.value !== "all"));
 }
 
 function renderFinTxList(monthKey, entries, query) {
@@ -13744,7 +13806,13 @@ function bindFinanceBoard() {
   document.querySelector("#finMonthNext")?.addEventListener("click", () => { finSelectedDay = null; });
 
   const filterBind = (selector, setter) => document.querySelector(selector)?.addEventListener("change", (event) => { setter(event.target.value); finTxShowAll = false; renderFinances(); });
-  filterBind("#finTxTypeFilter", (v) => { finTxTypeFilter = v; });
+  document.querySelector("#finTxTypeFilter")?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-fin-type]");
+    if (!button || button.dataset.finType === finTxTypeFilter) return;
+    finTxTypeFilter = button.dataset.finType;
+    finTxShowAll = false;
+    renderFinances();
+  });
   filterBind("#finTxCatFilter", (v) => { finTxCatFilter = v; });
   filterBind("#finTxAccountFilter", (v) => { finTxAccountFilter = v; });
   document.querySelector("#finTxToggleAll")?.addEventListener("click", () => { finTxShowAll = !finTxShowAll; renderFinances(); });
@@ -15235,16 +15303,19 @@ function renderFinGoals() {
   const animate = animKey !== finBudgetsAnimKey && !prefersReducedMotion();
   finBudgetsAnimKey = animKey;
   if (!goals.length) {
-    el.innerHTML = `<div class="bb-empty${animate ? " bb-anim" : ""}">
-      <span class="bb-empty-art" aria-hidden="true">${bdIcon("target")}</span>
-      <strong>Quanto você quer gastar em cada coisa?</strong>
-      <span>Defina um teto por categoria e o PulseNote diz, todo dia, quanto ainda dá para gastar — e avisa antes de estourar.</span>
-      ${canEditFinanceWorkspace() ? `<button type="button" class="primary-button" data-budget-new>${bdIcon("plus")}<span>Criar primeiro limite</span></button>` : ""}
-    </div>${finBudgetSuggestionsHtml(goals)}`;
+    const canEdit = canEditFinanceWorkspace();
+    el.innerHTML = `<div class="bb-empty bb-empty--plan${animate ? " bb-anim" : ""}">
+      <div class="bb-empty-demo" aria-hidden="true">
+        <span style="--w:42%;--c:#7c6cff"></span><span style="--w:22%;--c:#22c3a6"></span><span style="--w:14%;--c:#ff8fb8"></span><span style="--w:10%;--c:#ffb020"></span><span class="is-save" style="--w:12%"></span>
+      </div>
+      <strong>Seu plano de gastos em 30 segundos</strong>
+      <span>Diga quanto entra e quanto quer guardar. O PulseNote divide o resto entre as categorias${finBudgetHasHistory() ? " pelo que você realmente gasta" : ""}, mostra quanto dá por dia e avisa antes de estourar.</span>
+      ${canEdit ? `<div class="bb-empty-actions"><button type="button" class="primary-button" data-budget-builder>${bdIcon("sparkle")}<span>Montar meu plano</span></button><button type="button" class="bb-ghost-btn" data-budget-new>${bdIcon("plus")}<span>Só um limite</span></button></div>` : ""}
+    </div>`;
     return;
   }
   const stats = goals.map((goal) => ({ goal, ...finBudgetStats(goal, monthKey) }));
-  el.innerHTML = `<div class="bb-wrap${animate ? " bb-anim" : ""}">${finBudgetRowsHtml(stats)}${finBudgetSuggestionsHtml(goals)}</div>`;
+  el.innerHTML = `<div class="bb-wrap${animate ? " bb-anim" : ""}">${finBudgetHeroHtml(stats)}${finBudgetRowsHtml(stats)}${finBudgetSuggestionsHtml(goals)}</div>`;
   if (finBudgetFlashCat) {
     const row = el.querySelector(`[data-budget-open="${CSS.escape(finBudgetFlashCat)}"]`);
     finBudgetFlashCat = "";
@@ -15258,6 +15329,7 @@ function finBudgetStatus(b) {
   if (!b.running && b.daysLeft === 0) return { tone: "good", icon: "check", label: "Dentro do limite" };
   if (b.state === "risk") return b.pct >= 90 ? { tone: "warn", icon: "alert", label: "Quase no limite" } : { tone: "warn", icon: "trend-up", label: "Acima do ritmo" };
   if (b.spent <= 0) return { tone: "muted", icon: "clock", label: "Sem gastos ainda" };
+  if (b.fixed && b.pct >= 90) return { tone: "good", icon: "check", label: "Conta do mês paga" };
   return { tone: "good", icon: "check", label: "No ritmo" };
 }
 
@@ -15281,7 +15353,7 @@ function finBudgetRowHtml(b, index) {
     <span class="bb-name">${escapeHtml(name).replace(/\//g, "/<wbr>")}</span>
     <span class="bb-left${left < 0 ? " is-neg" : ""}"><b>${left < 0 ? "−" : ""}${formatCurrency(Math.abs(left))}</b><small>${left < 0 ? "passou" : "restam"}</small></span>
     <span class="bb-bar" aria-hidden="true"><i style="width:${Math.min(100, b.pct)}%"></i>${b.running ? `<em style="left:${b.expectedPct.toFixed(1)}%"></em>` : ""}</span>
-    <span class="bb-foot"><span class="bb-state">${bdIcon(status.icon)}${escapeHtml(status.label)}</span><span class="bb-of">${b.pct}% de ${finMoneyShort(b.limit)}</span></span>
+    <span class="bb-foot"><span class="bb-state">${bdIcon(status.icon)}${escapeHtml(b.state === "risk" && b.runOutDay ? `Acaba dia ${b.runOutDay} nesse ritmo` : status.label)}</span><span class="bb-of">${b.pct}% de ${finMoneyShort(b.limit)}</span></span>
   </button>`;
 }
 
@@ -15291,6 +15363,8 @@ function finBudgetRowsHtml(stats) {
   const sorted = [...stats].sort((a, b) => rank(b) - rank(a) || b.pct - a.pct);
   return `<div class="bb-list">${sorted.map((b, i) => finBudgetRowHtml(b, i)).join("")}</div>`;
 }
+
+const BB_FIXED_CATEGORIES = new Set(["moradia", "contas", "assinaturas", "educacao", "seguros", "impostos", "emprestimos", "academia", "investimentos_desp"]);
 
 // Números de um limite no mês: gasto, restante, por dia, ritmo e projeção.
 function finBudgetStats(goal, monthKey) {
@@ -15310,13 +15384,20 @@ function finBudgetStats(goal, monthKey) {
   const ahead = running ? (state.finances || [])
     .filter((f) => f.type === "despesa" && f.category === goal.categoryId && finInWs(f) && f.date?.startsWith(monthKey) && f.date > todayIso)
     .reduce((s, f) => s + (Number(f.amount) || 0), 0) : 0;
-  const projected = running && day >= 5 ? ((spent - ahead) / day) * daysInMonth + ahead : spent;
+  // Conta fixa (aluguel, contas, assinaturas…) é paga uma vez no mês: não
+  // vira "ritmo". Projetar o aluguel do dia 5 para o mês inteiro dava
+  // previsões absurdas (o mês "fechava" milhares acima do plano).
+  const fixedCat = BB_FIXED_CATEGORIES.has(goal.categoryId);
+  const projected = running && day >= 5 && !fixedCat ? ((spent - ahead) / day) * daysInMonth + ahead : spent;
   const perDay = daysLeft > 0 ? Math.max(0, limit - spent) / daysLeft : 0;
   // "Acima do ritmo" só com folga (10% acima do limite na projeção e 10
   // pontos à frente do mês) e a partir do 7º dia — antes disso qualquer
   // compra maior acendia o alerta e a tela inteira ficava amarela.
-  const level = spent > limit ? "over" : pct >= 90 || (running && day >= 7 && projected > limit * 1.1 && pct > expectedPct + 10) ? "risk" : "ok";
-  return { limit, spent, pct, running, daysLeft, expectedPct, projected, perDay, state: level };
+  const level = spent > limit ? "over" : fixedCat ? "ok" : pct >= 90 || (running && day >= 7 && projected > limit * 1.1 && pct > expectedPct + 10) ? "risk" : "ok";
+  // Em que dia acaba, no ritmo atual (só no mês corrente e a partir do 5º dia).
+  const rate = running && day >= 5 && !fixedCat ? Math.max(0, spent - ahead) / day : 0;
+  const runOutDay = rate > 0 && spent < limit ? Math.floor(day + (limit - spent) / rate) : 0;
+  return { limit, spent, pct, running, daysLeft, daysInMonth, expectedPct, projected, perDay, fixed: fixedCat, runOutDay: runOutDay > day && runOutDay < daysInMonth ? runOutDay : 0, state: level };
 }
 
 // Média de gasto por categoria nos 3 meses anteriores ao mês escolhido.
@@ -15374,6 +15455,286 @@ function finAddSuggestedBudgets() {
   saveState();
   renderFinances();
   showToast(`${candidates.length} limites criados pela sua média.`);
+}
+
+// ---------- Resumo dos limites (topo do cartão) ----------
+// Um número que responde "quanto ainda dá?", o anel do mês (quanto dos
+// limites já foi e onde deveria estar hoje) e a previsão de fechamento.
+function finBudgetHeroHtml(stats) {
+  if (!stats.length) return "";
+  const total = stats.reduce((s, b) => s + b.limit, 0);
+  const spent = stats.reduce((s, b) => s + b.spent, 0);
+  const free = stats.reduce((s, b) => s + Math.max(0, b.limit - b.spent), 0);
+  const running = stats[0].running;
+  const daysLeft = stats[0].daysLeft;
+  const expected = stats[0].expectedPct;
+  const pct = total > 0 ? Math.round((spent / total) * 100) : 0;
+  const projected = stats.reduce((s, b) => s + Math.max(b.spent, b.projected || 0), 0);
+  const diff = total - projected;
+  const over = stats.filter((b) => b.state === "over").length;
+  const hot = stats.filter((b) => b.state !== "over" && (b.projected || 0) > b.limit).sort((a, b) => (b.projected - b.limit) - (a.projected - a.limit))[0];
+  const R = 30;
+  const C = 2 * Math.PI * R;
+  const used = Math.min(1, total > 0 ? spent / total : 0);
+  const tick = (Math.min(100, expected) / 100) * 2 * Math.PI - Math.PI / 2;
+  // Ritmo só das categorias variáveis: aluguel e contas pagas no começo do mês
+  // não devem pintar o resumo de vermelho.
+  const varStats = stats.filter((b) => !b.fixed);
+  const varTotal = varStats.reduce((s, b) => s + b.limit, 0);
+  const varPct = varTotal > 0 ? (varStats.reduce((s, b) => s + b.spent, 0) / varTotal) * 100 : 0;
+  const early = running && Number(todayIso.slice(8, 10)) < 7;
+  const tone = over ? "bad" : early ? (varPct > expected + 25 ? "warn" : "good") : diff < 0 ? "bad" : running && varPct > expected + 10 ? "warn" : "good";
+  let forecast;
+  const future = !running && daysLeft > 0;
+  if (future) forecast = "O mês ainda não começou: os limites valem a partir do dia 1.";
+  else if (!running) forecast = spent <= total ? `Fechou ${formatCurrency(total - spent)} abaixo do total dos limites.` : `Fechou ${formatCurrency(spent - total)} acima do total dos limites.`;
+  else if (early) forecast = `A previsão do mês aparece a partir do dia 7 — antes disso uma compra só distorce tudo.`;
+  else if (diff >= 0) forecast = `No ritmo atual você fecha o mês <b>${formatCurrency(diff)} abaixo</b> do planejado.`;
+  else forecast = `No ritmo atual o mês fecha <b>${formatCurrency(-diff)} acima</b> do planejado${hot ? ` — ${escapeHtml(finCatName(hot.goal.categoryId))} é quem mais puxa` : ""}.`;
+  const perDay = running && daysLeft > 0 ? free / daysLeft : 0;
+  return `<div class="bb-hero is-${tone}">
+    <div class="bb-hero-ring" role="img" aria-label="${pct}% do total dos limites usado${running ? `; o mês já passou ${Math.round(expected)}%` : ""}">
+      <svg viewBox="0 0 76 76" aria-hidden="true">
+        <circle class="bb-hr-track" cx="38" cy="38" r="${R}"/>
+        <circle class="bb-hr-fill" cx="38" cy="38" r="${R}" stroke-dasharray="${(used * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 38 38)"/>
+        ${running ? `<line class="bb-hr-tick" x1="${(38 + Math.cos(tick) * (R - 7)).toFixed(1)}" y1="${(38 + Math.sin(tick) * (R - 7)).toFixed(1)}" x2="${(38 + Math.cos(tick) * (R + 7)).toFixed(1)}" y2="${(38 + Math.sin(tick) * (R + 7)).toFixed(1)}"/>` : ""}
+      </svg>
+      <span><b>${pct}%</b><small>usado</small></span>
+    </div>
+    <div class="bb-hero-copy">
+      <small>${running ? "Ainda dá para gastar" : future ? "Planejado para o mês" : "Sobrou nos limites"}</small>
+      <strong>${formatCurrency(free)}</strong>
+      <span>${running && daysLeft > 0 ? `≈ <b>${formatCurrency(perDay)}</b>/dia · ${daysLeft} dia${daysLeft === 1 ? "" : "s"} restante${daysLeft === 1 ? "" : "s"}` : `de ${formatCurrency(total)} em ${stats.length} limite${stats.length === 1 ? "" : "s"}`}</span>
+    </div>
+    ${canEditFinanceWorkspace() ? `<button type="button" class="bb-hero-edit" data-budget-builder aria-label="Reajustar o plano de limites">${bdIcon("sliders")}</button>` : ""}
+    <p class="bb-hero-foot">${bdIcon(tone === "good" ? "trend-down" : "trend-up")}<span>${forecast}</span></p>
+  </div>`;
+}
+
+// ---------- Assistente: montar o plano de limites ----------
+// Entra quanto entra por mês e quanto guardar; o resto é dividido entre as
+// categorias (pela média real de gasto quando existe; senão por uma
+// divisão-modelo saudável). Barra de alocação ao vivo e um toque ativa tudo.
+const BB_TEMPLATE_WEIGHTS = { moradia: 30, mercado: 14, contas: 8, transporte: 7, alimentacao: 7, saude: 5, lazer: 5, educacao: 4, combustivel: 4, assinaturas: 3, roupas: 3, beleza: 2, academia: 2, pet: 2, presentes: 1, outros: 3 };
+let bbBuilder = null;
+
+function finBudgetHasHistory() {
+  return finExpenseCategoriesForGoals().some((c) => finCategoryAverage(c.id) > 0);
+}
+
+function finAverageIncome() {
+  const months = finLastMonths(getActiveFinMonth(), 4).slice(0, 3);
+  const values = months.map((key) => finMonthTotals(key).r).filter((v) => v > 0);
+  return values.length ? values.reduce((s, v) => s + v, 0) / values.length : 0;
+}
+
+function bbRound(value) {
+  const step = value >= 1000 ? 50 : 10;
+  return Math.max(0, Math.round(value / step) * step);
+}
+
+function finBudgetBuilderInit() {
+  const plan = finPlanData();
+  const income = Math.round(Math.max(plan.income || 0, finAverageIncome()));
+  const savedTarget = finPlanSaveTarget();
+  const savePct = income > 0 && savedTarget > 0 ? Math.min(50, Math.round((savedTarget / income) * 100)) : 10;
+  const goals = (state.finGoals || []).filter(finInWs);
+  const cats = finExpenseCategoriesForGoals().map((c) => {
+    const avg = finCategoryAverage(c.id);
+    const goal = goals.find((g) => g.categoryId === c.id);
+    return { id: c.id, avg, weight: BB_TEMPLATE_WEIGHTS[c.id] || 0, existing: goal ? Number(goal.limit) || 0 : 0 };
+  });
+  bbBuilder = { income, savePct, customSave: null, rows: [], showAll: false, edited: new Set() };
+  bbBuilder.rows = cats
+    .map((c) => ({ ...c, on: Boolean(c.existing) || c.avg >= 30 || (!finBudgetHasHistory() && c.weight >= 4), limit: c.existing || 0 }))
+    .sort((a, b) => (b.existing > 0) - (a.existing > 0) || b.avg - a.avg || b.weight - a.weight);
+  finBudgetBuilderDistribute();
+}
+
+function bbSaveAmount() {
+  if (!bbBuilder) return 0;
+  if (bbBuilder.customSave != null) return bbBuilder.customSave;
+  return bbRound((bbBuilder.income * bbBuilder.savePct) / 100);
+}
+
+// Divide o que sobra para gastar entre as categorias ligadas que a pessoa
+// ainda não ajustou na mão. Média real tem prioridade; o modelo completa.
+function finBudgetBuilderDistribute() {
+  const b = bbBuilder;
+  if (!b) return;
+  const spendable = Math.max(0, b.income - bbSaveAmount());
+  const auto = b.rows.filter((r) => r.on && !b.edited.has(r.id) && !r.existing);
+  const fixed = b.rows.filter((r) => r.on && (b.edited.has(r.id) || r.existing)).reduce((s, r) => s + r.limit, 0);
+  const room = Math.max(0, spendable - fixed);
+  const byAvg = auto.filter((r) => r.avg > 0);
+  const byWeight = auto.filter((r) => !(r.avg > 0));
+  byAvg.forEach((r) => { r.limit = bbRound(r.avg * 1.05); });
+  const avgSum = byAvg.reduce((s, r) => s + r.limit, 0);
+  // Média passou do espaço: encolhe tudo na mesma proporção.
+  if (avgSum > room && avgSum > 0) byAvg.forEach((r) => { r.limit = bbRound((r.limit / avgSum) * room); });
+  const left = Math.max(0, room - Math.min(avgSum, room));
+  const weights = byWeight.reduce((s, r) => s + (r.weight || 1), 0);
+  byWeight.forEach((r) => { r.limit = weights > 0 ? bbRound((left * (r.weight || 1)) / weights * (byAvg.length ? 0.6 : 0.92)) : 0; });
+}
+
+function bbTotals() {
+  const b = bbBuilder;
+  const limits = b.rows.filter((r) => r.on).reduce((s, r) => s + r.limit, 0);
+  const save = bbSaveAmount();
+  return { limits, save, free: b.income - save - limits, count: b.rows.filter((r) => r.on && r.limit > 0).length };
+}
+
+function finBudgetBuilderBarHtml() {
+  const b = bbBuilder;
+  const { limits, save, free } = bbTotals();
+  const base = Math.max(b.income, limits + save, 1);
+  const segs = b.rows.filter((r) => r.on && r.limit > 0)
+    .map((r) => `<i style="flex:${r.limit / base};--c:${escapeHtml(findCategory(r.id).color || "#8a9bb0")}" title="${escapeHtml(`${finCatName(r.id)} · ${formatCurrency(r.limit)}`)}"></i>`).join("");
+  const over = free < 0;
+  return `<div class="bb-alloc${over ? " is-over" : ""}" aria-hidden="true">${segs}${save > 0 ? `<i class="is-save" style="flex:${save / base}"></i>` : ""}${free > 0 ? `<i class="is-free" style="flex:${free / base}"></i>` : ""}</div>
+    <div class="bb-alloc-legend">
+      <span><i class="is-lim"></i>Limites <b>${formatCurrency(limits)}</b></span>
+      <span><i class="is-save"></i>Guardar <b>${formatCurrency(save)}</b></span>
+      <span class="${over ? "is-neg" : ""}"><i class="is-free"></i>${over ? "Passou" : "Livre"} <b>${formatCurrency(Math.abs(free))}</b></span>
+    </div>`;
+}
+
+function finBudgetBuilderRowHtml(r) {
+  const hint = r.existing ? `Hoje ${finMoneyShort(r.existing)}` : r.avg ? `Média ${finMoneyShort(Math.round(r.avg))}` : "Sem histórico";
+  return `<div class="bb-b-row${r.on ? "" : " is-off"}" data-bb-row="${escapeHtml(r.id)}">
+    <button type="button" class="bb-b-toggle" role="switch" aria-checked="${r.on}" data-bb-toggle="${escapeHtml(r.id)}" aria-label="${escapeHtml(`${r.on ? "Tirar" : "Incluir"} ${finCatName(r.id)}`)}"><i></i></button>
+    <span class="bb-ico" style="--cc:${escapeHtml(findCategory(r.id).color || "#8a9bb0")}">${finCategoryIconHtml(r.id)}</span>
+    <span class="bb-b-copy"><b>${escapeHtml(finCatName(r.id)).replace(/\//g, "/<wbr>")}</b><small>${escapeHtml(hint)}</small></span>
+    <span class="bb-b-amt">
+      <button type="button" data-bb-b-step="-1" data-id="${escapeHtml(r.id)}" aria-label="Diminuir" ${r.on ? "" : "disabled"}>${bdIcon("minus")}</button>
+      <output>${r.on ? finMoneyShort(r.limit) : "—"}</output>
+      <button type="button" data-bb-b-step="1" data-id="${escapeHtml(r.id)}" aria-label="Aumentar" ${r.on ? "" : "disabled"}>${bdIcon("plus")}</button>
+    </span>
+  </div>`;
+}
+
+function finBudgetBuilderHtml() {
+  const b = bbBuilder;
+  const { count, limits } = bbTotals();
+  const visible = b.showAll ? b.rows : b.rows.filter((r, i) => r.on || i < 8);
+  const hidden = b.rows.length - visible.length;
+  const saveOptions = [0, 10, 15, 20, 30];
+  return `<header class="pt-sheet-head bb-s-head">
+      <span class="bb-ico bb-ico--lg bb-ico--brand">${bdIcon("sparkle")}</span>
+      <div class="bb-s-title"><h2 id="bbSheetTitle">Seu plano de gastos</h2><p>Ajuste e ative em um toque</p></div>
+      <button type="button" class="pt-sheet-x" data-bb-close aria-label="Fechar">${bdIcon("x")}</button>
+    </header>
+    <div class="pt-sheet-scroll bb-s-scroll bb-builder">
+      <section class="bb-b-top">
+        <label class="bb-b-income"><span>Quanto entra por mês</span><span class="bb-b-money"><em>R$</em><input id="bbIncome" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${finFormatLimit(b.income)}" placeholder="0,00" aria-label="Renda mensal em reais"></span></label>
+        <div class="bb-b-save"><span>Guardar</span><div class="bb-b-seg" role="radiogroup" aria-label="Quanto guardar">${saveOptions.map((p) => `<button type="button" role="radio" aria-checked="${b.customSave == null && b.savePct === p}" data-bb-save-pct="${p}">${p ? `${p}%` : "Nada"}</button>`).join("")}</div></div>
+        <div class="bb-b-bar" id="bbAlloc">${finBudgetBuilderBarHtml()}</div>
+      </section>
+      ${b.income > 0 ? "" : `<p class="bb-b-hint">${bdIcon("info")}<span>Sem renda informada o plano usa a sua média de gastos${finBudgetHasHistory() ? "" : " — digite quanto entra para dividir automaticamente"}.</span></p>`}
+      <section class="bb-b-list" aria-label="Limites por categoria">
+        ${visible.map(finBudgetBuilderRowHtml).join("")}
+        ${hidden > 0 ? `<button type="button" class="bb-b-more" data-bb-more>${bdIcon("plus")}<span>Mais ${hidden} categoria${hidden === 1 ? "" : "s"}</span></button>` : ""}
+      </section>
+    </div>
+    <footer class="pt-sheet-foot bb-s-foot">
+      <button type="button" class="primary-button bb-b-go" data-bb-apply ${count ? "" : "disabled"}>${bdIcon("check")}<span id="bbApplyLabel">${bbApplyText(count, limits)}</span></button>
+    </footer>`;
+}
+
+// Atualiza só o que muda (barra, valores, rótulo) — sem redesenhar a folha.
+function finBudgetBuilderRefresh(full = false) {
+  const sheet = document.querySelector("#bbSheet .pt-sheet");
+  if (!sheet || !bbBuilder) return;
+  if (full) {
+    const scroll = sheet.querySelector(".pt-sheet-scroll")?.scrollTop || 0;
+    sheet.innerHTML = finBudgetBuilderHtml();
+    const box = sheet.querySelector(".pt-sheet-scroll");
+    if (box) box.scrollTop = scroll;
+    return;
+  }
+  sheet.querySelector("#bbAlloc").innerHTML = finBudgetBuilderBarHtml();
+  if (bbBuilder.income > 0) sheet.querySelector(".bb-b-hint")?.remove();
+  bbBuilder.rows.forEach((r) => {
+    const row = sheet.querySelector(`[data-bb-row="${CSS.escape(r.id)}"]`);
+    if (!row) return;
+    row.classList.toggle("is-off", !r.on);
+    row.querySelector("output").textContent = r.on ? finMoneyShort(r.limit) : "—";
+    row.querySelector("[data-bb-toggle]").setAttribute("aria-checked", String(r.on));
+    row.querySelectorAll("[data-bb-b-step]").forEach((btn) => { btn.disabled = !r.on; });
+  });
+  sheet.querySelectorAll("[data-bb-save-pct]").forEach((btn) => btn.setAttribute("aria-checked", String(bbBuilder.customSave == null && Number(btn.dataset.bbSavePct) === bbBuilder.savePct)));
+  const { count, limits } = bbTotals();
+  const go = sheet.querySelector("[data-bb-apply]");
+  if (go) go.disabled = !count;
+  const label = sheet.querySelector("#bbApplyLabel");
+  if (label) label.textContent = bbApplyText(count, limits);
+}
+
+function bbApplyText(count, limits) {
+  if (count) return `Ativar ${count} limite${count === 1 ? "" : "s"} · ${finMoneyShort(limits)}`;
+  return bbBuilder && bbBuilder.income <= 0 ? "Digite quanto entra por mês" : "Escolha ao menos uma categoria";
+}
+
+function openBudgetBuilder() {
+  if (!requireFinanceWorkspaceEdit()) return;
+  finBudgetBuilderInit();
+  openBudgetSheet(null, undefined, { builder: true });
+  if (bbBuilder?.income <= 0) window.setTimeout(() => document.querySelector("#bbIncome")?.focus({ preventScroll: true }), 320);
+}
+
+function onBudgetBuilderClick(event) {
+  const b = bbBuilder;
+  if (!b) return false;
+  const pct = event.target.closest("[data-bb-save-pct]");
+  if (pct) { b.savePct = Number(pct.dataset.bbSavePct); b.customSave = null; finBudgetBuilderDistribute(); finBudgetBuilderRefresh(); return true; }
+  const toggle = event.target.closest("[data-bb-toggle]");
+  if (toggle) {
+    const row = b.rows.find((r) => r.id === toggle.dataset.bbToggle);
+    if (row) { row.on = !row.on; if (!row.on) b.edited.delete(row.id); finBudgetBuilderDistribute(); finBudgetBuilderRefresh(); }
+    return true;
+  }
+  const step = event.target.closest("[data-bb-b-step]");
+  if (step) {
+    const row = b.rows.find((r) => r.id === step.dataset.id);
+    if (row) {
+      const size = row.limit >= 1000 ? 50 : 10;
+      const dir = Number(step.dataset.bbBStep);
+      row.limit = Math.max(0, dir > 0 ? Math.floor(row.limit / size) * size + size : Math.ceil(row.limit / size) * size - size);
+      b.edited.add(row.id);
+      finBudgetBuilderRefresh();
+      const out = document.querySelector(`#bbSheet [data-bb-row="${CSS.escape(row.id)}"] output`);
+      if (out && !prefersReducedMotion()) out.animate([{ transform: "scale(1.12)" }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.3,1.4,.5,1)" });
+    }
+    return true;
+  }
+  if (event.target.closest("[data-bb-more]")) { b.showAll = true; finBudgetBuilderRefresh(true); return true; }
+  if (event.target.closest("[data-bb-apply]")) { applyBudgetBuilder(); return true; }
+  return false;
+}
+
+function onBudgetBuilderInput(event) {
+  if (event.target.id !== "bbIncome" || !bbBuilder) return;
+  bbBuilder.income = finParseLimit(event.target.value);
+  finBudgetBuilderDistribute();
+  finBudgetBuilderRefresh();
+}
+
+function applyBudgetBuilder() {
+  const b = bbBuilder;
+  if (!b || !requireFinanceWorkspaceEdit()) return;
+  const chosen = b.rows.filter((r) => r.on && r.limit > 0);
+  if (!chosen.length) return;
+  const off = new Set(b.rows.filter((r) => !r.on || r.limit <= 0).map((r) => r.id));
+  state.finGoals = (state.finGoals || []).filter((g) => !(finInWs(g) && off.has(g.categoryId)));
+  chosen.forEach((r) => finSaveBudgetLimit(r.id, r.limit));
+  state.financialSettings ||= {};
+  state.financialSettings.planSave = { ...(state.financialSettings.planSave || {}), [activeWorkspaceId]: bbSaveAmount() };
+  saveState();
+  finBudgetsAnimKey = "";
+  closeBudgetSheet();
+  renderFinances();
+  showToast(`Plano ativado: ${chosen.length} limite${chosen.length === 1 ? "" : "s"}${bbSaveAmount() ? ` e ${finMoneyShort(bbSaveAmount())} para guardar` : ""}.`, { tone: "success" });
+  bbBuilder = null;
 }
 
 // ---------- Painel de um limite ----------
@@ -15566,25 +15927,34 @@ function renderBudgetSheet(categoryId, draftLimit, direction = 0) {
   }
 }
 
-function openBudgetSheet(categoryId, draftLimit) {
+function openBudgetSheet(categoryId, draftLimit, { builder = false } = {}) {
   if (!categoryId && !requireFinanceWorkspaceEdit()) return;
   closeBudgetSheet(true);
+  if (!builder) bbBuilder = null;
   budgetSheetFromPicker = !categoryId;
   budgetSheetOpener = document.activeElement;
   const wrap = document.createElement("div");
   wrap.id = "bbSheet";
   wrap.className = "pt-sheet-backdrop";
-  wrap.innerHTML = `<div class="pt-sheet bb-sheet" role="dialog" aria-modal="true" aria-labelledby="bbSheetTitle" tabindex="-1"></div>`;
+  wrap.innerHTML = `<div class="pt-sheet bb-sheet${builder ? " bb-sheet--builder" : ""}" role="dialog" aria-modal="true" aria-labelledby="bbSheetTitle" tabindex="-1"></div>`;
   document.body.appendChild(wrap);
-  renderBudgetSheet(categoryId, draftLimit);
+  if (builder) wrap.querySelector(".pt-sheet").innerHTML = finBudgetBuilderHtml();
+  else renderBudgetSheet(categoryId, draftLimit);
+  wrap.addEventListener("input", onBudgetBuilderInput);
   document.documentElement.classList.add("pt-sheet-open");
   requestAnimationFrame(() => wrap.classList.add("is-open"));
   wrap.querySelector(".pt-sheet").focus?.({ preventScroll: true });
   wrap.addEventListener("click", onBudgetSheetClick);
   wrap.addEventListener("pointermove", onBudgetChartPointer);
   wrap.addEventListener("pointerleave", onBudgetChartPointer, true);
-  wrap.addEventListener("keydown", (event) => { if (event.key === "Enter" && event.target.id === "bbLimitInput") { event.preventDefault(); saveBudgetSheet(); } });
-  wrap.addEventListener("focusout", (event) => { if (event.target.id === "bbLimitInput" && event.target.value.trim()) event.target.value = finFormatLimit(budgetSheetLimitValue()); });
+  wrap.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target.id === "bbLimitInput") { event.preventDefault(); saveBudgetSheet(); }
+    if (event.key === "Enter" && event.target.id === "bbIncome") { event.preventDefault(); event.target.blur(); }
+  });
+  wrap.addEventListener("focusout", (event) => {
+    if (event.target.id === "bbLimitInput" && event.target.value.trim()) event.target.value = finFormatLimit(budgetSheetLimitValue());
+    if (event.target.id === "bbIncome" && event.target.value.trim()) event.target.value = finFormatLimit(finParseLimit(event.target.value));
+  });
   attachSheetDrag(wrap, () => closeBudgetSheet());
   document.addEventListener("keydown", onBudgetSheetEscape);
 }
@@ -15706,6 +16076,7 @@ function saveBudgetSheet() {
 function onBudgetSheetClick(event) {
   const wrap = event.currentTarget;
   if (event.target === wrap || event.target.closest("[data-bb-close]")) { closeBudgetSheet(); return; }
+  if (wrap.querySelector(".bb-builder") && onBudgetBuilderClick(event)) return;
   const pick = event.target.closest("[data-bb-pick]");
   if (pick) { renderBudgetSheet(pick.dataset.bbPick, undefined, 1); return; }
   if (event.target.closest("[data-bb-back]")) { renderBudgetSheet(null, undefined, -1); return; }
@@ -15820,6 +16191,7 @@ function bindFinGoalsModal() {
     const suggest = event.target.closest("[data-budget-suggest]");
     if (suggest) { openBudgetSheet(suggest.dataset.budgetSuggest, Number(suggest.dataset.limit) || undefined); return; }
     if (event.target.closest("[data-budget-new]")) { openBudgetSheet(); return; }
+    if (event.target.closest("[data-budget-builder]")) { openBudgetBuilder(); return; }
     const row = event.target.closest("[data-budget-open]");
     if (row) openBudgetSheet(row.dataset.budgetOpen);
   });

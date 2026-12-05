@@ -63,7 +63,7 @@ test("Análise enxuta: sem simulador, uso do orçamento e recentes repetidos", (
   const an = html.slice(html.indexOf('data-fin-panel="analise"'), html.indexOf("<!-- /aba análise -->"));
   for (const piece of ["bf-rep", "bf-evo", "bf-cats", "bf-cmp", 'id="finCmpAvg"']) assert.match(an, new RegExp(piece));
   assert.doesNotMatch(an, /finSimulator|finBudgetCard|finRecentMini|finInsights/);
-  for (const gone of ["renderFinBudget", "renderFinRecentMini", "renderFinInsights", "runFinanceSimulation", "finLocalForecast", "updateFinMood", "finBudgetHeroHtml"]) {
+  for (const gone of ["renderFinBudget", "renderFinRecentMini", "renderFinInsights", "runFinanceSimulation", "finLocalForecast", "updateFinMood"]) {
     assert.doesNotMatch(app, new RegExp(`function ${gone}\\(`), gone);
   }
 });

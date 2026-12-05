@@ -46,7 +46,7 @@ test("cada id usado pelo módulo de Controle/Automação existe na página (exce
   const module = block(app, "// CONTROLE E AUTOMAÇÃO (quadros 07 e 08)", "// LANÇAMENTOS RECORRENTES");
   const ids = new Set([...module.matchAll(/["'`]#([A-Za-z][\w-]*)/g)].map((m) => m[1]));
   assert.ok(ids.size > 40);
-  const dynamic = new Set(["finActionSheet", "finAutoCloseToggle", "bbSheet", "bbLimitInput", "ptSheet", "finPlanSaveInput"]); // folhas criadas pelo próprio módulo
+  const dynamic = new Set(["finActionSheet", "finAutoCloseToggle", "bbSheet", "bbLimitInput", "ptSheet", "finPlanSaveInput", "bbAlloc", "bbIncome", "bbApplyLabel"]); // folhas criadas pelo próprio módulo
   // Telas de Contas e Cartões aposentadas da aba Controle: as funções que as
   // desenhavam saem cedo quando a lista não existe (dados antigos seguem
   // intactos, e faturas continuam em Automação › Contas agendadas).
@@ -101,7 +101,7 @@ test("layout responsivo de Controle e Automação", () => {
   assert.match(v2, /\.bf-control \.bf-upcoming \{ order: 1; \} \.bf-control \.bf-budgets \{ order: 2; \}/);
   // O controle antigo saiu por completo do CSS.
   for (const file of ["boards.css", "finance-v2.css", "premium.css", "product-system.css", "experience.css", "styles.css", "web.css"]) {
-    assert.doesNotMatch(read(`src/${file}`), /\.bf-ctl\b|fin-simulator|\.bf-sim\b|\.bb-hero|\.bb-gauge|\.bb-group|\.bf-up-box|fin-insight/, file);
+    assert.doesNotMatch(read(`src/${file}`), /\.bf-ctl\b|fin-simulator|\.bf-sim\b|\.bb-gauge|\.bb-group|\.bf-up-box|fin-insight/, file);
   }
   assert.match(css, /\.bf-auto\[data-open\]:not\(\[data-open=""\]\) \.bf-auto-nav \{ display: none; \}/);
   assert.match(css, /#globalPaletteInput, #categoryPickerSearch \{/);

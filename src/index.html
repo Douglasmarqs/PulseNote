@@ -169,16 +169,16 @@
     <!-- Camada de experiência: uma linguagem única para todas as áreas. -->
     <link rel="stylesheet" href="/src/experience.css?v=6" />
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
-    <link rel="stylesheet" href="/src/boards.css?v=28" />
+    <link rel="stylesheet" href="/src/boards.css?v=29" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
     <link rel="stylesheet" href="/src/refine.css?v=4" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
-    <link rel="stylesheet" href="/src/finance-v2.css?v=11" />
+    <link rel="stylesheet" href="/src/finance-v2.css?v=12" />
     <!-- Perfil v3 -->
     <link rel="stylesheet" href="/src/profile-v3.css?v=5" />
     <!-- Experiência no navegador: profundidade, barra lateral viva, movimento -->
     <link rel="stylesheet" href="/src/plan-cards.css?v=2" />
-    <link rel="stylesheet" href="/src/planner-v2.css?v=5" />
+    <link rel="stylesheet" href="/src/planner-v2.css?v=6" />
     <link rel="stylesheet" href="/src/web.css?v=24" />
   </head>
   <body class="bd">
@@ -1097,12 +1097,6 @@
         <section id="notesView" class="view">
           <div class="bn-shell">
 
-            <!-- Celular: atalhos como no quadro -->
-            <div class="bn-entries">
-              <button type="button" class="bn-entry" id="notesOpenForm"><span class="bn-entry-ico"><svg class="i"><use href="#i-plus"/></svg></span><strong>Nova nota</strong><svg class="i"><use href="#i-chev-right"/></svg></button>
-              <button type="button" class="bn-entry" id="notesOpenLibrary" aria-expanded="false"><span class="bn-entry-ico"><svg class="i"><use href="#i-layers"/></svg></span><strong>Minha biblioteca</strong><svg class="i"><use href="#i-chev-right"/></svg></button>
-            </div>
-
             <div class="bn-grid">
               <!-- Nova nota (no celular abre como painel inferior) -->
               <div class="bn-form-wrap" id="noteFormWrap">
@@ -1444,9 +1438,13 @@
                 <section class="bd-card bf-recent" aria-label="Lançamentos recentes">
                   <header class="bd-card-head"><h3>Lançamentos recentes</h3><button type="button" class="bd-link" id="finTxToggleAll">Ver todos <svg class="i"><use href="#i-arrow-right"/></svg></button></header>
                   <div class="bf-filters">
-                    <span class="bf-input bf-select bf-filter"><svg class="i"><use href="#i-sliders"/></svg><select id="finTxTypeFilter" aria-label="Tipo"><option value="all">Todos</option><option value="despesa">Despesas</option><option value="receita">Receitas</option></select><svg class="i bf-chev"><use href="#i-chev-down"/></svg></span>
-                    <span class="bf-input bf-select bf-filter"><svg class="i"><use href="#i-layers"/></svg><select id="finTxCatFilter" aria-label="Categoria"><option value="all">Todas as categorias</option></select><svg class="i bf-chev"><use href="#i-chev-down"/></svg></span>
-                    <span class="bf-input bf-select bf-filter"><svg class="i"><use href="#i-card"/></svg><select id="finTxAccountFilter" aria-label="Conta"><option value="all">Todas as contas</option></select><svg class="i bf-chev"><use href="#i-chev-down"/></svg></span>
+                    <div class="bf-type-seg" id="finTxTypeFilter" role="radiogroup" aria-label="Tipo de lançamento">
+                      <button type="button" role="radio" data-fin-type="all" aria-checked="true">Todos</button>
+                      <button type="button" role="radio" data-fin-type="despesa" aria-checked="false">Despesas</button>
+                      <button type="button" role="radio" data-fin-type="receita" aria-checked="false">Receitas</button>
+                    </div>
+                    <span class="bf-input bf-select bf-filter"><svg class="i"><use href="#i-layers"/></svg><select id="finTxCatFilter" aria-label="Categoria"><option value="all">Categorias</option></select><svg class="i bf-chev"><use href="#i-chev-down"/></svg></span>
+                    <span class="bf-input bf-select bf-filter"><svg class="i"><use href="#i-card"/></svg><select id="finTxAccountFilter" aria-label="Conta"><option value="all">Contas</option></select><svg class="i bf-chev"><use href="#i-chev-down"/></svg></span>
                   </div>
                   <div id="finTransactionFilter" class="bf-active-filter fin-transaction-filter" hidden></div>
                   <div id="finTransactions" class="bf-tx-list fin-tx-list"></div>
@@ -2250,7 +2248,7 @@
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=36" defer></script>
     <script src="/src/web-motion.js?v=22" defer></script>
-    <script type="module" src="/src/app.js?v=91"></script>
+    <script type="module" src="/src/app.js?v=92"></script>
     <script type="module" src="/src/push-notifications.js?v=35"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>
