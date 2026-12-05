@@ -15477,12 +15477,18 @@ function finBudgetHeroHtml(stats) {
   const C = 2 * Math.PI * R;
   const used = Math.min(1, total > 0 ? spent / total : 0);
   const tick = (Math.min(100, expected) / 100) * 2 * Math.PI - Math.PI / 2;
-  const tone = over || diff < 0 ? "bad" : pct > expected + 10 ? "warn" : "good";
+  // Ritmo só das categorias variáveis: aluguel e contas pagas no começo do mês
+  // não devem pintar o resumo de vermelho.
+  const varStats = stats.filter((b) => !b.fixed);
+  const varTotal = varStats.reduce((s, b) => s + b.limit, 0);
+  const varPct = varTotal > 0 ? (varStats.reduce((s, b) => s + b.spent, 0) / varTotal) * 100 : 0;
+  const early = running && Number(todayIso.slice(8, 10)) < 7;
+  const tone = over ? "bad" : early ? (varPct > expected + 25 ? "warn" : "good") : diff < 0 ? "bad" : running && varPct > expected + 10 ? "warn" : "good";
   let forecast;
   const future = !running && daysLeft > 0;
   if (future) forecast = "O mês ainda não começou: os limites valem a partir do dia 1.";
   else if (!running) forecast = spent <= total ? `Fechou ${formatCurrency(total - spent)} abaixo do total dos limites.` : `Fechou ${formatCurrency(spent - total)} acima do total dos limites.`;
-  else if (Number(todayIso.slice(8, 10)) < 7) forecast = `A previsão do mês aparece a partir do dia 7 — antes disso uma compra só distorce tudo.`;
+  else if (early) forecast = `A previsão do mês aparece a partir do dia 7 — antes disso uma compra só distorce tudo.`;
   else if (diff >= 0) forecast = `No ritmo atual você fecha o mês <b>${formatCurrency(diff)} abaixo</b> do planejado.`;
   else forecast = `No ritmo atual o mês fecha <b>${formatCurrency(-diff)} acima</b> do planejado${hot ? ` — ${escapeHtml(finCatName(hot.goal.categoryId))} é quem mais puxa` : ""}.`;
   const perDay = running && daysLeft > 0 ? free / daysLeft : 0;
