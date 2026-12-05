@@ -1079,8 +1079,15 @@ button, a, [role="button"], [role="tab"], .bd-tab, .bd-nav-item, .bn-card, .bf-t
 /* Troca de tela só esmaece: nenhum bloco desliza (ver animateViewEntrance) */
 /* Painéis das abas (Planner, Finanças) só esmaecem: os cartões de dentro
    já têm a própria entrada, e subir o painel inteiro somava movimento. */
-@keyframes pnPanelIn { from { opacity: 0; } to { opacity: 1; } }
-.bd-main .planner-subview.active, .bd-main .fin-tab-panel:not([hidden]) { animation-name: pnPanelIn !important; }
+@keyframes pnPanelIn { from { opacity: .45; } to { opacity: 1; } }
+.bd-main .planner-subview.active, .bd-main .fin-tab-panel:not([hidden]) { animation: pnPanelIn 160ms cubic-bezier(.16, 1, .3, 1) both !important; }
+/* Sem "piscada" nas trocas: antes Finanças somava três esmaecimentos (tela,
+   painel da aba e cada cartão em cascata, ~700ms partindo do zero) e a tela
+   ficava vazia por alguns quadros, enquanto Início/Notas só esmaeciam.
+   Agora toda troca de tela ou de aba é igual: um único esmaecimento curto
+   que já começa visível. As barras continuam crescendo (não somem). */
+.bf.bf-anim .fin-tab-panel:not([hidden]) .bd-card, .bf.bf-anim .bf-ccard.v2, .bf.bf-anim .bf-rep-item,
+.view.active-view .pfx > *, .view.active-view .pfx-main > *, .view.active-view .pfx-side > * { animation: none !important; }
 
 /* ---------- Reduzir movimento ---------- */
 @media (prefers-reduced-motion: reduce) {

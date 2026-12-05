@@ -2437,6 +2437,21 @@ html.is-maintenance body { overflow: hidden; }
 .bd-res-name { display: grid; min-width: 0; font-size: 13.5px; font-weight: 600; color: var(--bd-text); }
 .bd-res-name small { font-size: 11.5px; font-weight: 500; color: var(--bd-text-3); }
 .bd-res-row strong { font-size: 14px; font-weight: 700; color: var(--bd-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Atalho para o Plano do mês: fica no pé do cartão (preenche o espaço quando o cartão estica) */
+.bd-res-plan { display: grid; grid-template-columns: 34px minmax(0, 1fr) 16px; align-items: center; gap: 11px; width: 100%; margin-top: auto; padding: 11px 12px; border: 1px solid var(--bd-line); border-radius: 14px; background: var(--bd-card-2); color: var(--bd-text); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.bd-res-rows:has(+ .bd-res-plan:not([hidden])) { margin-bottom: 12px; }
+.bd-res-plan[hidden] { display: none; }
+.bd-res-plan:hover { border-color: color-mix(in srgb, var(--bd-primary) 40%, var(--bd-line)); }
+.bd-res-plan:focus-visible { outline: 2px solid var(--bd-primary); outline-offset: 2px; }
+.bd-res-plan-ico { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: var(--bd-primary); background: color-mix(in srgb, var(--bd-primary) 13%, transparent); }
+.bd-res-plan-ico .i { width: 17px; height: 17px; }
+.bd-res-plan-copy { display: grid; min-width: 0; gap: 1px; }
+.bd-res-plan-copy small { font-size: 11.5px; font-weight: 600; color: var(--bd-text-2); }
+.bd-res-plan-copy b { font-size: 17px; font-weight: 750; letter-spacing: -.01em; color: var(--bd-text); font-variant-numeric: tabular-nums; }
+.bd-res-plan-copy em { font-size: 11.5px; font-style: normal; color: var(--bd-text-3); }
+.bd-res-plan-go { width: 16px; height: 16px; color: var(--bd-text-3); }
+.bd-res-plan.is-over .bd-res-plan-ico { color: var(--bd-red); background: color-mix(in srgb, var(--bd-red) 13%, transparent); }
+.bd-res-plan.is-over .bd-res-plan-copy b { color: var(--bd-red); }
 
 /* ---------- Gastos por categoria ---------- */
 .bd-cats { container-type: inline-size; }
@@ -2489,7 +2504,7 @@ html.is-maintenance body { overflow: hidden; }
    ciclo não parava: o gráfico crescia sem fim. Agora o SVG fica absoluto
    (não conta no layout), o gráfico só preenche o espaço e tem teto. */
 .bd-evo { display: flex; flex-direction: column; }
-.bd-evo .bd-evo-chart { position: relative; flex: 1 1 0; min-height: 196px; max-height: 340px; contain: size; }
+.bd-evo .bd-evo-chart { position: relative; flex: 1 1 0; min-height: 196px; max-height: 480px; contain: size; }
 .bd-evo .bd-evo-chart > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 @media (max-width: 760px) {
   .bd-evo .bd-evo-chart { flex: none; min-height: 0; height: 172px; max-height: none; }

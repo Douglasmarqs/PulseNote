@@ -301,8 +301,14 @@
         card.querySelector(".bf-spark-dot")?.animate?.([{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "none" }], { duration: 280, delay: 720, easing: "cubic-bezier(.3,1.5,.5,1)", fill: "backwards" });
       });
     }
+    // Telas cujos números já contaram uma vez. Ao voltar para elas, os
+    // valores aparecem direto: recontar do zero a cada troca fazia os
+    // números sumirem por um instante (a "piscada" do Início e de Finanças,
+    // que não acontecia no Planner nem nas Notas, sem valores).
+    const enteredSections = new WeakSet();
     function valuesEnter(section) {
       if (calm() || !section) return;
+      enteredSections.add(section);
       // Até começar a contar, o valor fica invisível: sem isso o número final
       // aparecia por um instante, voltava a zero e só então contava.
       const all = [...section.querySelectorAll(COUNT_SEL)];
@@ -459,9 +465,11 @@
       doc.body.classList.remove("pn-scrolled", "pn-scrolling");
       requestAnimationFrame(() => requestAnimationFrame(() => doc.body.classList.remove("pn-view-switch")));
       const section = doc.getElementById(`${view}View`);
-      // Esconde os valores já aqui (antes da 1ª pintura da tela nova).
-      if (!calm()) section?.querySelectorAll(COUNT_SEL).forEach((el) => { el.style.opacity = "0"; });
-      requestAnimationFrame(() => { armReveal(section); armSegs(section); valuesEnter(section); });
+      // Só na primeira visita os valores contam (escondidos já aqui, antes da
+      // 1ª pintura da tela nova); nas seguintes aparecem direto.
+      const firstVisit = !!section && !enteredSections.has(section);
+      if (firstVisit && !calm()) section.querySelectorAll(COUNT_SEL).forEach((el) => { el.style.opacity = "0"; });
+      requestAnimationFrame(() => { armReveal(section); armSegs(section); if (firstVisit) valuesEnter(section); });
     }
     new MutationObserver(() => {
       const v = doc.body.dataset.activeView || doc.querySelector(".view.active-view")?.id.replace(/View$/, "");
@@ -635,34 +643,12 @@
     armSegs();
     addEventListener("resize", () => doc.querySelectorAll(".pn-seg-host").forEach((g) => placeSeg(g, { snap: true })), { passive: true });
 
-    // ── Troca de aba com direção ────────────────────────────────
-    // A aba nova entra do lado para onde a pessoa "andou".
-    function slideIn(panel, dir) {
-      if (!panel || calm() || !panel.animate || panel.querySelector(VIEW_FIXED)) return;
-      panel.animate(
-        [{ opacity: 0, transform: `translateX(${dir * 26}px)`, filter: "blur(4px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }],
-        { duration: 420, easing: "cubic-bezier(.22, 1, .36, 1)" }
-      );
-    }
-    const VIEW_FIXED = ".bp-fab, .bf-fab, .bf-pop, .modal-backdrop, .st-drawer";
-    const TAB_PANELS = [
-      { tab: "[data-planner-tab]", list: "#plannerView .planner-tabs", panel: () => doc.querySelector("#plannerView .planner-subview.active") },
-      { tab: ".fin-tab-btn", list: ".bf-tabs", panel: () => doc.querySelector(".fin-tab-panel:not([hidden])") },
-    ];
+    // ── Troca de aba ────────────────────────────────────────────
+    // Antes a aba nova deslizava de lado com desfoque partindo do zero, por
+    // cima do esmaecimento do CSS: a área ficava vazia por alguns quadros
+    // (a "piscada"). Agora o painel só esmaece pelo CSS (pnPanelIn, já
+    // começando visível), igual à troca de telas.
     doc.addEventListener("click", (e) => {
-      for (const cfg of TAB_PANELS) {
-        const tab = e.target.closest?.(cfg.tab);
-        if (!tab) continue;
-        const tabs = [...(tab.closest(cfg.list)?.querySelectorAll(cfg.tab) || [])];
-        const from = tabs.findIndex((t) => t.classList.contains("active"));
-        const to = tabs.indexOf(tab);
-        if (from === to) return;
-        requestAnimationFrame(() => {
-          const panel = cfg.panel();
-          slideIn(panel, to > from ? 1 : -1);
-        });
-        return;
-      }
       // Pastas das notas: os cartões se reorganizam em cascata.
       if (e.target.closest?.("#noteFolders button, .bn-chips button")) {
         requestAnimationFrame(() => {

@@ -282,7 +282,7 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 /* Entrada encenada (só ao abrir Finanças ou trocar de aba) */
 .bf.bf-anim .bf-bar i,
 .bf.bf-anim .bd-progress > i { animation: barGrow 900ms var(--ease-smooth-out) both; }
-@keyframes barGrow { from { transform: scaleX(0); filter: brightness(1.6); } to { transform: scaleX(1); filter: none; } }
+@keyframes barGrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .bd-progress > i { animation: barGrow 900ms var(--ease-smooth-out) both; }
 
 .bf.bf-anim .fin-tab-panel:not([hidden]) .bd-card {
@@ -1083,7 +1083,7 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 .bf-control .bd-card { padding: 14px 16px; }
 .bf-control .bd-card-head { margin-bottom: 10px; min-height: 30px; }
 .bf-control .bd-card-head h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.bf-auto .bf-members { margin-top: 14px; padding: 14px 16px; }
+.bf-auto .bf-members { padding: 14px 16px; }
 
 /* Cores das partes do plano (validadas p/ daltonismo; sempre com rótulo e valor) */
 .bf-plan { --pl-spent: #6d5cf6; --pl-bills: #e8930c; --pl-save: #0f9f95; --pl-track: color-mix(in srgb, var(--bd-text) 8%, transparent); --pl-link: var(--bd-primary); }
@@ -1237,6 +1237,7 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
   .bf-plan-legend li > b { font-size: 13.5px; }
   .bf-plan-ai { padding: 12px; }
   .bf-auto .bf-members { margin-top: 12px; padding: 12px 12px 10px; }
+  .bf-auto[data-open]:not([data-open=""]) .bf-members { display: none; }
   .bf-cmp-avg { gap: 6px 16px; }
   .bf-cmp-avg em { flex: 1 0 100%; margin: 0; }
 }

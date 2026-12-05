@@ -4765,6 +4765,27 @@ function bindGlobalPalette() {
 }
 window.openPaletteResult = openPaletteResult;
 
+let notesEnteringView = false;
+// Telas e abas já vistas não repetem as entradas do CSS ao reaparecer.
+// O navegador reinicia do zero toda animação de algo que estava escondido
+// (display: none): barras voltavam a crescer, o gráfico redondo e as
+// linhas se redesenhavam e listas sumiam e voltavam — a "leve piscada" de
+// Início, Finanças e Perfil, que não acontecia em telas sem essas entradas.
+// Na primeira visita tudo anima; nas seguintes a tela aparece pronta
+// (só o esmaecimento curto da troca continua).
+const pnSeenSections = new WeakSet();
+const PN_KEEP_ANIMS = new Set(["pnPanelIn"]);
+function settleReplayedAnimations(section) {
+  if (!section || !pnSeenSections.has(section) || typeof CSSAnimation === "undefined") return;
+  // No quadro seguinte (antes da 1ª pintura): o estilo já é calculado ali.
+  requestAnimationFrame(() => {
+    section.getAnimations?.({ subtree: true }).forEach((anim) => {
+      if (!(anim instanceof CSSAnimation) || PN_KEEP_ANIMS.has(anim.animationName)) return;
+      if (anim.effect?.getTiming().iterations === Infinity) return;
+      anim.finish();
+    });
+  });
+}
 function setView(view, { fromHistory = false } = {}) {
   const target = document.querySelector(`#${view}View`);
   if (!target) {
@@ -4784,6 +4805,11 @@ function setView(view, { fromHistory = false } = {}) {
   if (!fromHistory && noteModal && !noteModal.hidden) closeNoteDetail({ updateHistory: false });
 
   const previousView = activeView;
+  if (previousView !== view) {
+    const leaving = document.querySelector(`#${previousView}View`);
+    if (leaving) pnSeenSections.add(leaving);
+    if (previousView === "finances") { const panel = document.querySelector(".fin-tab-panel:not([hidden])"); if (panel) pnSeenSections.add(panel); }
+  }
   activeView = view;
   trackUsageArea(view);
   // Sync sidebar nav
@@ -4802,7 +4828,9 @@ function setView(view, { fromHistory = false } = {}) {
   // ia para o próximo quadro: o primeiro mostrava o gráfico antigo e, logo
   // depois, ele se redesenhava — a "leve recentralizada" ao voltar para a Home.
   if (view === "dashboard") renderBoardsEvolution({ fromView: true });
-  if (view === "notes") renderNotes();
+  // Ao entrar em Notas a nota aberta no painel já esmaece com a tela; uma
+  // segunda entrada (do zero) por cima era a piscada do painel.
+  if (view === "notes") { notesEnteringView = true; try { renderNotes(); } finally { notesEnteringView = false; } }
   // Trocas de area precisam começar no topo imediatamente. "instant" ignora
   // qualquer scroll-behavior: smooth herdado do CSS (com "auto" o navegador
   // podia animar a subida, o que parecia a tela se reajustando sozinha).
@@ -4828,6 +4856,7 @@ function setView(view, { fromHistory = false } = {}) {
   if (previousView !== view) {
     syncTabbarInk(view, { animate: true });
     animateViewEntrance(target, previousView, view);
+    settleReplayedAnimations(target);
   }
 
   // Trocar de área NÃO cria entrada no histórico (pedido 27/11): com ela, o
@@ -4860,9 +4889,11 @@ function animateViewEntrance(target, fromView, toView) {
   const wrapper = target.children.length === 1 ? target.firstElementChild : target;
   const blocks = [...wrapper.children].filter((el) => !el.hidden && !el.matches(VIEW_FIXED_SELECTOR));
   const easing = "cubic-bezier(.2, .8, .2, 1)";
-  // Curto e com início rápido (sensação de tela a 120 Hz): 180ms.
-  blocks.slice(0, 10).forEach((el, index) => {
-    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: Math.min(index, 4) * 18, easing: "cubic-bezier(.16, 1, .3, 1)", fill: "backwards" });
+  // Curto e com início rápido (sensação de tela a 120 Hz): 160ms.
+  // Começa já meio visível e todos os blocos juntos: partir do zero (e em
+  // cascata) deixava a tela vazia por alguns quadros — a "leve piscada".
+  blocks.slice(0, 10).forEach((el) => {
+    el.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 160, easing: "cubic-bezier(.16, 1, .3, 1)" });
   });
   // Título e subtítulo: o texto novo já entra quase visível e só clareia.
   [elements.viewTitle, document.querySelector("#viewSubtitle")].forEach((el) => {
@@ -6637,6 +6668,26 @@ function renderBoardsResult(receitas, despesas) {
       rate.textContent = savings >= 0 ? `Guardou ${pctLabel(savings)}` : `${pctLabel(Math.abs(savings))} acima`;
       rate.title = savings >= 0 ? "Parte das receitas que sobrou no mês" : "Quanto os gastos passaram das receitas";
     }
+  }
+  renderBoardsPlanLink();
+}
+
+// Atalho para o Plano do mês: o número que decide o dia, sem abrir Finanças.
+function renderBoardsPlanLink() {
+  const button = document.querySelector("#bdResPlan");
+  if (!button) return;
+  const plan = finPlanData(todayIso.slice(0, 7));
+  button.hidden = plan.income <= 0;
+  if (button.hidden) return;
+  const over = plan.free < 0;
+  button.classList.toggle("is-over", over);
+  button.querySelector("small").textContent = over ? "Falta para fechar o mês" : "Livre para gastar até o fim do mês";
+  document.querySelector("#bdResPlanValue").textContent = formatCurrency(Math.abs(plan.free));
+  document.querySelector("#bdResPlanDay").textContent = over ? "Ver o plano" : `≈ ${formatCurrency(plan.perDay)} por dia`;
+  button.setAttribute("aria-label", `${over ? "Falta para fechar o mês" : "Livre para gastar até o fim do mês"}: ${formatCurrency(Math.abs(plan.free))}. Abrir o plano do mês.`);
+  if (!button.dataset.bound) {
+    button.dataset.bound = "1";
+    button.addEventListener("click", () => { setView("finances"); setFinBoardTab("controle"); });
   }
 }
 
@@ -10484,7 +10535,7 @@ function openNoteDetail(id) {
   const sheet = modal.querySelector(".bn-detail");
   if (!prefersReducedMotion() && sheet?.animate) {
     if (notesPanelMode()) {
-      if (switching || wasHidden) sheet.querySelectorAll(".bn-nd-hero, .bn-detail-scroll").forEach((part) => part.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.9,.3,1)" }));
+      if ((switching || wasHidden) && !notesEnteringView) sheet.querySelectorAll(".bn-nd-hero, .bn-detail-scroll").forEach((part) => part.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.9,.3,1)" }));
     } else if (wasHidden) {
       sheet.animate([{ opacity: 0, transform: "translateY(28px)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: "cubic-bezier(.2,.9,.25,1)" });
     }
@@ -13504,6 +13555,8 @@ function finPlayEntrance() {
 
 function setFinBoardTab(target) {
   if (target === "analise") markFinReportSeen();
+  const shownPanel = document.querySelector(".fin-tab-panel:not([hidden])");
+  if (shownPanel && activeView === "finances" && shownPanel.dataset.finPanel !== target) pnSeenSections.add(shownPanel);
   document.querySelectorAll(".fin-tab-btn").forEach((t) => {
     const active = t.dataset.finTab === target;
     t.classList.toggle("active", active);
@@ -13516,6 +13569,7 @@ function setFinBoardTab(target) {
   finPlayEntrance();
   if (target === "automacao" && finAutoOpen) setFinAutoSection("");
   if (target === "analise") requestAnimationFrame(() => { renderFinSaldoEvolution(); renderFinChart6m(); });
+  if (shownPanel?.dataset.finPanel !== target) settleReplayedAnimations(document.querySelector(`[data-fin-panel='${target}']`));
 }
 
 // Lê a foto/PDF do comprovante ou o áudio e preenche o formulário (mesma IA do WhatsApp).
