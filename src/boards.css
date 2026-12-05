@@ -1146,7 +1146,7 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
 
 /* Análise */
 .bf-an { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, .95fr); gap: 14px; align-items: stretch; }
-.bf-evo, .bf-cats, .bf-cmp, .bf-budget, .bf-recent-mini { padding: 14px 16px 16px; }
+.bf-evo, .bf-cats, .bf-cmp { padding: 14px 16px 16px; }
 .bf-evo-chart { position: relative; height: 200px; }
 .bf-evo-chart svg, .bf-cmp-chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .bf-evo-chart .grid line, .bf-cmp-chart .grid line { stroke: var(--bd-chart-grid); stroke-width: 1; }
@@ -1164,23 +1164,6 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
 .bf-cat-track { height: 9px; border-radius: 99px; background: color-mix(in srgb, var(--bd-text) 8%, transparent); overflow: hidden; }
 .bf-cat-track i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #3a7bff, #59b8ff); }
 .bf-cat-row b { text-align: right; font-weight: 650; }
-.bf-sim-slot { display: grid; }
-.bf-sim { display: grid; gap: 10px; align-content: start; padding: 14px 16px 16px; }
-.bf-sim .fin-simulator-copy .eyebrow, .bf-sim .fin-simulator-copy p:last-child { display: none; }
-.bf-sim h2 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; font-weight: 700; }
-.bf-sim h2::before { content: ""; width: 26px; height: 26px; border-radius: 8px; background: var(--bd-green-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2325d388' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='4' width='14' height='17' rx='2.5'/%3E%3Cpath d='M9 4h6v3H9zM9 14l2.2 2.2L15.5 12'/%3E%3C/svg%3E") center / 16px no-repeat; }
-.bf-sim .fin-simulator-form label { display: block; margin-bottom: 6px; font-size: 12px; color: var(--bd-text-2); }
-.bf-sim .fin-simulator-control { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 4px 0 12px; border: 1px solid var(--bd-line-strong); border-radius: 11px; background: var(--bd-input); }
-.bf-sim .fin-simulator-control:focus-within { border-color: var(--bd-primary); box-shadow: var(--bd-focus); }
-.bf-sim .fin-simulator-control > span { font-size: 13px; color: var(--bd-text-2); }
-#financesView .bf-sim .fin-simulator-control input { flex: 1; min-width: 0; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; outline: 0; color: var(--bd-text); font: inherit; font-size: 13.5px; font-weight: 650; }
-#financesView .bf-sim .fin-simulator-control button { height: 32px; min-height: 0; padding: 0 12px; border: 0; border-radius: 9px; background: linear-gradient(135deg, #5b4ff5, #4d40f9); color: #fff; font-size: 12.5px; font-weight: 650; box-shadow: none; }
-.bf-sim .fin-simulator-result { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--bd-green-line); border-radius: 12px; background: var(--bd-green-soft); font-size: 12.5px; line-height: 1.45; color: var(--bd-text); }
-.bf-sim .fin-simulator-result[hidden] { display: none; }
-.bf-sim .fin-simulator-result strong { font-size: 13.5px; }
-.bf-sim .fin-simulator-result.is-risk, .bf-sim .fin-simulator-result.danger { border-color: color-mix(in srgb, var(--bd-red) 40%, transparent); background: var(--bd-red-soft); }
-.bf-sim .fin-simulator-metric { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--bd-text-2); }
-.bf-sim .fin-simulator-metric strong { color: var(--bd-text); font-size: 12.5px; }
 .bf-legend { display: flex; gap: 12px; font-size: 11.5px; color: var(--bd-text-2); }
 .bf-legend i { width: 8px; height: 8px; border-radius: 2px; background: #38bdf8; }
 .bf-legend i.out { background: #6d8dff; }
@@ -1190,36 +1173,10 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
 .bf-cmp-group { cursor: pointer; outline: 0; }
 .bf-cmp-group:not(.is-active) rect.in, .bf-cmp-group:not(.is-active) rect.out { opacity: .55; }
 .bf-cmp-group:hover rect.in, .bf-cmp-group:hover rect.out, .bf-cmp-group:focus-visible rect.in, .bf-cmp-group:focus-visible rect.out { opacity: 1; }
-.bf-budget { display: grid; gap: 10px; align-content: start; }
-.bf-budget-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
-.bf-budget-top span { font-weight: 650; }
-.bf-budget-top b { font-size: 13px; color: var(--bd-text-2); }
 .bf-bar { height: 10px; border-radius: 99px; background: color-mix(in srgb, var(--bd-text) 10%, transparent); overflow: hidden; }
 .bf-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #1fcf7e, #4be3a0); transition: width .4s; }
 .bf-bar i.warn { background: linear-gradient(90deg, #f5b82e, #ffd36a); }
 .bf-bar i.over { background: linear-gradient(90deg, #ff5d6c, #ff8a93); }
-.bf-budget-note { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--bd-green-line); border-radius: 12px; background: var(--bd-green-soft); }
-.bf-budget-note[data-tone="warn"] { border-color: color-mix(in srgb, var(--bd-amber) 45%, transparent); background: var(--bd-amber-soft); }
-.bf-budget-note[data-tone="bad"] { border-color: color-mix(in srgb, var(--bd-red) 45%, transparent); background: var(--bd-red-soft); }
-.bf-budget-note[data-tone="neutral"] { border-color: var(--bd-line-strong); background: var(--bd-card-2); }
-.bf-budget-ico { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: color-mix(in srgb, var(--bd-green) 20%, transparent); color: var(--bd-green); }
-.bf-budget-note[data-tone="warn"] .bf-budget-ico { background: color-mix(in srgb, var(--bd-amber) 22%, transparent); color: var(--bd-amber); }
-.bf-budget-note[data-tone="bad"] .bf-budget-ico { background: color-mix(in srgb, var(--bd-red) 22%, transparent); color: var(--bd-red); }
-.bf-budget-note[data-tone="neutral"] .bf-budget-ico { background: var(--bd-card); color: var(--bd-text-2); }
-.bf-budget-ico .i { width: 15px; height: 15px; stroke-width: 2.4; }
-.bf-budget-note strong { display: block; font-size: 13px; }
-.bf-budget-note span { display: block; font-size: 12px; color: var(--bd-text-2); }
-.bf-mini-list { display: grid; gap: 2px; }
-.bf-mini { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--bd-line); }
-.bf-mini:first-child { border-top: 0; }
-.bf-mini .bf-tx-ico { width: 30px; height: 30px; border-radius: 9px; }
-.bf-mini .bf-tx-ico .i { width: 15px; height: 15px; }
-.bf-mini div { display: grid; min-width: 0; }
-.bf-mini strong { font-size: 12.5px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bf-mini small { font-size: 11px; color: var(--bd-text-2); }
-.bf-mini b { font-size: 12.5px; white-space: nowrap; }
-.bf-mini b.out { color: var(--bd-red); }
-.bf-mini b.in { color: var(--bd-green); }
 
 /* Finanças — telas médias */
 @media (max-width: 1360px) {
@@ -1305,7 +1262,7 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
 #financesView .bf-tabs .fin-tab-btn.active::after { display: block; content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--bd-primary-2); }
 #financesView .bf-form.fin-form-card { position: static; top: auto; margin: 0; border-color: var(--bd-line); box-shadow: var(--bd-shadow); background: var(--bd-card-grad); }
 #financesView .bf-form.fin-form-card.is-receita { border-color: var(--bd-green-line); box-shadow: var(--bd-shadow); }
-#financesView .bf-cal, #financesView .bf-recent, #financesView .bf-sim { margin: 0; padding-top: 14px; border-color: var(--bd-line); background: var(--bd-card-grad); box-shadow: var(--bd-shadow); }
+#financesView .bf-cal, #financesView .bf-recent { margin: 0; padding-top: 14px; border-color: var(--bd-line); background: var(--bd-card-grad); box-shadow: var(--bd-shadow); }
 #financesView .bf-cat-trigger.fin-cat-trigger { flex: 1; width: auto; min-width: 0; height: 40px; padding: 0 30px 0 12px; border: 1px solid var(--bd-line-strong); border-radius: 11px; background: var(--bd-input); color: var(--bd-text); font-size: 13px; font-weight: 500; }
 #financesView .bf-cat-trigger .fin-cat-trigger-icon { font-size: 15px; }
 #financesView .bf-launch { grid-template-columns: minmax(0, 1.3fr) minmax(0, .74fr) minmax(0, 1.2fr); }
@@ -1323,22 +1280,11 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
 #financesView .bf-form-foot { gap: 6px; }
 #financesView .bf-form-foot .bd-btn { gap: 5px; padding: 0 8px; font-size: 12px; }
 #financesView .bf-an { align-items: start; }
-#financesView .bf-an > .bd-card, #financesView .bf-sim-slot { align-self: stretch; }
+#financesView .bf-an > .bd-card { align-self: stretch; }
 #financesView .bf-evo-chart { height: 200px; min-height: 0; }
 #financesView .bf-cmp-chart { height: 170px; min-height: 0; }
 #financesView .bf-cat-row.fin-cat-row { min-height: 0; padding: 2px 0; }
 #financesView .bf-cat-list { gap: 9px; }
-#financesView .bf-sim.fin-simulator { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: stretch; margin: 0; padding: 14px 16px 16px; }
-#financesView .bf-sim .fin-simulator-copy h2 { margin: 0; font-size: 14px; letter-spacing: 0; }
-#financesView .bf-sim .fin-simulator-form { gap: 6px; }
-#financesView .bf-sim .fin-simulator-form label { font-size: 12px; font-weight: 500; color: var(--bd-text-2); margin: 0; }
-#financesView .bf-sim .fin-simulator-control { display: flex; grid-template-columns: none; gap: 6px; padding: 0 4px 0 12px; border-radius: 11px; background: var(--bd-input); }
-#financesView .bf-sim .fin-simulator-control button { width: auto; grid-column: auto; min-height: 0; }
-#financesView .bf-sim .fin-simulator-result { grid-column: auto; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-#financesView .bf-sim .fin-simulator-answer, #financesView .bf-sim .fin-simulator-metric { padding: 0; border: 0; background: transparent; }
-#financesView .bf-sim .fin-simulator-answer p, #financesView .bf-sim .fin-simulator-metric span { font-size: 12px; }
-#financesView .bf-sim .fin-simulator-metric { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-#financesView .bf-sim .fin-simulator-metric strong { margin: 0; order: 2; }
 #financesView .bf-launch { grid-template-columns: minmax(0, 1.42fr) minmax(250px, .62fr) minmax(0, 1.2fr); }
 #financesView .bf-cal-head h3 { font-size: 14.5px; white-space: nowrap; }
 #financesView .bf-form-foot { grid-template-columns: auto minmax(96px, 1fr); }
@@ -1417,16 +1363,12 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
    "Posso gastar?", Assinaturas e Próximos 30 dias à direita. Cada coluna
    cresce sozinha — antes era uma grade única e o cartão alto de Orçamentos
    esticava os vizinhos (e "Próximos 30 dias" ficava com 1 coluna). */
-.bf-ctl { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 13fr); gap: 14px; align-items: start; }
-.bf-ctl-col { display: grid; gap: 14px; min-width: 0; align-content: start; }
-.bf-ctl-pair { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); gap: 14px; align-items: stretch; min-width: 0; }
-.bf-ctl-col > *, .bf-ctl-pair > * { min-width: 0; }
 .bf-h3t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 1500px) and (min-width: 1181px) { .bf-hide-narrow { display: none; } }
 @media (max-width: 760px) { .bf-hide-narrow { display: none; } }
-.bf-ctl-col > .bd-card, .bf-ctl-pair > .bd-card, .bf-auto .bd-card.bf-auto-sec { padding: 14px 16px 14px; }
-.bf-ctl .bd-card-head, .bf-auto .bd-card-head { margin-bottom: 10px; min-height: 30px; }
-.bf-ctl .bd-card-head h3, .bf-auto .bd-card-head h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bf-auto .bd-card.bf-auto-sec { padding: 14px 16px 14px; }
+.bf-auto .bd-card-head { margin-bottom: 10px; min-height: 30px; }
+.bf-auto .bd-card-head h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .bf-show-m { display: none; }
 
 .bf-head-btn { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 1px solid var(--bd-nav-active-line); border-radius: 9px; background: var(--bd-primary-soft); color: var(--bd-primary-ink); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .15s, border-color .15s; }
@@ -1489,12 +1431,6 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
 .bf-goal.is-done .bf-goal-line b { color: var(--bd-green); }
 
 /* Posso gastar? na aba Controle */
-.bf-ctl .bf-sim-slot { display: grid; }
-#financesView .bf-ctl .bf-sim .fin-simulator-result, #financesView .bf-an .bf-sim .fin-simulator-result { grid-template-columns: 26px minmax(0, 1fr); align-items: start; column-gap: 12px; row-gap: 6px; padding: 14px; }
-.bf-ctl .bf-sim .fin-simulator-result::before, .bf-an .bf-sim .fin-simulator-result::before { content: ""; grid-row: 1; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--bd-green); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2325d388' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center / 14px no-repeat; }
-.bf-ctl .bf-sim .fin-simulator-result.is-risk::before, .bf-an .bf-sim .fin-simulator-result.is-risk::before { border-color: var(--bd-red); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff6070' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M12 7v6M12 17h.01'/%3E%3C/svg%3E"); }
-#financesView .bf-sim .fin-simulator-result > * { grid-column: 2; }
-#financesView .bf-sim .fin-simulator-answer p b { color: var(--bd-text); font-weight: 700; }
 
 /* Contas, cartões */
 .bf-members-list, .bf-auto-list { display: grid; gap: 0; }
@@ -1665,11 +1601,6 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
 }
 @media (max-width: 1180px) {
   /* Uma coluna: as colunas "somem" e a ordem segue o uso. */
-  .bf-ctl { grid-template-columns: minmax(0, 1fr); }
-  .bf-ctl-col { display: contents; }
-  .bf-ctl-pair { grid-template-columns: minmax(0, 14fr) minmax(0, 10fr); }
-  .bf-ctl .bf-budgets { order: 1; } .bf-ctl .bf-ctl-pair { order: 2; } .bf-ctl .bf-subs { order: 3; }
-  .bf-ctl .bf-upcoming { order: 4; } .bf-ctl .bf-members { order: 5; }
   .bf-auto-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .bf-auto-col:nth-child(3) { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bf-auto-col:nth-child(3) > [data-auto-sec="log"] { grid-column: 1 / -1; }
@@ -1683,12 +1614,8 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
 
 /* Mobile */
 @media (max-width: 760px) {
-  .bf-ctl { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
   /* Celular: uma fila só, na ordem de uso (as colunas "somem"). */
-  .bf-ctl-col, .bf-ctl-pair { display: contents; }
-  .bf-ctl .bf-budgets { order: 1; } .bf-ctl .bf-savings { order: 2; } .bf-ctl .bf-sim-slot { order: 3; }
-  .bf-ctl .bf-subs { order: 4; } .bf-ctl .bf-upcoming { order: 5; } .bf-ctl .bf-members { order: 6; }
-  .bf-ctl-col > .bd-card, .bf-ctl-pair > .bd-card, .bf-auto .bd-card.bf-auto-sec { padding: 12px 12px 10px; }
+  .bf-auto .bd-card.bf-auto-sec { padding: 12px 12px 10px; }
   .bf-hide-m { display: none !important; }
   .bf-show-m { display: inline; }
   .bf-budgets .bf-head-btn { height: auto; padding: 0; border: 0; background: none; }
@@ -1698,13 +1625,6 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
   .bf-goal-ico { width: 36px; height: 36px; border-radius: 10px; }
   .bf-goal-ico .i { width: 18px; height: 18px; }
   .bf-goal-body strong { font-size: 13px; }
-  .bf-ctl .bf-sim { position: relative; }
-  .bf-ctl .bf-sim .fin-simulator-form { display: none; }
-  .bf-ctl .bf-sim.is-open .fin-simulator-form { display: grid; }
-  .bf-ctl .bf-sim .fin-simulator-copy { cursor: pointer; }
-  .bf-ctl .bf-sim .fin-simulator-copy::after { content: ""; position: absolute; right: 14px; top: 18px; width: 8px; height: 8px; border-right: 2px solid var(--bd-text-2); border-bottom: 2px solid var(--bd-text-2); transform: rotate(-45deg); transition: transform .2s; }
-  .bf-ctl .bf-sim.is-open .fin-simulator-copy::after { transform: rotate(45deg); }
-  .bf-ctl .bf-sim .fin-simulator-result { padding: 10px 12px; }
   .bf-member { min-height: 42px; }
   .bf-ccard { padding: 8px 10px; gap: 10px; }
   .bf-ccard-val b { font-size: 13px; }
@@ -2346,10 +2266,6 @@ html, body { overflow-x: clip; }
 
 /* Uso do orçamento: o ícone (um <span>) herdava "display:block" das
    legendas e o check ficava no canto, fora do círculo. */
-.bf-budget-note .bf-budget-ico { display: grid; place-items: center; }
-.bf-budget-note > div { display: grid; gap: 1px; min-width: 0; }
-.bf-budget-note > div > span { display: block; }
-.bf-budget-ico .i { margin: 0; }
 
 /* Carrossel: bolinhas só quando há o que deslizar; tocáveis. */
 .bd-dots button {

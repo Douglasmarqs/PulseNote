@@ -278,7 +278,6 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 }
 
 /* Barra do "Uso do orçamento" um pouco mais encorpada */
-#finProgressBar { --bar-h: 10px; }
 
 /* Entrada encenada (só ao abrir Finanças ou trocar de aba) */
 .bf.bf-anim .bf-bar i,
@@ -699,16 +698,6 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 @keyframes rmFade { from { opacity: 0; } to { opacity: 1; } }
 
 /* ── Próximos 30 dias (aba Controle) ─────────────────────────────── */
-.bf-up-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
-.bf-up-box { display: grid; gap: 2px; min-width: 0; padding: 12px 14px; border: 1px solid var(--bd-line); border-radius: 14px; background: var(--bd-card-2); }
-.bf-up-box small { font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--bd-text-3); }
-.bf-up-box strong { overflow: hidden; font-size: 18px; font-weight: 800; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--bd-text); }
-.bf-up-box span { font-size: 12px; color: var(--bd-text-3); }
-.bf-up-box.is-out strong { color: var(--bd-red); }
-.bf-up-box.is-in strong { color: var(--bd-green); }
-.bf-up-box.is-end { border-color: color-mix(in srgb, var(--bd-primary) 35%, var(--bd-line)); background: linear-gradient(160deg, color-mix(in srgb, var(--bd-primary) 12%, var(--bd-card)), var(--bd-card-2)); }
-.bf-up-box.is-end.is-neg { border-color: color-mix(in srgb, var(--bd-red) 40%, var(--bd-line)); background: linear-gradient(160deg, color-mix(in srgb, var(--bd-red) 10%, var(--bd-card)), var(--bd-card-2)); }
-.bf-up-box.is-end.is-neg strong { color: var(--bd-red); }
 .bf-up-list { display: grid; gap: 2px; }
 .bf-up-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; min-height: 56px; padding: 6px 4px; border-bottom: 1px solid var(--bd-line); }
 .bf-up-row:last-of-type { border-bottom: 0; }
@@ -730,9 +719,6 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 .bf-up-act:active { transform: scale(.96); }
 .bf-up-more { justify-self: start; margin-top: 6px; }
 @media (max-width: 760px) {
-  .bf-up-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bf-up-box.is-end { grid-column: 1 / -1; }
-  .bf-up-box strong { font-size: 16px; }
   .bf-up-row { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 4px; }
   .bf-up-act { grid-column: 2 / -1; justify-self: start; height: 30px; }
 }
@@ -743,31 +729,8 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
    movimento só quando ajuda a entender: medidor e barras crescem ao abrir
    a área, a linha do gráfico se desenha, a categoria salva pisca de leve. */
 .bb-wrap { display: grid; gap: 14px; }
-.bb-hero { --bb-c: var(--bd-primary); position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 16px; padding: 16px; border: 1px solid var(--bd-line); border-radius: 20px; background: radial-gradient(130% 150% at 0% 0%, color-mix(in srgb, var(--bb-c) 12%, transparent), transparent 62%), var(--bd-card-2); overflow: hidden; }
-.bb-hero.is-warn { --bb-c: var(--bd-amber, #f59e0b); }
-.bb-hero.is-bad { --bb-c: var(--bd-red); }
-.bb-gauge { position: relative; width: 92px; height: 92px; }
-.bb-gauge svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.bb-gauge-track { fill: none; stroke: color-mix(in srgb, var(--bd-text) 9%, transparent); stroke-width: 8; }
-.bb-gauge-fill { fill: none; stroke: var(--bb-c); stroke-width: 8; stroke-linecap: round; }
-.bb-gauge-tick { stroke: var(--bd-text); stroke-width: 2.5; stroke-linecap: round; opacity: .65; }
-.bb-gauge > span { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.05; }
-.bb-gauge b { font-size: 20px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.bb-gauge small { margin-top: 2px; font-size: 10.5px; font-weight: 650; letter-spacing: .02em; color: var(--bd-text-3); }
-.bb-hero-main { display: grid; gap: 3px; min-width: 0; }
-.bb-hero-main > small { font-size: 11px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; color: var(--bd-text-3); }
-.bb-hero-main > strong { font-size: 30px; font-weight: 800; letter-spacing: -.035em; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.bb-hero-main > strong.is-neg { color: var(--bd-red); }
-.bb-hero-main > span { font-size: 13px; color: var(--bd-text-2); font-variant-numeric: tabular-nums; }
-.bb-hero .bb-hero-msg { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 9px; margin: 16px 0 0; padding: 11px 12px; border-radius: 13px; background: color-mix(in srgb, var(--bb-c) 11%, transparent); color: var(--bd-text); font-size: 13px; line-height: 1.4; }
-.bb-hero-msg .i { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--bb-c); }
-.bb-hero.is-good .bb-hero-msg .i { color: var(--bd-green); }
 
 .bb-list { display: grid; gap: 8px; }
-.bb-group { display: grid; gap: 8px; }
-.bb-group + .bb-group { margin-top: 8px; }
-.bb-group h4 { display: flex; align-items: center; gap: 8px; margin: 0 2px; font-size: 11.5px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; color: var(--bd-text-3); }
-.bb-group h4 small { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: color-mix(in srgb, var(--bd-text) 7%, transparent); font-size: 11px; letter-spacing: 0; }
 
 .bb-row { --bb-c: var(--bd-primary); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ico name left" "ico bar bar" "ico foot foot"; align-items: center; gap: 7px 12px; width: 100%; padding: 13px 14px; border: 1px solid var(--bd-line); border-radius: 16px; background: var(--bd-card-2); color: var(--bd-text); font: inherit; text-align: left; cursor: pointer; transition: border-color .2s ease, background-color .2s ease, transform .25s var(--pv-spring); -webkit-tap-highlight-color: transparent; }
 @media (hover: hover) { .bb-row:hover { border-color: color-mix(in srgb, var(--bb-c) 45%, var(--bd-line)); background: color-mix(in srgb, var(--bb-c) 4%, var(--bd-card-2)); } }
@@ -910,11 +873,6 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 
 /* ── Movimento ───────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: no-preference) {
-  .bb-anim .bb-hero { animation: bbRise .55s var(--pv-ease) both; }
-  .bb-anim .bb-gauge-fill { animation: bbArc 1.1s .1s var(--pv-ease) both; }
-  .bb-anim .bb-gauge-tick { animation: bbFade .4s .7s ease both; }
-  .bb-anim .bb-hero-msg { animation: bbRise .5s .25s var(--pv-ease) both; }
-  .bb-anim .bb-group h4 { animation: bbFade .4s .15s ease both; }
   .bb-anim .bb-row { animation: bbRise .5s var(--pv-ease) both; animation-delay: calc(120ms + var(--i, 0) * 45ms); }
   .bb-anim .bb-bar > i { animation: bbBar .85s var(--pv-ease) both; animation-delay: calc(260ms + var(--i, 0) * 45ms); }
   .bb-anim .bb-bar > em { animation: bbFade .3s both; animation-delay: calc(700ms + var(--i, 0) * 45ms); }
@@ -931,7 +889,7 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
   .bb-sheet.bb-swap-in > * { animation: bbSwapIn .32s var(--pv-ease) both; }
   .bb-sheet.bb-swap-back > * { animation: bbSwapBack .32s var(--pv-ease) both; }
   .bb-pick-row { animation: bbRise .4s var(--pv-ease) both; animation-delay: calc(var(--i, 0) * 25ms); }
-  .bb-bar > i, .bb-gauge-fill { transition: width .6s var(--pv-ease), stroke-dasharray .6s var(--pv-ease); }
+  .bb-bar > i { transition: width .6s var(--pv-ease), stroke-dasharray .6s var(--pv-ease); }
 }
 @keyframes bbRise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes bbFade { from { opacity: 0; } }
@@ -946,10 +904,6 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 
 @media (max-width: 760px) {
   .pt-sheet.bb-sheet { grid-template-rows: auto auto minmax(0, 1fr) auto; }
-  .bb-hero { gap: 0 14px; padding: 14px; }
-  .bb-gauge { width: 84px; height: 84px; }
-  .bb-gauge b { font-size: 18px; }
-  .bb-hero-main > strong { font-size: 27px; }
   .bb-row { padding: 12px; gap: 6px 12px; }
   .bb-s-foot .primary-button { max-width: none; }
 }
@@ -1114,4 +1068,185 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
   .bf-rep-stat span { font-size: 10px; }
   .bf-rep-stat strong, .bf-rep-stat.is-main strong { font-size: 14.5px; }
   .bf-rep-stat small { font-size: 11px; }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   Controle 3.0 — Plano do mês (parte 5)
+   Uma pergunta no topo ("quanto ainda dá para gastar?"), uma barra com
+   as partes do mês, teste de compra e Pulsinho no mesmo cartão. Abaixo:
+   próximas contas, limites, metas e assinaturas.
+   ════════════════════════════════════════════════════════════════ */
+.bf-control { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.bf-control > .bf-plan { grid-column: 1 / -1; }
+.bf-control-col { display: grid; gap: 14px; min-width: 0; align-content: start; }
+.bf-control-col > * { min-width: 0; }
+.bf-control .bd-card { padding: 14px 16px; }
+.bf-control .bd-card-head { margin-bottom: 10px; min-height: 30px; }
+.bf-control .bd-card-head h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bf-auto .bf-members { margin-top: 14px; padding: 14px 16px; }
+
+/* Cores das partes do plano (validadas p/ daltonismo; sempre com rótulo e valor) */
+.bf-plan { --pl-spent: #6d5cf6; --pl-bills: #e8930c; --pl-save: #0f9f95; --pl-track: color-mix(in srgb, var(--bd-text) 8%, transparent); --pl-link: var(--bd-primary); }
+:root[data-theme="dark"] .bf-plan, :root[data-theme="aurora"] .bf-plan, :root[data-theme="eclipse"] .bf-plan { --pl-spent: #8b7bff; --pl-bills: #c9841a; --pl-save: #1aa99e; --pl-link: #a99dff; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]):not([data-theme="aurora"]):not([data-theme="eclipse"]) .bf-plan { --pl-spent: #8b7bff; --pl-bills: #c9841a; --pl-save: #1aa99e; --pl-link: #a99dff; }
+}
+
+#financesView .bf-control > .bf-plan { position: relative; display: grid; gap: 14px; padding: 18px 20px 20px; overflow: hidden; }
+.bf-plan-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.bf-plan-head h3 { margin: 0; font-size: 15px; font-weight: 750; letter-spacing: -.01em; }
+.bf-plan-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--bd-text-2); }
+.bf-plan-badge { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: color-mix(in srgb, var(--bd-primary) 14%, transparent); color: var(--bd-primary); }
+.bf-plan-badge .i { width: 18px; height: 18px; }
+.bf-plan-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr); gap: 18px 26px; align-items: start; }
+.bf-plan-body { min-width: 0; }
+.bf-plan-wrap { display: grid; gap: 12px; }
+
+.bf-plan-hero { display: grid; gap: 4px; min-width: 0; }
+.bf-plan-hero > small { font-size: 11.5px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--bd-text-3); }
+.bf-plan-hero > strong { font-size: clamp(30px, 3.2vw, 40px); font-weight: 800; letter-spacing: -.035em; line-height: 1.05; white-space: nowrap; color: var(--bd-text); }
+.bf-plan-hero.is-bad > strong { color: var(--bd-red); }
+.bf-plan-hero.is-muted > strong { color: var(--bd-text-2); }
+.bf-plan-hero > span { font-size: 13px; color: var(--bd-text-2); font-variant-numeric: tabular-nums; }
+.bf-plan-hero > span b { font-weight: 700; color: var(--bd-text); }
+.bf-plan-income { display: flex; align-items: center; gap: 6px; margin: 2px 0 -4px; font-size: 12.5px; color: var(--bd-text-2); font-variant-numeric: tabular-nums; }
+.bf-plan-income .i { flex: none; width: 14px; height: 14px; color: var(--bd-green); }
+.bf-plan-income b { font-weight: 700; color: var(--bd-text); }
+
+/* Barra: partes do mês lado a lado; o resto da trilha é o que está livre */
+.bf-plan-meter { min-width: 0; }
+.bf-plan-bar { position: relative; padding: 2px 0; }
+.bf-plan-track { display: flex; gap: 2px; height: 14px; overflow: hidden; border-radius: 99px; background: var(--pl-track); }
+.bf-plan-track > i { flex: none; width: var(--w); min-width: 3px; height: 100%; transition: width .5s var(--pv-ease, cubic-bezier(.2, .8, .2, 1)); }
+.bf-plan-track > i:first-child { border-radius: 99px 0 0 99px; }
+.bf-plan-track > i:last-child { border-radius: 0 4px 4px 0; }
+.bf-plan-track > i.is-spent { background: var(--pl-spent); }
+.bf-plan-track > i.is-bills { background: var(--pl-bills); }
+.bf-plan-track > i.is-save { background: var(--pl-save); }
+.bf-plan-track > i.is-buy { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--bd-green) 75%, transparent) 0 5px, color-mix(in srgb, var(--bd-green) 40%, transparent) 5px 9px); }
+.bf-plan-track > i.is-buy.is-over { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--bd-red) 80%, transparent) 0 5px, color-mix(in srgb, var(--bd-red) 45%, transparent) 5px 9px); }
+.bf-plan-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--bd-text); box-shadow: 0 0 0 2px var(--bd-card); }
+
+.bf-plan-legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 2px 0 0; padding: 0; list-style: none; }
+.bf-plan-legend li { display: grid; grid-template-columns: 10px minmax(0, 1fr); align-items: center; align-content: start; column-gap: 7px; row-gap: 2px; min-width: 0; padding: 10px 12px; border: 1px solid var(--bd-line); border-radius: 13px; background: var(--bd-card-2); }
+.bf-plan-legend li > i { width: 10px; height: 10px; border-radius: 3px; }
+.bf-plan-legend li.is-spent > i { background: var(--pl-spent); }
+.bf-plan-legend li.is-bills > i { background: var(--pl-bills); }
+.bf-plan-legend li.is-save > i { background: var(--pl-save); }
+.bf-plan-legend li > span { overflow: hidden; font-size: 12px; color: var(--bd-text-2); text-overflow: ellipsis; white-space: nowrap; }
+.bf-plan-legend li > b { grid-column: 1 / -1; overflow: hidden; font-size: 15px; font-weight: 750; letter-spacing: -.015em; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bf-plan-legend li > small { grid-column: 1 / -1; font-size: 11.5px; color: var(--bd-text-3); }
+#financesView .bf-plan-link { grid-column: 1 / -1; justify-self: start; padding: 0; border: 0; background: none; color: var(--pl-link); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+#financesView .bf-plan-link:hover { text-decoration: underline; }
+.bf-plan-save-edit { grid-column: 1 / -1; display: flex; gap: 6px; min-width: 0; }
+#financesView .bf-plan-save-edit input { flex: 1; min-width: 0; height: 30px; min-height: 0; margin: 0; padding: 0 8px; border: 1px solid var(--bd-line-strong); border-radius: 8px; background: var(--bd-input); color: var(--bd-text); font: inherit; font-size: 13px; font-weight: 650; box-shadow: none; }
+#financesView .bf-plan-save-edit input:focus { border-color: var(--bd-primary); box-shadow: var(--bd-focus); outline: 0; }
+.bf-plan-save-edit button { flex: none; height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--bd-primary); color: #fff; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+
+/* Lado direito: testar uma compra + leitura do Pulsinho */
+.bf-plan-side { display: grid; gap: 12px; min-width: 0; }
+.bf-plan-test { display: grid; gap: 6px; }
+.bf-plan-test[hidden] { display: none; }
+.bf-plan-test > label { font-size: 12.5px; font-weight: 650; color: var(--bd-text-2); }
+.bf-plan-test-ctrl { display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 5px 0 13px; border: 1px solid var(--bd-line-strong); border-radius: 12px; background: var(--bd-input); transition: border-color .2s ease, box-shadow .2s ease; }
+.bf-plan-test-ctrl:focus-within { border-color: var(--bd-primary); box-shadow: var(--bd-focus); }
+.bf-plan-test-ctrl > span { font-size: 13px; color: var(--bd-text-2); }
+#financesView .bf-plan-test-ctrl input { flex: 1; min-width: 0; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; outline: 0; color: var(--bd-text); font: inherit; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bf-plan-test-ctrl button[type="submit"] { flex: none; height: 34px; padding: 0 13px; border: 0; border-radius: 9px; background: linear-gradient(135deg, #5b4ff5, #4d40f9); color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.bf-plan-test-x { display: grid; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--bd-text-3); cursor: pointer; }
+.bf-plan-test-x[hidden] { display: none; }
+.bf-plan-test-x .i { width: 14px; height: 14px; }
+.bf-plan-test-out { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--bd-text-3); }
+.bf-plan-test-out.is-ok { color: var(--bd-text-2); }
+.bf-plan-test-out.is-ok b { color: var(--bd-green); }
+.bf-plan-test-out.is-bad { color: var(--bd-text-2); }
+.bf-plan-test-out.is-bad b { color: var(--bd-red); }
+
+.bf-plan-ai { display: grid; gap: 10px; padding: 13px 14px; border: 1px solid color-mix(in srgb, var(--bd-primary) 22%, var(--bd-line)); border-radius: 14px; background: linear-gradient(160deg, color-mix(in srgb, var(--bd-primary) 8%, var(--bd-card)), var(--bd-card)); }
+.bf-plan-read { display: flex; align-items: flex-start; gap: 10px; margin: 0; font-size: 13px; line-height: 1.5; color: var(--bd-text); }
+.bf-plan-read-ico { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 9px; background: color-mix(in srgb, var(--bd-primary) 15%, transparent); color: var(--bd-primary); }
+.bf-plan-read.is-warn .bf-plan-read-ico { background: color-mix(in srgb, var(--bd-amber) 18%, transparent); color: var(--bd-amber); }
+.bf-plan-read.is-bad .bf-plan-read-ico { background: color-mix(in srgb, var(--bd-red) 15%, transparent); color: var(--bd-red); }
+.bf-plan-read-ico .i { width: 14px; height: 14px; }
+
+/* Perguntas prontas para o Pulsinho (Controle e Análise) */
+.bf-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.bf-ask-label { display: inline-flex; flex: 1 0 100%; align-items: center; gap: 5px; font-size: 11px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--bd-text-3); }
+.bf-ask-label .i { width: 12px; height: 12px; color: var(--bd-primary); }
+.bf-ask-chip { min-height: 32px; max-width: 100%; padding: 6px 12px; border: 1px solid var(--bd-line-strong); border-radius: 99px; background: var(--bd-card); color: var(--bd-text); font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1.3; text-align: left; cursor: pointer; transition: border-color .2s ease, background-color .2s ease, transform .2s var(--pv-ease, ease); }
+.bf-ask-chip:hover { border-color: color-mix(in srgb, var(--bd-primary) 45%, var(--bd-line)); background: color-mix(in srgb, var(--bd-primary) 7%, var(--bd-card)); }
+.bf-ask-chip:active { transform: scale(.97); }
+.bf-ask-chip:focus-visible { outline: 0; box-shadow: var(--bd-focus); }
+.bf-rep > .bf-ask { padding-top: 12px; border-top: 1px solid var(--bd-line); }
+.bf-rep > .bf-ask:empty { display: none; }
+
+/* Sem renda no mês: o plano pede o primeiro passo */
+.bf-plan-empty { display: grid; gap: 6px; justify-items: start; padding: 4px 0; }
+.bf-plan-empty strong { font-size: 17px; font-weight: 750; letter-spacing: -.015em; }
+.bf-plan-empty > span { max-width: 52ch; font-size: 13px; line-height: 1.5; color: var(--bd-text-2); }
+.bf-plan-empty-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.bf-plan-empty-acts .primary-button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 10px; font-size: 13px; }
+.bf-plan-empty-acts .bf-ghost-btn { min-height: 36px; }
+
+/* Entrada: números contam, a barra cresce da esquerda, a legenda sobe */
+@media (prefers-reduced-motion: no-preference) {
+  .bf-plan-wrap.is-enter .bf-plan-track > i { animation: plGrow .8s var(--pv-ease, cubic-bezier(.2, .8, .2, 1)) both; transform-origin: left center; }
+  .bf-plan-wrap.is-enter .bf-plan-track > i:nth-child(2) { animation-delay: .08s; }
+  .bf-plan-wrap.is-enter .bf-plan-track > i:nth-child(3) { animation-delay: .16s; }
+  .bf-plan-wrap.is-enter .bf-plan-legend li { animation: bbRise .5s var(--pv-ease, ease) both; }
+  .bf-plan-wrap.is-enter .bf-plan-legend li:nth-child(2) { animation-delay: .06s; }
+  .bf-plan-wrap.is-enter .bf-plan-legend li:nth-child(3) { animation-delay: .12s; }
+}
+@keyframes plGrow { from { transform: scaleX(0); opacity: .4; } }
+
+/* Comparativo: médias do período */
+.bf-cmp-avg { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px; margin: -2px 0 10px; }
+.bf-cmp-avg:empty { display: none; }
+.bf-cmp-avg > span { display: grid; gap: 1px; }
+.bf-cmp-avg small { font-size: 11.5px; color: var(--bd-text-3); }
+.bf-cmp-avg b { font-size: 15px; font-weight: 750; letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
+.bf-cmp-avg .is-left b { color: var(--bd-green); }
+.bf-cmp-avg .is-left.is-neg b { color: var(--bd-red); }
+.bf-cmp-avg em { margin-left: auto; font-size: 11.5px; font-style: normal; color: var(--bd-text-3); }
+
+/* Análise: relatório, evolução + categorias, comparativo largo */
+#financesView .bf-an { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+#financesView .bf-an > .bf-cmp { grid-column: 1 / -1; }
+
+/* Tablet e notebook estreito: plano em uma coluna */
+@media (max-width: 1180px) {
+  .bf-plan-grid { grid-template-columns: minmax(0, 1fr); }
+  .bf-plan-side { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+}
+@media (max-width: 900px) {
+  .bf-control { grid-template-columns: minmax(0, 1fr); }
+  .bf-control-col { display: contents; }
+  .bf-control .bf-upcoming { order: 1; } .bf-control .bf-budgets { order: 2; } .bf-control .bf-savings { order: 3; } .bf-control .bf-subs { order: 4; }
+  .bf-plan-side { grid-template-columns: minmax(0, 1fr); }
+  #financesView .bf-an { grid-template-columns: minmax(0, 1fr); }
+}
+/* Celular */
+@media (max-width: 760px) {
+  .bf-control { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+  #financesView .bf-control > .bf-plan { gap: 12px; padding: 14px 14px 16px; }
+  .bf-control .bd-card { padding: 12px 12px 10px; }
+  .bf-plan-badge { width: 32px; height: 32px; border-radius: 10px; }
+  .bf-plan-hero > strong { font-size: 32px; }
+  .bf-plan-legend { gap: 6px; }
+  .bf-plan-legend li { padding: 9px 10px; }
+  .bf-plan-legend li > b { font-size: 13.5px; }
+  .bf-plan-ai { padding: 12px; }
+  .bf-auto .bf-members { margin-top: 12px; padding: 12px 12px 10px; }
+  .bf-cmp-avg { gap: 6px 16px; }
+  .bf-cmp-avg em { flex: 1 0 100%; margin: 0; }
+}
+/* Celular: legenda vira lista (cor · nome · valor), sem cartões apertados */
+@media (max-width: 560px) {
+  .bf-plan-legend { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 2px 12px; border: 1px solid var(--bd-line); border-radius: 13px; background: var(--bd-card-2); }
+  .bf-plan-legend li { grid-template-columns: 10px minmax(0, 1fr) auto; column-gap: 9px; row-gap: 0; padding: 10px 0; border: 0; border-radius: 0; background: none; }
+  .bf-plan-legend li + li { border-top: 1px solid var(--bd-line); }
+  .bf-plan-legend li > span { font-size: 13px; }
+  .bf-plan-legend li > b { grid-column: 3; grid-row: 1; font-size: 14px; }
+  .bf-plan-legend li > small, .bf-plan-legend li > .bf-plan-link { grid-column: 2 / -1; }
+  .bf-plan-legend li > .bf-plan-save-edit { grid-column: 2 / -1; margin-top: 6px; }
 }

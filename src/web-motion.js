@@ -224,7 +224,7 @@
     // Dígitos de largura igual + largura travada no valor final: nada ao
     // redor se mexe enquanto conta. Um leve "assentar" (sobe 3px e ganha
     // nitidez) acompanha a chegada.
-    const COUNT_SEL = ".bd-kpi-value, .bf-kpi-body > strong, #bdResTotal, #bdResIn, #bdResOut, .bb-hero-main > strong, .bs-hero-main > strong";
+    const COUNT_SEL = ".bd-kpi-value, .bf-kpi-body > strong, #bdResTotal, #bdResIn, #bdResOut, .bf-plan-hero > strong, .bs-hero-main > strong";
     const MONEY = /^([+\-−]\s?)?(R\$)(\s?)([\d.]+,\d{2})$/;
     const countLast = new WeakMap();
     const counting = new Map();

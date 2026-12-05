@@ -30,15 +30,15 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=89";
+} from "./app/profile.js?v=90";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=89";
+} from "./app/xlsx-export.js?v=90";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=89";
+} from "./app/recurring.js?v=90";
 
 // ============================================================
 // Rede de segurança: mostra erros na TELA em vez de falhar calado
@@ -2937,7 +2937,6 @@ function bindPremiumDashboard() {
   document.querySelector("#pulseForecastDetailModal")?.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeDashboardForecastDetail();
   });
-  document.querySelector("#finSimulatorForm")?.addEventListener("submit", runFinanceSimulation);
   document.querySelector("#finAddAccount")?.addEventListener("click", () => toggleFinanceAccountForm(true));
   document.querySelector("#finAccountCancel")?.addEventListener("click", () => toggleFinanceAccountForm(false));
   document.querySelector("#finAccountForm")?.addEventListener("submit", saveFinanceAccount);
@@ -4014,59 +4013,7 @@ function parseSignedMoneyInput(value) {
 }
 
 function openFinanceSimulator() {
-  setView("finances");
-  document.querySelector('[data-fin-tab="analise"]')?.click();
-  requestAnimationFrame(() => {
-    document.querySelector("#finSimulatorForm")?.scrollIntoView({ behavior: "smooth", block: "center" });
-    document.querySelector("#finSimulatorAmount")?.focus();
-  });
-}
-
-async function runFinanceSimulation(event) {
-  event?.preventDefault();
-  const input = document.querySelector("#finSimulatorAmount");
-  const result = document.querySelector("#finSimulatorResult");
-  const amount = parseMoneyInput(input?.value);
-  if (!amount) {
-    showToast("Informe um valor válido para simular.");
-    input?.focus();
-    return;
-  }
-  if (result) {
-    result.hidden = false;
-    result.classList.remove("is-risk");
-    result.innerHTML = '<div class="fin-simulator-answer"><strong>Calculando projeção…</strong><p>Considerando suas contas e compromissos registrados.</p></div>';
-  }
-  try {
-    const params = new URLSearchParams({ amount: String(amount), workspaceId: activeWorkspaceId });
-    const payload = await pulseApi(`/api/finance-forecast?${params}`);
-    const forecast = payload.forecast || {};
-    if (result) {
-      result.classList.toggle("is-risk", forecast.canAfford === false);
-      result.innerHTML = `
-        <div class="fin-simulator-answer"><strong>${forecast.canAfford ? "Sim, pode gastar!" : "Melhor esperar"}</strong><p>${escapeHtml(forecast.summary || "")}</p></div>
-        <div class="fin-simulator-metric"><strong>${formatCurrency(forecast.projectedBalanceAfterPurchase)}</strong><span>saldo projetado após a compra</span></div>
-        <div class="fin-simulator-metric"><strong>${formatCurrency(forecast.lowestBalance)}</strong><span>menor saldo até o fim do mês</span></div>
-        <div class="fin-simulator-metric"><strong>${formatCurrency(forecast.reserve)}</strong><span>reserva preservada na análise</span></div>`;
-    }
-  } catch {
-    // Sem a projeção do servidor (offline ou demonstração), responde pelo
-    // orçamento do mês: limites por categoria ou, sem limites, o saldo.
-    if (result) {
-      const local = finLocalForecast(amount);
-      result.classList.toggle("is-risk", !local.canAfford);
-      result.innerHTML = local.canAfford
-        ? `<div class="fin-simulator-answer"><strong>Sim, pode gastar!</strong><p>Você ainda tem <b>${formatCurrency(local.available)}</b> disponíveis no orçamento deste mês.</p></div>`
-        : `<div class="fin-simulator-answer"><strong>Melhor esperar</strong><p>${local.available > 0 ? `Sobram só <b>${formatCurrency(local.available)}</b> no orçamento deste mês.` : "O orçamento deste mês já foi todo usado."}</p></div>`;
-    }
-  }
-}
-
-function finLocalForecast(amount) {
-  const totals = finMonthTotals(todayIso.slice(0, 7));
-  const limits = (state.finGoals || []).filter((g) => (g.workspaceId || "personal") === activeWorkspaceId).reduce((sum, g) => sum + (Number(g.limit) || 0), 0);
-  const available = Math.round(((limits > 0 ? limits - totals.d : totals.saldo) - 0) * 100) / 100;
-  return { available: Math.max(0, available), canAfford: amount <= available };
+  openFinPlanTest();
 }
 
 function openFinanceCategory(categoryId) {
@@ -13172,37 +13119,6 @@ function finLimitedSpend(monthKey, workspaceId = activeWorkspaceId) {
   return { limits, spent, count: ids.size };
 }
 
-function renderFinBudget(monthKey, receitas, despesas, saldo) {
-  const { limits, spent: limitedSpent } = finLimitedSpend(monthKey, activeWorkspaceId);
-  const base = limits > 0 ? limits : receitas;
-  const used = limits > 0 ? limitedSpent : despesas;
-  const pct = base > 0 ? Math.round((used / base) * 100) : 0;
-  const set = (sel, text) => { const el = document.querySelector(sel); if (el) el.textContent = text; };
-  set("#finBudgetTitle", `Uso do orçamento (${finMonthShort(monthKey)})`);
-  document.querySelector("#finBudgetTitle")?.insertAdjacentHTML("beforeend", ` <span class="bd-info" title="Gastos nas categorias com limite comparados à soma desses limites (ou todas as despesas comparadas às receitas, se não houver limites)">${bdIcon("info")}</span>`);
-  set("#finBudgetText", base > 0 ? `${formatCurrency(used)} de ${formatCurrency(base)}${limits > 0 ? " nas categorias com limite" : ""}` : `${formatCurrency(despesas)} gastos`);
-  set("#finBudgetPct", base > 0 ? `${pct}%` : "—");
-  const bar = document.querySelector("#finProgressBar");
-  if (bar) {
-    bar.style.width = `${Math.min(100, pct)}%`;
-    bar.style.background = "";
-    bar.className = pct > 100 ? "over" : pct >= 85 ? "warn" : "";
-  }
-  set("#finUsedLabel", limits > 0 ? `${pct}% dos limites por categoria` : `${pct}% das receitas usadas`);
-  const note = document.querySelector("#finMoodRow");
-  let headline; let message; let tone;
-  if (saldo < 0) { tone = "bad"; headline = "Saldo negativo"; message = "Saldo negativo neste mês. Vale rever as despesas."; }
-  else if (!base) { tone = "neutral"; headline = "Sem orçamento definido"; message = "Defina limites por categoria em Controle para acompanhar aqui."; }
-  else if (pct > 100) { tone = "bad"; headline = "Acima do orçamento"; message = `Você gastou ${pct}% ${limits > 0 ? "dos limites por categoria" : "das receitas do mês"}.`; }
-  else if (pct >= 85) { tone = "warn"; headline = "Perto do limite"; message = `Você já usou ${pct}% ${limits > 0 ? "dos limites por categoria" : "das receitas do mês"}.`; }
-  else { tone = "good"; headline = "Dentro do orçamento"; message = `Você gastou ${pct}% ${limits > 0 ? "dos limites por categoria" : "das receitas do mês"}.`; }
-  set("#finBudgetHeadline", headline);
-  set("#finMoodText", message);
-  if (note) note.dataset.tone = tone;
-  const ico = document.querySelector("#finMoodBlob use");
-  if (ico) ico.setAttribute("href", tone === "good" ? "#i-check" : tone === "neutral" ? "#i-info" : "#i-alert");
-}
-
 function renderFinCategoryBars(entries, despesas, monthKey) {
   const title = document.querySelector("#finCatsTitle");
   if (title) title.textContent = `Gastos por categoria (${BD_MONTHS[Number(monthKey.slice(5, 7)) - 1]})`;
@@ -13299,17 +13215,6 @@ function renderFinTransaction(f) {
     <span class="bf-tx-amt ${isReceita ? "in" : "out"}">${isReceita ? "+" : "-"} ${formatCurrency(f.amount)}</span>
     ${canEdit ? `<button type="button" class="bp-kebab" onclick="openFinTxActions('${f.id}', event)" aria-label="Mais opções: ${escapeHtml(f.description || "")}">${bdIcon("dots-h")}</button>` : '<span class="bf-tx-spacer"></span>'}
   </article>`;
-}
-
-function renderFinRecentMini(monthKey) {
-  const root = document.querySelector("#finRecentMini");
-  if (!root) return;
-  const list = finWorkspaceEntries(monthKey).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
-  root.innerHTML = list.length ? list.map((f) => {
-    const [, mm, dd] = f.date.split("-");
-    const isIn = f.type === "receita";
-    return `<div class="bf-mini"><span class="bf-tx-ico ${isIn ? "in" : "out"}">${finTxIconHtml(f)}</span><div><strong>${escapeHtml(f.description || finCatName(f.category))}</strong><small>${escapeHtml(finCatName(f.category))} • ${Number(dd)} ${BD_MONTHS[Number(mm) - 1]}</small></div><b class="${isIn ? "in" : "out"}">${isIn ? "+" : "-"} ${formatCurrency(f.amount)}</b></div>`;
-  }).join("") : '<div class="bd-empty">Nenhum lançamento no mês.</div>';
 }
 
 function closeFinTxActions() { document.querySelector("#finTxActionsSheet")?.remove(); }
@@ -13609,11 +13514,6 @@ function setFinBoardTab(target) {
   if (board) board.dataset.tab = target;
   requestAnimationFrame(finMoveTabIndicator); // mede no quadro seguinte (sem trava)
   finPlayEntrance();
-  const slot = document.querySelector(`[data-sim-slot="${target}"]`);
-  const sim = document.querySelector("#finSimulatorCard");
-  if (slot && sim && sim.parentElement !== slot) slot.appendChild(sim);
-  const simLabel = document.querySelector('label[for="finSimulatorAmount"]');
-  if (simLabel) simLabel.textContent = target === "controle" ? "Quanto você pode gastar hoje?" : "Quanto você pretende gastar?";
   if (target === "automacao" && finAutoOpen) setFinAutoSection("");
   if (target === "analise") requestAnimationFrame(() => { renderFinSaldoEvolution(); renderFinChart6m(); });
 }
@@ -13778,8 +13678,8 @@ function bindFinanceBoard() {
   document.querySelectorAll("[data-fin-goto]").forEach((button) => button.addEventListener("click", () => setFinBoardTab(button.dataset.finGoto)));
   document.querySelector("#finSharedKpi")?.addEventListener("click", (event) => {
     if (!event.target.closest("[data-fin-shared-add]")) return;
-    setFinBoardTab("controle");
-    requestAnimationFrame(() => document.querySelector("#finSharedSpacesList")?.closest("section")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    setFinBoardTab("automacao");
+    requestAnimationFrame(() => document.querySelector(".bf-members")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   });
 
   bdSetupPager(document.querySelector("#finKpis"), document.querySelector("#finKpiDots"), ".bf-kpi");
@@ -13879,7 +13779,6 @@ function renderFinances() {
   const despesas    = entries.filter((f) => f.type === "despesa").reduce((s, f) => s + f.amount, 0);
   const saldoAnterior = getCarryOverBalance(monthKey, activeWorkspaceId);
   const saldo       = saldoAnterior + receitas - despesas;
-  const usedPct     = receitas > 0 ? Math.min(100, Math.round((despesas / receitas) * 100)) : 0;
 
   document.querySelector("#finReceitas").textContent  = formatCurrencyWrappable(receitas);
   document.querySelector("#finDespesas").textContent  = formatCurrencyWrappable(despesas);
@@ -13893,21 +13792,19 @@ function renderFinances() {
       ? `Inclui ${formatCurrency(Math.abs(saldoAnterior))} ${saldoAnterior >= 0 ? "de saldo" : "de saldo negativo"} vindo do mês anterior`
       : "";
   }
-  void usedPct;
   renderFinScope(query);
-  renderFinBudget(monthKey, receitas, despesas, saldo);
 
-  const byCat = renderFinCategoryBars(entries, despesas, monthKey);
-  renderFinInsights(monthKey, entries, receitas, despesas, byCat);
+  renderFinCategoryBars(entries, despesas, monthKey);
   renderFinReport();
+  renderFinAnalysisExtras(monthKey);
 
   renderFinTxList(monthKey, entries, query);
 
   renderFinCalendar(monthKey);
   renderFinKpis(monthKey);
-  renderFinRecentMini(monthKey);
   renderFinChart6m();
   renderFinSaldoEvolution();
+  renderFinPlan();
   renderFinGoals();
   renderFinClosures();
   renderFinRecurrents();
@@ -13944,43 +13841,33 @@ function populateFinanceAccountSelect() {
 
 
 
-function renderFinInsights(monthKey, entries, receitas, despesas, byCat) {
-  const root = document.querySelector("#finInsights");
-  if (!root) return;
-
-  const [year, month] = monthKey.split("-").map(Number);
-  const previousKey = toLocalIso(new Date(year, month - 2, 1)).slice(0, 7);
-  const previousExpenses = (state.finances || [])
-    .filter((item) => item.date.startsWith(previousKey) && item.type === "despesa" && (item.workspaceId || "personal") === activeWorkspaceId)
-    .reduce((sum, item) => sum + item.amount, 0);
-  const top = Object.entries(byCat).sort(([, a], [, b]) => b - a)[0];
-  const topCategory = top ? findCategory(top[0]) : null;
-  const change = despesas - previousExpenses;
-  const changePercent = previousExpenses > 0 ? Math.round((change / previousExpenses) * 100) : null;
-  const balance = receitas - despesas;
-  const movementCount = entries.length;
-
-  const variationText = previousExpenses === 0
-    ? (despesas > 0 ? "Primeiro mês com despesas" : "Sem gastos comparáveis")
-    : `${Math.abs(changePercent)}% ${change > 0 ? "a mais" : change < 0 ? "a menos" : "igual"} que o mês anterior`;
-  const variationTone = change > 0 ? "warning" : change < 0 ? "positive" : "neutral";
-
-  root.innerHTML = `
-    <article class="fin-insight-card primary">
-      <span class="fin-insight-label">Resultado do mês</span>
-      <strong>${formatCurrency(balance)}</strong>
-      <small>${receitas > 0 ? `${Math.round((despesas / receitas) * 100)}% da receita foi usada` : "Adicione receitas para acompanhar o equilíbrio"}</small>
-    </article>
-    <article class="fin-insight-card ${variationTone}">
-      <span class="fin-insight-label">Comparação de gastos</span>
-      <strong>${formatCurrency(despesas)}</strong>
-      <small>${variationText}</small>
-    </article>
-    <article class="fin-insight-card neutral">
-      <span class="fin-insight-label">Maior categoria</span>
-      <strong>${topCategory ? escapeHtml(topCategory.label) : "Ainda sem despesas"}</strong>
-      <small>${top ? `${formatCurrency(top[1])} em ${movementCount} lançamento${movementCount === 1 ? "" : "s"}` : "Os insights aparecem ao registrar despesas"}</small>
-    </article>`;
+// ── Análise: perguntas ao Pulsinho e médias do comparativo ───
+function renderFinAnalysisExtras(monthKey = getActiveFinMonth()) {
+  const ask = document.querySelector("#finAnalysisAsk");
+  if (ask) {
+    const current = monthKey >= todayIso.slice(0, 7);
+    ask.innerHTML = finAskChipsHtml(current
+      ? ["Como está meu mês até agora?", "Onde posso economizar?", "O que mudou em relação ao mês passado?"]
+      : ["Por que este mês foi diferente?", "Onde gastei mais do que o normal?"]);
+    if (!ask.dataset.bound) {
+      ask.dataset.bound = "1";
+      ask.addEventListener("click", (event) => { const chip = event.target.closest("[data-ask]"); if (chip) askPulsinhoAbout(chip.dataset.ask); });
+    }
+  }
+  const avg = document.querySelector("#finCmpAvg");
+  if (avg) {
+    const data = finLastMonths(monthKey, 6).map((mk) => finMonthTotals(mk)).filter((t) => t.r || t.d);
+    if (!data.length) { avg.innerHTML = ""; return; }
+    const mean = (key) => data.reduce((sum, t) => sum + t[key], 0) / data.length;
+    const r = mean("r");
+    const d = mean("d");
+    const left = r - d;
+    const n = data.length;
+    avg.innerHTML = `<span class="is-in"><small>Entra em média</small><b>${formatCurrency(r)}</b></span>
+      <span class="is-out"><small>Sai em média</small><b>${formatCurrency(d)}</b></span>
+      <span class="is-left${left < 0 ? " is-neg" : ""}"><small>${left < 0 ? "Falta" : "Sobra"} em média</small><b>${formatCurrency(Math.abs(left))}</b></span>
+      <em>${n === 1 ? "1 mês com movimento" : `${n} meses com movimento`}</em>`;
+  }
 }
 
 // ── Relatório do mês: 3 aprendizados (src/monthly-insights.js) ──────
@@ -14070,33 +13957,6 @@ function markFinReportSeen() {
   tab.classList.remove("has-new");
   tab.removeAttribute("aria-label");
   saveState();
-}
-
-// Reação de humor do Pulsinho ao saldo do mês — mesmos números que já
-// alimentam os cards e a barra de orçamento, só que agora com uma
-// carinha em vez de só cor. Saldo negativo pesa mais que o % gasto:
-// mesmo tendo gastado pouco das receitas, saldo negativo (por causa de
-// saldo anterior negativo, por exemplo) ainda é o sinal mais importante.
-function updateFinMood(saldo, usedPct) {
-  const blob = document.querySelector("#finMoodBlob");
-  const text = document.querySelector("#finMoodText");
-  if (!blob || !text) return;
-
-  let mood, message;
-  if (saldo < 0) {
-    mood = "worried";
-    message = "Saldo negativo esse mês — bora dar uma olhada nas despesas.";
-  } else if (usedPct > 80) {
-    mood = "concerned";
-    message = `Já foram ${usedPct}% das receitas — segura um pouco até o fim do mês.`;
-  } else {
-    mood = "happy";
-    message = "Saldo tranquilo por enquanto — continue assim!";
-  }
-
-  blob.classList.remove("mood-happy", "mood-concerned", "mood-worried");
-  blob.classList.add(`mood-${mood}`);
-  text.textContent = message;
 }
 
 function compactProjectedBalance(value) {
@@ -14975,6 +14835,305 @@ function finMonthExpensesByCategory(monthKey) {
 let finBudgetsAnimKey = "";
 let finBudgetFlashCat = "";
 
+// ── Plano do mês (aba Controle) ─────────────────────────────
+// A pergunta que importa em finanças pessoais: quanto ainda dá para gastar?
+// Entradas do mês (recebidas + a receber) menos o que já foi gasto, as
+// contas que ainda vão vencer (recorrências, agendadas, faturas) e o que a
+// pessoa decidiu guardar. O resto é livre — por dia e por compra.
+let finPlanSaveEditing = false;
+let finPlanAnimKey = "";
+
+function finPlanSaveTarget() {
+  return Math.max(0, Number(state.financialSettings?.planSave?.[activeWorkspaceId]) || 0);
+}
+
+function finPlanData(monthKey = getActiveFinMonth()) {
+  const current = todayIso.slice(0, 7);
+  const phase = monthKey === current ? "now" : monthKey < current ? "past" : "future";
+  const totals = finMonthTotals(monthKey);
+  const projected = phase === "past" ? [] : buildClientFinanceProjection(monthKey).projectedEntries;
+  const sum = (rows) => rows.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const incoming = projected.filter((e) => e.type === "receita");
+  const bills = projected.filter((e) => e.type === "despesa");
+  const received = totals.r;
+  const toReceive = sum(incoming);
+  const income = received + toReceive;
+  const spent = totals.d;
+  const toPay = sum(bills);
+  // Mês que já passou: o plano vira o fechamento (guardar não se aplica).
+  const save = phase === "past" ? 0 : finPlanSaveTarget();
+  const free = Math.round((income - spent - toPay - save) * 100) / 100;
+  const [y, m] = monthKey.split("-").map(Number);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const daysLeft = phase === "now" ? daysInMonth - Number(todayIso.slice(8, 10)) + 1 : phase === "future" ? daysInMonth : 0;
+  const perDay = daysLeft > 0 ? Math.max(0, free) / daysLeft : 0;
+  const nextIncome = incoming.filter((e) => e.date >= todayIso).sort((a, b) => a.date.localeCompare(b.date))[0] || null;
+  return { phase, monthKey, received, toReceive, income, spent, toPay, bills: bills.length, save, free, daysLeft, daysInMonth, perDay, nextIncome };
+}
+
+// Uma leitura do mês em uma frase — o que o Pulsinho diria olhando o plano.
+function finPlanReading(plan) {
+  const monthName = BD_MONTHS_LONG[Number(plan.monthKey.slice(5, 7)) - 1].toLowerCase();
+  if (plan.phase === "past") {
+    if (plan.income <= 0) return { tone: "muted", text: `Nenhuma entrada registrada em ${monthName}.` };
+    if (plan.free >= 0) return { tone: "good", text: `Em ${monthName} sobraram ${formatCurrency(plan.free)}${plan.income > 0 ? ` — ${pctLabel((plan.free / plan.income) * 100)} do que entrou` : ""}.` };
+    return { tone: "bad", text: `Em ${monthName} as saídas passaram ${formatCurrency(-plan.free)} das entradas.` };
+  }
+  if (plan.phase === "future") {
+    return plan.free >= 0
+      ? { tone: "good", text: `Previsto para ${monthName}: depois das contas fixas sobram ${formatCurrency(plan.free)} para o dia a dia.` }
+      : { tone: "warn", text: `Previsto para ${monthName}: as contas fixas já passam ${formatCurrency(-plan.free)} do que vai entrar.` };
+  }
+  const goals = (state.finGoals || []).filter(finInWs).map((goal) => ({ goal, ...finBudgetStats(goal, plan.monthKey) }));
+  const hot = goals.filter((b) => b.state !== "ok").sort((a, b) => (b.state === "over") - (a.state === "over") || b.pct - a.pct)[0];
+  if (plan.free < 0) {
+    return { tone: "bad", text: `Do jeito que está, faltam ${formatCurrency(-plan.free)} para fechar o mês.${hot ? ` ${finCatName(hot.goal.categoryId)} é o primeiro lugar para segurar.` : " Vale rever as contas que ainda vão vencer."}` };
+  }
+  if (hot) {
+    const name = finCatName(hot.goal.categoryId);
+    if (hot.state === "over") return { tone: "warn", text: `${name} passou ${formatCurrency(hot.spent - hot.limit)} do limite. O plano ainda fecha, mas sobra menos para o resto.` };
+    if (hot.projected > hot.limit) return { tone: "warn", text: `${name} está acelerado: no ritmo atual fecha em ${formatCurrency(hot.projected)}, acima do limite de ${finMoneyShort(hot.limit)}.` };
+    return { tone: "warn", text: `${name} está quase no limite: restam ${formatCurrency(hot.limit - hot.spent)} de ${finMoneyShort(hot.limit)} até o fim do mês.` };
+  }
+  const day = Number(todayIso.slice(8, 10));
+  const prevKey = finLastMonths(plan.monthKey, 2)[0];
+  const before = day >= 5 && prevKey ? finMonthTotalsUntilDay(prevKey, day).d : 0;
+  if (before > 0 && plan.spent > before * 1.15) {
+    return { tone: "warn", text: `Até hoje você gastou ${formatCurrency(plan.spent - before)} a mais que no mesmo ponto de ${BD_MONTHS_LONG[Number(prevKey.slice(5, 7)) - 1].toLowerCase()}. Até ${formatCurrency(plan.perDay)} por dia mantém o plano.` };
+  }
+  return { tone: "good", text: `Tudo dentro do plano. Gastando até ${formatCurrency(plan.perDay)} por dia, você fecha o mês ${plan.save > 0 ? `guardando ${formatCurrency(plan.save)}` : `com ${formatCurrency(plan.free)} sobrando`}.` };
+}
+
+function finPlanQuestions(plan) {
+  if (plan.phase === "past") return ["Por que sobrou menos que no mês anterior?", "Onde gastei mais do que o normal?"];
+  const list = plan.free < 0 ? ["Como fecho o mês no azul?"] : ["Quanto consigo guardar este mês?"];
+  list.push("Onde posso economizar?");
+  if (plan.phase === "now") list.push("Quais contas vencem esta semana?");
+  return list;
+}
+
+function finAskChipsHtml(questions) {
+  return `<span class="bf-ask-label">${bdIcon("sparkle")}Pergunte ao Pulsinho</span>${questions.map((q) => `<button type="button" class="bf-ask-chip" data-ask="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join("")}`;
+}
+
+// Leva a pergunta para a conversa do Pulsinho (Início) já com o contexto.
+function askPulsinhoAbout(question) {
+  if (!question) return;
+  setView("dashboard");
+  const ask = () => {
+    if (chatIsMobile()) openPulsinhoConvo();
+    askPulsinhoFromDashboard(question);
+  };
+  // Espera a troca de tela assentar antes de abrir a conversa (sem tranco).
+  if (prefersReducedMotion()) ask();
+  else setTimeout(ask, 380);
+}
+
+function finPlanBarHtml(plan, buy = 0) {
+  const parts = [
+    ["spent", "Já gasto", plan.spent],
+    ["bills", plan.phase === "past" ? "Contas" : "Contas a vencer", plan.toPay],
+    ["save", "Guardar", plan.save],
+  ];
+  const used = parts.reduce((s, [, , v]) => s + v, 0);
+  const total = Math.max(plan.income, used + Math.max(0, buy - Math.max(0, plan.free)), 1);
+  const w = (v) => `${((Math.max(0, v) / total) * 100).toFixed(2)}%`;
+  const buyFits = buy > 0 && buy <= Math.max(0, plan.free);
+  const segs = parts.filter(([, , v]) => v > 0).map(([key, , v]) => `<i class="is-${key}" style="--w:${w(v)}"></i>`).join("")
+    + (buy > 0 ? `<i class="is-buy${buyFits ? "" : " is-over"}" style="--w:${w(buy)}"></i>` : "");
+  const incomeMark = used > plan.income && plan.income > 0 ? `<em class="bf-plan-mark" style="left:${w(plan.income)}" aria-hidden="true"></em>` : "";
+  const label = `${parts.map(([, name, v]) => `${name}: ${formatCurrency(v)}`).join("; ")}; entradas do mês: ${formatCurrency(plan.income)}.`;
+  return `<div class="bf-plan-bar" role="img" aria-label="${escapeHtml(label)}"><span class="bf-plan-track">${segs}</span>${incomeMark}</div>`;
+}
+
+function finPlanLegendHtml(plan) {
+  const canEdit = canEditFinanceWorkspace() && plan.phase !== "past";
+  const saveCtl = finPlanSaveEditing && canEdit
+    ? `<span class="bf-plan-save-edit"><input id="finPlanSaveInput" inputmode="decimal" autocomplete="off" aria-label="Quanto guardar por mês" value="${plan.save ? plan.save.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ""}" placeholder="0,00" /><button type="button" data-plan-save-ok>OK</button></span>`
+    : canEdit ? `<button type="button" class="bf-plan-link" data-plan-save>${plan.save ? "Mudar" : "Definir"}</button>` : "";
+  const item = (key, name, value, extra = "") => `<li class="is-${key}"><i aria-hidden="true"></i><span>${name}</span><b>${formatCurrency(value)}</b>${extra}</li>`;
+  return `<ul class="bf-plan-legend">
+    ${item("spent", "Já gasto", plan.spent)}
+    ${item("bills", plan.phase === "past" ? "Contas do mês" : "Contas a vencer", plan.toPay, plan.phase !== "past" ? `<small>${plan.bills ? `${plan.bills} conta${plan.bills === 1 ? "" : "s"}` : "Nenhuma prevista"}</small>` : "")}
+    ${plan.phase === "past" ? "" : item("save", "Guardar", plan.save, saveCtl)}
+  </ul>`;
+}
+
+function renderFinPlan() {
+  const body = document.querySelector("#finPlanBody");
+  if (!body) return;
+  bindFinPlan();
+  const monthKey = getActiveFinMonth();
+  const plan = finPlanData(monthKey);
+  const monthName = BD_MONTHS_LONG[Number(monthKey.slice(5, 7)) - 1];
+  const [y, m] = monthKey.split("-").map(Number);
+  const lastDay = `${new Date(y, m, 0).getDate()} ${BD_MONTHS[m - 1]}`;
+  const title = document.querySelector("#finPlanTitle");
+  const sub = document.querySelector("#finPlanSub");
+  if (title) title.textContent = plan.phase === "past" ? `Fechamento de ${monthName.toLowerCase()}` : `Plano de ${monthName.toLowerCase()}`;
+  if (sub) sub.textContent = plan.phase === "past" ? "Quanto entrou, saiu e sobrou" : plan.phase === "future" ? "O que já está previsto para o mês" : "Quanto ainda dá para gastar até o fim do mês";
+  const card = document.querySelector("#finPlan");
+  card?.classList.toggle("is-past", plan.phase === "past");
+  const animKey = `${activeWorkspaceId}:${monthKey}`;
+  const animate = animKey !== finPlanAnimKey && !prefersReducedMotion();
+  finPlanAnimKey = animKey;
+  const prev = body.querySelector(".bf-plan-hero > strong")?.textContent.replace(/\s+/g, " ").trim();
+  const test = document.querySelector("#finPlanTest");
+  if (test) test.hidden = plan.phase === "past";
+
+  // Sem nenhuma entrada no mês, "falta" seria só o total de gastos: antes
+  // disso, o plano pede a renda.
+  if (plan.income <= 0 && plan.phase !== "past") {
+    body.innerHTML = `<div class="bf-plan-empty">
+      <strong>Comece dizendo quanto entra no mês</strong>
+      <span>Com o salário (ou outra renda) registrado, o PulseNote desconta as contas e mostra quanto fica livre para gastar — por dia e por compra.${plan.spent > 0 ? ` Até agora: ${formatCurrency(plan.spent)} em gastos.` : ""}</span>
+      ${canEditFinanceWorkspace() ? `<span class="bf-plan-empty-acts"><button type="button" class="primary-button" data-plan-income>${bdIcon("plus")}<span>Lançar receita</span></button><button type="button" class="bf-ghost-btn" data-plan-recur>${bdIcon("calendar")}<span>Salário todo mês</span></button></span>` : ""}
+    </div>`;
+    renderFinPlanAi(plan, null);
+    return;
+  }
+
+  const over = plan.free < 0;
+  const tone = plan.phase === "past" ? (plan.income <= 0 ? "muted" : over ? "bad" : "good") : over ? "bad" : plan.perDay <= 0 ? "warn" : "good";
+  let label;
+  let note;
+  if (plan.phase === "past") {
+    label = plan.income <= 0 ? "Saídas do mês" : over ? "Faltou no mês" : "Sobrou no mês";
+    note = `${formatCurrency(plan.income)} entraram · ${formatCurrency(plan.spent)} saíram`;
+  } else if (over) {
+    label = "Falta para fechar o mês";
+    note = `As saídas previstas passam das entradas de ${formatCurrency(plan.income)}`;
+  } else if (plan.phase === "future") {
+    label = "Livre previsto";
+    note = `≈ ${formatCurrency(plan.perDay)} por dia · entram ${formatCurrency(plan.income)}`;
+  } else {
+    label = `Livre para gastar até ${lastDay}`;
+    note = `≈ <b>${formatCurrency(plan.perDay)} por dia</b> · ${plan.daysLeft} dia${plan.daysLeft === 1 ? "" : "s"}`;
+  }
+  const incomeNote = plan.phase === "past" ? "" : `<p class="bf-plan-income">${bdIcon("arrow-down")}<span>Entradas do mês <b>${formatCurrency(plan.income)}</b>${plan.toReceive > 0 ? ` · ${formatCurrency(plan.toReceive)} ainda a receber` : ""}</span></p>`;
+  body.innerHTML = `<div class="bf-plan-wrap${animate ? " is-enter" : ""}">
+    <div class="bf-plan-hero is-${tone}">
+      <small>${escapeHtml(label)}</small>
+      <strong>${formatCurrency(plan.phase === "past" && plan.income <= 0 ? plan.spent : Math.abs(plan.free))}</strong>
+      <span>${note}</span>
+    </div>
+    ${incomeNote}
+    <div class="bf-plan-meter">${finPlanBarHtml(plan, finPlanTestAmount(plan))}</div>
+    ${finPlanLegendHtml(plan)}
+  </div>`;
+  const hero = body.querySelector(".bf-plan-hero > strong");
+  if (hero) {
+    if (animate) window.pnCountEnter?.(body.querySelector(".bf-plan-hero"));
+    else if (prev && prev !== hero.textContent.trim()) window.pnCountTo?.(hero, prev);
+  }
+  if (finPlanSaveEditing) {
+    const input = body.querySelector("#finPlanSaveInput");
+    input?.focus();
+    input?.select();
+  }
+  finPlanUpdateTest(plan);
+  renderFinPlanAi(plan, finPlanReading(plan));
+}
+
+function renderFinPlanAi(plan, reading) {
+  const box = document.querySelector("#finPlanAi");
+  if (!box) return;
+  box.innerHTML = `${reading ? `<p class="bf-plan-read is-${reading.tone}"><span class="bf-plan-read-ico" aria-hidden="true">${bdIcon("sparkle")}</span><span>${escapeHtml(reading.text)}</span></p>` : ""}
+    <div class="bf-ask" role="group" aria-label="Perguntar ao Pulsinho sobre o plano">${finAskChipsHtml(finPlanQuestions(plan))}</div>`;
+}
+
+function finPlanTestAmount(plan) {
+  if (plan?.phase === "past") return 0;
+  return Math.max(0, parseMoneyInput(document.querySelector("#finPlanTestAmount")?.value));
+}
+
+// Testar uma compra: a barra ganha o pedaço da compra e a frase diz se cabe.
+function finPlanUpdateTest(plan = finPlanData()) {
+  const out = document.querySelector("#finPlanTestResult");
+  const clear = document.querySelector("#finPlanTestClear");
+  const amount = finPlanTestAmount(plan);
+  if (clear) clear.hidden = !amount;
+  const meter = document.querySelector("#finPlanBody .bf-plan-meter");
+  if (meter) meter.innerHTML = finPlanBarHtml(plan, amount);
+  if (!out) return;
+  out.classList.remove("is-ok", "is-bad");
+  if (!amount) {
+    out.textContent = "A barra mostra na hora quanto a compra ocupa do que está livre.";
+    return;
+  }
+  const free = Math.max(0, plan.free);
+  const after = free - amount;
+  if (after >= 0) {
+    out.classList.add("is-ok");
+    out.innerHTML = `<b>Cabe no plano.</b> Depois dela ficam ${formatCurrency(after)} livres${plan.daysLeft > 0 ? ` — ${formatCurrency(after / plan.daysLeft)} por dia` : ""}.`;
+  } else {
+    out.classList.add("is-bad");
+    const next = plan.nextIncome;
+    const wait = next ? ` A próxima entrada prevista é ${escapeHtml(next.description)}, dia ${Number(next.date.slice(8, 10))}.` : "";
+    out.innerHTML = `<b>Não cabe agora.</b> Faltariam ${formatCurrency(-after)} no mês.${wait}`;
+  }
+}
+
+function finPlanSaveCommit() {
+  const input = document.querySelector("#finPlanSaveInput");
+  if (!input || !requireFinanceWorkspaceEdit()) return;
+  const value = Math.max(0, parseMoneyInput(input.value));
+  state.financialSettings ||= { safetyReserve: 0 };
+  state.financialSettings.planSave = { ...(state.financialSettings.planSave || {}), [activeWorkspaceId]: value };
+  finPlanSaveEditing = false;
+  saveState();
+  renderFinPlan();
+  showToast(value ? `Plano atualizado: guardar ${formatCurrency(value)} por mês.` : "Plano atualizado: sem valor para guardar.");
+}
+
+function openFinPlanTest() {
+  setView("finances");
+  setFinBoardTab("controle");
+  requestAnimationFrame(() => {
+    const input = document.querySelector("#finPlanTestAmount");
+    input?.closest(".bf-plan")?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+    input?.focus({ preventScroll: true });
+  });
+}
+
+function bindFinPlan() {
+  const card = document.querySelector("#finPlan");
+  if (!card || card.dataset.bound) return;
+  card.dataset.bound = "1";
+  const input = card.querySelector("#finPlanTestAmount");
+  let frame = 0;
+  input?.addEventListener("input", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => finPlanUpdateTest()); });
+  card.querySelector("#finPlanTest")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!finPlanTestAmount(finPlanData())) { showToast("Digite o valor da compra."); input?.focus(); return; }
+    finPlanUpdateTest();
+    input?.blur();
+  });
+  card.querySelector("#finPlanTestClear")?.addEventListener("click", () => { if (input) input.value = ""; finPlanUpdateTest(); input?.focus(); });
+  card.addEventListener("click", (event) => {
+    const ask = event.target.closest("[data-ask]");
+    if (ask) return askPulsinhoAbout(ask.dataset.ask);
+    if (event.target.closest("[data-plan-save]")) {
+      if (!requireFinanceWorkspaceEdit()) return;
+      finPlanSaveEditing = true;
+      return renderFinPlan();
+    }
+    if (event.target.closest("[data-plan-save-ok]")) return finPlanSaveCommit();
+    if (event.target.closest("[data-plan-income]")) {
+      setFinBoardTab("lancamentos");
+      document.querySelector('[data-fin-type="receita"]')?.click();
+      requestAnimationFrame(() => document.querySelector("#expenseAmount")?.focus());
+      return;
+    }
+    if (event.target.closest("[data-plan-recur]")) document.querySelector("#finOpenRecurModal")?.click();
+  });
+  card.addEventListener("keydown", (event) => {
+    if (event.target.id !== "finPlanSaveInput") return;
+    if (event.key === "Enter") { event.preventDefault(); finPlanSaveCommit(); }
+    if (event.key === "Escape") { finPlanSaveEditing = false; renderFinPlan(); }
+  });
+}
+
 function renderFinGoals() {
   const el = document.querySelector("#finGoalsList");
   if (!el) return;
@@ -14985,7 +15144,6 @@ function renderFinGoals() {
   const animKey = `${activeWorkspaceId}:${monthKey}:${goals.length ? "on" : "empty"}`;
   const animate = animKey !== finBudgetsAnimKey && !prefersReducedMotion();
   finBudgetsAnimKey = animKey;
-  const prevHero = el.querySelector(".bb-hero-main > strong")?.textContent.replace(/\s+/g, " ").trim();
   if (!goals.length) {
     el.innerHTML = `<div class="bb-empty${animate ? " bb-anim" : ""}">
       <span class="bb-empty-art" aria-hidden="true">${bdIcon("target")}</span>
@@ -14996,12 +15154,7 @@ function renderFinGoals() {
     return;
   }
   const stats = goals.map((goal) => ({ goal, ...finBudgetStats(goal, monthKey) }));
-  el.innerHTML = `<div class="bb-wrap${animate ? " bb-anim" : ""}">${finBudgetHeroHtml(stats, monthKey)}${finBudgetRowsHtml(stats)}${finBudgetSuggestionsHtml(goals)}</div>`;
-  const hero = el.querySelector(".bb-hero-main > strong");
-  if (hero) {
-    if (animate) window.pnCountEnter?.(el.querySelector(".bb-hero"));
-    else if (prevHero && prevHero !== hero.textContent.trim()) window.pnCountTo?.(hero, prevHero);
-  }
+  el.innerHTML = `<div class="bb-wrap${animate ? " bb-anim" : ""}">${finBudgetRowsHtml(stats)}${finBudgetSuggestionsHtml(goals)}</div>`;
   if (finBudgetFlashCat) {
     const row = el.querySelector(`[data-budget-open="${CSS.escape(finBudgetFlashCat)}"]`);
     finBudgetFlashCat = "";
@@ -15028,78 +15181,6 @@ function finBudgetChip(status) {
   return `<span class="bb-chip is-${status.tone}">${bdIcon(status.icon)}${escapeHtml(status.label)}</span>`;
 }
 
-// Resumo: o número que decide o dia ("hoje você pode gastar"), o que sobra
-// no mês e um medidor com a marca de onde deveria estar hoje.
-function finBudgetHeroHtml(stats, monthKey) {
-  const totalLimit = stats.reduce((s, b) => s + b.limit, 0);
-  const totalSpent = stats.reduce((s, b) => s + b.spent, 0);
-  const left = totalLimit - totalSpent;
-  const pct = totalLimit > 0 ? Math.round((totalSpent / totalLimit) * 100) : 0;
-  const { running, daysLeft, expectedPct } = stats[0];
-  const over = stats.filter((b) => b.state === "over");
-  const risk = stats.filter((b) => b.state === "risk");
-  const tone = over.length ? "bad" : risk.length ? "warn" : "good";
-  // Por dia: soma do que resta nos limites que ainda não estouraram.
-  const free = stats.reduce((s, b) => s + Math.max(0, b.limit - b.spent), 0);
-  const perDay = daysLeft > 0 ? free / daysLeft : 0;
-  const future = !running && daysLeft > 0;
-  const R = 42;
-  const C = 2 * Math.PI * R;
-  const arc = (Math.min(100, pct) / 100) * C;
-  const tickRad = ((Math.min(100, expectedPct) / 100) * 360 - 90) * (Math.PI / 180);
-  const tick = running
-    ? `<line class="bb-gauge-tick" x1="${(50 + 34 * Math.cos(tickRad)).toFixed(2)}" y1="${(50 + 34 * Math.sin(tickRad)).toFixed(2)}" x2="${(50 + 50 * Math.cos(tickRad)).toFixed(2)}" y2="${(50 + 50 * Math.sin(tickRad)).toFixed(2)}"/>`
-    : "";
-  let label;
-  let value;
-  let sub;
-  if (running && left >= 0) {
-    label = "Hoje você pode gastar";
-    value = formatCurrency(perDay);
-    sub = `${formatCurrency(free)} livres em ${daysLeft} dia${daysLeft === 1 ? "" : "s"}`;
-  } else if (left < 0) {
-    label = running ? "Acima dos limites" : "Passou no mês";
-    value = formatCurrency(-left);
-    sub = `${formatCurrency(totalSpent)} de ${formatCurrency(totalLimit)}`;
-  } else if (future) {
-    label = "Limite do mês";
-    value = formatCurrency(totalLimit);
-    sub = `≈ ${formatCurrency(totalLimit / daysLeft)} por dia`;
-  } else {
-    label = "Sobrou no mês";
-    value = formatCurrency(left);
-    sub = `${formatCurrency(totalSpent)} de ${formatCurrency(totalLimit)}`;
-  }
-  let message = "";
-  if (over.length) {
-    const worst = [...over].sort((a, b) => (b.spent - b.limit) - (a.spent - a.limit))[0];
-    message = over.length === 1
-      ? `${finCatName(worst.goal.categoryId)} passou ${formatCurrency(worst.spent - worst.limit)} do limite.`
-      : `${over.length} categorias passaram do limite. A maior diferença é em ${finCatName(worst.goal.categoryId)}.`;
-  } else if (risk.length) {
-    const first = [...risk].sort((a, b) => b.pct - a.pct)[0];
-    message = risk.length === 1
-      ? `Vale segurar ${finCatName(first.goal.categoryId)}: ${first.pct >= 90 ? `restam ${formatCurrency(first.limit - first.spent)}` : `no ritmo atual fecha em ${formatCurrency(first.projected)}`}.`
-      : `${risk.length} categorias acima do ritmo. Comece por ${finCatName(first.goal.categoryId)}.`;
-  } else if (running && totalSpent > 0) {
-    message = `Tudo no ritmo — ${pct}% usado com ${Math.round(expectedPct)}% do mês.`;
-  } else if (!running && !future) {
-    message = `Mês fechado com os ${stats.length} limites respeitados.`;
-  }
-  return `<div class="bb-hero is-${tone}">
-    <div class="bb-gauge" role="img" aria-label="${escapeHtml(`${pct}% dos limites usados${running ? `; o ideal hoje seria ${Math.round(expectedPct)}%` : ""}`)}">
-      <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="bb-gauge-track" cx="50" cy="50" r="${R}"/><circle class="bb-gauge-fill" cx="50" cy="50" r="${R}" style="stroke-dasharray:${arc.toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 50 50)"/>${tick}</svg>
-      <span><b>${pct}%</b><small>usado</small></span>
-    </div>
-    <div class="bb-hero-main">
-      <small>${label}</small>
-      <strong class="${left < 0 ? "is-neg" : ""}">${value}</strong>
-      <span>${sub}</span>
-    </div>
-    ${message ? `<p class="bb-hero-msg">${bdIcon(tone === "good" ? "check-circle" : "alert")}<span>${escapeHtml(message)}</span></p>` : ""}
-  </div>`;
-}
-
 function finBudgetRowHtml(b, index) {
   const status = finBudgetStatus(b);
   const name = finCatName(b.goal.categoryId);
@@ -15114,16 +15195,11 @@ function finBudgetRowHtml(b, index) {
   </button>`;
 }
 
-// Quem precisa de atenção vem primeiro, em grupo próprio.
+// Uma lista só: quem estourou ou está acelerado vem primeiro.
 function finBudgetRowsHtml(stats) {
-  const order = (a, b) => (b.state === "over") - (a.state === "over") || b.pct - a.pct;
-  const hot = stats.filter((b) => b.state !== "ok").sort(order);
-  const calm = stats.filter((b) => b.state === "ok").sort(order);
-  let i = 0;
-  const rows = (list) => list.map((b) => finBudgetRowHtml(b, i++)).join("");
-  const group = (title, list) => `<div class="bb-group"><h4>${title}<small>${list.length}</small></h4>${rows(list)}</div>`;
-  if (!hot.length) return `<div class="bb-list">${rows(calm)}</div>`;
-  return `<div class="bb-list">${group("Pedem atenção", hot)}${calm.length ? group("Dentro do ritmo", calm) : ""}</div>`;
+  const rank = (b) => (b.state === "over" ? 2 : b.state === "risk" ? 1 : 0);
+  const sorted = [...stats].sort((a, b) => rank(b) - rank(a) || b.pct - a.pct);
+  return `<div class="bb-list">${sorted.map((b, i) => finBudgetRowHtml(b, i)).join("")}</div>`;
 }
 
 // Números de um limite no mês: gasto, restante, por dia, ritmo e projeção.
@@ -15778,10 +15854,10 @@ function deleteFinSavings() {
 }
 
 // ---------- Contas ----------
-// ── Próximos 30 dias (aba Controle) ─────────────────────────
-// Tudo que está previsto para entrar e sair (recorrências ainda não
-// lançadas, contas agendadas, faturas) e o saldo com que o mês termina se
-// tudo se confirmar. Usa a mesma projeção do calendário de Finanças.
+// ── Próximas contas (aba Controle) ──────────────────────────
+// Tudo que está previsto para entrar e sair nos próximos 30 dias
+// (recorrências ainda não lançadas, contas agendadas, faturas). Usa a mesma
+// projeção do calendário de Finanças e do plano do mês.
 let finUpcomingShowAll = false;
 const FIN_UPCOMING_PREVIEW = 6;
 
@@ -15806,21 +15882,9 @@ function finUpcomingItems() {
 
 function renderFinUpcoming() {
   const list = document.querySelector("#finUpcomingList");
-  const summary = document.querySelector("#finUpcomingSummary");
-  if (!list || !summary) return;
+  if (!list) return;
   const items = finUpcomingItems();
-  const out = items.filter((item) => item.type === "despesa");
-  const incoming = items.filter((item) => item.type === "receita");
-  const sum = (rows) => rows.reduce((total, item) => total + (Number(item.amount) || 0), 0);
   const monthKey = todayIso.slice(0, 7);
-  const projection = buildClientFinanceProjection(monthKey);
-  const lastDay = Object.keys(projection.days || {}).sort().at(-1);
-  const endBalance = lastDay ? projection.days[lastDay].balance : getCarryOverBalance(monthKey, activeWorkspaceId);
-  const monthName = BD_MONTHS_LONG[Number(monthKey.slice(5, 7)) - 1].toLowerCase();
-  summary.innerHTML = `
-    <div class="bf-up-box is-out"><small>A pagar</small><strong>${formatCurrency(sum(out))}</strong><span>${out.length ? `${out.length} conta${out.length === 1 ? "" : "s"}` : "Nada previsto"}</span></div>
-    <div class="bf-up-box is-in"><small>A receber</small><strong>${formatCurrency(sum(incoming))}</strong><span>${incoming.length ? `${incoming.length} entrada${incoming.length === 1 ? "" : "s"}` : "Nada previsto"}</span></div>
-    <div class="bf-up-box is-end${endBalance < 0 ? " is-neg" : ""}"><small>Fim de ${escapeHtml(monthName)}</small><strong>${formatCurrency(endBalance)}</strong><span>${endBalance < 0 ? "Fecha no vermelho se nada mudar" : "Se tudo se confirmar"}</span></div>`;
   if (!items.length) {
     list.innerHTML = `<div class="bf-empty">${bdIcon("calendar")}<strong>Nada previsto para os próximos 30 dias</strong><span>Cadastre salário, aluguel e assinaturas como recorrência ou agende um boleto: eles aparecem aqui antes de vencer.</span><button type="button" class="bf-ghost-btn" data-up-new>${bdIcon("plus")}Agendar conta</button></div>`;
     return;
@@ -16845,17 +16909,6 @@ function bindFinControlBoard() {
     if (finAutoOpen === "suggest") return setFinAutoSection("suggest");
     document.querySelector("#finOpenRecurModal")?.click();
   });
-  // Mobile: o "Posso gastar?" da aba Controle abre/fecha tocando no título.
-  document.querySelector("#finSimulatorCard .fin-simulator-copy")?.addEventListener("click", () => {
-    const card = document.querySelector("#finSimulatorCard");
-    if (!card?.closest('[data-sim-slot="controle"]') || !window.matchMedia("(max-width: 760px)").matches) return;
-    card.classList.toggle("is-open");
-    if (card.classList.contains("is-open")) document.querySelector("#finSimulatorAmount")?.focus();
-  });
-  if (isLocalDesignPreview && designPreviewMode !== "empty") {
-    const simInput = document.querySelector("#finSimulatorAmount");
-    if (simInput && !simInput.value) { simInput.value = "500,00"; runFinanceSimulation(); }
-  }
 
   // Modais novos: fechar no X e no fundo
   for (const id of ["#finSavingsModal", "#finRuleModal", "#finSchedModal"]) {

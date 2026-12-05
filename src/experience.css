@@ -324,14 +324,12 @@ a,
 }
 .fin-tab-btn { min-height: 42px; border-radius: 10px; }
 .fin-tab-btn.active { color: #fff; }
-.fin-form-card,
-.fin-simulator { border-radius: var(--pn-radius-lg); }
+.fin-form-card { border-radius: var(--pn-radius-lg); }
 .fin-type-toggle { padding: 4px; border: 1px solid var(--pn-border); border-radius: 13px; background: var(--pn-panel-subtle); }
 .fin-type-btn { min-height: 38px; border-radius: 9px; }
 .fin-chart6m { min-width: 0; }
 .fin-tx-list { display: grid; gap: 7px; }
-.fin-shared-space-card,
-.fin-insight-card { border-color: var(--pn-border); background: var(--pn-panel-subtle); box-shadow: none; }
+.fin-shared-space-card { border-color: var(--pn-border); background: var(--pn-panel-subtle); box-shadow: none; }
 
 /* Autopilot — prioridade e confiança acima de efeitos decorativos. */
 #autopilotView { max-width: 1120px; }
@@ -367,8 +365,7 @@ a,
   #notesView .form-actions { position: sticky; bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px) + 8px); z-index: 4; padding: 8px; margin: 4px -8px -8px; border: 1px solid var(--pn-border); border-radius: 14px; background: color-mix(in srgb, var(--pn-panel) 94%, transparent); backdrop-filter: blur(16px); }
   .fin-tabs { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 60px); margin-inline: calc(var(--mobile-gutter) * -1); padding-inline: var(--mobile-gutter); border-inline: 0; border-radius: 0; }
   .fin-tab-btn { flex: 0 0 auto; min-width: 122px; min-height: 44px; }
-  .fin-form-card,
-.fin-simulator { padding: 16px; border-radius: var(--pn-radius); }
+  .fin-form-card { padding: 16px; border-radius: var(--pn-radius); }
   .theme-toggle { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
