@@ -1,24 +1,28 @@
-const AREA_LABELS = {
-  finances: "Finanças",
-  planner: "Planner",
-  notes: "Notas",
+// Sugestões inteligentes (antigo "Pulse Autopilot").
+// O motor continua no servidor (/api/autopilot): regras fixas, sem IA, e
+// nenhuma mudança acontece sem a pessoa aprovar. A tela própria saiu; cada
+// sugestão aparece como uma faixa discreta no lugar onde faz sentido:
+//   Planner  → preparar um compromisso que está chegando
+//   Notas    → organizar notas soltas em pastas, concluir item de checklist
+//   Finanças → pausar recorrências de assinaturas já canceladas
+//   Pulsinho → "Próximos passos" na conversa do Início (qualquer tipo)
+// "Agora não" esconde aquela sugestão neste aparelho; se a situação mudar,
+// o id muda e ela volta.
+
+const SLOT_KINDS = {
+  planner: ["upcoming_event"],
+  notes: ["organize_notes", "pending_checklist"],
+  finances: ["recurring_subscriptions"],
 };
-const AREA_ICONS = { finances: "wallet", planner: "calendar", notes: "note" };
-const METRIC_ICONS = { trend: "bars", money: "wallet" };
-
-function displayPriority(priority) {
-  const value = String(priority || "").toLowerCase();
-  if (value === "high" || value === "alta" || value === "urgent") return { label: "Alta", key: "high" };
-  if (value === "medium" || value === "media" || value === "média") return { label: "Média", key: "medium" };
-  return { label: "Baixa", key: "low" };
-}
-
-function makeTextElement(tag, className, value) {
-  const el = document.createElement(tag);
-  if (className) el.className = className;
-  el.textContent = String(value || "");
-  return el;
-}
+const KIND_ICONS = {
+  overdue_task: "alert",
+  upcoming_event: "calendar",
+  pending_checklist: "clipboard-list",
+  organize_notes: "folder",
+  recurring_subscriptions: "repeat",
+};
+const DISMISS_KEY = "pn.smartDismissed";
+const STEPS_MAX = 3;
 
 function icon(id) {
   return `<svg class="i" aria-hidden="true"><use href="#i-${String(id).replace(/[^a-z0-9-]/g, "")}"/></svg>`;
@@ -44,37 +48,101 @@ function listText(items, max = 3) {
   return `${list.join("; ")}${rest > 0 ? ` e mais ${rest}` : ""}`;
 }
 
-// Texto da confirmação: diz exatamente o que vai mudar antes de aprovar.
-function actionSentence(suggestion, option) {
-  const items = suggestion.items || [];
-  switch (option.action) {
-    case "create_subscription_review_task":
-      return `Vou criar uma tarefa com as assinaturas identificadas (${listText(items)}) para você revisar e cancelar as que não usa.`;
-    case "pause_subscription_recurrents":
-      return `Vou pausar no PulseNote as recorrências dessas assinaturas (${listText(items)}). Isso não cancela o serviço — faça o cancelamento no app de cada um.`;
-    case "create_week_plan_task":
-      return "Vou criar a tarefa “Planejar a próxima semana” para hoje, com um passo a passo para revisar tarefas e compromissos.";
-    case "organize_notes_folders":
-      return `Vou mover as notas sem categoria para as pastas sugeridas (${listText(items)}).`;
-    case "reschedule_task_tomorrow":
-      return `Vou mudar o prazo de “${suggestion.title.replace(/^Revisar tarefa atrasada:\s*/, "")}” para amanhã.`;
-    case "complete_task":
-      return `Vou marcar “${suggestion.title.replace(/^Revisar tarefa atrasada:\s*/, "")}” como concluída.`;
-    default:
-      return `Vou ${lowerFirst(option.label || "executar esta ação")} (${suggestion.title}). Nada mais será alterado.`;
+function stripPrefix(title) {
+  return String(title || "").replace(/^(Revisar tarefa atrasada|Preparar compromisso|Continuar checklist):\s*/, "");
+}
+
+function localIso(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+// "hoje", "amanhã" ou "qua, 16/10" — nunca a data ISO crua.
+function whenText(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ""))) return "";
+  const today = new Date();
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  if (iso === localIso(today)) return "hoje";
+  if (iso === localIso(tomorrow)) return "amanhã";
+  const [y, m, d] = iso.split("-").map(Number);
+  const day = new Date(y, m - 1, d).toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+  return `${day}, ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
+}
+
+// Texto curto de cada faixa: título, linha de apoio e o botão principal.
+export function nudgeCopy(suggestion) {
+  const meta = suggestion.metadata || {};
+  const name = stripPrefix(suggestion.title);
+  switch (suggestion.kind) {
+    case "overdue_task":
+      return { title: name, sub: `Venceu ${whenText(meta.dueDate) || "há alguns dias"}`, action: "reschedule_task_tomorrow", label: "Para amanhã" };
+    case "upcoming_event": {
+      const when = whenText(meta.date);
+      const at = when ? `${when.charAt(0).toLocaleUpperCase("pt-BR")}${when.slice(1)}${meta.time ? ` às ${meta.time}` : ""}` : "";
+      return { title: name, sub: `${at ? `${at} · ` : ""}quer se preparar antes?`, action: "create_prep_task", label: "Criar preparo" };
+    }
+    case "pending_checklist": {
+      const left = Number(meta.pendingCount) || 1;
+      const next = (suggestion.items || [])[0] || "";
+      return { title: `${name}: ${left === 1 ? "falta 1 item" : `faltam ${left} itens`}`, sub: next ? `Próximo: ${next}` : "", action: "mark_checklist_item", label: "Concluir item" };
+    }
+    case "organize_notes": {
+      const count = (meta.plan || []).length;
+      const folders = [...new Set((meta.plan || []).map((item) => item.folder))];
+      return { title: `${count} ${count === 1 ? "nota sem pasta" : "notas sem pasta"}`, sub: folders.length ? `Sugestão: ${folders.join(", ")}` : "", action: "organize_notes_folders", label: "Organizar" };
+    }
+    case "recurring_subscriptions": {
+      const count = (meta.ids || []).length;
+      return { title: "Cancelou alguma assinatura?", sub: `${count} somam ${money(meta.monthly)}/mês · pause para não lançar mais`, action: "pause_subscription_recurrents", label: "Pausar" };
+    }
+    default: {
+      const option = (suggestion.actionOptions || []).find((item) => item?.action);
+      return { title: name, sub: suggestion.reason || suggestion.description || "", action: option?.action, label: option?.label || "Resolver" };
+    }
   }
 }
 
-export function createAutopilotUI({ getToken, openArea, notify }) {
-  const list = document.getElementById("autopilotList");
-  const status = document.getElementById("autopilotStatus");
-  const preview = document.getElementById("autopilotPreview");
-  const dashboardPreview = document.getElementById("pulseAutopilotPreview");
-  const dashboardCard = document.getElementById("pulseAutopilotDashboardCard");
+// Texto da confirmação: diz exatamente o que vai mudar antes de aprovar.
+function actionSentence(suggestion, option) {
+  const items = suggestion.items || [];
+  const name = stripPrefix(suggestion.title);
+  switch (option.action) {
+    case "pause_subscription_recurrents":
+      return `Vou pausar no PulseNote as recorrências dessas assinaturas (${listText(items)}). Isso não cancela o serviço — faça o cancelamento no app de cada um. Dá para retomar em Finanças › Automação.`;
+    case "organize_notes_folders":
+      return `Vou mover as notas sem pasta para as pastas sugeridas (${listText(items)}).`;
+    case "reschedule_task_tomorrow":
+      return `Vou mudar o prazo de “${name}” para amanhã.`;
+    case "complete_task":
+      return `Vou marcar “${name}” como concluída.`;
+    case "mark_checklist_item":
+      return `Vou marcar “${items[0] || "o próximo item"}” como feito na nota “${name}”.`;
+    case "create_prep_task":
+      return `Vou criar a tarefa “Preparar: ${name}” para hoje.`;
+    default:
+      return `Vou ${lowerFirst(option.label || "executar esta ação")} (${name}). Nada mais será alterado.`;
+  }
+}
+
+function readDismissed() {
+  try {
+    const raw = typeof localStorage === "undefined" ? null : localStorage.getItem(DISMISS_KEY);
+    const list = JSON.parse(raw || "[]");
+    return new Set(Array.isArray(list) ? list : []);
+  } catch { return new Set(); }
+}
+
+function writeDismissed(set) {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(DISMISS_KEY, JSON.stringify([...set].slice(-60)));
+  } catch { /* sem armazenamento: some só nesta sessão */ }
+}
+
+export function createAutopilotUI({ getToken, notify, onChange = () => {} }) {
   const modal = document.getElementById("autopilotConfirmModal");
   const modalDescription = document.getElementById("autopilotConfirmDescription");
   const applyButton = document.getElementById("autopilotConfirmApply");
   let suggestions = [];
+  let available = false;
   let fetchedAt = 0;
   let pendingLoad = null;
   let queuedReload = null;
@@ -84,293 +152,141 @@ export function createAutopilotUI({ getToken, openArea, notify }) {
   let pendingSerial = 0;
   let refreshTimer = null;
   let bound = false;
-  let filter = "all";
+  const dismissed = readDismissed();
 
   function isDesignPreview() {
     return getToken()?.uid === "local-design-preview";
   }
 
   function loadDesignPreviewSuggestion() {
+    const today = new Date();
+    const tomorrow = localIso(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1));
+    const lastWeek = localIso(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 3));
     suggestions = [{
-      id: "design-preview-subscriptions",
-      source: "finances",
-      priority: "high",
-      title: "Reduzir gastos recorrentes",
-      description: "Você tem 2 assinaturas pouco usadas (R$ 79,80/mês). Cancele ou pause e economize R$ 957,60 por ano.",
-      actionOptions: [
-        { label: "Criar tarefa para revisar assinaturas", action: "create_subscription_review_task" },
-        { label: "Já cancelei: pausar estas recorrências", action: "pause_subscription_recurrents" },
-      ],
-      metrics: [
-        { icon: "wallet", label: "Gasto atual", value: "R$ 79,80/mês" },
-        { icon: "trend", label: "Economia estimada", value: "R$ 957,60/ano", tone: "positive" },
-      ],
-      items: ["Streaming Plus – R$ 49,90/mês", "Produtividade Pro – R$ 29,90/mês"],
-      impact: { label: "Economia estimada", value: "+ R$ 957,60/ano", tone: "positive" },
-      metadata: { monthly: 79.8 },
+      id: "preview-overdue", kind: "overdue_task", source: "planner", priority: "high",
+      title: "Revisar tarefa atrasada: Enviar proposta ao cliente",
+      actionOptions: [{ action: "reschedule_task_tomorrow", label: "Reagendar para amanhã" }, { action: "complete_task", label: "Marcar como concluída" }],
+      metadata: { dueDate: lastWeek },
     }, {
-      id: "design-preview-week",
-      source: "planner",
-      priority: "medium",
-      title: "Planejar a próxima semana",
-      description: "Há 5 tarefas pendentes e 2 compromissos sem preparação. Organize sua semana em 10 minutos.",
-      actionOptions: [{ label: "Criar tarefa de planejamento", action: "create_week_plan_task" }],
-      metrics: [{ icon: "list", label: "5 tarefas pendentes" }, { icon: "calendar", label: "2 compromissos" }],
-      items: ["Planejar metas de fevereiro · 25/01", "Organizar despesas do mês · 27/01", "Ajustar apresentação de resultados · 24/01"],
-      impact: { label: "Tempo estimado", value: "10 minutos" },
+      id: "preview-event", kind: "upcoming_event", source: "planner", priority: "medium",
+      title: "Preparar compromisso: Reunião com a equipe",
+      actionOptions: [{ action: "create_prep_task", label: "Criar tarefa de preparação" }],
+      metadata: { date: tomorrow, time: "10:00" },
     }, {
-      id: "design-preview-notes",
-      source: "notes",
-      priority: "low",
+      id: "preview-notes", kind: "organize_notes", source: "notes", priority: "low",
       title: "Organizar suas notas",
-      description: "Você tem 12 notas sem categoria. Classifique e encontre tudo com mais rapidez.",
-      actionOptions: [{ label: "Organizar em 3 pastas", action: "organize_notes_folders" }],
-      metrics: [{ icon: "note", label: "12 notas sem categoria" }, { icon: "layers", label: "Sugestão: 3 categorias" }],
+      actionOptions: [{ action: "organize_notes_folders", label: "Organizar em 3 pastas" }],
       items: ["Ideias soltas → Pessoal", "Resumo do curso → Estudos", "Pauta do cliente → Trabalho"],
-      impact: { label: "Pastas", value: "Trabalho, Estudos, Pessoal" },
+      metadata: { plan: [{ folder: "Pessoal" }, { folder: "Estudos" }, { folder: "Trabalho" }, { folder: "Trabalho" }] },
+    }, {
+      id: "preview-subs", kind: "recurring_subscriptions", source: "finances", priority: "medium",
+      title: "Reduzir gastos recorrentes",
+      actionOptions: [{ action: "pause_subscription_recurrents", label: "Já cancelei: pausar estas recorrências" }],
+      items: ["Streaming Plus – R$ 49,90/mês", "Produtividade Pro – R$ 29,90/mês"],
+      metadata: { monthly: 79.8, ids: ["a", "b"] },
     }];
+    available = true;
     fetchedAt = Date.now();
     render();
-    setStatus("Simulação do preview — nenhuma alteração será salva.");
-    setPreview("3 sugestões simuladas para validar a experiência.");
   }
 
   function isVisible() {
-    return ["autopilotView", "dashboardView"].some((id) =>
+    return ["dashboardView", "plannerView", "notesView", "financesView"].some((id) =>
       document.getElementById(id)?.classList.contains("active-view"));
   }
 
-  function setStatus(message) {
-    if (status) status.textContent = message;
-    if (typeof status?.classList?.toggle === "function") status.classList.toggle("is-quiet", /encontrad[ao]s?\.$|^Buscando|^Carregando/.test(String(message)));
+  function visibleSuggestions() {
+    return available ? suggestions.filter((item) => !dismissed.has(item.id) && nudgeCopy(item).action) : [];
   }
 
-  function setPreview(message) {
-    if (preview) preview.textContent = message;
-    if (dashboardPreview) dashboardPreview.textContent = message;
+  function slotHtml(suggestion) {
+    const copy = nudgeCopy(suggestion);
+    return `<div class="sg-nudge" data-sg-id="${escapeText(suggestion.id)}">
+      <span class="sg-ico" data-kind="${escapeText(suggestion.kind || "")}">${icon(KIND_ICONS[suggestion.kind] || "sparkle")}</span>
+      <span class="sg-copy"><strong>${escapeText(copy.title)}</strong>${copy.sub ? `<small>${escapeText(copy.sub)}</small>` : ""}</span>
+      <span class="sg-acts">
+        <button type="button" class="sg-go" data-sg-run="${escapeText(suggestion.id)}">${escapeText(copy.label)}</button>
+        <button type="button" class="sg-x" data-sg-dismiss="${escapeText(suggestion.id)}" aria-label="Agora não" title="Agora não">${icon("x")}</button>
+      </span>
+    </div>`;
   }
 
-  function renderDashboardSuggestion() {
-    if (!dashboardCard) return;
-    dashboardCard.replaceChildren();
-    const suggestion = suggestions[0];
-    if (!suggestion) {
-      const empty = makeTextElement("div", "pulse-dashboard-suggestion", "");
-      empty.append(
-        makeTextElement("h3", "", "Tudo em ordem por enquanto"),
-        makeTextElement("p", "", "Quando surgir uma prioridade verificável, ela aparecerá aqui para você decidir."),
-      );
-      dashboardCard.append(empty);
-      return;
+  function renderSlot(slot, list) {
+    const next = list[0];
+    const html = next ? slotHtml(next) : "";
+    if (slot.dataset.sgShown === (next?.id || "")) return;
+    slot.dataset.sgShown = next?.id || "";
+    slot.innerHTML = html;
+    slot.hidden = !next;
+  }
+
+  function render() {
+    const list = visibleSuggestions();
+    for (const slot of document.querySelectorAll?.("[data-smart-slot]") || []) {
+      const kinds = SLOT_KINDS[slot.dataset.smartSlot] || [];
+      renderSlot(slot, list.filter((item) => kinds.includes(item.kind)));
     }
-
-    const content = makeTextElement("div", "pulse-dashboard-suggestion", "");
-    content.append(
-      makeTextElement("h3", "", suggestion.title),
-      makeTextElement("p", "", suggestion.description || suggestion.reason),
-    );
-    const actions = makeTextElement("div", "pulse-dashboard-suggestion-actions", "");
-    for (const [index, option] of (suggestion.actionOptions || []).slice(0, 2).entries()) {
-      if (!option?.action) continue;
-      const button = makeTextElement("button", index === 0 ? "primary" : "secondary", option.label || "Revisar");
-      button.type = "button";
-      button.addEventListener("click", () => confirmAction(suggestion, option));
-      actions.append(button);
+    const steps = document.getElementById("bdChatSteps");
+    if (steps) {
+      const top = list.slice(0, STEPS_MAX);
+      const key = top.map((item) => item.id).join("|");
+      if (steps.dataset.sgShown !== key) {
+        steps.dataset.sgShown = key;
+        steps.innerHTML = top.length
+          ? `<p class="sg-steps-title">${icon("sparkle")}Próximos passos</p>${top.map(slotHtml).join("")}`
+          : "";
+      }
+      steps.dataset.count = String(top.length);
     }
-    const open = makeTextElement("button", "secondary", `Abrir ${AREA_LABELS[suggestion.source] || AREA_LABELS[suggestion.area] || "área"}`);
-    open.type = "button";
-    open.addEventListener("click", () => openArea(suggestion.source || suggestion.area));
-    actions.append(open);
-    content.append(actions);
-    dashboardCard.append(content);
-  }
-
-  function renderEmpty(title, description) {
-    if (!list) return;
-    list.replaceChildren();
-    const empty = makeTextElement("div", "autopilot-empty", "");
-    empty.append(
-      makeTextElement("strong", "", title),
-      makeTextElement("p", "", description),
-    );
-    list.append(empty);
-  }
-
-  function chatPanel() {
-    return document.getElementById("bdChat");
+    onChange(list.length);
   }
 
   function closeConfirm() {
     if (modal) modal.hidden = true;
     pendingAction = null;
     if (applyButton) applyButton.disabled = false;
-    chatPanel()?.classList?.remove("has-ap-confirm");
     focusBeforeModal?.focus?.();
     focusBeforeModal = null;
   }
 
-  // No computador o cartão de confirmação fica dentro do painel do Pulsinho
-  // (como no quadro); no celular/tablet vira uma folha inferior.
-  function placeConfirm() {
-    if (!modal || typeof window === "undefined") return;
-    const chat = chatPanel();
-    const docked = Boolean(window.matchMedia?.("(min-width: 1181px)").matches && chat?.closest?.("#apChatSlot")
-      && document.getElementById("autopilotView")?.classList.contains("active-view"));
-    modal.classList?.toggle("is-docked", docked);
-    chat?.classList?.toggle("has-ap-confirm", docked);
-    if (docked) {
-      const form = chat.querySelector?.(".bd-chat-form");
-      if (modal.parentElement !== chat) chat.insertBefore(modal, form || null);
-    } else if (document.body && modal.parentElement !== document.body) {
-      document.body.appendChild(modal);
-    }
-  }
-
-  function confirmAction(suggestion, option) {
-    if (!modal || !option?.action) return;
+  function confirmAction(suggestion) {
+    const copy = nudgeCopy(suggestion);
+    const option = (suggestion.actionOptions || []).find((item) => item?.action === copy.action);
+    if (!modal || !option) return;
     pendingAction = { suggestionId: suggestion.id, action: option.action };
     focusBeforeModal = document.activeElement;
     const title = document.getElementById("autopilotConfirmTitle");
-    if (title) title.textContent = "Confirmar ação?";
+    if (title) title.textContent = "Confirmar?";
     const sub = document.getElementById("apConfirmSub");
-    if (sub) sub.textContent = option.label || suggestion.title;
+    if (sub) sub.textContent = copy.title;
     modalDescription.textContent = actionSentence(suggestion, option);
     const rows = document.getElementById("apConfirmRows");
     if (rows) {
-      const list = [];
-      if (suggestion.impact?.value) list.push({ icon: suggestion.source === "finances" ? "wallet" : "check", ...suggestion.impact });
-      if (suggestion.metadata?.monthly && option.action === "pause_subscription_recurrents") list.push({ icon: "bars", label: "Impacto", value: `Redução de ${money(suggestion.metadata.monthly)}/mês` });
-      else if (suggestion.metadata?.monthly) list.push({ icon: "bars", label: "Impacto", value: `Até ${money(suggestion.metadata.monthly)}/mês a menos` });
-      rows.innerHTML = list.map((row) => `<li><span>${icon(row.icon)}${escapeText(row.label)}</span><b class="${row.tone === "positive" ? "is-pos" : row.tone === "negative" ? "is-neg" : ""}">${escapeText(row.value)}</b></li>`).join("");
-      rows.hidden = !list.length;
+      const lines = option.action === "pause_subscription_recurrents" && suggestion.metadata?.monthly
+        ? [{ icon: "bars", label: "Deixa de lançar", value: `${money(suggestion.metadata.monthly)}/mês`, tone: "positive" }]
+        : [];
+      rows.innerHTML = lines.map((row) => `<li><span>${icon(row.icon)}${escapeText(row.label)}</span><b class="${row.tone === "positive" ? "is-pos" : ""}">${escapeText(row.value)}</b></li>`).join("");
+      rows.hidden = !lines.length;
     }
-    placeConfirm();
+    if (document.body && modal.parentElement !== document.body) document.body.appendChild(modal);
     modal.hidden = false;
     (applyButton || document.getElementById("autopilotConfirmCancel"))?.focus?.();
   }
 
-  function openDetail(suggestion) {
-    const detail = document.getElementById("apDetailModal");
-    const body = document.getElementById("apDetailBody");
-    if (!detail || !body) return;
-    const area = suggestion.source || suggestion.area;
-    const areaEl = document.getElementById("apDetailArea");
-    if (areaEl) areaEl.textContent = `${AREA_LABELS[area] || "PulseNote"} · prioridade ${displayPriority(suggestion.priority).label.toLowerCase()}`;
-    const titleEl = document.getElementById("apDetailTitle");
-    if (titleEl) titleEl.textContent = suggestion.title;
-    const metrics = (suggestion.metrics || []).map((metric) => `<li>${icon(METRIC_ICONS[metric.icon] || metric.icon || "info")}<span>${escapeText(metric.label)}</span>${metric.value ? `<b class="${metric.tone === "positive" ? "is-pos" : metric.tone === "negative" ? "is-neg" : ""}">${escapeText(metric.value)}</b>` : ""}</li>`).join("");
-    const items = (suggestion.items || []).map((item) => `<li>${escapeText(item)}</li>`).join("");
-    const options = (suggestion.actionOptions || []).filter((option) => option?.action)
-      .map((option, index) => `<button type="button" class="ap-btn ${index === 0 ? "ap-btn--primary" : "ap-btn--ghost"}" data-ap-option="${index}">${index === 0 ? icon("check") : ""}<span>${escapeText(option.label)}</span></button>`).join("");
-    body.innerHTML = `<p class="ap-detail-reason">${escapeText(suggestion.description || suggestion.reason)}</p>
-      ${metrics ? `<ul class="ap-metrics">${metrics}</ul>` : ""}
-      ${items ? `<div class="ap-detail-items"><span>O que foi considerado</span><ul>${items}</ul></div>` : ""}
-      <div class="ap-detail-actions">${options}<button type="button" class="ap-btn ap-btn--ghost" data-ap-open>${icon("arrow-right")}<span>Abrir ${escapeText(AREA_LABELS[area] || "área")}</span></button></div>`;
-    body.onclick = (event) => {
-      const optionButton = event.target.closest("[data-ap-option]");
-      if (optionButton) {
-        detail.hidden = true;
-        confirmAction(suggestion, suggestion.actionOptions.filter((option) => option?.action)[Number(optionButton.dataset.apOption)]);
-      } else if (event.target.closest("[data-ap-open]")) {
-        detail.hidden = true;
-        openArea(area);
-      }
-    };
-    detail.hidden = false;
-    detail.querySelector?.("#apDetailClose")?.focus?.();
-  }
-
-  function updateFilters() {
-    const counts = { all: suggestions.length, finances: 0, planner: 0, notes: 0 };
-    for (const item of suggestions) {
-      const area = item.source || item.area;
-      if (area in counts) counts[area] += 1;
-    }
-    if (filter !== "all" && !counts[filter]) filter = "all";
-    for (const el of document.querySelectorAll?.("[data-ap-count]") || []) el.textContent = String(counts[el.dataset.apCount] || 0);
-    for (const button of document.querySelectorAll?.("[data-ap-filter]") || []) {
-      const active = button.dataset.apFilter === filter;
-      button.classList.toggle("active", active);
-      button.setAttribute("aria-pressed", String(active));
-      button.disabled = button.dataset.apFilter !== "all" && !counts[button.dataset.apFilter];
-    }
-  }
-
-  function render() {
-    if (!list) return;
-    list.replaceChildren();
-    updateFilters();
-    if (!suggestions.length) {
-      renderEmpty("Tudo em ordem por enquanto", "Quando houver algo útil e verificável para fazer, o Pulsinho mostra aqui.");
-      setStatus("Nenhuma prioridade pendente agora.");
-      setPreview("Nenhuma ação pendente por enquanto.");
-      renderDashboardSuggestion();
-      return;
-    }
-
-    setStatus(`${suggestions.length} ${suggestions.length === 1 ? "sugestão encontrada" : "sugestões encontradas"}.`);
-    setPreview(`${suggestions.length} ${suggestions.length === 1 ? "sugestão prática para você" : "sugestões práticas para você"}.`);
-    for (const suggestion of suggestions) {
-      const area = suggestion.source || suggestion.area;
-      if (filter !== "all" && area !== filter) continue;
-      const card = makeTextElement("article", "ap-card", "");
-      card.dataset.area = area || "other";
-      const top = makeTextElement("div", "ap-card-top", "");
-      const source = AREA_LABELS[area] || "PulseNote";
-      const areaEl = makeTextElement("span", "ap-area", "");
-      areaEl.innerHTML = `<span class="ap-area-ico">${icon(AREA_ICONS[area] || "sparkle")}</span>${escapeText(source)}`;
-      const priority = displayPriority(suggestion.priority);
-      const priorityEl = makeTextElement("span", "ap-prio", priority.label);
-      priorityEl.dataset.priority = priority.key;
-      top.append(areaEl, priorityEl);
-      card.append(top);
-      card.append(makeTextElement("h4", "ap-card-title", suggestion.title));
-      card.append(makeTextElement("p", "ap-card-text", suggestion.description || suggestion.reason));
-
-      const metrics = (suggestion.metrics || []).slice(0, 2);
-      if (metrics.length) {
-        const metricsEl = makeTextElement("ul", "ap-metrics", "");
-        metricsEl.innerHTML = metrics.map((metric) => `<li>${icon(METRIC_ICONS[metric.icon] || metric.icon || "info")}<span>${escapeText(metric.label)}</span>${metric.value ? `<b class="${metric.tone === "positive" ? "is-pos" : metric.tone === "negative" ? "is-neg" : ""}">${escapeText(metric.value)}</b>` : ""}</li>`).join("");
-        card.append(metricsEl);
-      }
-
-      const actions = makeTextElement("div", "ap-card-actions", "");
-      const details = makeTextElement("button", "ap-btn ap-btn--ghost", "Ver detalhes");
-      details.type = "button";
-      details.addEventListener("click", () => openDetail(suggestion));
-      actions.append(details);
-      const primary = (suggestion.actionOptions || []).find((option) => option?.action);
-      if (primary) {
-        const run = makeTextElement("button", "ap-btn ap-btn--primary", "");
-        run.type = "button";
-        run.innerHTML = `${icon("check")}<span>Executar</span>`;
-        run.title = primary.label || "Executar";
-        run.addEventListener("click", () => confirmAction(suggestion, primary));
-        actions.append(run);
-      }
-      card.append(actions);
-      list.append(card);
-    }
-    renderDashboardSuggestion();
+  function dismiss(id) {
+    dismissed.add(id);
+    writeDismissed(dismissed);
+    render();
   }
 
   async function readJson(response) {
     try { return await response.json(); } catch { return {}; }
   }
 
-  function accessMessage(code) {
-    if (code === "plan" || code === "plan_required") return "O Autopilot não está incluído no plano atual. Revise seu plano em Configurações para ativá-lo.";
-    if (code === "paused" || code === "expired" || code === "inactive_plan") return "Sua assinatura não está ativa. O restante dos seus dados continua disponível normalmente.";
-    if (code === "feature_disabled") return "O Autopilot foi pausado pelo administrador do PulseNote.";
-    if (code === "maintenance") return "O Autopilot está em manutenção. Nenhum dado foi alterado.";
-    if (code === "unauthorized") return "Sua sessão expirou. Entre novamente para carregar suas prioridades.";
-    return "Não foi possível consultar suas prioridades agora. Tente novamente em instantes.";
-  }
-
   async function load({ force = false } = {}) {
     if (!getToken()) return;
     if (isDesignPreview()) {
-      loadDesignPreviewSuggestion();
+      if (!fetchedAt) loadDesignPreviewSuggestion();
       return;
     }
     if (!force && fetchedAt && Date.now() - fetchedAt < 60_000) return;
@@ -396,7 +312,6 @@ export function createAutopilotUI({ getToken, openArea, notify }) {
     }
     const serial = ++requestSerial;
     pendingSerial = serial;
-    setStatus("Buscando prioridades reais…");
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12_000);
     pendingLoad = (async () => {
@@ -408,32 +323,23 @@ export function createAutopilotUI({ getToken, openArea, notify }) {
           signal: controller.signal,
         });
         const body = await readJson(response);
-        if (!response.ok) {
-          const error = new Error(accessMessage(body.error));
-          error.code = body.error;
-          error.status = response.status;
-          throw error;
-        }
         if (serial !== requestSerial) return;
+        // Sem o recurso no plano (ou pausado pelo admin) as faixas apenas
+        // não aparecem — nada de aviso de erro no meio das telas.
+        if (!response.ok) {
+          available = false;
+          suggestions = [];
+          fetchedAt = Date.now();
+          render();
+          return;
+        }
+        available = true;
         suggestions = Array.isArray(body.suggestions) ? body.suggestions : [];
         fetchedAt = Date.now();
         render();
       } catch (error) {
         if (serial !== requestSerial) return;
-        const detail = accessMessage(error?.code);
-        setStatus(detail);
-        setPreview(detail);
-        if (dashboardCard) {
-          dashboardCard.replaceChildren();
-          const errorState = makeTextElement("div", "pulse-dashboard-suggestion", "");
-          errorState.append(
-            makeTextElement("h3", "", error?.code === "plan" ? "Autopilot não incluído no plano" : "Autopilot indisponível"),
-            makeTextElement("p", "", detail),
-          );
-          dashboardCard.append(errorState);
-        }
-        if (!suggestions.length) renderEmpty("Não foi possível mostrar sugestões", detail);
-        console.warn("Pulse Autopilot indisponível:", error);
+        console.warn("Sugestões inteligentes indisponíveis:", error?.name || error);
       } finally {
         clearTimeout(timeout);
         pendingLoad = null;
@@ -462,34 +368,46 @@ export function createAutopilotUI({ getToken, openArea, notify }) {
         body: JSON.stringify({ ...action, confirm: true }),
       });
       const body = await readJson(response);
-      if (!response.ok) throw new Error(body.message || body.error || "Não foi possível concluir esta ação.");
+      if (!response.ok) {
+        const stale = response.status === 409;
+        throw new Error(stale ? "Isso já mudou desde que a sugestão apareceu. Atualizei a lista." : body.message || "Não foi possível concluir esta ação.");
+      }
+      suggestions = suggestions.filter((item) => item.id !== action.suggestionId);
       closeConfirm();
-      notify(body.result?.message || "Ação concluída. Seus dados foram atualizados.");
+      render();
+      notify(body.result?.message || "Pronto. Seus dados foram atualizados.");
       fetchedAt = 0;
       await load({ force: true });
     } catch (error) {
       applyButton.disabled = false;
       modalDescription.textContent = error.message || "Falha ao executar. Tente novamente.";
+      fetchedAt = 0;
+      void load({ force: true });
     }
+  }
+
+  function onSlotClick(event) {
+    const run = event.target.closest?.("[data-sg-run]");
+    if (run) {
+      const suggestion = suggestions.find((item) => item.id === run.dataset.sgRun);
+      if (suggestion) confirmAction(suggestion);
+      return;
+    }
+    const close = event.target.closest?.("[data-sg-dismiss]");
+    if (close) dismiss(close.dataset.sgDismiss);
   }
 
   function bind() {
     bound = true;
-    document.getElementById("autopilotRefresh")?.addEventListener("click", () => load({ force: true }));
+    document.addEventListener("click", (event) => {
+      if (event.target.closest?.("[data-smart-slot], #bdChatSteps")) onSlotClick(event);
+    });
     document.getElementById("autopilotConfirmCancel")?.addEventListener("click", closeConfirm);
     document.getElementById("autopilotConfirmClose")?.addEventListener("click", closeConfirm);
     applyButton?.addEventListener("click", executeConfirmed);
     modal?.addEventListener("click", (event) => { if (event.target === modal) closeConfirm(); });
-    const detail = document.getElementById("apDetailModal");
-    document.getElementById("apDetailClose")?.addEventListener("click", () => { if (detail) detail.hidden = true; });
-    detail?.addEventListener("click", (event) => { if (event.target === detail) detail.hidden = true; });
-    for (const button of document.querySelectorAll?.("[data-ap-filter]") || []) {
-      button.addEventListener("click", () => { filter = button.dataset.apFilter; render(); });
-    }
     document.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape") return;
-      if (modal && !modal.hidden) closeConfirm();
-      if (detail && !detail.hidden) detail.hidden = true;
+      if (event.key === "Escape" && modal && !modal.hidden) closeConfirm();
     });
   }
 
@@ -509,5 +427,5 @@ export function createAutopilotUI({ getToken, openArea, notify }) {
     }, 500);
   }
   function show() { return load({ force: Boolean(pendingLoad && pendingSerial !== requestSerial) }); }
-  return { bind, load, invalidate, show };
+  return { bind, load, invalidate, show, render, count: () => visibleSuggestions().length };
 }

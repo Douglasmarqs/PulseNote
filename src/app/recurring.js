@@ -7,7 +7,7 @@ import {
   finActiveMonth, finLogActivity, finMonthLabel, formatCurrency, formatDate, getAllCategories,
   isMonthClosed, renderFinRecurrents, renderFinances, renderRecurringSuggestions,
   requireFinanceWorkspaceEdit, saveState, showToast, state, todayIso,
-} from "../app.js?v=92";
+} from "../app.js?v=93";
 
 // ============================================================
 // LANÇAMENTOS RECORRENTES

@@ -30,15 +30,15 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=92";
+} from "./app/profile.js?v=93";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=92";
+} from "./app/xlsx-export.js?v=93";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=92";
+} from "./app/recurring.js?v=93";
 
 // ============================================================
 // Rede de segurança: mostra erros na TELA em vez de falhar calado
@@ -564,7 +564,6 @@ const viewTitles = {
   planner: "Planner",
   notes: "Anotações",
   finances: "Finanças",
-  autopilot: "Pulse Autopilot",
   profile: "Perfil",
   settings: "Configurações",
 };
@@ -760,10 +759,12 @@ const elements = {
   globalSearch: document.querySelector("#globalSearch"),
   toast: document.querySelector("#toast"),
 };
+// Sugestões inteligentes: faixas no Planner, Notas e Finanças e
+// "Próximos passos" na conversa do Pulsinho (ver autopilot-ui.js).
 const autopilotUi = createAutopilotUI({
   getToken: () => currentUser,
-  openArea: (area) => setView(["finances", "planner", "notes"].includes(area) ? area : "dashboard"),
   notify: (message) => showToast(message),
+  onChange: () => updatePulsinhoSuggestions(),
 });
 
 // Saída da abertura: o Pulsinho dá um impulso e voa em arco até o logo do
@@ -989,7 +990,6 @@ async function mountAppAfterSplashData() {
   bindFinGoalsModal();
   bindFinRecurModal();
   bindFinControlBoard();
-  bindAutopilotBoard();
   bindSettingsBoard();
   bindGlobalPalette();
   autoApplyRecurrents();
@@ -3479,6 +3479,9 @@ function updatePulsinhoSuggestions() {
   // sugestões preenchem o espaço até a primeira mensagem da pessoa.
   const docked = window.matchMedia("(min-width: 761px)").matches;
   box.hidden = !(isPulsinhoConvo() || docked) || hasUserMessage || Boolean(document.querySelector("#pulseCommandInput")?.value.trim());
+  // "Próximos passos" (sugestões inteligentes) seguem a mesma regra dos atalhos.
+  const steps = document.querySelector("#bdChatSteps");
+  if (steps) steps.hidden = box.hidden || !Number(steps.dataset.count || 0);
 }
 
 // Recorte (clip-path) que mostra só a área `rect` dentro do cartão `box`.
@@ -3995,7 +3998,7 @@ function confirmPulsinhoAction() {
     const category = String(payload.category || (type === "receita" ? "outros_receita" : "outros")).slice(0, 60);
     state.finances.unshift({ id: crypto.randomUUID(), type, amount, category, description: title, date: validPulsinhoDate(payload.date), accountId: "", workspaceId: activeWorkspaceId });
   } else if (action.type === "navigate") {
-    const target = ["dashboard", "finances", "planner", "notes", "autopilot", "settings"].includes(payload.target) ? payload.target : "dashboard";
+    const target = ["dashboard", "finances", "planner", "notes", "settings"].includes(payload.target) ? payload.target : "dashboard";
     setView(target);
     pendingPulsinhoAction = null;
     renderPulsinhoConversation();
@@ -4866,7 +4869,7 @@ function setView(view, { fromHistory = false } = {}) {
   // o mapa mudava de altura e empurrava o resto (o "tremido" do Perfil).
   if (view === "profile") pfxRenderHeatmap({ fromView: true });
   if (view === "dashboard") fitCurrencyValues("summaryFinSaldo", "dashFinReceitas", "dashFinDespesas", "dashFinSaldo");
-  if (view === "autopilot" || view === "dashboard") autopilotUi.show();
+  if (["dashboard", "planner", "notes", "finances"].includes(view)) autopilotUi.show();
   if (previousView !== view) {
     syncTabbarInk(view, { animate: true });
     animateViewEntrance(target, previousView, view);
@@ -5974,7 +5977,6 @@ function applyViewHeading(view) {
     planner: ["Planner", "Organize suas tarefas, compromissos e metas."],
     notes: [`Notas, ${first}!`, compact ? "Capture ideias, organize e aja." : "Capture ideias, organize informações e transforme em ação."],
     finances: ["Finanças", "Organize, acompanhe e evolua suas finanças."],
-    autopilot: ["", ""],
     profile: ["Perfil", "Seu progresso, conquistas e estatísticas"],
     settings: ["Configurações", "Gerencie sua conta, preferências, integrações e segurança."],
   };
@@ -5992,62 +5994,20 @@ function applyViewHeading(view) {
   if (dateEl) dateEl.textContent = bdFormatBoardDate();
 }
 
-// O painel do Pulsinho é um só: no Autopilot ele vai para a coluna da direita
-// (como no quadro) e volta para o Início ao sair. A conversa continua a mesma.
+// O painel do Pulsinho mora no Início; fora dele só soltamos o ajuste de altura.
 function placePulsinhoPanel(view) {
   if (view !== "dashboard") releasePulsinhoFit();
-  const chat = document.querySelector("#bdChat");
-  const slot = document.querySelector("#apChatSlot");
-  const home = document.querySelector("#dashboardView .bd-dash");
-  if (!chat || !slot || !home) return;
-  if (view === "autopilot") {
-    if (chat.parentElement !== slot) slot.appendChild(chat);
-    renderAutopilotAiPreference();
-  } else if (chat.parentElement !== home) {
-    const confirm = chat.querySelector("#autopilotConfirmModal");
-    if (confirm) { confirm.hidden = true; document.body.appendChild(confirm); }
-    chat.classList.remove("has-ap-confirm");
-    home.appendChild(chat);
-  }
 }
 
-const AP_AI_LABELS = { auto: "Automático · Claude · GPT", openai: "GPT (OpenAI)", anthropic: "Claude (Anthropic)" };
+// Marca a IA escolhida nas Configurações (botões e o select acessível).
 function renderAutopilotAiPreference() {
   const pref = state?.aiProviderPreference || "auto";
-  const label = document.querySelector("#apAiLabel");
-  if (label) label.textContent = AP_AI_LABELS[pref] || AP_AI_LABELS.auto;
   document.querySelectorAll("[data-ai-pref]").forEach((button) => {
     button.classList.toggle("active", button.dataset.aiPref === pref);
     button.setAttribute("aria-checked", String(button.dataset.aiPref === pref));
   });
   const select = document.querySelector("#pulsinhoAiPreference");
   if (select && document.activeElement !== select) select.value = pref;
-}
-
-function bindAutopilotBoard() {
-  const button = document.querySelector("#apAiBtn");
-  const menu = document.querySelector("#apAiMenu");
-  if (!button || !menu) return;
-  const close = () => { menu.hidden = true; button.setAttribute("aria-expanded", "false"); };
-  button.addEventListener("click", (event) => {
-    event.stopPropagation();
-    renderAutopilotAiPreference();
-    menu.hidden = !menu.hidden;
-    button.setAttribute("aria-expanded", String(!menu.hidden));
-    if (!menu.hidden) menu.querySelector(".active, [data-ai-pref]")?.focus();
-  });
-  menu.addEventListener("click", (event) => {
-    const option = event.target.closest("[data-ai-pref]");
-    if (!option) return;
-    state.aiProviderPreference = ["openai", "anthropic"].includes(option.dataset.aiPref) ? option.dataset.aiPref : "auto";
-    saveState();
-    renderAutopilotAiPreference();
-    close();
-    showToast(`IA do Pulsinho: ${AP_AI_LABELS[state.aiProviderPreference].split(" · ")[0]}.`);
-  });
-  document.addEventListener("click", (event) => { if (!menu.hidden && !event.target.closest(".ap-ai")) close(); });
-  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !menu.hidden) { close(); button.focus(); } });
-  renderAutopilotAiPreference();
 }
 
 function renderShellUser(user) {

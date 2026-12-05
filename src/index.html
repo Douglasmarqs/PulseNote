@@ -161,19 +161,18 @@
          único arquivo, carregado depois da base para evitar regras dispersas
          competindo entre si. -->
     <link rel="stylesheet" href="/src/mobile.css?v=38" />
-    <link rel="stylesheet" href="/src/autopilot.css?v=37" />
-    <link rel="stylesheet" href="/src/premium.css?v=40" />
+    <link rel="stylesheet" href="/src/premium.css?v=41" />
     <!-- Sistema visual definitivo. Carrega por ultimo para unificar as
          camadas historicas sem alterar a logica ou os dados do produto. -->
-    <link rel="stylesheet" href="/src/product-system.css?v=5" />
+    <link rel="stylesheet" href="/src/product-system.css?v=6" />
     <!-- Camada de experiência: uma linguagem única para todas as áreas. -->
-    <link rel="stylesheet" href="/src/experience.css?v=6" />
+    <link rel="stylesheet" href="/src/experience.css?v=7" />
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
-    <link rel="stylesheet" href="/src/boards.css?v=29" />
+    <link rel="stylesheet" href="/src/boards.css?v=30" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
     <link rel="stylesheet" href="/src/refine.css?v=4" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
-    <link rel="stylesheet" href="/src/finance-v2.css?v=12" />
+    <link rel="stylesheet" href="/src/finance-v2.css?v=13" />
     <!-- Perfil v3 -->
     <link rel="stylesheet" href="/src/profile-v3.css?v=5" />
     <!-- Experiência no navegador: profundidade, barra lateral viva, movimento -->
@@ -348,7 +347,6 @@
           <button type="button" class="bd-nav-item" data-nav data-view="planner"><svg class="i"><use href="#i-calendar"/></svg><span>Planner</span></button>
           <button type="button" class="bd-nav-item" data-nav data-view="notes"><svg class="i"><use href="#i-note"/></svg><span>Notas</span></button>
           <button type="button" class="bd-nav-item" data-nav data-view="finances"><svg class="i"><use href="#i-bars"/></svg><span>Finanças</span></button>
-          <button type="button" class="bd-nav-item" data-nav data-view="autopilot"><svg class="i"><use href="#i-bolt"/></svg><span>Autopilot</span></button>
         </nav>
 
         <button type="button" class="bd-side-pulsinho" data-view-shortcut="dashboard" data-focus-chat aria-label="Abrir conversa com o Pulsinho">
@@ -547,6 +545,7 @@
                 <div id="pulseCommandResponse" class="bd-chat-body" role="log" aria-live="polite"></div>
                 <button type="button" class="bd-chat-jump" id="bdChatJump" hidden aria-label="Ir para a mensagem mais recente"><svg class="i"><use href="#i-chev-down"/></svg></button>
               </div>
+              <div class="sg-steps" id="bdChatSteps" aria-label="Próximos passos" hidden></div>
               <div class="bd-chat-suggest" id="bdChatSuggest" role="group" aria-label="Sugestões para começar" hidden>
                 <button type="button" data-chat-suggest="Gastei 30 no mercado"><svg class="i" aria-hidden="true"><use href="#i-cart"/></svg>Gastei 30 no mercado</button>
                 <button type="button" data-chat-suggest="O que tenho para hoje?"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg>O que tenho para hoje?</button>
@@ -588,15 +587,6 @@
             </div>
           </section>
 
-          <section class="autopilot-entry" aria-labelledby="autopilotEntryTitle">
-            <span class="autopilot-entry-icon" aria-hidden="true"><svg class="i" aria-hidden="true"><use href="#i-sparkle"/></svg></span>
-            <div class="autopilot-entry-copy">
-              <span class="autopilot-eyebrow">Pulse Autopilot</span>
-              <h2 id="autopilotEntryTitle">Próxima ação, sem adivinhação</h2>
-              <p id="autopilotPreview">Analisando suas prioridades com segurança…</p>
-            </div>
-            <button type="button" class="autopilot-entry-button" data-view-shortcut="autopilot">Ver sugestões <span aria-hidden="true">→</span></button>
-          </section>
 
           <!-- Visão geral do dia: um único grid coeso. Antes eram dois grids
                empilhados com cartões parecidos e informação repetida
@@ -768,57 +758,8 @@
           </div>
         </section>
 
-        <!-- Sugestões reais do backend; nenhuma ação é executada sem confirmação. -->
-        <section id="autopilotView" class="view" aria-labelledby="autopilotTitle">
-          <div class="ap">
-            <div class="ap-main">
-              <header class="ap-hero">
-                <div class="ap-hero-copy">
-                  <h2 id="autopilotTitle"><svg class="i"><use href="#i-bolt"/></svg><span>Seu próximo passo, com clareza</span></h2>
-                  <p class="ap-hide-m">O Autopilot analisa suas finanças, tarefas e notas e sugere as melhores ações para você avançar com foco, economia e organização.</p>
-                  <p class="ap-show-m">Sugestões personalizadas para você avançar com foco, economia e organização.</p>
-                </div>
-                <div class="ap-ai">
-                  <button type="button" class="ap-ai-btn" id="apAiBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="apAiMenu">
-                    <span class="ap-ai-ico"><svg class="i"><use href="#i-gear"/></svg></span>
-                    <span class="ap-ai-copy"><strong>IA do Autopilot</strong><small id="apAiLabel">Automático · Claude · GPT</small></span>
-                    <svg class="i ap-ai-chev"><use href="#i-chev-right"/></svg>
-                  </button>
-                  <div class="ap-ai-menu" id="apAiMenu" role="menu" hidden>
-                    <p class="ap-ai-menu-title">Qual IA o Pulsinho usa?</p>
-                    <button type="button" role="menuitemradio" data-ai-pref="auto"><strong>Automático</strong><small>Começa pelo Claude (mais econômico) e usa o GPT se precisar.</small></button>
-                    <button type="button" role="menuitemradio" data-ai-pref="openai"><strong>GPT</strong><small>Sempre a OpenAI.</small></button>
-                    <button type="button" role="menuitemradio" data-ai-pref="anthropic"><strong>Claude</strong><small>Sempre a Anthropic.</small></button>
-                  </div>
-                </div>
-              </header>
-
-              <div class="bd-card ap-features ap-hide-m">
-                <div><span class="ap-feat-ico is-green"><svg class="i"><use href="#i-check"/></svg></span><span><strong>Sugestões personalizadas</strong><small>com base nos seus dados</small></span></div>
-                <div><span class="ap-feat-ico is-violet"><svg class="i"><use href="#i-lock"/></svg></span><span><strong>Seguro e privado</strong><small>nada muda sem você aprovar</small></span></div>
-                <div><span class="ap-feat-ico is-blue"><svg class="i"><use href="#i-bars"/></svg></span><span><strong>Mais foco, menos esforço</strong><small>você aprova o que faz sentido</small></span></div>
-              </div>
-
-              <div class="ap-head">
-                <h3>Sugestões para você agora <span class="bd-info" title="As sugestões são calculadas a partir dos seus dados reais e atualizadas quando eles mudam."><svg class="i"><use href="#i-info"/></svg></span></h3>
-                <div class="ap-filters" id="apFilters" role="group" aria-label="Filtrar sugestões">
-                  <button type="button" class="active" data-ap-filter="all" aria-pressed="true">Todas (<span data-ap-count="all">0</span>)</button>
-                  <button type="button" data-ap-filter="finances" aria-pressed="false">Finanças (<span data-ap-count="finances">0</span>)</button>
-                  <button type="button" data-ap-filter="planner" aria-pressed="false">Planner (<span data-ap-count="planner">0</span>)</button>
-                  <button type="button" data-ap-filter="notes" aria-pressed="false">Notas (<span data-ap-count="notes">0</span>)</button>
-                  <button type="button" id="autopilotRefresh" class="ap-refresh" aria-label="Atualizar sugestões" title="Atualizar sugestões"><svg class="i"><use href="#i-repeat"/></svg></button>
-                </div>
-              </div>
-              <p id="autopilotStatus" class="ap-status" role="status" aria-live="polite">Carregando sugestões…</p>
-              <div id="autopilotList" class="ap-list"></div>
-              <p class="ap-privacy"><svg class="i"><use href="#i-shield"/></svg>Nada é alterado automaticamente. Cada ação exige sua confirmação.</p>
-            </div>
-            <div class="ap-side" id="apChatSlot"></div>
-          </div>
-        </section>
-
-        <!-- Confirmação do Autopilot: fica dentro do painel do Pulsinho no
-             computador e vira uma folha inferior no celular/tablet. -->
+        <!-- Confirmação das sugestões inteligentes: folha inferior no
+             celular/tablet, cartão centralizado no computador. -->
         <div id="autopilotConfirmModal" class="ap-confirm" hidden>
           <div class="ap-confirm-card" role="dialog" aria-modal="true" aria-labelledby="autopilotConfirmTitle" aria-describedby="autopilotConfirmDescription">
             <div class="ap-confirm-head">
@@ -832,17 +773,6 @@
               <button type="button" id="autopilotConfirmCancel" class="ap-btn ap-btn--ghost">Cancelar</button>
               <button type="button" id="autopilotConfirmApply" class="ap-btn ap-btn--primary"><svg class="i"><use href="#i-check"/></svg><span>Aprovar</span></button>
             </div>
-          </div>
-        </div>
-
-        <!-- Detalhes de uma sugestão do Autopilot -->
-        <div id="apDetailModal" class="modal-backdrop" hidden>
-          <div class="modal-card ap-detail" role="dialog" aria-modal="true" aria-labelledby="apDetailTitle">
-            <div class="modal-header">
-              <div><p class="ap-detail-area" id="apDetailArea"></p><h2 id="apDetailTitle">Detalhes</h2></div>
-              <button type="button" class="icon-button" id="apDetailClose" aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button>
-            </div>
-            <div class="modal-body ap-detail-body" id="apDetailBody"></div>
           </div>
         </div>
 
@@ -1003,6 +933,7 @@
               </div>
               <button class="bd-btn bd-btn--primary bp-new" type="button" id="plannerNewTaskBtn"><svg class="i"><use href="#i-plus"/></svg><span>Nova tarefa</span></button>
             </div>
+            <div class="sg-slot" data-smart-slot="planner" aria-live="polite" hidden></div>
 
             <!-- ===== LISTA ===== -->
             <div class="planner-subview active" data-planner-subview="list">
@@ -1200,6 +1131,7 @@
                   </select>
                 </div>
                 <div id="noteFoldersWrap" hidden></div>
+                <div class="sg-slot" data-smart-slot="notes" aria-live="polite" hidden></div>
                 <div id="notesList" class="bn-cards"></div>
               </section>
 
@@ -1544,6 +1476,7 @@
                       <h3 id="finSubsTitle">Assinaturas <span class="bd-info bf-hide-m" title="Cobranças que se repetem todo mês ou todo ano, encontradas nos seus lançamentos e recorrências. Confirme para prever as próximas ou ignore o que não for assinatura."><svg class="i"><use href="#i-info"/></svg></span></h3>
                       <span class="bs-count" id="finSubsCount" hidden></span>
                     </header>
+                    <div class="sg-slot" data-smart-slot="finances" aria-live="polite" hidden></div>
                     <div id="finSubsList" class="bs-wrap"></div>
                   </section>
                 </div>
@@ -2247,8 +2180,8 @@
     <script src="/src/monthly-insights.js?v=1"></script>
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=36" defer></script>
-    <script src="/src/web-motion.js?v=22" defer></script>
-    <script type="module" src="/src/app.js?v=92"></script>
+    <script src="/src/web-motion.js?v=23" defer></script>
+    <script type="module" src="/src/app.js?v=93"></script>
     <script type="module" src="/src/push-notifications.js?v=35"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>

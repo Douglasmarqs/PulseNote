@@ -1777,7 +1777,7 @@ Pode falar comigo do seu jeito, como numa conversa normal — não precisa decor
 🎙️ Também entendo *áudio*: é só falar.
 
 🔐 Exclusões sempre pedem sua confirmação (e nunca por áudio). Tudo fica sincronizado com o app.
-✨ "sugestões" — o Pulse Autopilot mostra prioridades da sua semana.`;
+✨ "sugestões" — mostra o que dá para resolver agora (tarefas atrasadas, notas, assinaturas).`;
 
 // Boas-vindas depois de vincular: curta e prática. Antes eram três
 // mensagens, a do meio com a lista inteira de comandos (~40 linhas) logo de
@@ -1841,7 +1841,7 @@ async function handleAutopilotText(fb, uid, phone, rawText) {
   } catch (error) {
     console.warn("autopilot_whatsapp_failed", { code: error?.code || error?.message || "unknown" });
     await sendWhatsAppMessage(phone, error?.status === 403 || error?.status === 503
-      ? "O Pulse Autopilot está indisponível no seu plano ou foi pausado. Você pode continuar usando os demais comandos."
+      ? "As sugestões inteligentes não estão disponíveis no seu plano ou foram pausadas. Você pode continuar usando os demais comandos."
       : "Não consegui abrir as sugestões agora. Tente novamente em instantes.");
     return true;
   }

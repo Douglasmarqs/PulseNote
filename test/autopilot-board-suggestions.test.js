@@ -23,10 +23,8 @@ test("assinaturas recorrentes geram economia anual e ignoram contas fixas e paus
   assert.equal(item.metrics.length, 2);
   assert.equal(item.impact.tone, "positive");
 
-  const { patch } = applySuggestionAction(state, item, "create_subscription_review_task", now);
-  assert.equal(patch.tasks[0].autopilotSource, "subscriptions:2026-10");
-  assert.equal(patch.tasks[0].subtasks.length, 2);
-  assert.ok(!buildSuggestions({ ...state, tasks: patch.tasks }, now).some((s) => s.kind === "recurring_subscriptions"), "não repete no mesmo mês");
+  assert.deepEqual(item.actionOptions.map((o) => o.action), ["pause_subscription_recurrents"], "só a ação que resolve");
+  assert.throws(() => applySuggestionAction(state, item, "create_subscription_review_task", now), /invalid_action/);
 
   const paused = applySuggestionAction(state, item, "pause_subscription_recurrents", now).patch.finRecurrents;
   assert.deepEqual(paused.filter((r) => r.active === false).map((r) => r.id).sort(), ["r1", "r2", "r4"]);
@@ -34,17 +32,10 @@ test("assinaturas recorrentes geram economia anual e ignoram contas fixas e paus
   assert.throws(() => applySuggestionAction({ ...state, finRecurrents: paused }, item, "pause_subscription_recurrents", now), /stale_suggestion/);
 });
 
-test("semana cheia sugere planejamento uma vez por semana", () => {
+test("semana cheia não gera mais a tarefa genérica de planejamento", () => {
   const tasks = ["a", "b", "c"].map((id, index) => ({ id, title: `Tarefa ${id}`, status: "Pendente", dueDate: `2026-10-${15 + index}` }));
   const state = { ...base, tasks, events: [{ id: "e1", title: "Reunião", date: "2026-10-16", time: "10:00" }] };
-  const item = buildSuggestions(state, now).find((s) => s.kind === "plan_week");
-  assert.ok(item);
-  assert.equal(item.title, "Planejar a próxima semana");
-  assert.match(item.reason, /3 tarefas pendentes e 1 compromisso/);
-  const { patch } = applySuggestionAction(state, item, "create_week_plan_task", now);
-  assert.equal(patch.tasks[0].title, "Planejar a próxima semana");
-  assert.equal(patch.tasks[0].subtasks.length, 3);
-  assert.ok(!buildSuggestions({ ...state, tasks: patch.tasks }, now).some((s) => s.kind === "plan_week"));
+  assert.ok(!buildSuggestions(state, now).some((s) => s.kind === "plan_week"));
 });
 
 test("notas sem categoria são organizadas em pastas por assunto", () => {

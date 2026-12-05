@@ -14,7 +14,7 @@ export const PLAN_FEATURE_LABELS = {
   reminders: "Lembretes inteligentes",
   whatsappReminders: "Lembretes no WhatsApp",
   pushNotifications: "Notificações no aparelho",
-  autopilot: "Pulse Autopilot",
+  autopilot: "Sugestões inteligentes no app e no WhatsApp",
   pdfReports: "Relatórios em PDF",
 };
 const FEATURE_ORDER = ["whatsapp", "aiParsing", "mediaRecognition", "reminders", "whatsappReminders", "pushNotifications", "autopilot", "pdfReports"];
@@ -47,9 +47,14 @@ export function aiLimitText(plan) {
   return (Number(plan?.priceCents) || 0) > 0 ? "Pulsinho com IA · 200 conversas/dia" : "Pulsinho com IA · 10 conversas/dia";
 }
 
+// Nome antigo de um benefício salvo no painel antes da renomeação.
+const LEGACY_BENEFITS = { "pulse autopilot": PLAN_FEATURE_LABELS.autopilot };
+
 // Vantagens exibidas: as escritas no painel; sem elas, as do próprio plano.
 export function planBenefits(plan) {
-  const written = Array.isArray(plan?.benefits) ? plan.benefits.filter((item) => typeof item === "string" && item.trim()) : [];
+  const written = Array.isArray(plan?.benefits)
+    ? plan.benefits.filter((item) => typeof item === "string" && item.trim()).map((item) => LEGACY_BENEFITS[item.trim().toLowerCase()] || item)
+    : [];
   if (written.length) return written;
   const fromFeatures = FEATURE_ORDER.filter((key) => plan?.features?.[key]).map((key) => PLAN_FEATURE_LABELS[key]);
   return ["Planner, notas, finanças e metas", aiLimitText(plan), ...fromFeatures].slice(0, 7);
@@ -159,6 +164,6 @@ export const DEMO_PLANS = [
     features: { whatsapp: true, aiParsing: true, mediaRecognition: true, reminders: true, whatsappReminders: true, pushNotifications: true, pdfReports: true }, aiDailyLimit: 200, checkoutAvailable: true, checkoutAvailableYear: true },
   { id: "familia", name: "Família", tagline: "Finanças da casa, juntas", priceCents: 4990, yearlyPriceCents: 47900, yearlySavingsPct: 20, billingInterval: "month",
     accent: "green", order: 30,
-    benefits: ["Tudo do Pro", "Espaços financeiros compartilhados", "IA sem limite", "Pulse Autopilot", "Suporte prioritário"],
+    benefits: ["Tudo do Pro", "Espaços financeiros compartilhados", "IA sem limite", "Sugestões inteligentes no app e no WhatsApp", "Suporte prioritário"],
     features: { whatsapp: true, aiParsing: true, mediaRecognition: true, reminders: true, whatsappReminders: true, pushNotifications: true, autopilot: true, pdfReports: true }, aiDailyLimit: 0, checkoutAvailable: true, checkoutAvailableYear: true },
 ];

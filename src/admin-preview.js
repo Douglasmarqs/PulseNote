@@ -27,7 +27,7 @@ const plans = [
     benefits: ["Tudo do Essencial", "Pulsinho com IA · 200 conversas/dia", "Pulsinho no WhatsApp", "Lançamentos por foto, áudio e PDF", "Lembretes no WhatsApp", "Relatórios em PDF"],
     features: { whatsapp: true, aiParsing: true, reminders: true, autopilot: false, mediaRecognition: true, whatsappReminders: true, pushNotifications: true, pdfReports: true }, updatedAt: iso(3) },
   { id: "familia", name: "Família", description: "Finanças da casa, juntas.", tagline: "Finanças da casa, juntas", priceCents: 4990, billingInterval: "month", currency: "BRL", active: true, visibility: "public", accent: "green", order: 30, highlight: false, badge: "", ctaLabel: "", trialDays: 0, yearlyPriceCents: 47900, stripePriceId: "price_demoFam", stripePriceIdYear: null, aiDailyLimit: 0,
-    benefits: ["Tudo do Pro", "Espaços financeiros compartilhados", "IA sem limite", "Pulse Autopilot", "Suporte prioritário"],
+    benefits: ["Tudo do Pro", "Espaços financeiros compartilhados", "IA sem limite", "Sugestões inteligentes no app e no WhatsApp", "Suporte prioritário"],
     features: { whatsapp: true, aiParsing: true, reminders: true, autopilot: true, mediaRecognition: true, whatsappReminders: true, pushNotifications: true, pdfReports: true }, updatedAt: iso(20) },
   { id: "parceria", name: "Parceria", description: "Cortesia para parceiros e criadores.", tagline: "Acesso cortesia", priceCents: 0, billingInterval: "month", currency: "BRL", active: true, visibility: "private", accent: "amber", order: 90, highlight: false, badge: "", ctaLabel: "", trialDays: 0, yearlyPriceCents: null, stripePriceId: null, stripePriceIdYear: null, aiDailyLimit: 0,
     benefits: ["Tudo do Família", "Acesso antecipado a novidades"],

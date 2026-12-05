@@ -76,8 +76,7 @@ button { touch-action: manipulation; }
 .view { width: 100%; max-width: calc(var(--product-content) + (var(--product-pad) * 2)); margin-inline: auto; padding: 22px var(--product-pad) 64px; }
 
 /* Superficies: vidro somente onde cria hierarquia; o restante fica solido. */
-.panel,
-.autopilot-empty {
+.panel {
   border: 1px solid var(--product-border);
   border-radius: var(--radius-card);
   background: var(--product-card);
@@ -86,8 +85,7 @@ button { touch-action: manipulation; }
 .panel { padding: clamp(18px, 2vw, 26px); }
 .panel-header h2 { letter-spacing: -.035em; }
 .eyebrow,
-.pulse-kicker,
-.autopilot-eyebrow {
+.pulse-kicker {
   font-size: .75rem !important;
   font-weight: 760;
   letter-spacing: .075em;
@@ -99,8 +97,6 @@ button { touch-action: manipulation; }
 .pulse-forecast-visual { min-height: 290px; }
 .pulse-timeline-item { min-height: 58px; }
 
-/* Autopilot: uma leitura editorial, nao uma grade de cards genericos. */
-#autopilotView { max-width: 1180px; }
 
 /* Planner */
 .planner-tabs { padding: 4px; background: color-mix(in srgb, var(--surface) 88%, transparent); }
@@ -321,8 +317,7 @@ select:focus-visible,
   outline-offset: 3px;
 }
 
-.panel,
-.autopilot-empty {
+.panel {
   background: var(--glass-subtle);
   border-color: var(--glass-border);
 }

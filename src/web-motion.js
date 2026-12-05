@@ -144,7 +144,7 @@
 
     // Atalhos nos itens (só para leitores de tela — as letrinhas visíveis
     // ao passar o mouse saíram) + dica de nome para a barra recolhida.
-    const KEYS = { dashboard: "i", planner: "p", notes: "n", finances: "f", autopilot: "a", settings: "c" };
+    const KEYS = { dashboard: "i", planner: "p", notes: "n", finances: "f", settings: "c" };
     doc.querySelectorAll(".bd-sidebar [data-nav]").forEach((item) => {
       const label = item.querySelector("span")?.textContent.trim();
       if (label) item.dataset.tip = label;
@@ -909,7 +909,6 @@
         <li><span>Ir para Planner</span><span><kbd>G</kbd><kbd>P</kbd></span></li>
         <li><span>Ir para Notas</span><span><kbd>G</kbd><kbd>N</kbd></span></li>
         <li><span>Ir para Finanças</span><span><kbd>G</kbd><kbd>F</kbd></span></li>
-        <li><span>Ir para Autopilot</span><span><kbd>G</kbd><kbd>A</kbd></span></li>
         <li><span>Ir para Configurações</span><span><kbd>G</kbd><kbd>C</kbd></span></li>
         <li><span>Recolher / expandir a barra</span><span><kbd>[</kbd></span></li>
         <li><span>Mostrar esta lista</span><span><kbd>?</kbd></span></li>
@@ -920,7 +919,7 @@
     const openKeys = () => { keysReturn = doc.activeElement; keysPanel.hidden = false; keysPanel.querySelector("[data-pn-keys-close]")?.focus(); };
     keysPanel.addEventListener("click", (e) => { if (e.target === keysPanel || e.target.closest("[data-pn-keys-close]")) closeKeys(); });
 
-    const VIEW_BY_KEY = { i: "dashboard", h: "dashboard", p: "planner", n: "notes", f: "finances", a: "autopilot", c: "settings" };
+    const VIEW_BY_KEY = { i: "dashboard", h: "dashboard", p: "planner", n: "notes", f: "finances", c: "settings" };
     let gAt = 0;
     const typing = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
     const modalOpen = () => [...doc.querySelectorAll(".modal-backdrop, .bn-detail-wrap, .bn-form-wrap")].some((m) => !m.hidden && m.getClientRects().length);

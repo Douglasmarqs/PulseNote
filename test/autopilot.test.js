@@ -65,11 +65,11 @@ test("suggestions are deterministic, cross-domain, scoped and actionable", () =>
   const second = buildSuggestions(structuredClone(state), NOW);
   assert.deepEqual(first, second);
   assert.deepEqual(new Set(first.map((item) => item.kind)), new Set([
-    "overdue_task", "upcoming_event", "pending_checklist", "category_limit",
+    "overdue_task", "upcoming_event", "pending_checklist",
   ]));
   assert.ok(first.every((item) => item.id.startsWith("ap_") && item.code.length === 10));
   assert.ok(first.every((item) => item.description && item.source && item.actionOptions.length));
-  assert.equal(first.find((item) => item.kind === "category_limit").metadata.spent, 95.25);
+  assert.ok(!first.some((item) => item.kind === "category_limit"), "limites ficam com o Limites 3.0, sem tarefa para revisar");
   assert.match(formatSuggestionsForWhatsApp(first), /Nenhuma mudança é feita automaticamente/);
 });
 
@@ -112,10 +112,10 @@ test("execution requires explicit confirmation and is idempotent across short co
 test("changed source data makes a previously displayed suggestion stale", async () => {
   const uid = "user-b";
   const db = fakeFirestore(uid, exampleState());
-  const oldSuggestion = (await listAutopilotSuggestions(db, uid, NOW)).find((item) => item.kind === "category_limit");
-  db.documents.get(`userData/${uid}`).data.finances[0].amount = 25;
+  const oldSuggestion = (await listAutopilotSuggestions(db, uid, NOW)).find((item) => item.kind === "pending_checklist");
+  db.documents.get(`userData/${uid}`).data.notes[0].checklist[0].done = true;
   await assert.rejects(
-    executeAutopilotSuggestion(db, uid, { suggestionId: oldSuggestion.id, action: "create_budget_review_task", confirm: true }, NOW),
+    executeAutopilotSuggestion(db, uid, { suggestionId: oldSuggestion.id, action: "mark_checklist_item", confirm: true }, NOW),
     { message: "stale_suggestion", status: 409 },
   );
   assert.equal(db.state().tasks.length, 1);
@@ -140,15 +140,10 @@ test("note checklist action marks exactly one item; conversion creates a linked 
   assert.equal(nextState.notes[0].convertedToTaskId, nextState.tasks[0].id);
 });
 
-test("budget action creates one review task without touching unrelated fields", async () => {
-  const uid = "user-d";
-  const db = fakeFirestore(uid, exampleState());
-  const suggestion = (await listAutopilotSuggestions(db, uid, NOW)).find((item) => item.kind === "category_limit");
-  const originalFinance = db.state().finances;
-  await executeAutopilotSuggestion(db, uid, { suggestionId: suggestion.id, action: "create_budget_review_task", confirm: true }, NOW);
-  assert.equal(db.state().tasks[0].autopilotSource, "budget:2026-10:mercado");
-  assert.deepEqual(db.state().finances, originalFinance);
-  assert.equal(buildSuggestions(db.state(), NOW).some((item) => item.kind === "category_limit"), false);
+test("weak review-task actions are gone: only actions that resolve something remain", () => {
+  const actions = new Set(buildSuggestions(exampleState(), NOW).flatMap((item) => item.actionOptions.map((option) => option.action)));
+  for (const gone of ["create_budget_review_task", "create_week_plan_task", "create_subscription_review_task"]) assert.equal(actions.has(gone), false, gone);
+  assert.match(formatSuggestionsForWhatsApp([]), /Sugestões inteligentes/);
 });
 
 test("admin maintenance, feature flag and subscription gate Autopilot", async () => {

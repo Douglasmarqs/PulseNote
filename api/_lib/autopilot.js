@@ -105,13 +105,6 @@ function checklistDone(item) {
   return typeof item === "object" && item !== null && item.done === true;
 }
 
-function categoryName(state, categoryId) {
-  const custom = asArray(state.customCategories).find((item) => item.id === categoryId);
-  const label = asText(custom?.label, categoryId.replace(/_/g, " "))
-    .replace(/^[\p{Extended_Pictographic}\uFE0F\u200D]+\s*/u, "");
-  return label.charAt(0).toLocaleUpperCase("pt-BR") + label.slice(1);
-}
-
 // Pure, deterministic recommendations. No model call and no writes occur here.
 function buildSuggestions(state = {}, now = new Date()) {
   const instant = now instanceof Date ? now : new Date(now);
@@ -205,38 +198,6 @@ function buildSuggestions(state = {}, now = new Date()) {
     }));
   }
 
-  const budgets = asArray(state.finGoals)
-    .filter((goal) => goal?.categoryId && Number(goal.limit) > 0)
-    .map((goal) => {
-      const spent = asArray(state.finances)
-        .filter((entry) => entry?.type === "despesa" && entry.category === goal.categoryId && typeof entry.date === "string" && entry.date.startsWith(month))
-        .reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0);
-      return { goal, spent, ratio: spent / Number(goal.limit) };
-    })
-    .filter(({ ratio }) => ratio >= 0.9)
-    .sort((a, b) => b.ratio - a.ratio)
-    .slice(0, MAX_SUGGESTIONS_PER_KIND);
-  for (const { goal, spent, ratio } of budgets) {
-    const category = categoryName(state, goal.categoryId);
-    const marker = `budget:${month}:${goal.categoryId}`;
-    if (asArray(state.tasks).some((task) => task.autopilotSource === marker)) continue;
-    candidates.push(suggestion("category_limit", [month, goal.categoryId, Number(goal.limit), Math.round(spent * 100)], {
-      area: "finances",
-      priority: ratio >= 1 ? "high" : "medium",
-      score: ratio >= 1 ? 95 : 80,
-      title: `Revisar gastos de ${category}`,
-      reason: `${money(spent)} de ${money(Number(goal.limit))} usados neste mês (${Math.round(ratio * 100)}%).`,
-      target: { type: "category_budget", id: goal.categoryId },
-      actionOptions: [{ action: "create_budget_review_task", label: "Criar tarefa para revisar gastos" }],
-      metrics: [
-        { icon: "wallet", label: "Gasto atual", value: money(spent), tone: ratio >= 1 ? "negative" : "" },
-        { icon: "target", label: "Limite do mês", value: money(Number(goal.limit)) },
-      ],
-      impact: { label: "Uso do limite", value: `${Math.round(ratio * 100)}%`, tone: ratio >= 1 ? "negative" : "" },
-      metadata: { month, category, spent, limit: Number(goal.limit) },
-    }));
-  }
-
   // Assinaturas recorrentes: soma o que sai todo mês e mostra quanto daria
   // para economizar por ano revisando-as.
   const subscriptionMarker = `subscriptions:${month}`;
@@ -258,10 +219,7 @@ function buildSuggestions(state = {}, now = new Date()) {
       title: "Reduzir gastos recorrentes",
       reason: `Você tem ${subscriptions.length} assinaturas ativas (${money(monthly)}/mês). Cancele ou pause as que usa pouco e economize até ${money(yearly)} por ano.`,
       target: { type: "subscriptions", id: month },
-      actionOptions: [
-        { action: "create_subscription_review_task", label: "Criar tarefa para revisar assinaturas" },
-        { action: "pause_subscription_recurrents", label: "Já cancelei: pausar estas recorrências" },
-      ],
+      actionOptions: [{ action: "pause_subscription_recurrents", label: "Já cancelei: pausar estas recorrências" }],
       metrics: [
         { icon: "wallet", label: "Gasto atual", value: `${money(monthly)}/mês` },
         { icon: "trend", label: "Economia estimada", value: `${money(yearly)}/ano`, tone: "positive" },
@@ -269,31 +227,6 @@ function buildSuggestions(state = {}, now = new Date()) {
       items: names,
       impact: { label: "Economia estimada", value: `+ ${money(yearly)}/ano`, tone: "positive" },
       metadata: { month, monthly, yearly, ids: subscriptions.map((item) => item.id), names },
-    }));
-  }
-
-  // Semana cheia: sugere um momento para planejar.
-  const weekEnd = addCalendarDays(today, 7);
-  const weekday = new Date(`${today}T12:00:00.000Z`).getUTCDay();
-  const weekMarker = `plan_week:${addCalendarDays(today, -((weekday + 6) % 7))}`;
-  const weekTasks = asArray(state.tasks).filter((task) => task?.id && isOpen(task) && /^\d{4}-\d{2}-\d{2}$/.test(task.dueDate || "") && task.dueDate >= today && task.dueDate <= weekEnd);
-  const weekEvents = asArray(state.events).filter((event) => event?.id && isOpen(event) && event.date >= today && event.date <= weekEnd);
-  if (weekTasks.length >= 3 && !asArray(state.tasks).some((task) => task.autopilotSource === weekMarker)) {
-    candidates.push(suggestion("plan_week", [weekMarker, weekTasks.length, weekEvents.length], {
-      area: "planner",
-      priority: weekTasks.length >= 8 ? "high" : "medium",
-      score: 60,
-      title: "Planejar a próxima semana",
-      reason: `Há ${weekTasks.length} tarefas pendentes e ${weekEvents.length} ${weekEvents.length === 1 ? "compromisso" : "compromissos"} nos próximos 7 dias. Organize sua semana em 10 minutos.`,
-      target: { type: "week", id: weekMarker },
-      actionOptions: [{ action: "create_week_plan_task", label: "Criar tarefa de planejamento" }],
-      metrics: [
-        { icon: "list", label: `${weekTasks.length} ${weekTasks.length === 1 ? "tarefa pendente" : "tarefas pendentes"}` },
-        { icon: "calendar", label: `${weekEvents.length} ${weekEvents.length === 1 ? "compromisso" : "compromissos"}` },
-      ],
-      items: weekTasks.sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 8).map((task) => `${asText(task.title, "Tarefa")} · ${brDate(task.dueDate)}`),
-      impact: { label: "Tempo estimado", value: "10 minutos" },
-      metadata: { marker: weekMarker, tasks: weekTasks.length, events: weekEvents.length },
     }));
   }
 
@@ -409,23 +342,6 @@ function applySuggestionAction(state, suggestionItem, action, now = new Date()) 
     const task = taskFromSuggestion(`Preparar: ${asText(event.title, "compromisso")}`, "Media", today, today, { sourceEventId: event.id });
     patch.tasks = [task, ...asArray(state.tasks)];
     result = { type: "task", id: task.id, title: task.title, message: "Tarefa de preparação criada." };
-  } else if (action === "create_budget_review_task") {
-    const marker = `budget:${suggestionItem.metadata.month}:${suggestionItem.target.id}`;
-    if (asArray(state.tasks).some((task) => task.autopilotSource === marker)) {
-      throw Object.assign(new Error("stale_suggestion"), { status: 409 });
-    }
-    const task = taskFromSuggestion(`Revisar gastos de ${suggestionItem.metadata.category}`, "Alta", today, today, { autopilotSource: marker });
-    patch.tasks = [task, ...asArray(state.tasks)];
-    result = { type: "task", id: task.id, title: task.title, message: "Tarefa de revisão de gastos criada." };
-  } else if (action === "create_subscription_review_task") {
-    const marker = `subscriptions:${suggestionItem.metadata.month}`;
-    if (asArray(state.tasks).some((task) => task.autopilotSource === marker)) {
-      throw Object.assign(new Error("stale_suggestion"), { status: 409 });
-    }
-    const task = taskFromSuggestion("Revisar assinaturas e cancelar as que não uso", "Alta", today, today, { autopilotSource: marker });
-    task.subtasks = asArray(suggestionItem.metadata.names).map((name) => ({ id: crypto.randomUUID(), title: name, done: false }));
-    patch.tasks = [task, ...asArray(state.tasks)];
-    result = { type: "task", id: task.id, title: task.title, message: "Tarefa para revisar as assinaturas criada." };
   } else if (action === "pause_subscription_recurrents") {
     const ids = new Set(asArray(suggestionItem.metadata.ids));
     const recurrents = asArray(state.finRecurrents);
@@ -434,19 +350,6 @@ function applySuggestionAction(state, suggestionItem, action, now = new Date()) 
     }
     patch.finRecurrents = recurrents.map((item) => ids.has(item.id) ? { ...item, active: false, pausedBy: "autopilot", pausedAt: today } : item);
     result = { type: "finRecurrents", id: suggestionItem.target.id, title: "Assinaturas", message: `${ids.size} recorrências pausadas. Você pode retomá-las em Finanças › Automação.` };
-  } else if (action === "create_week_plan_task") {
-    const marker = suggestionItem.metadata.marker;
-    if (asArray(state.tasks).some((task) => task.autopilotSource === marker)) {
-      throw Object.assign(new Error("stale_suggestion"), { status: 409 });
-    }
-    const task = taskFromSuggestion("Planejar a próxima semana", "Media", today, today, { autopilotSource: marker });
-    task.subtasks = [
-      `Revisar as ${suggestionItem.metadata.tasks} tarefas pendentes`,
-      `Confirmar os ${suggestionItem.metadata.events} compromissos`,
-      "Escolher as 3 prioridades da semana",
-    ].map((title) => ({ id: crypto.randomUUID(), title, done: false }));
-    patch.tasks = [task, ...asArray(state.tasks)];
-    result = { type: "task", id: task.id, title: task.title, message: "Tarefa de planejamento da semana criada." };
   } else if (action === "organize_notes_folders") {
     const plan = new Map(asArray(suggestionItem.metadata.plan).map((item) => [item.id, item.folder]));
     const notes = asArray(state.notes);
@@ -466,9 +369,9 @@ function applySuggestionAction(state, suggestionItem, action, now = new Date()) 
 }
 
 function formatSuggestionsForWhatsApp(suggestions) {
-  if (!suggestions.length) return "✨ Pulse Autopilot: tudo em dia por enquanto. Vou mostrar novas sugestões quando houver algo útil.";
+  if (!suggestions.length) return "✨ Sugestões inteligentes: tudo em dia por enquanto. Aviso quando houver algo útil para resolver.";
   return [
-    "✨ *Pulse Autopilot* — sugestões para você:",
+    "✨ *Sugestões inteligentes* — o que dá para resolver agora:",
     ...suggestions.map((item) => `${item.priority === "high" ? "⚠️" : "•"} ${item.title}\n${item.reason}\nCódigo: *${item.code}* · ${item.actionOptions.map((option) => option.label).join(" / ")}`),
     "Para executar, escolha a ação e confirme. Nenhuma mudança é feita automaticamente.",
   ].join("\n\n");
