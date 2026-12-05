@@ -278,16 +278,17 @@ test("Pulsinho no Início: coluna proporcional, alinhada aos cartões e com suge
   assert.doesNotMatch(suggest, /\p{Extended_Pictographic}/u);
 });
 
-test("valores em odômetro: largura fixa, rola ao abrir e ao mudar o valor", () => {
+test("valores em reais contam suave: largura fixa, conta ao abrir e ao mudar o valor", () => {
   const js = read("src/web-motion.js");
   const css = read("src/web.css");
-  assert.match(js, /const ODO_SEL = /);
-  assert.match(js, /function odoRoll\(el, fromText\)/);
-  assert.match(js, /odoObserver\.observe\(el, \{ childList: true, characterData: true, subtree: true \}\)/);
+  assert.match(js, /const COUNT_SEL = /);
+  assert.match(js, /function countTo\(el, fromText\)/);
+  assert.match(js, /countObserver\.observe\(el, \{ childList: true, characterData: true, subtree: true \}\)/);
+  assert.match(js, /el\.style\.minWidth = `\$\{Math\.ceil\(width\)\}px`;/, "largura travada no valor final");
   assert.match(css, /font-variant-numeric: tabular-nums;/);
-  assert.match(css, /\.pn-odo-d \{\s*overflow: hidden;/);
-  // leitor de tela continua lendo o valor certo
-  assert.match(js, /<span class="sr-only">\$\{escHtml\(to\)\}<\/span>/);
+  // o odômetro (colunas de dígitos rolando) saiu por completo
+  assert.doesNotMatch(js, /ODO_|odoRoll|pn-odo/);
+  assert.doesNotMatch(css, /\.pn-odo/);
 });
 
 test("abertura: Pulsinho voa até o logo e a tela se revela em círculo", () => {
@@ -345,14 +346,10 @@ test("fluidez: trocar de tela não força recálculo de layout nem anima sem par
   assert.match(css, /touch-action: manipulation;/);
 });
 
-test("fluidez: odômetro mede tudo antes de montar e usa uma coluna de texto", () => {
+test("fluidez: contagem mede tudo antes de começar a escrever", () => {
   const js = read("src/web-motion.js");
-  const css = read("src/web.css");
-  assert.match(js, /function odoMeasure\(el\)/);
-  assert.match(js, /const measured = ready\.map\(\(el\) => \[el, odoMeasure\(el\)\]\); \/\/ só leituras/);
-  assert.match(js, /const ODO_COLUMN = Array\.from\(\{ length: 20 \}, \(_, n\) => n % 10\)\.join\("\\n"\);/);
-  assert.doesNotMatch(js, /`<i>\$\{n % 10\}<\/i>`/);
-  assert.match(css, /\.pn-odo-s \{ display: block; white-space: pre;/);
+  assert.match(js, /function countMeasure\(el\)/);
+  assert.match(js, /const measured = ready\.map\(\(el\) => \[el, countMeasure\(el\)\]\); \/\/ só leituras/);
 });
 
 test("fluidez: Configurações e janelas abrem e fecham com movimento", () => {
@@ -393,12 +390,12 @@ test("sem 'voltar' arrastando a tela: trocar de área não cria histórico", () 
   assert.doesNotMatch(app, /history\.pushState\(/);
 });
 
-test("odômetro pousa direto no valor: casas juntas, sem parada antes de fixar", () => {
+test("contagem pousa no valor exato e a linha dos cartões se desenha", () => {
   const js = read("src/web-motion.js");
-  const css = read("src/web.css");
-  assert.match(js, /\{ duration: 800, delay: 40, easing: "cubic-bezier\(\.5, 1, \.89, 1\)", fill: "both" \}/);
-  assert.doesNotMatch(js, /duration: 720 \+ fromRight \* 70/);
-  assert.match(css, /mask-image: linear-gradient\(180deg, transparent 0, #000 12%, #000 88%, transparent 100%\)/);
+  assert.match(js, /const easeOut = \(t\) => \(t >= 1 \? 1 : 1 - Math\.pow\(2, -10 \* t\)\);/);
+  assert.match(js, /else \{\n\s*countFinish\(el, to\);/, "termina escrevendo o texto exato do app");
+  assert.match(js, /function sparkEnter\(section\)/);
+  assert.match(js, /clipPath: "inset\(0 100% 0 0\)"/);
 });
 
 test("CSS sem regras mortas das telas antigas", () => {

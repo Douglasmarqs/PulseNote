@@ -217,113 +217,129 @@
     }
     addEventListener("scroll", onScroll, { passive: true });
 
-    // ── Valores em reais como odômetro ──────────────────────────
-    // Cada dígito rola na própria casa (fonte com dígitos de largura igual):
-    // o número já ocupa a largura final desde o 1º quadro, então nada ao
-    // redor se mexe — a contagem antiga mudava de largura e "tremia".
-    // Roda ao abrir a área (de 0 até o valor) e sempre que o valor muda
-    // (do valor antigo para o novo, ex.: ao registrar um gasto).
-    const ODO_SEL = ".bd-kpi-value, .bf-kpi-body > strong, #bdResTotal, #bdResIn, #bdResOut, .bb-hero-main > strong, .bs-hero-main > strong";
-    const ODO_MONEY = /^([+\-−]\s?)?R\$\s?[\d.]+,\d{2}$/;
-    const odoLast = new WeakMap();
-    const odoRolling = new Map();
-    const escHtml = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-    function odoFinish(el, text) {
-      const anims = odoRolling.get(el);
-      if (!anims) return;
-      odoRolling.delete(el);
-      anims.forEach((a) => { try { a.cancel(); } catch { /* já terminou */ } });
-      odoLast.set(el, text);
+    // ── Valores em reais: contagem suave ────────────────────────
+    // O número conta até o valor (ao abrir a área) ou do valor antigo ao
+    // novo (ao registrar um gasto), sempre legível — o odômetro antigo
+    // mostrava colunas de dígitos rolando que pareciam embaralhadas no meio.
+    // Dígitos de largura igual + largura travada no valor final: nada ao
+    // redor se mexe enquanto conta. Um leve "assentar" (sobe 3px e ganha
+    // nitidez) acompanha a chegada.
+    const COUNT_SEL = ".bd-kpi-value, .bf-kpi-body > strong, #bdResTotal, #bdResIn, #bdResOut, .bb-hero-main > strong, .bs-hero-main > strong";
+    const MONEY = /^([+\-−]\s?)?(R\$)(\s?)([\d.]+,\d{2})$/;
+    const countLast = new WeakMap();
+    const counting = new Map();
+    const brl = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const parseMoney = (text) => {
+      const m = MONEY.exec(text);
+      if (!m) return null;
+      const abs = Number(m[4].replace(/\./g, "").replace(",", "."));
+      const negative = /[-−]/.test(m[1] || "");
+      return { value: negative ? -abs : abs, abs, prefix: m[1] || "", sep: m[3] };
+    };
+    const easeOut = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+    function countFinish(el, text) {
+      const run = counting.get(el);
+      if (!run) return;
+      counting.delete(el);
+      cancelAnimationFrame(run.raf);
+      el.style.minWidth = run.minWidth;
+      if (run.inline) el.style.display = "";
       el.textContent = text;
+      countLast.set(el, text);
     }
-    // Leitura separada da escrita: ao abrir uma área, todos os valores são
-    // medidos de uma vez (um só cálculo de layout) e só depois montados —
-    // antes cada valor medido depois do anterior montado forçava a página
-    // a recalcular de novo, bem no meio da entrada da tela.
-    function odoMeasure(el) {
+    // Leitura separada da escrita: todos os valores da área são lidos de uma
+    // vez (um só cálculo de layout) e só depois começam a contar.
+    function countMeasure(el) {
       const to = el.textContent.replace(/\s+/g, " ").trim();
-      if (odoRolling.has(el)) odoFinish(el, to);
-      odoLast.set(el, to);
-      if (calm() || !ODO_MONEY.test(to) || !el.offsetWidth) return null;
-      const cs = getComputedStyle(el);
-      const fontPx = parseFloat(cs.fontSize) || 16;
-      const lh = parseFloat(cs.lineHeight) || fontPx * 1.2;
-      if (el.scrollHeight > lh * 1.5) return null; // quebrou em duas linhas: deixa quieto
-      return { to, lh };
+      if (counting.has(el)) countFinish(el, to);
+      countLast.set(el, to);
+      const target = parseMoney(to);
+      if (calm() || !target || !el.offsetWidth) return null;
+      return { to, target, width: el.getBoundingClientRect().width, inline: getComputedStyle(el).display === "inline" };
     }
-    // Coluna de dígitos 0–9 duas vezes, como texto puro (uma linha por
-    // dígito): 1 elemento por casa em vez de 20 — bem menos estilo a calcular.
-    const ODO_COLUMN = Array.from({ length: 20 }, (_, n) => n % 10).join("\n");
-    function odoRoll(el, fromText) {
-      const m = odoMeasure(el);
-      if (m) odoBuild(el, fromText, m);
+    function countStart(el, fromText, { to, target, width, inline }, { duration = 900 } = {}) {
+      const from = fromText == null ? null : parseMoney(fromText);
+      // Mudou de sinal (saldo virou negativo): conta a partir do zero.
+      const start = from && Math.sign(from.value || 1) === Math.sign(target.value || 1) ? from.abs : 0;
+      if (start === target.abs) return;
+      const run = { raf: 0, minWidth: el.style.minWidth, inline };
+      counting.set(el, run);
+      if (inline) el.style.display = "inline-block";
+      el.style.minWidth = `${Math.ceil(width)}px`;
+      const writeAt = (abs) => {
+        const text = `${target.prefix}R$${target.sep}${brl.format(abs)}`;
+        if (el.textContent !== text) el.textContent = text;
+        countLast.set(el, text);
+      };
+      writeAt(start);
+      el.animate?.([{ opacity: fromText == null ? 0 : 0.55, transform: "translateY(3px)", filter: "blur(1.5px)" }, { opacity: 1, transform: "none", filter: "none" }],
+        { duration: Math.min(520, duration * 0.6), easing: "cubic-bezier(.2,.8,.2,1)" });
+      const t0 = performance.now();
+      const tick = (now) => {
+        if (counting.get(el) !== run) return;
+        const k = easeOut((now - t0) / duration);
+        if (k < 1) {
+          writeAt(start + (target.abs - start) * k);
+          run.raf = requestAnimationFrame(tick);
+        } else {
+          countFinish(el, to);
+        }
+      };
+      run.raf = requestAnimationFrame(tick);
     }
-    function odoBuild(el, fromText, { to, lh }) {
-      const toDigits = [...to].filter((c) => /\d/.test(c));
-      const fromDigits = [...String(fromText || "")].filter((c) => /\d/.test(c));
-      const offset = toDigits.length - fromDigits.length; // alinha pela direita
-      let k = -1;
-      const cells = [...to].map((ch) => {
-        if (!/\d/.test(ch)) return `<span class="pn-odo-c">${ch === " " ? "&nbsp;" : escHtml(ch)}</span>`;
-        k += 1;
-        const t = Number(ch);
-        const fromIdx = k - offset;
-        const f = fromText == null ? 0 : (fromIdx >= 0 && fromDigits[fromIdx] != null ? Number(fromDigits[fromIdx]) : 0);
-        const start = f;
-        const end = fromText == null ? 10 + t : (t >= f ? t : t + 10);
-        return `<span class="pn-odo-d" data-s="${start}" data-e="${end}"><span class="pn-odo-s">${ODO_COLUMN}</span></span>`;
+    function countTo(el, fromText) {
+      const m = countMeasure(el);
+      if (m) countStart(el, fromText, m, { duration: 650 });
+    }
+    // Linha dos cartões de Finanças: desenha da esquerda para a direita e a
+    // bolinha final aparece quando a linha chega nela.
+    function sparkEnter(section) {
+      section.querySelectorAll(".bf-kpi.has-pulse").forEach((card) => {
+        const svg = card.querySelector(".bf-spark");
+        if (!svg || !svg.getClientRects().length) return;
+        svg.animate?.([{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0 0 0)" }], { duration: 900, easing: "cubic-bezier(.3,.7,.2,1)" });
+        card.querySelector(".bf-spark-dot")?.animate?.([{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "none" }], { duration: 280, delay: 720, easing: "cubic-bezier(.3,1.5,.5,1)", fill: "backwards" });
       });
-      el.classList.add("pn-odo-host");
-      el.innerHTML = `<span class="pn-odo" aria-hidden="true" style="--lh:${lh}px">${cells.join("")}</span><span class="sr-only">${escHtml(to)}</span>`;
-      // Todas as casas chegam JUNTAS e a desaceleração é curta: antes cada
-      // casa à esquerda durava mais (o número "rastejava" pela esquerda) e a
-      // curva passava quase metade do tempo parada perto do fim — parecia
-      // travar antes de fixar o valor.
-      const strips = [...el.querySelectorAll(".pn-odo-d")];
-      const anims = strips.map((cell) => {
-        const fromRow = Number(cell.dataset.s), toRow = Number(cell.dataset.e);
-        return cell.firstElementChild.animate(
-          [{ transform: `translateY(${-fromRow * lh}px)` }, { transform: `translateY(${-toRow * lh}px)` }],
-          // quad-out: segue andando até ~40 ms do fim e pousa direto no
-          // texto final (curvas mais "esticadas" deixavam o número parado,
-          // meio borrado na camada de vídeo, e depois ele "nitidava").
-          { duration: 800, delay: 40, easing: "cubic-bezier(.5, 1, .89, 1)", fill: "both" }
-        );
-      });
-      odoRolling.set(el, anims);
-      Promise.all(anims.map((a) => a.finished)).then(() => { if (odoRolling.get(el) === anims) odoFinish(el, to); }, () => {});
     }
-    function odoEnter(section) {
+    function valuesEnter(section) {
       if (calm() || !section) return;
+      // Até começar a contar, o valor fica invisível: sem isso o número final
+      // aparecia por um instante, voltava a zero e só então contava.
+      const all = [...section.querySelectorAll(COUNT_SEL)];
+      all.forEach((el) => { el.style.opacity = "0"; });
       // Depois do ajuste de tamanho da fonte do app (2 quadros).
       setTimeout(() => {
-        const ready = [...section.querySelectorAll(ODO_SEL)].filter((el) => el.getClientRects().length);
-        const measured = ready.map((el) => [el, odoMeasure(el)]); // só leituras
-        measured.forEach(([el, m]) => { if (m) odoBuild(el, null, m); }); // só escritas
+        const ready = all.filter((el) => el.getClientRects().length);
+        const measured = ready.map((el) => [el, countMeasure(el)]); // só leituras
+        all.forEach((el) => { el.style.opacity = ""; });
+        measured.forEach(([el, m]) => { if (m) countStart(el, null, m); }); // só escritas
+        sparkEnter(section);
       }, 90);
     }
-    const odoObserver = new MutationObserver((records) => {
+    const countObserver = new MutationObserver((records) => {
       const touched = new Set();
-      records.forEach((r) => { const host = (r.target.nodeType === 1 ? r.target : r.target.parentElement)?.closest?.(ODO_SEL); if (host) touched.add(host); });
+      records.forEach((r) => { const host = (r.target.nodeType === 1 ? r.target : r.target.parentElement)?.closest?.(COUNT_SEL); if (host) touched.add(host); });
       touched.forEach((el) => {
-        if (odoRolling.has(el)) {
-          // O app reescreveu no meio da rolagem: termina na hora e segue.
-          if (!el.querySelector(".pn-odo")) { const now = el.textContent.trim(); const prev = odoLast.get(el); odoRolling.delete(el); odoLast.set(el, now); if (prev && prev !== now) odoRoll(el, prev); }
+        const now = el.textContent.replace(/\s+/g, " ").trim();
+        const prev = countLast.get(el);
+        if (prev === now) return; // escrita da própria contagem
+        if (counting.has(el)) {
+          // O app reescreveu no meio da contagem: segue do ponto atual.
+          countFinish(el, now);
+          if (prev && parseMoney(prev) && parseMoney(now)) countTo(el, prev);
           return;
         }
-        const now = el.textContent.replace(/\s+/g, " ").trim();
-        const prev = odoLast.get(el);
-        odoLast.set(el, now);
-        if (!prev || prev === now || doc.getElementById("appLoadingOverlay")) return;
-        if (ODO_MONEY.test(prev) && ODO_MONEY.test(now) && el.getClientRects().length) odoRoll(el, prev);
+        countLast.set(el, now);
+        if (!prev || doc.getElementById("appLoadingOverlay")) return;
+        if (parseMoney(prev) && parseMoney(now) && el.getClientRects().length) countTo(el, prev);
       });
     });
-    doc.querySelectorAll(ODO_SEL).forEach((el) => {
-      odoLast.set(el, el.textContent.replace(/\s+/g, " ").trim());
-      odoObserver.observe(el, { childList: true, characterData: true, subtree: true });
+    doc.querySelectorAll(COUNT_SEL).forEach((el) => {
+      countLast.set(el, el.textContent.replace(/\s+/g, " ").trim());
+      countObserver.observe(el, { childList: true, characterData: true, subtree: true });
     });
-    window.pnOdoEnter = odoEnter;
-    window.pnOdoRoll = odoRoll;
+    window.pnCountEnter = valuesEnter;
+    window.pnCountTo = countTo;
 
     // ── Tarefa concluída: faíscas na caixinha ───────────────────
     function pnSpark(rect, { count = 10, colors = ["#25d388", "#7c6bff", "#22d3ee", "#ffc83d"] } = {}) {
@@ -443,7 +459,9 @@
       doc.body.classList.remove("pn-scrolled", "pn-scrolling");
       requestAnimationFrame(() => requestAnimationFrame(() => doc.body.classList.remove("pn-view-switch")));
       const section = doc.getElementById(`${view}View`);
-      requestAnimationFrame(() => { armReveal(section); armSegs(section); odoEnter(section); });
+      // Esconde os valores já aqui (antes da 1ª pintura da tela nova).
+      if (!calm()) section?.querySelectorAll(COUNT_SEL).forEach((el) => { el.style.opacity = "0"; });
+      requestAnimationFrame(() => { armReveal(section); armSegs(section); valuesEnter(section); });
     }
     new MutationObserver(() => {
       const v = doc.body.dataset.activeView || doc.querySelector(".view.active-view")?.id.replace(/View$/, "");
@@ -467,7 +485,7 @@
     const firstCount = () => {
       const section = doc.querySelector(".view.active-view");
       armReveal(section);
-      odoEnter(section);
+      valuesEnter(section);
     };
     if (overlay && !overlay.hidden && overlay.isConnected) {
       const mo = new MutationObserver(() => {
