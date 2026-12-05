@@ -838,10 +838,6 @@ body.bdo-open { overflow: hidden; }
 
 /* Biblioteca */
 .bn-library { padding: 16px; min-height: 520px; }
-.bn-search { display: flex; align-items: center; gap: 8px; width: min(260px, 45%); height: 38px; padding: 0 12px; border: 1px solid var(--bd-line-strong); border-radius: 11px; background: var(--bd-input); }
-.bn-search .i { width: 16px; height: 16px; color: var(--bd-text-3); }
-.bn-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--bd-text); font: inherit; font-size: 13px; }
-.bn-search:focus-within { border-color: var(--bd-primary); box-shadow: var(--bd-focus); }
 .bn-chips-row { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 14px; }
 .bn-chips { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 0; }
 .bn-chip { display: inline-flex; align-items: center; gap: 5px; flex: none; height: 34px; padding: 0 14px; border: 1px solid var(--bd-line-strong); border-radius: 999px; background: var(--bd-card); color: var(--bd-text); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
@@ -954,8 +950,6 @@ body.bdo-open { overflow: hidden; }
   .bn-library { padding: 0; min-height: 0; border: 0; background: transparent; box-shadow: none; }
   .bn-lib-head, .bn-chips-row { display: none; }
   .bn-library.is-expanded .bn-lib-head, .bn-library.is-expanded .bn-chips-row { display: flex; }
-  .bn-library.is-expanded .bn-lib-head h3, .bn-library.is-expanded .bn-lib-head .bn-head-ico { display: none; }
-  .bn-search { width: 100%; }
   .bn-cards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .bn-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 9px; row-gap: 8px; min-height: 0; border-left: 3px solid var(--nc); }
   .bn-card header { display: contents; }
@@ -974,17 +968,6 @@ body.bdo-open { overflow: hidden; }
   .bn-detail-title { font-size: 18px; }
 }
 
-/* Busca de Notas: o campo interno não herda caixa, altura nem brilho das regras antigas.
-   O destaque de foco fica só na moldura (.bn-search:focus-within). */
-#notesView .bn-search { height: 38px; cursor: text; }
-#notesView .bn-search input,
-#notesView .bn-search input:focus,
-#notesView .bn-search input:hover {
-  height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0;
-  background: transparent; box-shadow: none; outline: 0; transform: none;
-  -webkit-appearance: none; appearance: none;
-}
-#notesView .bn-search input::-webkit-search-cancel-button { display: none; }
 
 /* Busca do topo: a lupa abre um campo dentro da mesma moldura (sem caixa dentro de caixa)
    e a data sai da frente enquanto a busca está aberta. */
