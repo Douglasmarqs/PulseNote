@@ -12,7 +12,7 @@ const FEATURE_LABELS = {
   whatsapp: ["WhatsApp", "Comandos, lançamentos e consultas por mensagem"],
   aiParsing: ["Interpretação com IA", "Reconhecimento inteligente de texto"],
   reminders: ["Lembretes", "Agendamento de notificações e avisos"],
-  autopilot: ["Pulse Autopilot", "Sugestões úteis com confirmação do usuário"],
+  autopilot: ["Sugestões inteligentes", "Faixas no Planner, Notas e Finanças, próximos passos no Pulsinho e comando no WhatsApp — sempre com confirmação"],
   mediaRecognition: ["Fotos, áudio e PDF", "Leitura de comprovantes, boletos, documentos e comandos de voz"],
   whatsappReminders: ["Lembretes no WhatsApp", "Avisos agendados enviados para o número vinculado"],
   pushNotifications: ["Notificações push", "Avisos entregues mesmo com o aplicativo fechado"],
@@ -23,7 +23,7 @@ const FEATURE_GROUPS = [
   ["Automação e inteligência", ["aiParsing", "mediaRecognition", "autopilot"]],
   ["Relatórios", ["pdfReports"]],
 ];
-const AREA_LABELS = { dashboard: "Início", planner: "Planner", notes: "Notas", finances: "Finanças", autopilot: "Autopilot", profile: "Perfil", settings: "Configurações" };
+const AREA_LABELS = { dashboard: "Início", planner: "Planner", notes: "Notas", finances: "Finanças", autopilot: "Sugestões (antigo Autopilot)", profile: "Perfil", settings: "Configurações" };
 // Abreviações dos papéis para a tabela de permissões no celular.
 const ROLE_SHORT = { owner: "Prop.", admin: "Adm.", finance: "Fin.", support: "Sup.", viewer: "Leit." };
 

@@ -657,7 +657,6 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 .palette-result-icon .i { width: 15px; height: 15px; }
 [data-chat-suggest] { display: inline-flex; align-items: center; gap: 7px; }
 [data-chat-suggest] > .i { flex: none; width: 14px; height: 14px; color: var(--bd-primary-ink, #8b7bff); }
-.autopilot-entry-icon .i { width: 20px; height: 20px; }
 .fin-shared-space-icon .i { width: 18px; height: 18px; }
 .icon-button > .i { width: 16px; height: 16px; }
 #expenseCategoryTriggerIcon .i { width: 14px; height: 14px; }

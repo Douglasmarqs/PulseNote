@@ -136,7 +136,7 @@ a,
 .view.active-view { animation: pn-view-in 260ms cubic-bezier(.2,.75,.3,1) both; }
 @keyframes pn-view-in { from { opacity: 0; transform: translateY(7px); } }
 
-:where(.panel, .autopilot-empty) {
+:where(.panel) {
   border-color: var(--pn-border);
   border-radius: var(--pn-radius);
   background: var(--pn-panel);
@@ -239,7 +239,6 @@ a,
 #plannerView,
 #notesView,
 #financesView,
-#autopilotView,
 #profileView,
 #settingsView {
   width: min(100%, 1480px);
@@ -248,7 +247,6 @@ a,
 
 #plannerView :where(.panel),
 #financesView :where(.panel),
-#autopilotView :where(.autopilot-empty),
 #profileView :where(.panel),
 #settingsView .panel {
   border: 1px solid var(--pn-border);
@@ -331,9 +329,6 @@ a,
 .fin-tx-list { display: grid; gap: 7px; }
 .fin-shared-space-card { border-color: var(--pn-border); background: var(--pn-panel-subtle); box-shadow: none; }
 
-/* Autopilot — prioridade e confiança acima de efeitos decorativos. */
-#autopilotView { max-width: 1120px; }
-
 /* Perfil e Configurações — mais escaneáveis, sem uma longa parede de cards. */
 .settings-form { gap: 14px; }
 .theme-toggle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0; background: none; }
@@ -349,7 +344,6 @@ a,
   #plannerView,
   #notesView,
   #financesView,
-  #autopilotView,
   #profileView,
   #settingsView { width: 100%; }
   .planner-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }

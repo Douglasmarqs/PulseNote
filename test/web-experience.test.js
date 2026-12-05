@@ -412,7 +412,7 @@ test("CSS sem regras mortas das telas antigas", () => {
     assert.ok(!new RegExp(`${dead.replace(".", "\\.")}(?![\\w-])`).test(read(file)), `${file} ainda tem ${dead}`);
   }
   // a limpeza tirou ~200 KB do que o app baixa e lê na abertura
-  const total = ["styles", "auth", "mobile", "autopilot", "premium", "product-system", "experience", "boards", "refine", "finance-v2", "profile-v3", "web"]
+  const total = ["styles", "auth", "mobile", "premium", "product-system", "experience", "boards", "refine", "finance-v2", "profile-v3", "web"]
     .reduce((sum, f) => sum + read(`src/${f}.css`).length, 0);
   assert.ok(total < 712000, `CSS do app: ${total} bytes`);
 });

@@ -150,13 +150,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .pulse-timeline-copy strong { display: block; color: var(--text); font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pulse-timeline-copy span { display: block; margin-top: 3px; color: var(--muted); font-size: .7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pulse-empty { display: grid; min-height: 170px; place-items: center; color: var(--muted); font-size: .78rem; text-align: center; }
-.pulse-dashboard-suggestion { display: grid; gap: 12px; }
-.pulse-dashboard-suggestion h3 { font-size: 1.08rem; }
-.pulse-dashboard-suggestion p { margin: 0; color: var(--text2); font-size: .8rem; line-height: 1.5; }
-.pulse-dashboard-suggestion-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 4px; }
-.pulse-dashboard-suggestion-actions button { min-height: 38px; padding: 0 14px; border-radius: 11px; font-size: .74rem; font-weight: 800; cursor: pointer; }
-.pulse-dashboard-suggestion-actions .primary { border: 1px solid var(--accent); color: #fff; background: linear-gradient(120deg, var(--accent), var(--accent2)); }
-.pulse-dashboard-suggestion-actions .secondary { border: 1px solid var(--pulse-glass-border); color: var(--text2); background: var(--surface2); }
 
 .fin-chart6m [data-fin-month] { cursor: pointer; outline: none; }
 .fin-chart6m [data-fin-month]:focus-visible { filter: drop-shadow(0 0 2px var(--accent)); }
@@ -250,8 +243,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 }
 
 @media (max-width: 420px) {
-  .pulse-dashboard-suggestion-actions { display: grid; grid-template-columns: 1fr; }
-}
+  }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
