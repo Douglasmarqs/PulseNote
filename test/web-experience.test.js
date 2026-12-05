@@ -258,13 +258,16 @@ test("Pulsinho: abertura e fechamento com coreografia", () => {
   // curta e leve: sem desfoque animado nem brilho extra
   const body = app.slice(app.indexOf("function playPulsinhoOpenChoreography("), app.indexOf("function finishClosePulsinhoConvo("));
   assert.doesNotMatch(body, /filter: "blur|bd-chat-glow|circle\(/);
-  assert.match(app, /querySelector\("\.bd-teaser-mascot"\)\?\.animate\?\./);
+  assert.match(app, /chat\.querySelector\("\.bd-teaser-mascot"\)\?\.animate\?\./);
   // elemento compartilhado: o Pulsinho voa do balão ao cabeçalho e volta
   assert.match(app, /function pulsinhoFlyMascot\(source, fromRect, toRect/);
   assert.match(app, /pulsinhoFlyMascot\(teaserMascot, mascotFrom, landAt/);
   assert.match(app, /pulsinhoFlyMascot\(headMascot, headMascot\.getBoundingClientRect\(\), mascotTo/);
   // a tela cresce a partir do balão; pulso desenhado ao pousar
-  assert.match(app, /\], \{ duration: 420, easing: "cubic-bezier\(\.32,\.72,0,1\)" \}\);\n      playPulsinhoOpenChoreography/);
+  assert.match(app, /\], \{ duration: 420, easing: "cubic-bezier\(\.32,\.72,0,1\)" \}\);[\s\S]{0,400}?playPulsinhoOpenChoreography/);
+  // Troca cruzada: o balão fica por baixo (cópia inerte) e a conversa nasce dele.
+  assert.match(app, /placeholder\.classList\.add\("bd-chat-ghost"\)/);
+  assert.match(app, /chat\.animate\(\[\{ opacity: 0 \}, \{ opacity: 1, offset: 0\.42 \}, \{ opacity: 1 \}\]/);
   assert.match(app, /strokeDashoffset: `\$\{len\}`/);
 });
 
