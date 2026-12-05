@@ -161,7 +161,7 @@ body.bd {
 }
 body.bd::before { display: none !important; }
 .bd-shell, .bd-shell *, .bd-tabbar, .bd-tabbar * { box-sizing: border-box; }
-.bd-shell button, .bd-tabbar button { font-family: inherit; color: inherit; cursor: pointer; }
+:where(.bd-shell, .bd-tabbar) button { font-family: inherit; color: inherit; cursor: pointer; }
 .bd-shell h1, .bd-shell h2, .bd-shell h3, .bd-shell p, .bd-shell ul { margin: 0; padding: 0; }
 .bd-shell ul { list-style: none; }
 .i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -285,8 +285,19 @@ body.bd::before { display: none !important; }
 .bd-card-head h3 { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 650; color: var(--bd-text); white-space: nowrap; }
 .bd-info { display: inline-grid; place-items: center; color: var(--bd-text-3); cursor: help; }
 .bd-info .i { width: 14px; height: 14px; }
-.bd-link { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 0; font-size: 12.5px; font-weight: 600; color: var(--bd-primary-ink); }
-.bd-link .i { width: 14px; height: 14px; }
+/* Atalhos ("Ver planner", "Ver todas", "Abrir"…): pílula desenhada no estilo
+   do app — não mais texto solto com seta. A seta fica numa bolinha e anda
+   2px ao passar o mouse/tocar. */
+.bd-link { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 30px; padding: 0 6px 0 12px; border: 1px solid color-mix(in srgb, var(--bd-primary) 22%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--bd-primary) 8%, transparent); font: inherit; font-size: 12.5px; font-weight: 650; letter-spacing: -.005em; color: var(--bd-primary-ink); white-space: nowrap; cursor: pointer; transition: background-color .18s ease, border-color .18s ease; -webkit-tap-highlight-color: transparent; }
+.bd-link .i { width: 13px; height: 13px; }
+.bd-link > .i:last-child { box-sizing: content-box; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--bd-primary) 14%, transparent); transition: transform .2s cubic-bezier(.2,.8,.2,1); }
+.bd-link > .i:first-child:not(:last-child) { margin-left: -2px; }
+.bd-link:not(:has(> .i:last-child)) { padding-right: 12px; }
+.bd-link:hover { background: color-mix(in srgb, var(--bd-primary) 14%, transparent); border-color: color-mix(in srgb, var(--bd-primary) 36%, transparent); }
+.bd-link:hover > .i:last-child { transform: translateX(2px); }
+.bd-link:active { background: color-mix(in srgb, var(--bd-primary) 18%, transparent); }
+.bd-link:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--bd-focus); }
+.bd-link[hidden] { display: none; }
 .bd-seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--bd-line); border-radius: 9px; background: var(--bd-card-2); }
 .bd-seg button { height: 24px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; font-size: 11.5px; font-weight: 500; color: var(--bd-text-2); white-space: nowrap; }
 .bd-seg button.active { background: var(--bd-seg-active); color: var(--bd-seg-active-ink); font-weight: 600; }
@@ -622,7 +633,6 @@ body.bdo-open { overflow: hidden; }
    Planner — lista (foco, tarefas, semana por hora, agenda do dia), dia, semana, mês
    ========================================================================== */
 .bp-shell { display: grid; gap: 14px; padding-top: 6px; }
-.bp-mobile-date { display: none; }
 .bp-bar-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .bp-tabs { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--bd-line); border-radius: 14px; background: var(--bd-card); }
 .bp-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; min-width: 104px; padding: 0 20px; border: 0; border-radius: 10px; background: transparent; color: var(--bd-text-2); font-size: 13.5px; font-weight: 550; white-space: nowrap; }
@@ -773,8 +783,6 @@ body.bdo-open { overflow: hidden; }
 @media (max-width: 760px) {
   .bp-shell { gap: 12px; }
   .bp-bar-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
-  .bp-mobile-date { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--bd-text-2); }
-  .bp-mobile-date .i { width: 15px; height: 15px; }
   .bp-new { grid-column: 2; grid-row: 1; height: 38px; padding: 0 14px; }
   .bp-tabs { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: repeat(4, 1fr); }
   .bp-tabs button { padding: 0 4px; gap: 5px; font-size: 13px; }
@@ -1534,7 +1542,6 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
 
 /* ---------- Automação ---------- */
 .bf-auto { position: relative; display: grid; gap: 14px; }
-.bf-auto-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .bf-action, .bf-nav-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 12px 16px; color: var(--bd-text); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, transform .15s; }
 .bf-action:hover, .bf-nav-row:hover { border-color: var(--bd-nav-active-line); }
 .bf-action:focus-visible, .bf-nav-row:focus-visible { outline: 0; box-shadow: var(--bd-focus); }
@@ -1608,7 +1615,6 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
 }
 @media (max-width: 1180px) and (min-width: 901px) { .bf-action-copy small { white-space: normal; } }
 @media (max-width: 900px) {
-  .bf-auto-actions { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .bf-action { min-height: 56px; }
 }
 
@@ -1631,7 +1637,7 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
   .bf-acc-bal { font-size: 13.5px; }
 
   .bf-auto { gap: 10px; padding-bottom: 64px; }
-  .bf-auto-actions { display: none; }
+  .bf-auto .bf-head-add { display: none; }
   .bf-auto-nav { display: grid; gap: 10px; }
   .bf-nav-row { min-height: 58px; padding: 10px 12px; border-radius: 14px; }
   .bf-nav-row > .i { flex: none; width: 18px; height: 18px; color: var(--bd-text-2); }
@@ -1739,8 +1745,11 @@ body:not([data-active-view="finances"]) .bf-fab { display: none; }
 #plannerQuickAddModal .pqa-icon-row .pqa-row-control:focus { box-shadow: var(--bd-focus); }
 #plannerQuickAddModal #pqaGoalTarget { width: 72px; min-width: 72px; text-align: center; }
 #plannerQuickAddModal .pqa-hint { margin: 8px 2px 0; font-size: 12.5px; line-height: 1.45; color: var(--bd-text-2); }
-#plannerQuickAddModal .form-actions { margin: 4px 0 0; }
-#plannerQuickAddModal .form-actions .primary-button { width: 100%; height: 50px; justify-content: center; border: 0; border-radius: 14px; background: linear-gradient(135deg, #5b4ff5, #4d40f9) !important; color: #fff; font-size: 15.5px; font-weight: 700; box-shadow: 0 12px 24px -12px rgba(77,64,249,.8); }
+#plannerQuickAddModal .form-actions { display: flex; gap: 10px; margin: 4px 0 0; }
+#plannerQuickAddModal .pqa-delete { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: none; height: 50px; padding: 0 16px; border: 1px solid color-mix(in srgb, var(--bd-red) 38%, var(--bd-line)); border-radius: 14px; background: color-mix(in srgb, var(--bd-red) 8%, transparent); color: var(--bd-red); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+#plannerQuickAddModal .pqa-delete[hidden] { display: none; }
+#plannerQuickAddModal .pqa-delete .i { width: 16px; height: 16px; }
+#plannerQuickAddModal .form-actions .primary-button { flex: 1; width: 100%; height: 50px; justify-content: center; border: 0; border-radius: 14px; background: linear-gradient(135deg, #5b4ff5, #4d40f9) !important; color: #fff; font-size: 15.5px; font-weight: 700; box-shadow: 0 12px 24px -12px rgba(77,64,249,.8); }
 #plannerQuickAddModal .reminder-custom-field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--bd-text-2); }
 #plannerQuickAddModal .reminder-custom-field[hidden] { display: none; }
 #plannerQuickAddModal .reminder-custom-field input { width: 90px; min-height: 40px; }
@@ -2437,6 +2446,21 @@ html.is-maintenance body { overflow: hidden; }
 .bd-res-name { display: grid; min-width: 0; font-size: 13.5px; font-weight: 600; color: var(--bd-text); }
 .bd-res-name small { font-size: 11.5px; font-weight: 500; color: var(--bd-text-3); }
 .bd-res-row strong { font-size: 14px; font-weight: 700; color: var(--bd-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Atalho para o Plano do mês: fica no pé do cartão (preenche o espaço quando o cartão estica) */
+.bd-res-plan { display: grid; grid-template-columns: 34px minmax(0, 1fr) 16px; align-items: center; gap: 11px; width: 100%; margin-top: auto; padding: 11px 12px; border: 1px solid var(--bd-line); border-radius: 14px; background: var(--bd-card-2); color: var(--bd-text); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.bd-res-rows:has(+ .bd-res-plan:not([hidden])) { margin-bottom: 12px; }
+.bd-res-plan[hidden] { display: none; }
+.bd-res-plan:hover { border-color: color-mix(in srgb, var(--bd-primary) 40%, var(--bd-line)); }
+.bd-res-plan:focus-visible { outline: 2px solid var(--bd-primary); outline-offset: 2px; }
+.bd-res-plan-ico { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: var(--bd-primary); background: color-mix(in srgb, var(--bd-primary) 13%, transparent); }
+.bd-res-plan-ico .i { width: 17px; height: 17px; }
+.bd-res-plan-copy { display: grid; min-width: 0; gap: 1px; }
+.bd-res-plan-copy small { font-size: 11.5px; font-weight: 600; color: var(--bd-text-2); }
+.bd-res-plan-copy b { font-size: 17px; font-weight: 750; letter-spacing: -.01em; color: var(--bd-text); font-variant-numeric: tabular-nums; }
+.bd-res-plan-copy em { font-size: 11.5px; font-style: normal; color: var(--bd-text-3); }
+.bd-res-plan-go { width: 16px; height: 16px; color: var(--bd-text-3); }
+.bd-res-plan.is-over .bd-res-plan-ico { color: var(--bd-red); background: color-mix(in srgb, var(--bd-red) 13%, transparent); }
+.bd-res-plan.is-over .bd-res-plan-copy b { color: var(--bd-red); }
 
 /* ---------- Gastos por categoria ---------- */
 .bd-cats { container-type: inline-size; }
@@ -2489,7 +2513,7 @@ html.is-maintenance body { overflow: hidden; }
    ciclo não parava: o gráfico crescia sem fim. Agora o SVG fica absoluto
    (não conta no layout), o gráfico só preenche o espaço e tem teto. */
 .bd-evo { display: flex; flex-direction: column; }
-.bd-evo .bd-evo-chart { position: relative; flex: 1 1 0; min-height: 196px; max-height: 340px; contain: size; }
+.bd-evo .bd-evo-chart { position: relative; flex: 1 1 0; min-height: 196px; max-height: 480px; contain: size; }
 .bd-evo .bd-evo-chart > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 @media (max-width: 760px) {
   .bd-evo .bd-evo-chart { flex: none; min-height: 0; height: 172px; max-height: none; }
@@ -2671,6 +2695,7 @@ html.is-maintenance body { overflow: hidden; }
 .bd-notif-empty small { font-size: 12.5px; color: var(--bd-text-2); }
 .bd-notif-foot { display: flex; justify-content: center; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--bd-line); }
 .bd-notif-foot .bd-link .i { width: 15px; height: 15px; }
+.bd-notif-foot .bd-link { padding: 0 14px 0 6px; }
 .bd-bell { position: relative; }
 @media (max-width: 760px) {
   .bd-notif-backdrop { background: rgba(4, 8, 20, .55); }

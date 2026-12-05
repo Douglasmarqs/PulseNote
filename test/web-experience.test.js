@@ -64,10 +64,11 @@ test("movimento ao passar o mouse, trocar de aba e rolar", () => {
   assert.match(js, /pn-row-pill/);
   // pílula deslizante nos seletores de período/espaço
   assert.match(js, /const SEG_SEL = "\.bd-seg, \.bf-ws"/);
-  // abas do Planner e de Finanças entram pelo lado para onde se andou
-  assert.match(js, /\[data-planner-tab\]/);
-  assert.match(js, /\.fin-tab-btn/);
-  assert.match(js, /translateX\(\$\{dir \* 26\}px\)/);
+  // abas do Planner e de Finanças só esmaecem (sem deslizar com desfoque
+  // partindo do zero — a área ficava vazia por alguns quadros)
+  assert.doesNotMatch(js, /function slideIn/);
+  assert.doesNotMatch(js, /translateX\(\$\{dir \* 26\}px\)/);
+  assert.match(read("src/web.css"), /@keyframes pnPanelIn \{ from \{ opacity: \.45; \} to \{ opacity: 1; \} \}/);
   // fio de progresso da rolagem e inclinação 3D das notas
   assert.match(js, /pn-scroll-line/);
   assert.match(js, /perspective\(900px\) rotateX/);
@@ -188,7 +189,11 @@ test("site sem tremidinha: um movimento só por bloco, sem encolher ao tocar", (
   assert.match(css, /@keyframes cardRise \{ from \{ opacity: 0; \} to \{ opacity: 1; \} \}/);
   assert.match(css, /@keyframes pfxRise \{ from \{ opacity: 0; \} to \{ opacity: 1; \} \}/);
   assert.match(css, /@keyframes wfIn \{ from \{ opacity: 0; \} to \{ opacity: 1; \} \}/);
-  assert.match(app, /el\.animate\(\[\{ opacity: 0 \}, \{ opacity: 1 \}\], \{ duration: 180/);
+  // e começa já meio visível, todos juntos (sem a tela vazia por um instante)
+  assert.match(app, /el\.animate\(\[\{ opacity: 0\.45 \}, \{ opacity: 1 \}\], \{ duration: 160/);
+  // telas e abas já vistas não repetem as entradas do CSS ao voltar
+  assert.match(app, /function settleReplayedAnimations\(section\)/);
+  assert.match(js, /const enteredSections = new WeakSet\(\)/);
   assert.doesNotMatch(app, /translate3d\(\$\{dx\}px, \$\{dy\}px, 0\)/);
   assert.doesNotMatch(js, /function countUp/);
   // colunas das Notas não animam a largura (reorganizava os cartões a cada quadro)
@@ -253,13 +258,16 @@ test("Pulsinho: abertura e fechamento com coreografia", () => {
   // curta e leve: sem desfoque animado nem brilho extra
   const body = app.slice(app.indexOf("function playPulsinhoOpenChoreography("), app.indexOf("function finishClosePulsinhoConvo("));
   assert.doesNotMatch(body, /filter: "blur|bd-chat-glow|circle\(/);
-  assert.match(app, /querySelector\("\.bd-teaser-mascot"\)\?\.animate\?\./);
+  assert.match(app, /chat\.querySelector\("\.bd-teaser-mascot"\)\?\.animate\?\./);
   // elemento compartilhado: o Pulsinho voa do balão ao cabeçalho e volta
   assert.match(app, /function pulsinhoFlyMascot\(source, fromRect, toRect/);
   assert.match(app, /pulsinhoFlyMascot\(teaserMascot, mascotFrom, landAt/);
   assert.match(app, /pulsinhoFlyMascot\(headMascot, headMascot\.getBoundingClientRect\(\), mascotTo/);
   // a tela cresce a partir do balão; pulso desenhado ao pousar
-  assert.match(app, /\], \{ duration: 420, easing: "cubic-bezier\(\.32,\.72,0,1\)" \}\);\n      playPulsinhoOpenChoreography/);
+  assert.match(app, /\], \{ duration: 420, easing: "cubic-bezier\(\.32,\.72,0,1\)" \}\);[\s\S]{0,400}?playPulsinhoOpenChoreography/);
+  // Troca cruzada: o balão fica por baixo (cópia inerte) e a conversa nasce dele.
+  assert.match(app, /placeholder\.classList\.add\("bd-chat-ghost"\)/);
+  assert.match(app, /chat\.animate\(\[\{ opacity: 0 \}, \{ opacity: 1, offset: 0\.42 \}, \{ opacity: 1 \}\]/);
   assert.match(app, /strokeDashoffset: `\$\{len\}`/);
 });
 

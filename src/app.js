@@ -30,15 +30,15 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=90";
+} from "./app/profile.js?v=91";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=90";
+} from "./app/xlsx-export.js?v=91";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=90";
+} from "./app/recurring.js?v=91";
 
 // ============================================================
 // Rede de segurança: mostra erros na TELA em vez de falhar calado
@@ -791,24 +791,31 @@ function playSplashExit(overlay) {
     { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - lift}px) scale(${(1 + scale) / 2}) rotate(-12deg)`, offset: 0.58 },
     { transform: `translate(${dx}px, ${dy}px) scale(${scale}) rotate(0deg)` },
   ], { duration: 640, easing: "cubic-bezier(.45,0,.2,1)", fill: "forwards" });
-  // A tela aparece num círculo que nasce do logo (o fundo da abertura "abre").
+  // A tela aparece por baixo: o fundo da abertura esmaece enquanto a tela
+  // assenta com um zoom leve (de 98,5% para 100%) e os blocos chegam em
+  // sequência. Só opacidade e transform — quem desenha é a placa de vídeo,
+  // então fica liso até em celular simples. (Antes era um círculo que se
+  // fechava no logo: pintado quadro a quadro, parecia uma "varrida" na
+  // diagonal e engasgava em aparelho lento.)
   const cx = to.left + to.width / 2;
   const cy = to.top + to.height / 2;
-  const r = Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)) + 30;
   // (boards.css pinta o fundo da abertura com !important; o "véu" assume.)
   overlay.style.setProperty("background", "transparent", "important");
   overlay.style.setProperty("background-color", "transparent", "important");
   const veil = document.createElement("i");
   veil.className = "app-loading-veil";
   overlay.prepend(veil);
-  veil.animate([
-    { clipPath: `circle(${r}px at ${cx}px ${cy}px)` },
-    { clipPath: `circle(${r}px at ${cx}px ${cy}px)`, offset: 0.35 },
-    { clipPath: `circle(0px at ${cx}px ${cy}px)` },
-  ], { duration: 700, easing: "cubic-bezier(.65,0,.35,1)", fill: "forwards" });
+  veil.animate([{ opacity: 1 }, { opacity: 1, offset: 0.2 }, { opacity: 0 }], { duration: 620, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
   const view = document.querySelector(".view.active-view");
+  if (view) {
+    const origin = `${cx - view.getBoundingClientRect().left}px 0px`;
+    view.animate([
+      { transform: "translateY(10px) scale(.985)", transformOrigin: origin },
+      { transform: "none", transformOrigin: origin },
+    ], { duration: 720, delay: 60, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards" });
+  }
   const blocks = view ? [...(view.children.length === 1 ? view.firstElementChild.children : view.children)].filter((el) => el.getClientRects().length).slice(0, 8) : [];
-  blocks.forEach((el, i) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, delay: 260 + i * 45, easing: "ease-out", fill: "backwards" }));
+  blocks.forEach((el, i) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 140 + i * 50, easing: "cubic-bezier(.33,1,.68,1)", fill: "backwards" }));
   flight.finished.then(() => {
     logo.animate([
       { transform: "scale(.7)" },
@@ -905,22 +912,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 const yieldToBrowser = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0)));
 
 // Mesmo que renderAll(), em pedaços (só na abertura).
+// Um pedaço por vez: cada um cabe em poucos quadros, e o Pulsinho da abertura
+// não engasga nem em celular simples.
 async function renderAllInSteps() {
   setDefaultDates();
-  renderDashboard();
-  await yieldToBrowser();
-  renderPlanner();
-  renderNotes();
-  await yieldToBrowser();
-  renderTasks();
-  renderCalendar();
-  renderGoals();
-  await yieldToBrowser();
-  renderFinances();
-  await yieldToBrowser();
-  renderProfile();
-  renderSettings();
-  refreshProfileAvatar();
+  const steps = [renderDashboard, renderPlanner, renderNotes, renderTasks, renderCalendar, renderGoals, renderFinances, renderProfile, renderSettings, refreshProfileAvatar];
+  for (const step of steps) {
+    step();
+    await yieldToBrowser();
+  }
 }
 
 async function mountAppAfterSplashData() {
@@ -3498,13 +3498,25 @@ function openPulsinhoConvo() {
   const teaser = pulsinhoTeaserMode();
   const from = chat.getBoundingClientRect();
   // Onde está o Pulsinho do balão agora: ele "voa" daqui até o cabeçalho.
-  const teaserMascot = teaser ? document.querySelector(".bd-teaser-mascot") : null;
+  const teaserMascot = teaser ? chat.querySelector(".bd-teaser-mascot") : null;
   const mascotFrom = teaserMascot?.getBoundingClientRect() || null;
   if (mascotFrom) pulsinhoMascotOffset = { x: mascotFrom.left - from.left, y: mascotFrom.top - from.top, w: mascotFrom.width, h: mascotFrom.height };
   // Guarda o lugar do cartão na página (nada pula por baixo).
-  const placeholder = document.createElement("div");
+  // No modo balão, o lugar guardado é uma cópia visual do próprio balão
+  // (sem ids, inerte): a conversa cresce a partir dele e o balão continua
+  // ali por baixo — nada de quadro branco vazio no meio da transição.
+  const placeholder = teaser ? chat.cloneNode(false) : document.createElement("div");
+  if (teaser) {
+    const ghostTeaser = document.querySelector("#bdChatTeaser")?.cloneNode(true);
+    ghostTeaser?.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+    if (ghostTeaser) { ghostTeaser.removeAttribute("id"); placeholder.append(ghostTeaser); }
+    placeholder.removeAttribute("aria-label");
+    placeholder.setAttribute("aria-hidden", "true");
+    placeholder.inert = true;
+    placeholder.classList.add("bd-chat-ghost");
+  }
   placeholder.id = "bdChatPlaceholder";
-  placeholder.className = `bd-chat-ph${teaser ? " is-teaser" : ""}`;
+  if (!teaser) placeholder.className = "bd-chat-ph";
   placeholder.style.height = `${from.height}px`;
   // Mesmas margens do cartão: a página por trás não sobe nem um pixel.
   const chatStyle = getComputedStyle(chat);
@@ -3541,6 +3553,9 @@ function openPulsinhoConvo() {
         { clipPath: pulsinhoClipFor(from, to, 22) },
         { clipPath: "inset(0px 0px 0px 0px round 22px)" },
       ], { duration: 420, easing: "cubic-bezier(.32,.72,0,1)" });
+      // A tela de conversa "nasce" do balão: começa transparente sobre ele
+      // e fica sólida no primeiro terço do crescimento (troca cruzada).
+      chat.animate([{ opacity: 0 }, { opacity: 1, offset: 0.42 }, { opacity: 1 }], { duration: 420, easing: "linear" });
       playPulsinhoOpenChoreography(chat, from, to, { backdrop, teaserMascot, mascotFrom });
       return;
     }
@@ -3695,6 +3710,8 @@ function closePulsinhoConvo() {
       { clipPath: "inset(0px 0px 0px 0px round 22px)" },
       { clipPath: pulsinhoClipFor(target, box, 22) },
     ], { duration: 300, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
+    // No fim do recolhimento a tela se dissolve e revela o balão por baixo.
+    chat.animate([{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], { duration: 300, easing: "ease-in", fill: "forwards" });
     const done = () => {
       pulsinhoClosing = false;
       chat.getAnimations?.().forEach((item) => item.cancel());
@@ -3703,16 +3720,13 @@ function closePulsinhoConvo() {
       finishClosePulsinhoConvo(chat);
       // O balão "recebe" a conversa de volta: encolhe e volta com mola, e o
       // Pulsinho do balão dá um pulinho.
-      document.querySelector("#bdChatTeaser")?.animate?.([
-        { opacity: 0.4, transform: "scale(.94)" },
-        { opacity: 1, transform: "scale(1.02)", offset: 0.6 },
-        { opacity: 1, transform: "none" },
-      ], { duration: 420, easing: "cubic-bezier(.34,1.4,.5,1)" });
-      document.querySelector(".bd-teaser-mascot")?.animate?.([
+      // O balão já estava à vista por baixo; só o Pulsinho dá um pulinho
+      // ao pousar de volta.
+      chat.querySelector(".bd-teaser-mascot")?.animate?.([
         { transform: "none" },
         { transform: "translateY(-6px) rotate(-8deg) scale(1.08)", offset: 0.45 },
         { transform: "none" },
-      ], { duration: 520, delay: 80, easing: "cubic-bezier(.34,1.4,.5,1)" });
+      ], { duration: 520, easing: "cubic-bezier(.34,1.4,.5,1)" });
     };
     animation.finished.then(done, done);
     return;
@@ -4765,6 +4779,27 @@ function bindGlobalPalette() {
 }
 window.openPaletteResult = openPaletteResult;
 
+let notesEnteringView = false;
+// Telas e abas já vistas não repetem as entradas do CSS ao reaparecer.
+// O navegador reinicia do zero toda animação de algo que estava escondido
+// (display: none): barras voltavam a crescer, o gráfico redondo e as
+// linhas se redesenhavam e listas sumiam e voltavam — a "leve piscada" de
+// Início, Finanças e Perfil, que não acontecia em telas sem essas entradas.
+// Na primeira visita tudo anima; nas seguintes a tela aparece pronta
+// (só o esmaecimento curto da troca continua).
+const pnSeenSections = new WeakSet();
+const PN_KEEP_ANIMS = new Set(["pnPanelIn"]);
+function settleReplayedAnimations(section) {
+  if (!section || !pnSeenSections.has(section) || typeof CSSAnimation === "undefined") return;
+  // No quadro seguinte (antes da 1ª pintura): o estilo já é calculado ali.
+  requestAnimationFrame(() => {
+    section.getAnimations?.({ subtree: true }).forEach((anim) => {
+      if (!(anim instanceof CSSAnimation) || PN_KEEP_ANIMS.has(anim.animationName)) return;
+      if (anim.effect?.getTiming().iterations === Infinity) return;
+      anim.finish();
+    });
+  });
+}
 function setView(view, { fromHistory = false } = {}) {
   const target = document.querySelector(`#${view}View`);
   if (!target) {
@@ -4784,6 +4819,11 @@ function setView(view, { fromHistory = false } = {}) {
   if (!fromHistory && noteModal && !noteModal.hidden) closeNoteDetail({ updateHistory: false });
 
   const previousView = activeView;
+  if (previousView !== view) {
+    const leaving = document.querySelector(`#${previousView}View`);
+    if (leaving) pnSeenSections.add(leaving);
+    if (previousView === "finances") { const panel = document.querySelector(".fin-tab-panel:not([hidden])"); if (panel) pnSeenSections.add(panel); }
+  }
   activeView = view;
   trackUsageArea(view);
   // Sync sidebar nav
@@ -4802,7 +4842,9 @@ function setView(view, { fromHistory = false } = {}) {
   // ia para o próximo quadro: o primeiro mostrava o gráfico antigo e, logo
   // depois, ele se redesenhava — a "leve recentralizada" ao voltar para a Home.
   if (view === "dashboard") renderBoardsEvolution({ fromView: true });
-  if (view === "notes") renderNotes();
+  // Ao entrar em Notas a nota aberta no painel já esmaece com a tela; uma
+  // segunda entrada (do zero) por cima era a piscada do painel.
+  if (view === "notes") { notesEnteringView = true; try { renderNotes(); } finally { notesEnteringView = false; } }
   // Trocas de area precisam começar no topo imediatamente. "instant" ignora
   // qualquer scroll-behavior: smooth herdado do CSS (com "auto" o navegador
   // podia animar a subida, o que parecia a tela se reajustando sozinha).
@@ -4828,6 +4870,7 @@ function setView(view, { fromHistory = false } = {}) {
   if (previousView !== view) {
     syncTabbarInk(view, { animate: true });
     animateViewEntrance(target, previousView, view);
+    settleReplayedAnimations(target);
   }
 
   // Trocar de área NÃO cria entrada no histórico (pedido 27/11): com ela, o
@@ -4860,9 +4903,11 @@ function animateViewEntrance(target, fromView, toView) {
   const wrapper = target.children.length === 1 ? target.firstElementChild : target;
   const blocks = [...wrapper.children].filter((el) => !el.hidden && !el.matches(VIEW_FIXED_SELECTOR));
   const easing = "cubic-bezier(.2, .8, .2, 1)";
-  // Curto e com início rápido (sensação de tela a 120 Hz): 180ms.
-  blocks.slice(0, 10).forEach((el, index) => {
-    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: Math.min(index, 4) * 18, easing: "cubic-bezier(.16, 1, .3, 1)", fill: "backwards" });
+  // Curto e com início rápido (sensação de tela a 120 Hz): 160ms.
+  // Começa já meio visível e todos os blocos juntos: partir do zero (e em
+  // cascata) deixava a tela vazia por alguns quadros — a "leve piscada".
+  blocks.slice(0, 10).forEach((el) => {
+    el.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 160, easing: "cubic-bezier(.16, 1, .3, 1)" });
   });
   // Título e subtítulo: o texto novo já entra quase visível e só clareia.
   [elements.viewTitle, document.querySelector("#viewSubtitle")].forEach((el) => {
@@ -6518,6 +6563,8 @@ function renderBoardsToday() {
   if (pulsinhoTeaserCallsCache.length) renderPulsinhoTeaser();
   const summary = document.querySelector("#bdTodaySummary");
   const { items, counts } = bdAgendaSnapshot();
+  const agendaLink = document.querySelector("#bdAgendaLink span");
+  if (agendaLink) agendaLink.textContent = "Ver planner";
   if (summary) {
     const chips = [
       `<button type="button" class="bd-ts tone-blue" data-agenda-view="planner" data-agenda-focus="agenda" title="Os mesmos compromissos do Planner para hoje">${bdIcon("calendar")}<b>${counts.events}</b><small>${counts.events === 1 ? "compromisso" : "compromissos"}</small></button>`,
@@ -6547,9 +6594,10 @@ function renderBoardsToday() {
     <span class="bd-li-ico tone-${item.tone}">${bdIcon(item.icon)}</span>
     <span class="bd-li-main"><strong>${escapeHtml(item.title || "")}</strong><small>${escapeHtml(item.sub || "")}</small></span>
     <span class="bd-ag-trail is-${item.trail.cls}">${item.trail.cls === "time" ? bdIcon("clock") : ""}${escapeHtml(item.trail.text)}</span>
-  </li>`).join("") + (hidden > 0
-    ? `<li class="bd-ag-more"><button type="button" data-agenda-view="planner" data-agenda-focus="agenda">Ver mais ${hidden} ${hidden === 1 ? "item" : "itens"} ${bdIcon("arrow-right")}</button></li>`
-    : "");
+  </li>`).join("");
+  // Um atalho só para o Planner: o do cabeçalho mostra quantos itens faltam
+  // (antes havia "Ver planner" em cima e "Ver mais N itens" embaixo).
+  if (agendaLink && hidden > 0) agendaLink.textContent = `+${hidden} no planner`;
 }
 
 function bindBoardsToday() {
@@ -6637,6 +6685,26 @@ function renderBoardsResult(receitas, despesas) {
       rate.textContent = savings >= 0 ? `Guardou ${pctLabel(savings)}` : `${pctLabel(Math.abs(savings))} acima`;
       rate.title = savings >= 0 ? "Parte das receitas que sobrou no mês" : "Quanto os gastos passaram das receitas";
     }
+  }
+  renderBoardsPlanLink();
+}
+
+// Atalho para o Plano do mês: o número que decide o dia, sem abrir Finanças.
+function renderBoardsPlanLink() {
+  const button = document.querySelector("#bdResPlan");
+  if (!button) return;
+  const plan = finPlanData(todayIso.slice(0, 7));
+  button.hidden = plan.income <= 0;
+  if (button.hidden) return;
+  const over = plan.free < 0;
+  button.classList.toggle("is-over", over);
+  button.querySelector("small").textContent = over ? "Falta para fechar o mês" : "Livre para gastar até o fim do mês";
+  document.querySelector("#bdResPlanValue").textContent = formatCurrency(Math.abs(plan.free));
+  document.querySelector("#bdResPlanDay").textContent = over ? "Ver o plano" : `≈ ${formatCurrency(plan.perDay)} por dia`;
+  button.setAttribute("aria-label", `${over ? "Falta para fechar o mês" : "Livre para gastar até o fim do mês"}: ${formatCurrency(Math.abs(plan.free))}. Abrir o plano do mês.`);
+  if (!button.dataset.bound) {
+    button.dataset.bound = "1";
+    button.addEventListener("click", () => { setView("finances"); setFinBoardTab("controle"); });
   }
 }
 
@@ -7969,7 +8037,6 @@ function renderPlannerTaskRow(task) {
   return `<article class="bp-task pt-card${isDone ? " is-done" : ""}${due.tone === "late" ? " is-overdue" : ""}" data-task-id="${task.id}" data-priority="${priority}">
     <button type="button" class="bp-check pt-check${isDone ? " is-done" : ""}" onclick="plannerCheckTask('${task.id}', this, event)" aria-pressed="${isDone}" aria-label="${isDone ? "Reabrir" : "Concluir"} tarefa: ${title}">${plannerCheckSvg()}</button>
     <button type="button" class="pt-body" onclick="openTaskSheet('${task.id}')" aria-label="Abrir tarefa: ${title}"><span class="pt-title">${title}</span><span class="pt-meta">${meta}</span></button>
-    <button type="button" class="bp-kebab" onclick="openPlannerTaskActions('${task.id}', event)" aria-label="Mais opções: ${title}">${bdIcon("dots-v")}</button>
   </article>`;
 }
 
@@ -8206,7 +8273,6 @@ function renderPlannerEventRow(ev) {
       <strong>${escapeHtml(ev.title)}</strong>
       <small>${escapeHtml(plannerTimeRange(ev))}${ev.location && ev.location !== "Sem local" ? ` · ${escapeHtml(ev.location)}` : ""}</small>
     </button>
-    <button type="button" class="bp-kebab" onclick="openPlannerEventActions('${ev.id}', event)" aria-label="Mais opções: ${escapeHtml(ev.title)}">${bdIcon("dots-v")}</button>
   </article>`;
 }
 
@@ -8231,15 +8297,12 @@ function renderPlannerAgenda() {
         return `<div class="bp-agenda-item"><span class="bp-agenda-time">${escapeHtml(ev.time || "—")}</span>
           <article class="bp-agenda-card ev-${style.tone}" data-event-id="${ev.id}">
             <button type="button" class="bp-agenda-main" onclick="openPlannerEventEditor('${ev.id}')"><strong>${escapeHtml(ev.title)}</strong><small>${escapeHtml(plannerTimeRange(ev))}${ev.location && ev.location !== "Sem local" ? ` · ${escapeHtml(ev.location)}` : ""}</small></button>
-            <button type="button" class="bp-kebab" onclick="openPlannerEventActions('${ev.id}', event)" aria-label="Mais opções: ${escapeHtml(ev.title)}">${bdIcon("dots-v")}</button>
           </article></div>`;
       }).join("")
     : `<p class="bp-agenda-empty">${bdIcon("sparkle")}Nada marcado ${isToday ? "para hoje" : "neste dia"}.</p>`;
 }
 
 function renderPlanner() {
-  const mobileDate = document.querySelector("#plannerMobileDate span");
-  if (mobileDate) mobileDate.textContent = bdFormatBoardDate();
   renderPlannerGoalsStrip();
   if (plannerActiveTab === "list") {
     renderPlannerList();
@@ -8280,6 +8343,8 @@ function openPlannerEventActions(id, event) {
 
 // Editar tarefa (título, prioridade, data, horário) reaproveitando o formulário de adicionar
 function openPlannerTaskEditor(id) {
+  const pqaDel = document.querySelector("#pqaDelete");
+  if (pqaDel) pqaDel.hidden = true;
   const task = state.tasks.find((item) => item.id === id);
   const modal = document.querySelector("#plannerQuickAddModal");
   if (!task || !modal) return;
@@ -8364,7 +8429,6 @@ function bindPlannerNav() {
   // Agenda do dia: ‹ › e atalho para a lente Dia
   document.querySelector("#plannerAgendaPrev")?.addEventListener("click", () => changePlannerDay(-1));
   document.querySelector("#plannerAgendaNext")?.addEventListener("click", () => changePlannerDay(1));
-  document.querySelector("#plannerAgendaOpen")?.addEventListener("click", () => jumpPlannerToDay(plannerDayDate));
 
   // Grupos de tarefas (abrir/fechar)
   document.querySelector("#plannerListBody")?.addEventListener("click", (event) => {
@@ -8717,7 +8781,6 @@ function plannerDayTimelineHtml(date, tasks, events) {
           <span class="pd-item-ico">${bdIcon(style.icon)}</span>
           <span class="pd-item-copy"><strong>${escapeHtml(ev.title)}</strong><small>${escapeHtml(meta)}</small></span>
         </button>
-        <button type="button" class="bp-kebab" onclick="openPlannerEventActions('${ev.id}', event)" aria-label="Mais opções: ${escapeHtml(ev.title)}">${bdIcon("dots-v")}</button>
       </article>`;
     }
     const task = item.data;
@@ -8731,7 +8794,8 @@ function plannerDayTimelineHtml(date, tasks, events) {
   let index = 0;
   const html = rows.map((row) => {
     if (row.gap) {
-      return `<li class="pd-row is-gap"><button type="button" class="pd-gap" data-pd-gap="${row.from}" aria-label="Mostrar horários livres de ${hh(row.from)} a ${hh(row.to)}"><span class="pd-hour">${hh(row.from)}</span><em>Livre até ${hh(row.to)}</em>${bdIcon("chev-down")}</button></li>`;
+      const hours = row.to - row.from;
+      return `<li class="pd-row is-gap"><span class="pd-hour">${hh(row.from)}</span><div class="pd-row-body"><button type="button" class="pd-gap" data-pd-gap="${row.from}" aria-label="Mostrar horários livres de ${hh(row.from)} a ${hh(row.to)}"><span class="pd-gap-ico">${bdIcon("clock")}</span><span class="pd-gap-copy"><b>Livre até ${hh(row.to)}</b><small>${hours} horas sem nada marcado</small></span><span class="pd-gap-go">${bdIcon("chev-down")}</span></button></div></li>`;
     }
     const h = row.hour;
     const here = startsIn(h);
@@ -8739,10 +8803,10 @@ function plannerDayTimelineHtml(date, tasks, events) {
     const state = [isToday && h < nowHour ? "is-past" : "", isToday && h === nowHour ? "is-now" : "", here.length ? "has-items" : "", rails ? "is-busy" : ""].filter(Boolean).join(" ");
     const body = here.length
       ? `<div class="pd-row-items">${here.map((item) => card(item, index++)).join("")}</div>`
-      : `<button type="button" class="pd-slot" data-pd-slot="${h}" aria-label="Adicionar às ${hh(h)}">${bdIcon("plus")}<span>Adicionar</span></button>`;
+      : `<button type="button" class="pd-slot" data-pd-slot="${h}" aria-label="Adicionar às ${hh(h)}"><span class="pd-slot-plus">${bdIcon("plus")}</span><span>Adicionar às ${hh(h)}</span></button>`;
     return `<li class="pd-row ${state}" data-hour="${h}"><span class="pd-hour">${isToday && h === nowHour ? `<b>${hh(h)}</b><small>agora</small>` : hh(h)}</span>${rails ? `<span class="pd-rails" aria-hidden="true">${rails}</span>` : ""}<div class="pd-row-body">${body}</div></li>`;
   }).join("");
-  return `${items.length ? "" : `<p class="pd-grid-hint">${bdIcon("sparkle")}Nada com horário. Toque em uma hora para adicionar.</p>`}<ol class="pd-flow">${html}</ol>`;
+  return `<ol class="pd-flow">${html}</ol>`;
 }
 // Faixas livres que a pessoa abriu ("data:hora inicial"); vale até recarregar.
 const plannerDayOpenGaps = new Set();
@@ -8771,19 +8835,24 @@ function plannerDaySummaryHtml(date, tasks, events) {
     ? events.filter((e) => e.time && plannerToMinutes(e.time) >= nowMin).sort(sortEvent)[0]
     : events.filter((e) => e.time).sort(sortEvent)[0];
   const overdue = date === todayIso ? state.tasks.filter((t) => t.dueDate && t.dueDate < todayIso && !["Concluida", "Cancelada"].includes(t.status)) : [];
-  const headline = !tasks.length && !events.length
-    ? "Dia livre. Toque num horário para planejar."
-    : tasks.length && done === tasks.length ? "Tudo feito por hoje. Mandou bem!" : `${done} de ${tasks.length} tarefa${tasks.length === 1 ? "" : "s"} feita${tasks.length === 1 ? "" : "s"}`;
-  return `<div class="pd-ring${tasks.length && done === tasks.length ? " is-complete" : ""}" role="img" aria-label="${pct}% das tarefas do dia concluídas">
+  const isEmpty = !tasks.length && !events.length;
+  const isPast = date < todayIso;
+  const headline = isEmpty
+    ? (isPast ? "Nada registrado" : "Dia livre")
+    : tasks.length && done === tasks.length ? "Tudo feito. Mandou bem!" : tasks.length ? `${done} de ${tasks.length} tarefa${tasks.length === 1 ? "" : "s"} feita${tasks.length === 1 ? "" : "s"}` : `${events.length} compromisso${events.length === 1 ? "" : "s"}`;
+  const detail = isEmpty
+    ? (isPast ? "Nenhuma tarefa ou compromisso neste dia." : "Nenhuma tarefa ou compromisso. Toque num horário da agenda para planejar.")
+    : [
+      tasks.length ? `${events.length} compromisso${events.length === 1 ? "" : "s"}` : "",
+      upcoming ? `${date === todayIso ? "próximo" : "primeiro"}: ${escapeHtml(upcoming.title)} às ${escapeHtml(upcoming.time)}` : "",
+    ].filter(Boolean).join(" · ");
+  return `<div class="pd-ring${tasks.length && done === tasks.length ? " is-complete" : ""}${isEmpty ? " is-empty" : ""}" role="img" aria-label="${pct}% das tarefas do dia concluídas">
       <svg viewBox="0 0 56 56"><circle class="pd-ring-track" cx="28" cy="28" r="${R}"/><circle class="pd-ring-value" cx="28" cy="28" r="${R}" style="stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${(C * (1 - pct / 100)).toFixed(1)}"/></svg>
       <b>${tasks.length ? `${pct}%` : bdIcon("sun")}</b>
     </div>
     <div class="pd-sum-copy">
       <strong>${escapeHtml(headline)}</strong>
-      <span>${[
-        `${events.length} compromisso${events.length === 1 ? "" : "s"}`,
-        upcoming ? `${date === todayIso ? "próximo" : "primeiro"}: ${escapeHtml(upcoming.title)} às ${escapeHtml(upcoming.time)}` : "",
-      ].filter(Boolean).join(" · ")}</span>
+      ${detail ? `<span>${detail}</span>` : ""}
     </div>
     ${overdue.length ? `<button type="button" class="pd-bring" data-pd-bring>${bdIcon("alert")}${overdue.length} atrasada${overdue.length === 1 ? "" : "s"} · trazer para hoje</button>` : ""}`;
 }
@@ -8813,16 +8882,20 @@ function renderPlannerDay() {
   const summary = document.querySelector("#plannerDaySummary");
   if (summary) summary.innerHTML = plannerDaySummaryHtml(date, tasks, events);
 
-  // Sem horário: tarefas e compromissos do dia que não têm hora.
+  // "A qualquer hora": tarefas e compromissos do dia sem hora. Fica no topo
+  // da mesma agenda e só aparece quando existe — antes era um cartão à parte
+  // ("Sem horário") com o próprio aviso de vazio, repetindo a agenda.
   const alldayTasks = tasks.filter((t) => !t.dueTime);
   const alldayEvents = events.filter((e) => !e.time);
   const alldayRoot = document.querySelector("#plannerDayAllday");
-  const alldayCount = document.querySelector("#plannerDayAlldayCount");
-  if (alldayCount) alldayCount.textContent = alldayTasks.length + alldayEvents.length ? String(alldayTasks.length + alldayEvents.length) : "";
+  const dayCount = document.querySelector("#plannerDayCount");
+  if (dayCount) dayCount.textContent = tasks.length + events.length ? String(tasks.length + events.length) : "";
   if (alldayRoot) {
-    alldayRoot.innerHTML = alldayTasks.length || alldayEvents.length
-      ? `${alldayEvents.map(renderPlannerEventRow).join("")}${alldayTasks.map(renderPlannerTaskRow).join("")}`
-      : `<p class="pd-empty-line">${bdIcon("check-circle")}Nada sem horário. Tarefas sem hora aparecem aqui.</p>`;
+    const any = alldayTasks.length + alldayEvents.length;
+    alldayRoot.hidden = !any;
+    alldayRoot.innerHTML = any
+      ? `<p class="pd-sec-label">${bdIcon("sun")}A qualquer hora</p>${alldayEvents.map(renderPlannerEventRow).join("")}${alldayTasks.map(renderPlannerTaskRow).join("")}`
+      : "";
   }
 
   const timeline = document.querySelector("#plannerDayTimeline");
@@ -9145,6 +9218,8 @@ function bindPlannerMonth() {
 
 // ── Adicionar rápido (Tarefa / Compromisso / Meta) num único modal ──
 function openPlannerQuickAdd(type) {
+  const pqaDel = document.querySelector("#pqaDelete");
+  if (pqaDel) pqaDel.hidden = true;
   const modal = document.querySelector("#plannerQuickAddModal");
   if (!modal) return;
   plannerEditingEventId = null;
@@ -9158,6 +9233,8 @@ function openPlannerQuickAdd(type) {
 }
 
 function closePlannerQuickAdd() {
+  const del = document.querySelector("#pqaDelete");
+  if (del) del.hidden = true;
   const modal = document.querySelector("#plannerQuickAddModal");
   if (!modal) return;
   if (modal.contains(document.activeElement)) document.activeElement.blur();
@@ -9179,6 +9256,8 @@ function openPlannerEventEditor(id) {
   modal.hidden = false;
   document.querySelectorAll("#plannerQuickAddType button").forEach((b) => { b.hidden = b.dataset.quickType !== "event"; });
   document.querySelector("#plannerQuickAddModal h2").textContent = "Editar compromisso";
+  const del = document.querySelector("#pqaDelete");
+  if (del) del.hidden = false;
   document.querySelector("#plannerQuickAddForm [type='submit'] span").textContent = "Salvar alterações";
   document.querySelector("#pqaTitle").value = ev.title || "";
   document.querySelector("#pqaEventDate").value = ev.date || todayIso;
@@ -9236,6 +9315,14 @@ function bindPlannerQuickAdd() {
   bindReminderField("#pqaTaskReminder", "#pqaTaskReminderCustom", "#pqaTaskReminderMinutes");
   bindReminderField("#pqaEventReminder", "#pqaEventReminderCustom", "#pqaEventReminderMinutes");
   document.querySelector("#plannerQuickAddForm")?.addEventListener("submit", submitPlannerQuickAdd);
+  // Excluir direto na edição do compromisso (antes só pelo menu "⋮" da linha).
+  document.querySelector("#pqaDelete")?.addEventListener("click", () => {
+    const id = plannerEditingEventId;
+    if (!id) return;
+    closePlannerQuickAdd();
+    deleteEvent(id);
+    showToast("Compromisso excluído.");
+  });
 }
 
 function submitPlannerQuickAdd(event) {
@@ -10484,7 +10571,7 @@ function openNoteDetail(id) {
   const sheet = modal.querySelector(".bn-detail");
   if (!prefersReducedMotion() && sheet?.animate) {
     if (notesPanelMode()) {
-      if (switching || wasHidden) sheet.querySelectorAll(".bn-nd-hero, .bn-detail-scroll").forEach((part) => part.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.9,.3,1)" }));
+      if ((switching || wasHidden) && !notesEnteringView) sheet.querySelectorAll(".bn-nd-hero, .bn-detail-scroll").forEach((part) => part.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.9,.3,1)" }));
     } else if (wasHidden) {
       sheet.animate([{ opacity: 0, transform: "translateY(28px)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: "cubic-bezier(.2,.9,.25,1)" });
     }
@@ -13504,6 +13591,8 @@ function finPlayEntrance() {
 
 function setFinBoardTab(target) {
   if (target === "analise") markFinReportSeen();
+  const shownPanel = document.querySelector(".fin-tab-panel:not([hidden])");
+  if (shownPanel && activeView === "finances" && shownPanel.dataset.finPanel !== target) pnSeenSections.add(shownPanel);
   document.querySelectorAll(".fin-tab-btn").forEach((t) => {
     const active = t.dataset.finTab === target;
     t.classList.toggle("active", active);
@@ -13516,6 +13605,7 @@ function setFinBoardTab(target) {
   finPlayEntrance();
   if (target === "automacao" && finAutoOpen) setFinAutoSection("");
   if (target === "analise") requestAnimationFrame(() => { renderFinSaldoEvolution(); renderFinChart6m(); });
+  if (shownPanel?.dataset.finPanel !== target) settleReplayedAnimations(document.querySelector(`[data-fin-panel='${target}']`));
 }
 
 // Lê a foto/PDF do comprovante ou o áudio e preenche o formulário (mesma IA do WhatsApp).
@@ -16459,8 +16549,6 @@ function renderRecurringSuggestions() {
   finSetCount("suggest", count);
   finSetMore("suggest", count > FIN_AUTO_PREVIEW.suggest, finAutoShowAll.suggest ? "Mostrar menos" : "Revisar todas");
   const text = count ? `${count} ${count === 1 ? "recorrência aguardando" : "recorrências aguardando"} confirmação.` : "Nenhuma sugestão pendente.";
-  const action = document.querySelector("#finSuggestActionText");
-  if (action) action.textContent = text;
   const nav = document.querySelector("#finNavSuggest");
   if (nav) nav.textContent = text.replace(/\.$/, "");
   if (!count) {
@@ -16870,13 +16958,6 @@ function bindFinControlBoard() {
     if (confirmBtn) return confirmRecurringSuggestion(confirmBtn.dataset.confirmRecurring);
     const review = event.target.closest("[data-review-recurring]");
     if (review) reviewRecurringSuggestion(review.dataset.reviewRecurring);
-  });
-  on("#finReviewSuggestions", "click", () => {
-    if (window.matchMedia("(max-width: 760px)").matches) return setFinAutoSection("suggest");
-    const section = document.querySelector('[data-auto-sec="suggest"]');
-    section?.scrollIntoView({ behavior: "smooth", block: "center" });
-    section?.classList.remove("is-flash");
-    requestAnimationFrame(() => section?.classList.add("is-flash"));
   });
   on("#finIngestList", "click", (event) => { const row = event.target.closest("[data-ingest]"); if (row) openFinIngest(row.dataset.ingest); });
   on("#finAutoCloseCard", "click", (event) => {

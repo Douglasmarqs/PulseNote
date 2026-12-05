@@ -123,6 +123,11 @@
 
   /* Lugar do balão enquanto a conversa está aberta: some com suavidade. */
   .bd-chat-ph.is-teaser { border: 0; background: transparent; }
+  /* Cópia do balão que fica no lugar enquanto a conversa está aberta. O
+     Pulsinho dela some: quem aparece é o que voa até o cabeçalho. */
+  .bd-chat-ghost { pointer-events: none; }
+  .bd-chat-ghost .bd-teaser-mascot, .bd-chat-ghost .bd-teaser-online { visibility: hidden; }
+  .bd-chat-ghost *, .bd-chat-ghost *::after { animation: none !important; }
 
   /* Conversa aberta a partir do balão: tela cheia, como um app de mensagens. */
   .bd-chat.is-convo.from-teaser { left: 8px; right: 8px; border-radius: 22px !important; }
@@ -184,11 +189,14 @@
 .wf-item.is-done span { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--bd-text-2) 60%, transparent); }
 .wf-item.is-done i { border-color: var(--bd-green); background: var(--bd-green); }
 .wf-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.wf-link { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 2px; border: 0; background: none; color: var(--bd-primary-ink); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
-.wf-link .i { width: 15px; height: 15px; transition: transform .2s; }
+.wf-link { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 5px 0 13px; border: 1px solid color-mix(in srgb, var(--bd-text) 11%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--bd-card) 72%, transparent); color: var(--bd-text); font: inherit; font-size: 13px; font-weight: 650; white-space: nowrap; flex: none; cursor: pointer; transition: background-color .18s ease, border-color .18s ease; -webkit-tap-highlight-color: transparent; }
+.wf-link .i { box-sizing: content-box; width: 13px; height: 13px; padding: 5px; border-radius: 999px; background: color-mix(in srgb, var(--bd-text) 7%, transparent); color: var(--bd-text-2); transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+.wf-link:hover { border-color: color-mix(in srgb, var(--bd-primary) 35%, transparent); }
+.wf-link:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--bd-focus); }
 .wf-link[aria-expanded="true"] .i { transform: rotate(180deg); }
 .wf-actions { display: flex; align-items: center; gap: 8px; }
-.wf-advance { height: 36px; padding: 0 14px; border-radius: 11px; font-size: 13.5px; gap: 6px; }
+.wf-advance { height: 36px; padding: 0 14px; border-radius: 11px; font-size: 13.5px; gap: 6px; white-space: nowrap; }
+.wf-actions { min-width: 0; }
 .wf-advance .i { width: 16px; height: 16px; }
 .wf.is-fresh .wf-body, .wf.is-fresh .wf-track { animation: wfIn .38s cubic-bezier(.2,.9,.3,1) both; }
 @keyframes wfIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -245,7 +253,8 @@
 .bp-group--green { --g: var(--bd-green); }
 .bp-group-count { min-width: 22px; height: 20px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--g, var(--bd-text-3)) 14%, transparent); color: var(--bd-text); font-size: 11.5px; font-weight: 700; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; }
 .bp-group-meta { font-size: 12px; font-weight: 650; color: var(--bd-text-2); font-variant-numeric: tabular-nums; }
-.bp-group-caret .i { transform: none !important; transition: transform .2s ease; }
+.bp-group-caret { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; background: color-mix(in srgb, var(--bd-text) 7%, transparent); }
+.bp-group-caret .i { width: 13px !important; height: 13px !important; transform: none !important; transition: transform .25s cubic-bezier(.2,.8,.2,1); }
 .bp-group.is-collapsed .bp-group-caret .i { transform: rotate(-90deg) !important; }
 .bp-group-progress { display: block; height: 3px; margin: 4px 12px 2px; border-radius: 999px; background: color-mix(in srgb, var(--bd-text-3) 16%, transparent); overflow: hidden; }
 .bp-group-progress i { display: block; height: 100%; border-radius: inherit; background: var(--bd-violet); transition: width .4s ease; }

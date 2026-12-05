@@ -25,7 +25,7 @@ test("abas Controle e Automação mantêm todos os campos e botões usados pelo 
     "finUpcomingList", "finUpcomingSchedule",
     "finMembersList", "finSpacesManage", "finSpacesManager", "finSpacesManagerClose", "finSharedSpacesList", "finSharedInvites",
     "finCreateSpaceToggle", "finCreateSpaceForm", "finSharedSpaceName", "finSharedSpaceType", "finCreateSpaceCancel",
-    "finAutoBoard", "finOpenRecurModal", "finOpenRuleModal", "finReviewSuggestions", "finSuggestActionText",
+    "finAutoBoard", "finOpenRecurModal", "finOpenRuleModal",
     "finRecurList", "finRulesList", "finScheduledList", "finOpenSchedModal", "finRecurringSuggestions", "finIngestList",
     "finAutoCloseCard", "finAutoCloseMode", "finClosuresList", "finActivityList", "finAutoFab",
     "finSavingsModal", "finSavingsForm", "savingsId", "savingsName", "savingsTarget", "savingsSaved", "savingsDeposit", "savingsDepositBtn", "savingsDelete",

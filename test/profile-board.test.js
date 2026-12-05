@@ -27,7 +27,7 @@ test("perfil v3: compacto, útil e sem colidir com o cartão de foco do Planner"
   const ids = [...view.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), []);
   // Blocos úteis: anel de nível, mês, atividade, conquistas recolhidas, conta e tema.
-  for (const id of ["profileLevelRing", "profileHeatmap", "profileAccountRows", "profileThemeSeg", "profileAchToggle", "profileMedals", "profileStatBalance"]) {
+  for (const id of ["profileLevelRing", "profileHeatmap", "profileAccountRows", "profileAchToggle", "profileMedals", "profileStatBalance"]) {
     assert.match(view, new RegExp(`id="${id}"`), id);
   }
   assert.match(view, /id="profileAchAll" hidden/, "lista completa de conquistas começa recolhida");

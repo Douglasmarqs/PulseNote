@@ -64,11 +64,11 @@ test("CSS sem atalho de fonte inválido (font: 600 13px inherit derruba a regra)
 });
 
 test("Planner enxuto: Lista sem blocos repetidos, Semana e Mês compactos", () => {
-  // Lista: Foco + Tarefas + agenda do dia (só compromissos) com atalho para o Dia.
+  // Lista: Foco + Tarefas + agenda do dia (só compromissos).
   for (const gone of ["plannerWeekAgenda", "plannerTip", "data-agenda-mode", "bp-two"]) assert.ok(!html.includes(gone), gone);
   assert.doesNotMatch(app, /renderPlannerWeekAgenda|renderPlannerTip|plannerAgendaMode/);
-  assert.match(html, /id="plannerAgendaOpen"/);
-  assert.match(app, /#plannerAgendaOpen"\)\?\.addEventListener\("click", \(\) => jumpPlannerToDay\(plannerDayDate\)\)/);
+  // sem "Ver o dia completo": repetia a aba Dia logo acima
+  assert.ok(!html.includes("plannerAgendaOpen"));
   // Semana: dias livres seguidos viram uma linha; resumo ao lado no computador.
   const week = app.slice(app.indexOf("function renderPlannerWeek()"), app.indexOf("// ── Mês: compromissos e tarefas"));
   assert.match(week, /class="pw-side"/);

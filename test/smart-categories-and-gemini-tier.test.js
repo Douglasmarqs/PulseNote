@@ -116,7 +116,7 @@ test("app: toda função chamada por onclick existe na página (erro do Planner)
   for (const name of names) {
     assert.ok(new RegExp(`window\\.${name}\\s*=`).test(app), `onclick chama ${name}, mas ela não está exposta em window`);
   }
-  assert.ok(names.has("openPlannerEventActions"));
+  assert.ok(names.has("openPlannerEventEditor"));
 });
 
 test("app: categoria sugerida pela descrição, sem sobrescrever escolha manual", () => {

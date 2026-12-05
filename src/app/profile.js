@@ -6,7 +6,7 @@ import {
   bdIcon, bdInitials, calculateStreak, calculateXpStats, currentUser, escapeHtml, finMonthLabel,
   formatCurrency, getAchievementsList, getSavedTheme, getUser, openSettingsSection, safeFormatDate,
   setView, state, toLocalIso, todayIso,
-} from "../app.js?v=90";
+} from "../app.js?v=91";
 
 // ============================================================
 // PERFIL (NOVO) — avatar, nível/XP, sequência, estatísticas e
@@ -150,21 +150,13 @@ function pfxAccountRows() {
   if (!root) return;
   const notifOn = Boolean(window.notificationsAreEnabled?.());
   const notifSupported = "Notification" in window;
-  const wa = state.whatsappLinkedPhone ? `Conectado · +${state.whatsappLinkedPhone}` : "Não conectado";
   const isAdmin = document.getElementById("adminAccessCard")?.hidden === false;
+  // Uma entrada só para as Configurações, com o estado resumido. Antes o
+  // Perfil repetia Plano, Notificações, WhatsApp, Segurança, Backup e Tema —
+  // os mesmos botões das Configurações, em dois lugares.
+  const status = [pfPlanLabel(), state.whatsappLinkedPhone ? "WhatsApp conectado" : "", notifOn ? "notificações ativas" : notifSupported ? "notificações desligadas" : ""].filter(Boolean).join(" · ");
   const rows = [
-    { icon: "crown", title: "Plano", sub: pfPlanLabel(), action: `data-pfx-go="settings:plano"`, cta: bdIcon("chev-right") },
-    {
-      icon: "bell",
-      title: "Notificações",
-      sub: notifOn ? "Ativas neste aparelho" : notifSupported ? "Desativadas neste aparelho" : "Não suportadas neste navegador",
-      tone: notifOn ? "on" : "",
-      action: notifOn || !notifSupported ? `data-pfx-go="settings:notificacoes"` : "data-pfx-notify",
-      cta: notifOn || !notifSupported ? bdIcon("chev-right") : `<span class="pfx-row-btn">Ativar</span>`,
-    },
-    { icon: "whatsapp", title: "WhatsApp", sub: wa, tone: state.whatsappLinkedPhone ? "on" : "", action: `data-pfx-go="settings:integracoes"`, cta: state.whatsappLinkedPhone ? bdIcon("chev-right") : `<span class="pfx-row-btn">Conectar</span>` },
-    { icon: "shield", title: "Segurança e dados", sub: "Senha, sessões e exclusão da conta", action: `data-pfx-go="settings:seguranca"`, cta: bdIcon("chev-right") },
-    { icon: "arrow-down", title: "Backup", sub: "Baixar uma cópia dos seus dados", action: "data-pfx-backup", cta: `<span class="pfx-row-btn">Baixar</span>` },
+    { icon: "gear", title: "Configurações", sub: status || "Plano, notificações, WhatsApp, segurança e tema", action: `data-pfx-go="settings"`, cta: bdIcon("chev-right") },
   ];
   if (isAdmin) rows.push({ icon: "sliders", title: "Administração", sub: "Painel do PulseNote", action: "data-pfx-admin", cta: bdIcon("external") });
   root.innerHTML = rows.map((row) => `<button type="button" class="pfx-row${row.tone ? ` is-${row.tone}` : ""}" ${row.action}>

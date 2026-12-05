@@ -137,8 +137,11 @@ html.pt-sheet-open { overflow: hidden; }
 .pd-kicker.is-today { background: color-mix(in srgb, var(--bd-primary) 16%, transparent); color: var(--bd-primary-ink, var(--bd-primary)); }
 .pd-title strong { font-size: clamp(20px, 2.2vw, 26px); font-weight: 800; letter-spacing: -.03em; line-height: 1.15; color: var(--bd-text); }
 .pd-nav { display: flex; align-items: center; gap: 6px; flex: none; }
-.pd-today { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border: 1px solid var(--bd-line); border-radius: 12px; background: var(--bd-card); color: var(--bd-text); font-family: inherit; font-weight: 650; font-size: 13px; cursor: pointer; }
-.pd-today .i { width: 14px; height: 14px; }
+.pd-kick-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pd-today { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--bd-primary) 14%, transparent); color: var(--bd-primary-ink, var(--bd-primary)); font-family: inherit; font-weight: 700; font-size: 12px; cursor: pointer; transition: background-color .18s ease; }
+.pd-today[hidden] { display: none; }
+.pd-today:hover { background: color-mix(in srgb, var(--bd-primary) 22%, transparent); }
+.pd-today .i { width: 13px; height: 13px; }
 
 /* Faixa da semana com pílula deslizante */
 .pd-strip { --sel-i: 0; position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; padding: 6px; margin-bottom: 14px; border: 1px solid var(--bd-line); border-radius: 20px; background: var(--bd-card); }
@@ -166,7 +169,12 @@ html.pt-sheet-open { overflow: hidden; }
 .pd-content.is-slide-next > * { animation: pdSlideNext .4s var(--pv-ease) both; }
 .pd-content.is-slide-prev > * { animation: pdSlidePrev .4s var(--pv-ease) both; }
 .pd-content.is-slide-next > :nth-child(2), .pd-content.is-slide-prev > :nth-child(2) { animation-delay: 50ms; }
-.pd-columns { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 14px; align-items: start; }
+/* Computador: resumo à esquerda (fixo ao rolar), agenda ocupando o resto */
+@media (min-width: 901px) {
+  .pd-content { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); align-items: start; }
+  .pd-content > .pd-summary { position: sticky; top: 96px; flex-direction: column; align-items: flex-start; padding: 18px; }
+  .pd-content > .pd-summary .pd-sum-copy { flex: none; }
+}
 
 /* Resumo do dia */
 .pd-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 16px; }
@@ -185,19 +193,18 @@ html.pt-sheet-open { overflow: hidden; }
 .pd-bring:active { transform: scale(.97); }
 .pd-bring .i { width: 15px; height: 15px; }
 
-/* Cartões Sem horário / Agenda */
+/* Agenda do dia: um cartão só */
 .pd-card { padding: 14px 14px 10px; }
-.pd-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
-.pd-card-head h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 750; }
-.pd-card-head small { font-size: 12px; color: var(--bd-text-3); }
-.pd-count:not(:empty) { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 99px; background: color-mix(in srgb, var(--bd-text) 9%, transparent); font-size: 12px; font-weight: 700; line-height: 22px; text-align: center; color: var(--bd-text-2); }
-.pd-add { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--bd-line); border-radius: 10px; background: transparent; color: var(--bd-text-2); font-family: inherit; font-weight: 650; font-size: 12.5px; cursor: pointer; }
-.pd-add .i { width: 14px; height: 14px; }
-.pd-add:hover { color: var(--bd-text); border-color: var(--bd-line-strong); }
-.pd-allday { display: grid; }
-.pd-allday .bp-event { margin: 4px 0; }
-.pd-empty-line { display: flex; align-items: center; gap: 8px; margin: 4px 0 6px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--bd-text) 4%, transparent); font-size: 13px; color: var(--bd-text-3); }
-.pd-empty-line .i { width: 16px; height: 16px; flex: none; }
+.pd-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.pd-card-head h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 750; letter-spacing: -.01em; }
+.pd-count:not(:empty) { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 99px; background: color-mix(in srgb, var(--bd-primary) 13%, transparent); font-size: 12px; font-weight: 750; line-height: 22px; text-align: center; color: var(--bd-primary-ink, var(--bd-primary)); }
+/* "A qualquer hora": só quando há tarefas sem horário, no topo da agenda */
+.pd-anytime { display: grid; gap: 2px; margin: 0 0 10px; padding: 8px 10px 6px; border-radius: 14px; background: color-mix(in srgb, var(--bd-text) 4%, transparent); }
+.pd-anytime[hidden] { display: none; }
+.pd-anytime .bp-event { margin: 4px 0; }
+.pd-sec-label { display: flex; align-items: center; gap: 7px; margin: 2px 0 4px; font-size: 11.5px; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; color: var(--bd-text-3); }
+.pd-sec-label .i { width: 14px; height: 14px; color: var(--pv-mid, #f5b83d); }
+.pd-ring.is-empty .pd-ring-track { stroke: color-mix(in srgb, var(--pv-mid, #f5b83d) 22%, transparent); }
 
 /* Agenda do dia: linha do tempo em fluxo (cada hora cresce com o que tem) */
 .pd-timeline { position: relative; }
@@ -215,21 +222,32 @@ html.pt-sheet-open { overflow: hidden; }
 /* Compromisso que continua nas horas seguintes: faixa na cor dele. */
 .pd-rails { position: absolute; top: 0; bottom: 0; left: 54px; display: flex; gap: 2px; pointer-events: none; }
 .pd-rails i { width: 3px; border-radius: 0 0 2px 2px; background: color-mix(in srgb, var(--ev) 55%, transparent); }
-/* Hora livre: toque para adicionar (o "+" aparece ao passar o mouse). */
-.pd-slot { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 40px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--bd-text-3); font: inherit; font-size: 12.5px; font-weight: 600; text-align: left; cursor: pointer; opacity: .0; transition: opacity .15s ease, background-color .15s ease; -webkit-tap-highlight-color: transparent; }
-.pd-slot .i { width: 15px; height: 15px; }
-.pd-slot:hover, .pd-slot:focus-visible { opacity: 1; background: color-mix(in srgb, var(--bd-primary) 7%, transparent); color: var(--bd-primary-ink, var(--bd-primary)); }
-.pd-slot:active { background: color-mix(in srgb, var(--bd-primary) 12%, transparent); }
-.pd-slot:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--bd-focus); }
-@media (hover: none) { .pd-slot { opacity: 1; color: transparent; } .pd-slot .i { color: color-mix(in srgb, var(--bd-text) 22%, transparent); } }
+/* Hora livre: um campo desenhado (contorno tracejado + botão "+"), discreto
+   até o toque/mouse — nunca texto solto. */
+.pd-slot { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px 0 6px; border: 1px dashed color-mix(in srgb, var(--bd-text) 14%, transparent); border-radius: 12px; background: transparent; color: var(--bd-text-3); font: inherit; font-size: 12.5px; font-weight: 600; text-align: left; cursor: pointer; transition: border-color .18s ease, background-color .18s ease, color .18s ease; -webkit-tap-highlight-color: transparent; }
+.pd-slot-plus { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 8px; background: color-mix(in srgb, var(--bd-text) 6%, transparent); color: var(--bd-text-3); transition: background-color .18s ease, color .18s ease; }
+.pd-slot-plus .i { width: 14px; height: 14px; stroke-width: 2.4; }
+.pd-slot > span:last-child { color: inherit; opacity: 0; transition: opacity .18s ease; }
+.pd-slot:hover, .pd-slot:focus-visible { border-style: solid; border-color: color-mix(in srgb, var(--bd-primary) 45%, transparent); background: color-mix(in srgb, var(--bd-primary) 6%, transparent); color: var(--bd-primary-ink, var(--bd-primary)); }
+.pd-slot:hover .pd-slot-plus, .pd-slot:focus-visible .pd-slot-plus { background: var(--bd-primary); color: #fff; }
+.pd-slot:hover > span:last-child, .pd-slot:focus-visible > span:last-child { opacity: 1; }
+.pd-slot:active { background: color-mix(in srgb, var(--bd-primary) 11%, transparent); }
+.pd-slot:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--bd-focus); }
+@media (hover: none) { .pd-slot > span:last-child { opacity: 1; } }
+.pd-row.is-past .pd-slot { opacity: .55; }
 /* Horas livres seguidas, resumidas numa faixa — toque para abrir. */
 .pd-row.is-gap { min-height: 0; }
-.pd-gap { grid-column: 1 / -1; display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; min-height: 38px; padding: 0 10px 0 0; border: 0; border-radius: 10px; background: transparent; color: var(--bd-text-3); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .15s ease, color .15s ease; }
-.pd-gap .pd-hour { padding-top: 0; }
-.pd-gap > em { font-size: 12.5px; font-style: normal; font-weight: 600; }
-.pd-gap .i { width: 16px; height: 16px; }
-.pd-gap:hover { background-color: color-mix(in srgb, var(--bd-primary) 5%, transparent); color: var(--bd-text-2, var(--bd-text)); }
-.pd-gap:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--bd-focus); }
+.pd-gap { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 6px 8px 6px 6px; border: 1px solid var(--bd-line); border-radius: 12px; background: color-mix(in srgb, var(--bd-text) 3%, transparent); color: var(--bd-text-2); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .18s ease, border-color .18s ease; }
+.pd-gap-ico { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: color-mix(in srgb, var(--bd-cyan, #22c3ee) 14%, transparent); color: var(--bd-cyan, #22c3ee); }
+.pd-gap-ico .i { width: 15px; height: 15px; }
+.pd-gap-copy { display: grid; gap: 1px; min-width: 0; }
+.pd-gap-copy b { font-size: 13px; font-weight: 700; color: var(--bd-text); font-variant-numeric: tabular-nums; }
+.pd-gap-copy small { font-size: 11.5px; color: var(--bd-text-3); }
+.pd-gap-go { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 99px; background: color-mix(in srgb, var(--bd-text) 7%, transparent); color: var(--bd-text-2); transition: transform .25s var(--pv-ease), background-color .18s ease; }
+.pd-gap-go .i { width: 15px; height: 15px; }
+.pd-gap:hover { border-color: color-mix(in srgb, var(--bd-primary) 35%, var(--bd-line)); background: color-mix(in srgb, var(--bd-primary) 5%, transparent); }
+.pd-gap:hover .pd-gap-go { transform: translateY(1px); background: color-mix(in srgb, var(--bd-primary) 15%, transparent); color: var(--bd-primary-ink, var(--bd-primary)); }
+.pd-gap:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--bd-focus); }
 /* Cartões em largura total: título inteiro (até 2 linhas), nada cortado. */
 .pd-item { position: relative; display: flex; align-items: stretch; min-width: 0; border-radius: 14px; animation: pdItemIn .36s var(--pv-ease) both; animation-delay: calc(min(var(--i, 0), 8) * 30ms); }
 @keyframes pdItemIn { from { opacity: 0; transform: translateY(6px); } }
@@ -250,8 +268,6 @@ html.pt-sheet-open { overflow: hidden; }
 .pd-task .pt-title { display: -webkit-box; -webkit-line-clamp: 2; white-space: normal; }
 .pd-task.is-done { opacity: .6; }
 .pd-task.is-done .pt-title { text-decoration: line-through; }
-.pd-grid-hint { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; font-size: 12.5px; color: var(--bd-text-3); }
-.pd-grid-hint .i { width: 14px; height: 14px; }
 
 /* ── Semana ───────────────────────────────────────────────────────── */
 .pw-overview { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; padding: 12px; border: 1px solid var(--bd-line); border-radius: 20px; background: var(--bd-card); }
@@ -293,9 +309,6 @@ html.pt-sheet-open { overflow: hidden; }
 .pw-day.is-past:not(.is-today) { opacity: .85; }
 
 /* ── Celular ──────────────────────────────────────────────────────── */
-@media (max-width: 900px) {
-  .pd-columns { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 760px) {
   .pt-sheet-backdrop { place-items: end stretch; padding: 0; }
   .pt-sheet { width: 100%; max-height: calc(100dvh - 18px - env(safe-area-inset-top)); border-radius: 24px 24px 0 0; border-bottom: 0; transform: translateY(100%); opacity: 1; }
@@ -354,11 +367,6 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]), [cont
 .bp-agenda-body { overflow: visible; gap: 8px; }
 .bp-agenda-empty { display: flex; align-items: center; gap: 8px; margin: 2px 0; padding: 14px 12px; border: 1px dashed var(--bd-line-strong, var(--bd-line)); border-radius: 12px; font-size: 13px; color: var(--bd-text-2); }
 .bp-agenda-empty .i { width: 15px; height: 15px; color: var(--bd-primary); flex: none; }
-.bp-agenda-open { display: flex; align-items: center; gap: 8px; width: 100%; height: 40px; padding: 0 10px 0 12px; border: 1px solid var(--bd-line); border-radius: 12px; background: transparent; color: var(--bd-text); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; transition: background-color .2s ease, border-color .2s ease; }
-.bp-agenda-open:hover { border-color: color-mix(in srgb, var(--bd-primary) 40%, var(--bd-line)); background: color-mix(in srgb, var(--bd-primary) 7%, transparent); }
-.bp-agenda-open span { flex: 1; text-align: left; }
-.bp-agenda-open .i { width: 16px; height: 16px; color: var(--bd-text-2); }
-.bp-agenda-open .i:first-child { color: var(--bd-primary); }
 @media (min-width: 761px) {
   .bp-agenda-head h3 { font-size: 15.5px; font-weight: 750; letter-spacing: -.01em; }
 }
@@ -367,8 +375,7 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]), [cont
   .bp-agenda { position: sticky; top: 92px; }
 }
 @media (max-width: 760px) {
-  .bp-agenda-open { height: 44px; }
-}
+  }
 
 /* ── Semana: resumo fixo ao lado (computador), dias livres agrupados ── */
 @media (min-width: 1024px) {

@@ -169,16 +169,16 @@
     <!-- Camada de experiência: uma linguagem única para todas as áreas. -->
     <link rel="stylesheet" href="/src/experience.css?v=6" />
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
-    <link rel="stylesheet" href="/src/boards.css?v=27" />
+    <link rel="stylesheet" href="/src/boards.css?v=28" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
-    <link rel="stylesheet" href="/src/refine.css?v=3" />
+    <link rel="stylesheet" href="/src/refine.css?v=4" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
     <link rel="stylesheet" href="/src/finance-v2.css?v=11" />
     <!-- Perfil v3 -->
-    <link rel="stylesheet" href="/src/profile-v3.css?v=4" />
+    <link rel="stylesheet" href="/src/profile-v3.css?v=5" />
     <!-- Experiência no navegador: profundidade, barra lateral viva, movimento -->
     <link rel="stylesheet" href="/src/plan-cards.css?v=2" />
-    <link rel="stylesheet" href="/src/planner-v2.css?v=4" />
+    <link rel="stylesheet" href="/src/planner-v2.css?v=5" />
     <link rel="stylesheet" href="/src/web.css?v=24" />
   </head>
   <body class="bd">
@@ -476,7 +476,7 @@
                 <article class="bd-card bd-todo">
                   <header class="bd-card-head">
                     <h3>Seus compromissos de hoje</h3>
-                    <button type="button" class="bd-link" data-view-shortcut="planner" data-planner-focus="agenda">Ver planner <svg class="i"><use href="#i-arrow-right"/></svg></button>
+                    <button type="button" class="bd-link" id="bdAgendaLink" data-view-shortcut="planner" data-planner-focus="agenda"><span>Ver planner</span> <svg class="i"><use href="#i-arrow-right"/></svg></button>
                   </header>
                   <div class="bd-today-summary" id="bdTodaySummary" hidden></div>
                   <ul class="bd-list bd-agenda" id="bdToday"></ul>
@@ -500,6 +500,12 @@
                       <strong id="bdResOut">R$ 0,00</strong>
                     </div>
                   </div>
+                  <!-- Ponte para o Plano do mês (Finanças › Controle) -->
+                  <button type="button" class="bd-res-plan" id="bdResPlan" hidden>
+                    <span class="bd-res-plan-ico" aria-hidden="true"><svg class="i"><use href="#i-target"/></svg></span>
+                    <span class="bd-res-plan-copy"><small>Livre para gastar até o fim do mês</small><b id="bdResPlanValue">R$ 0,00</b><em id="bdResPlanDay"></em></span>
+                    <svg class="i bd-res-plan-go" aria-hidden="true"><use href="#i-chev-right"/></svg>
+                  </button>
                 </article>
               </div>
             </div>
@@ -966,6 +972,7 @@
                 </div>
 
                 <div class="form-actions">
+                  <button type="button" class="pqa-delete" id="pqaDelete" hidden><svg class="i"><use href="#i-trash"/></svg><span>Excluir</span></button>
                   <button type="submit" class="primary-button">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
                     <span>Salvar</span>
@@ -988,7 +995,6 @@
 
             <!-- Barra de visões + nova tarefa -->
             <div class="bp-bar-row">
-              <p class="bp-mobile-date" id="plannerMobileDate"><svg class="i"><use href="#i-calendar"/></svg><span></span></p>
               <div class="bp-tabs planner-tabs" role="tablist" aria-label="Visão do planner">
                 <button type="button" class="active" role="tab" data-planner-tab="list"><svg class="i"><use href="#i-list"/></svg><span>Lista</span></button>
                 <button type="button" role="tab" data-planner-tab="day"><svg class="i"><use href="#i-sun"/></svg><span>Dia</span></button>
@@ -1017,7 +1023,6 @@
                     </div>
                   </header>
                   <div id="plannerAgendaBody" class="bp-agenda-body"></div>
-                  <button type="button" class="bp-agenda-open" id="plannerAgendaOpen"><svg class="i"><use href="#i-sun"/></svg><span>Ver o dia completo</span><svg class="i"><use href="#i-chev-right"/></svg></button>
                 </aside>
               </div>
             </div>
@@ -1025,26 +1030,22 @@
             <!-- ===== DIA ===== -->
             <div class="planner-subview" data-planner-subview="day">
               <div class="pd-head">
-                <div class="pd-title"><span class="pd-kicker" id="plannerDayKicker">Hoje</span><strong id="plannerDayLabel">Hoje</strong></div>
+                <div class="pd-title"><span class="pd-kick-row"><span class="pd-kicker" id="plannerDayKicker">Hoje</span><button type="button" class="pd-today" id="plannerDayToday" hidden><svg class="i"><use href="#i-undo"/></svg>Voltar para hoje</button></span><strong id="plannerDayLabel">Hoje</strong></div>
                 <div class="pd-nav">
                   <button type="button" class="bd-icon-btn" id="plannerDayPrev" title="Dia anterior" aria-label="Dia anterior"><svg class="i"><use href="#i-chev-left"/></svg></button>
-                  <button type="button" class="pd-today" id="plannerDayToday" hidden><svg class="i"><use href="#i-undo"/></svg>Hoje</button>
                   <button type="button" class="bd-icon-btn" id="plannerDayNext" title="Próximo dia" aria-label="Próximo dia"><svg class="i"><use href="#i-chev-right"/></svg></button>
                 </div>
               </div>
               <div id="plannerDayStrip" class="pd-strip" role="tablist" aria-label="Dias da semana"></div>
               <div id="plannerDayContent" class="pd-content">
                 <div id="plannerDaySummary" class="bd-card pd-summary" aria-live="polite"></div>
-                <div class="pd-columns">
-                  <section class="bd-card pd-card pd-card--allday">
-                    <header class="pd-card-head"><h3>Sem horário <span class="pd-count" id="plannerDayAlldayCount"></span></h3><button type="button" class="pd-add" onclick="openPlannerQuickAdd('task')"><svg class="i"><use href="#i-plus"/></svg><span>Tarefa</span></button></header>
-                    <div id="plannerDayAllday" class="pd-allday"></div>
-                  </section>
-                  <section class="bd-card pd-card pd-card--grid">
-                    <header class="pd-card-head"><h3>Agenda do dia</h3><small>Toque num horário livre para adicionar</small></header>
-                    <div id="plannerDayTimeline" class="pd-timeline"></div>
-                  </section>
-                </div>
+                <!-- Uma agenda só: "A qualquer hora" (tarefas sem horário) aparece
+                     no topo do cartão apenas quando existe; abaixo, os horários. -->
+                <section class="bd-card pd-card pd-agenda" aria-labelledby="plannerDayAgendaTitle">
+                  <header class="pd-card-head"><h3 id="plannerDayAgendaTitle">Agenda <span class="pd-count" id="plannerDayCount"></span></h3></header>
+                  <div id="plannerDayAllday" class="pd-anytime" hidden></div>
+                  <div id="plannerDayTimeline" class="pd-timeline"></div>
+                </section>
               </div>
             </div>
 
@@ -1517,13 +1518,6 @@
                   </div>
                 </section>
                 <div class="bf-control-col is-main">
-                  <section class="bd-card bf-upcoming" aria-labelledby="finUpcomingTitle">
-                    <header class="bd-card-head">
-                      <h3 id="finUpcomingTitle">Próximas contas <span class="bd-info" title="O que vence nos próximos 30 dias: recorrências, contas agendadas e faturas. O que é deste mês já entra no plano acima."><svg class="i"><use href="#i-info"/></svg></span></h3>
-                      <button type="button" class="bf-head-btn" id="finUpcomingSchedule"><svg class="i"><use href="#i-plus"/></svg><span>Agendar conta</span></button>
-                    </header>
-                    <div id="finUpcomingList" class="bf-up-list"></div>
-                  </section>
                   <section class="bd-card bf-budgets" aria-labelledby="finBudgetsTitle">
                     <header class="bd-card-head">
                       <h3 id="finBudgetsTitle"><span class="bf-h3t"><span class="bf-hide-m">Limites por categoria</span><span class="bf-show-m">Limites</span> (<span id="finBudgetsMonth">mês</span>)</span> <span class="bd-info bf-hide-m" title="Limite mensal de gasto por categoria. A marca na barra mostra onde você deveria estar hoje; toque numa categoria para ver o ritmo e ajustar."><svg class="i"><use href="#i-info"/></svg></span></h3>
@@ -1531,14 +1525,21 @@
                     </header>
                     <div id="finGoalsList" class="bf-budget-list"></div>
                   </section>
-                </div>
-                <div class="bf-control-col is-side">
                   <section class="bd-card bf-savings" aria-labelledby="finSavingsTitle">
                     <header class="bd-card-head">
                       <h3 id="finSavingsTitle">Metas financeiras <span class="bd-info bf-hide-m" title="Objetivos de economia: quanto você já guardou e quanto falta."><svg class="i"><use href="#i-info"/></svg></span></h3>
                       <button type="button" class="bf-head-btn" id="finOpenSavingsModal"><svg class="i"><use href="#i-plus"/></svg><span>Nova meta</span></button>
                     </header>
                     <div id="finSavingsList" class="bf-savings-list"></div>
+                  </section>
+                </div>
+                <div class="bf-control-col is-side">
+                  <section class="bd-card bf-upcoming" aria-labelledby="finUpcomingTitle">
+                    <header class="bd-card-head">
+                      <h3 id="finUpcomingTitle">Próximas contas <span class="bd-info" title="O que vence nos próximos 30 dias: recorrências, contas agendadas e faturas. O que é deste mês já entra no plano acima."><svg class="i"><use href="#i-info"/></svg></span></h3>
+                      <button type="button" class="bf-head-btn" id="finUpcomingSchedule"><svg class="i"><use href="#i-plus"/></svg><span>Agendar conta</span></button>
+                    </header>
+                    <div id="finUpcomingList" class="bf-up-list"></div>
                   </section>
                   <section class="bd-card bf-subs" aria-labelledby="finSubsTitle">
                     <header class="bd-card-head">
@@ -1554,11 +1555,6 @@
             <!-- ABA: AUTOMAÇÃO — recorrências, agendadas, regras, sugestões, fechamento e atividade -->
             <div class="fin-tab-panel" data-fin-panel="automacao" role="tabpanel" hidden>
               <div class="bf-auto" id="finAutoBoard">
-                <div class="bf-auto-actions">
-                  <button type="button" class="bd-card bf-action" id="finOpenRecurModal"><span class="bf-action-ico"><svg class="i"><use href="#i-calendar"/></svg></span><span class="bf-action-copy"><strong>Nova recorrência</strong><small>Registrar um gasto ou receita recorrente.</small></span><svg class="i bf-action-go"><use href="#i-arrow-right"/></svg></button>
-                  <button type="button" class="bd-card bf-action" id="finOpenRuleModal"><span class="bf-action-ico"><svg class="i"><use href="#i-bolt"/></svg></span><span class="bf-action-copy"><strong>Criar regra</strong><small>Automatize lançamentos por condição.</small></span><svg class="i bf-action-go"><use href="#i-arrow-right"/></svg></button>
-                  <button type="button" class="bd-card bf-action" id="finReviewSuggestions"><span class="bf-action-ico"><svg class="i"><use href="#i-sparkle"/></svg></span><span class="bf-action-copy"><strong>Revisar sugestões</strong><small id="finSuggestActionText">Nenhuma sugestão pendente.</small></span><svg class="i bf-action-go"><use href="#i-arrow-right"/></svg></button>
-                </div>
 
                 <nav class="bf-auto-nav" aria-label="Seções de automação">
                   <button type="button" class="bd-card bf-nav-row" data-auto-open="recur"><span class="bf-action-ico"><svg class="i"><use href="#i-calendar"/></svg></span><span class="bf-action-copy"><strong>Recorrências (<span data-count="recur">0</span>)</strong><small id="finNavRecur">Nenhuma cadastrada</small></span><svg class="i"><use href="#i-chev-right"/></svg></button>
@@ -1573,22 +1569,43 @@
                 <div class="bf-auto-cols">
                   <div class="bf-auto-col">
                     <section class="bd-card bf-auto-sec" data-auto-sec="recur" aria-labelledby="finRecurTitle">
-                      <header class="bd-card-head"><button type="button" class="bf-back" data-auto-back aria-label="Voltar"><svg class="i"><use href="#i-chev-left"/></svg></button><h3 id="finRecurTitle"><span class="bf-h3t">Recorrências cadastradas (<span data-count="recur">0</span>)</span></h3><button type="button" class="bd-link" data-auto-more="recur" hidden>Ver todas <svg class="i"><use href="#i-arrow-right"/></svg></button></header>
+                      <header class="bd-card-head"><button type="button" class="bf-back" data-auto-back aria-label="Voltar"><svg class="i"><use href="#i-chev-left"/></svg></button><h3 id="finRecurTitle"><span class="bf-h3t">Recorrências cadastradas (<span data-count="recur">0</span>)</span></h3><span class="bf-head-tools"><button type="button" class="bf-icon-btn bf-head-add" id="finOpenRecurModal" aria-label="Nova recorrência" title="Nova recorrência"><svg class="i"><use href="#i-plus"/></svg></button><button type="button" class="bd-link" data-auto-more="recur" hidden>Ver todas <svg class="i"><use href="#i-arrow-right"/></svg></button></span></header>
                       <div id="finRecurList" class="bf-auto-list"></div>
                     </section>
                     <section class="bd-card bf-auto-sec" data-auto-sec="rules" aria-labelledby="finRulesTitle">
-                      <header class="bd-card-head"><button type="button" class="bf-back" data-auto-back aria-label="Voltar"><svg class="i"><use href="#i-chev-left"/></svg></button><h3 id="finRulesTitle"><span class="bf-h3t">Regras de automação (<span data-count="rules">0</span>)</span></h3><button type="button" class="bd-link" data-auto-more="rules" hidden>Ver todas <svg class="i"><use href="#i-arrow-right"/></svg></button></header>
+                      <header class="bd-card-head"><button type="button" class="bf-back" data-auto-back aria-label="Voltar"><svg class="i"><use href="#i-chev-left"/></svg></button><h3 id="finRulesTitle"><span class="bf-h3t">Regras de automação (<span data-count="rules">0</span>)</span></h3><span class="bf-head-tools"><button type="button" class="bf-icon-btn bf-head-add" id="finOpenRuleModal" aria-label="Nova regra" title="Nova regra"><svg class="i"><use href="#i-plus"/></svg></button><button type="button" class="bd-link" data-auto-more="rules" hidden>Ver todas <svg class="i"><use href="#i-arrow-right"/></svg></button></span></header>
                       <div id="finRulesList" class="bf-auto-list"></div>
                     </section>
                   </div>
                   <div class="bf-auto-col">
                     <section class="bd-card bf-auto-sec" data-auto-sec="sched" aria-labelledby="finSchedTitle">
-                      <header class="bd-card-head"><button type="button" class="bf-back" data-auto-back aria-label="Voltar"><svg class="i"><use href="#i-chev-left"/></svg></button><h3 id="finSchedTitle"><span class="bf-h3t">Contas agendadas (<span data-count="sched">0</span>)</span></h3><span class="bf-head-tools"><button type="button" class="bf-icon-btn" id="finOpenSchedModal" aria-label="Agendar conta" title="Agendar conta"><svg class="i"><use href="#i-plus"/></svg></button><button type="button" class="bd-link" data-auto-more="sched" hidden>Ver todas <svg class="i"><use href="#i-arrow-right"/></svg></button></span></header>
+                      <header class="bd-card-head"><button type="button" class="bf-back" data-auto-back aria-label="Voltar"><svg class="i"><use href="#i-chev-left"/></svg></button><h3 id="finSchedTitle"><span class="bf-h3t">Contas agendadas (<span data-count="sched">0</span>)</span></h3><span class="bf-head-tools"><button type="button" class="bf-icon-btn bf-head-add" id="finOpenSchedModal" aria-label="Agendar conta" title="Agendar conta"><svg class="i"><use href="#i-plus"/></svg></button><button type="button" class="bd-link" data-auto-more="sched" hidden>Ver todas <svg class="i"><use href="#i-arrow-right"/></svg></button></span></header>
                       <div id="finScheduledList" class="bf-auto-list"></div>
                     </section>
                     <section class="bd-card bf-auto-sec" data-auto-sec="suggest" aria-labelledby="finSuggestTitle">
                       <header class="bd-card-head"><button type="button" class="bf-back" data-auto-back aria-label="Voltar"><svg class="i"><use href="#i-chev-left"/></svg></button><h3 id="finSuggestTitle"><span class="bf-h3t">Sugestões inteligentes (<span data-count="suggest">0</span>)</span> <span class="bd-info" title="Lançamentos parecidos em meses diferentes. Confirme para transformá-los em recorrências."><svg class="i"><use href="#i-info"/></svg></span></h3><button type="button" class="bd-link" data-auto-more="suggest" hidden>Revisar todas <svg class="i"><use href="#i-arrow-right"/></svg></button></header>
                       <div id="finRecurringSuggestions" class="bf-auto-list"></div>
+                    </section>
+                    <section class="bd-card bf-members" aria-labelledby="finSharedSpacesTitle">
+                      <header class="bd-card-head">
+                        <h3 id="finSharedSpacesTitle"><span class="bf-h3t">Membros do espaço<span class="bf-hide-narrow"> compartilhado</span></span> <span class="bd-info" title="Só as finanças do espaço são compartilhadas. Notas, tarefas e dados pessoais continuam privados."><svg class="i"><use href="#i-info"/></svg></span></h3>
+                        <button type="button" class="bf-head-btn" id="finSpacesManage" aria-expanded="false" aria-controls="finSpacesManager"><svg class="i"><use href="#i-gear"/></svg><span>Permissões</span></button>
+                      </header>
+                      <div id="finMembersList" class="bf-members-list"></div>
+                      <div id="finSharedInvites" class="bf-invites" hidden></div>
+                      <div id="finSpacesManager" class="bf-pop" hidden>
+                        <div class="bf-pop-card bf-spaces-card" role="dialog" aria-modal="true" aria-labelledby="finSpacesManagerTitle">
+                          <div class="bf-pop-head"><h4 class="bf-pop-title" id="finSpacesManagerTitle">Espaços compartilhados</h4><button type="button" class="icon-button" id="finSpacesManagerClose" aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></div>
+                          <p class="bf-pop-help">Convide quem divide as contas com você e defina quem pode editar ou apenas visualizar.</p>
+                          <div id="finSharedSpacesList" class="fin-shared-spaces-list"><div class="empty-state">Carregando espaços compartilhados…</div></div>
+                          <button type="button" class="bf-ghost-btn" id="finCreateSpaceToggle"><svg class="i"><use href="#i-plus"/></svg>Criar espaço</button>
+                          <form id="finCreateSpaceForm" class="bf-space-create" hidden>
+                            <label>Nome<input id="finSharedSpaceName" maxlength="70" placeholder="Ex.: Casa Lucas e Ana" required /></label>
+                            <label>Tipo<select id="finSharedSpaceType"><option value="couple">Casal</option><option value="family">Família</option><option value="group">Grupo</option></select></label>
+                            <div><button type="button" id="finCreateSpaceCancel">Cancelar</button><button type="submit">Criar e usar</button></div>
+                          </form>
+                        </div>
+                      </div>
                     </section>
                   </div>
                   <div class="bf-auto-col">
@@ -1607,27 +1624,6 @@
                     </section>
                   </div>
                 </div>
-                <section class="bd-card bf-members" aria-labelledby="finSharedSpacesTitle">
-                  <header class="bd-card-head">
-                    <h3 id="finSharedSpacesTitle"><span class="bf-h3t">Membros do espaço<span class="bf-hide-narrow"> compartilhado</span></span> <span class="bd-info" title="Só as finanças do espaço são compartilhadas. Notas, tarefas e dados pessoais continuam privados."><svg class="i"><use href="#i-info"/></svg></span></h3>
-                    <button type="button" class="bf-head-btn" id="finSpacesManage" aria-expanded="false" aria-controls="finSpacesManager"><svg class="i"><use href="#i-gear"/></svg><span>Permissões</span></button>
-                  </header>
-                  <div id="finMembersList" class="bf-members-list"></div>
-                  <div id="finSharedInvites" class="bf-invites" hidden></div>
-                  <div id="finSpacesManager" class="bf-pop" hidden>
-                    <div class="bf-pop-card bf-spaces-card" role="dialog" aria-modal="true" aria-labelledby="finSpacesManagerTitle">
-                      <div class="bf-pop-head"><h4 class="bf-pop-title" id="finSpacesManagerTitle">Espaços compartilhados</h4><button type="button" class="icon-button" id="finSpacesManagerClose" aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></div>
-                      <p class="bf-pop-help">Convide quem divide as contas com você e defina quem pode editar ou apenas visualizar.</p>
-                      <div id="finSharedSpacesList" class="fin-shared-spaces-list"><div class="empty-state">Carregando espaços compartilhados…</div></div>
-                      <button type="button" class="bf-ghost-btn" id="finCreateSpaceToggle"><svg class="i"><use href="#i-plus"/></svg>Criar espaço</button>
-                      <form id="finCreateSpaceForm" class="bf-space-create" hidden>
-                        <label>Nome<input id="finSharedSpaceName" maxlength="70" placeholder="Ex.: Casa Lucas e Ana" required /></label>
-                        <label>Tipo<select id="finSharedSpaceType"><option value="couple">Casal</option><option value="family">Família</option><option value="group">Grupo</option></select></label>
-                        <div><button type="button" id="finCreateSpaceCancel">Cancelar</button><button type="submit">Criar e usar</button></div>
-                      </form>
-                    </div>
-                  </div>
-                </section>
                 <button type="button" class="bf-fab" id="finAutoFab" aria-label="Nova recorrência"><svg class="i"><use href="#i-plus"/></svg></button>
               </div>
             </div><!-- /aba automação -->
@@ -1729,17 +1725,8 @@
                 </article>
 
                 <article class="bd-card pfx-card pfx-account">
-                  <header class="pfx-head"><h3><svg class="i"><use href="#i-user"/></svg>Conta e preferências</h3></header>
+                  <header class="pfx-head"><h3><svg class="i"><use href="#i-user"/></svg>Conta</h3></header>
                   <div class="pfx-rows" id="profileAccountRows"></div>
-                  <div class="pfx-theme" role="radiogroup" aria-label="Tema">
-                    <span class="pfx-theme-label">Tema</span>
-                    <div class="pfx-theme-seg" id="profileThemeSeg">
-                      <button type="button" role="radio" data-pfx-theme="light" aria-label="Claro" title="Claro"><svg class="i"><use href="#i-sun"/></svg></button>
-                      <button type="button" role="radio" data-pfx-theme="aurora" aria-label="Escuro" title="Escuro"><svg class="i" viewBox="0 0 24 24"><path d="M20 14.500A8 8 0 019.500 4 8 8 0 1020 14.500z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
-                      <button type="button" role="radio" data-pfx-theme="eclipse" aria-label="Eclipse" title="Eclipse"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/></svg></button>
-                      <button type="button" role="radio" data-pfx-theme="system" aria-label="Automático" title="Automático"><svg class="i" viewBox="0 0 24 24"><rect x="3.500" y="4.500" width="17" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 20h6M12 16.500V20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
-                    </div>
-                  </div>
                   <button type="button" class="pfx-logout" data-pfx-logout><svg class="i"><use href="#i-arrow-left"/></svg>Sair da conta</button>
                 </article>
               </aside>
@@ -2263,7 +2250,7 @@
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=36" defer></script>
     <script src="/src/web-motion.js?v=22" defer></script>
-    <script type="module" src="/src/app.js?v=90"></script>
+    <script type="module" src="/src/app.js?v=91"></script>
     <script type="module" src="/src/push-notifications.js?v=35"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>
