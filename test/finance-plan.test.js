@@ -70,6 +70,6 @@ test("Análise enxuta: sem simulador, uso do orçamento e recentes repetidos", (
 
 test("barra do plano: cores validadas nos dois temas e contagem suave do valor livre", () => {
   assert.match(css, /\.bf-plan \{ --pl-spent: #6d5cf6; --pl-bills: #e8930c; --pl-save: #0f9f95;/);
-  assert.match(css, /:root\[data-theme="dark"\] \.bf-plan, [^{]+\{ --pl-spent: #8b7bff; --pl-bills: #c9841a; --pl-save: #1aa99e; \}/);
+  assert.match(css, /:root\[data-theme="dark"\] \.bf-plan, [^{]+\{ --pl-spent: #8b7bff; --pl-bills: #c9841a; --pl-save: #1aa99e; --pl-link: #a99dff; \}/);
   assert.match(read("src/web-motion.js"), /\.bf-plan-hero > strong/);
 });
