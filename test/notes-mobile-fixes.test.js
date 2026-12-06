@@ -26,7 +26,10 @@ test("Nota no celular: formatação em pílula acima do teclado (e da pílula do
   const motion = read("src/web-motion.js");
   assert.match(css, /\.bn-detail\.is-writing #noteDetailToolbar \{\s*position: fixed !important; top: auto !important;/);
   assert.match(css, /bottom: calc\(var\(--pn-kb, 0px\) \+ var\(--pn-acc\)\) !important;/);
-  assert.match(css, /\.bn-detail\.pn-ios-floatbar \{ --pn-acc: 66px; \}/);
+  assert.match(css, /\.bn-detail \{ --pn-acc: 10px; \}/);
+  assert.match(css, /\.bn-detail\.is-writing\.pn-kb-moving #noteDetailToolbar \{ opacity: 0 !important;/);
+  assert.match(motion, /requestAnimationFrame\(follow\)/);
+  assert.match(motion, /ndDetail\.classList\.add\("pn-kb-moving"\)/);
   assert.match(css, /\.bn-detail\.pn-ios-floatbar \.bn-toolbar > \.pn-tool-done \{ display: none !important; \}/);
   assert.doesNotMatch(css, /--pn-vv-top/);
   assert.match(motion, /ndDetail\.classList\.toggle\("pn-ios-floatbar", ios26\)/);
@@ -37,4 +40,13 @@ test("Início: bolinhas do carrossel desenhadas num ::before (sem corte no iPhon
   const css = read("src/boards.css");
   assert.match(css, /\.bd-dots button::before \{/);
   assert.match(css, /\.bd-dots button \{[^}]*background: none;/);
+});
+
+test("Colunas estreitas: nada vaza do cartão (tablet e tela média)", () => {
+  const css = read("src/web.css");
+  assert.match(css, /\.bd-evo \.bd-card-head \{ flex-wrap: wrap; row-gap: 8px; \}/);
+  assert.match(css, /\.bf-recent \{ container: bfrecent \/ inline-size; \}/);
+  assert.match(css, /@container bfrecent \(max-width: 420px\)/);
+  assert.match(css, /\.bf-auto-sec \{ container: bfauto \/ inline-size; \}/);
+  assert.match(css, /@container \(max-width: 290px\) \{\s*\.bd-cats-top \{ grid-template-columns: minmax\(0, 1fr\);/);
 });

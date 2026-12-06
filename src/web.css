@@ -743,13 +743,16 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
 }
 /* Celular: só aparece escrevendo, como uma pílula flutuando logo acima do
    teclado (estilo do app Notas do iPhone); o rodapé sai do caminho.
-   --pn-kb = altura do teclado. No iPhone com iOS 26 o teclado tem a sua
-   própria pílula (setas e ✓) por cima da área visível: .pn-ios-floatbar
-   (web-motion.js) sobe a nossa para logo acima dela, com a mesma largura
-   e o mesmo formato — duas pílulas alinhadas, sem nada sobreposto. */
+   --pn-kb = distância do fim da área visível até o fim da tela — no iOS 26
+   ela já desconta a pílula do teclado (setas e ✓), então a nossa fica logo
+   acima dela, com a mesma largura. web-motion.js acompanha a área visível a
+   cada quadro enquanto se escreve, e esconde a pílula enquanto o iPhone
+   arrasta a tela (.pn-kb-moving): nada de barra pulando ao rolar. */
 @media (max-width: 760px) {
-  .bn-detail { --pn-acc: 8px; }
-  .bn-detail.pn-ios-floatbar { --pn-acc: 66px; }
+  .bn-detail { --pn-acc: 10px; }
+  /* No fim do texto, arrastar não "puxa" a tela inteira junto */
+  .bn-detail.is-writing .bn-detail-scroll { overscroll-behavior: contain; }
+  .bn-detail.is-writing.pn-kb-moving #noteDetailToolbar { opacity: 0 !important; pointer-events: none; transition: opacity .1s ease; }
   .bn-detail:not(.is-writing) #noteDetailToolbar { display: none !important; }
   .bn-detail.is-writing #noteDetailToolbar {
     position: fixed !important; top: auto !important; z-index: 40;
@@ -760,7 +763,7 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
     background: color-mix(in srgb, var(--bd-card-2) 88%, transparent) !important;
     -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
     box-shadow: 0 10px 30px -12px rgba(0, 0, 0, .55) !important;
-    animation: pnToolsUp .26s cubic-bezier(.22, 1, .36, 1);
+    animation: pnToolsUp .26s cubic-bezier(.22, 1, .36, 1); transition: opacity .18s ease;
   }
   /* Todos os ícones cabem na pílula: dividem a largura por igual (sem
      rolar para o lado nem ícone cortado na ponta). */
@@ -1166,4 +1169,44 @@ html.pn-plans-open, html.pn-plans-open body { overflow: hidden; }
   .pn-plans-hero { margin: 6px auto 22px; }
   .pn-plans-hero p { font-size: 15px; }
   .pn-plans-compare-block, .pn-plans-faq { margin-top: 40px; }
+}
+
+/* ==========================================================================
+   COLUNAS ESTREITAS (tablet e computador de tela média)
+   Nada pode passar da borda do cartão: quando falta largura, os controles
+   descem para a linha de baixo e as linhas viram o formato do celular.
+   ========================================================================== */
+/* Evolução do saldo: o seletor de período desce quando não cabe ao lado */
+.bd-evo .bd-card-head { flex-wrap: wrap; row-gap: 8px; }
+.bd-evo .bd-card-head .bd-seg { margin-left: auto; max-width: 100%; }
+/* Compromissos de hoje: o atalho do planner desce em vez de vazar */
+.bd-todo .bd-card-head, .bd-cats .bd-card-head { flex-wrap: wrap; row-gap: 6px; }
+/* Gastos por categoria numa coluna estreita: rosca em cima, resumo embaixo */
+@container (max-width: 290px) {
+  .bd-cats-top { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 12px; }
+  .bd-cats-top .bd-donut { width: 150px; }
+  .bd-cats-sum { justify-items: center; text-align: center; }
+  .bd-cat-delta { display: none; }
+}
+/* Lançamentos recentes: com pouca largura, linhas e filtros do celular */
+.bf-recent { container: bfrecent / inline-size; }
+@container bfrecent (max-width: 420px) {
+  #financesView .bf-tx { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 10px; }
+  #financesView .bf-tx .bf-ws-chip, #financesView .bf-tx-date { display: none; }
+  #financesView .bf-tx-date-inline { display: inline; }
+  #financesView .bf-filters { flex-wrap: wrap; overflow: visible; }
+  #financesView .bf-type-seg { flex: 1 1 100%; }
+  #financesView .bf-filter { flex: 1 1 120px; min-width: 0; }
+}
+/* Automação (recorrências etc.): linha em duas alturas quando estreita */
+.bf-auto-sec { container: bfauto / inline-size; }
+@container bfauto (max-width: 440px) {
+  .bf-arow { grid-template-columns: 30px minmax(0, 1fr) auto 28px 28px; grid-template-areas: "ico name amt pause menu" "ico meta meta pause menu"; row-gap: 2px; column-gap: 8px; padding: 6px 0; }
+  .bf-arow > .bf-row-ico { grid-area: ico; }
+  .bf-arow-name { grid-area: name; }
+  .bf-arow > .bf-chip { grid-area: meta; justify-self: start; height: 20px; font-size: 11px; }
+  .bf-arow-next { grid-area: meta; display: inline; margin-left: 62px; font-size: 11.5px; }
+  .bf-arow .bf-amt { grid-area: amt; min-width: 0; font-size: 12.5px; }
+  .bf-arow > [data-recur-pause] { grid-area: pause; }
+  .bf-arow > [data-recur-menu] { grid-area: menu; }
 }

@@ -821,11 +821,12 @@
 
     // ── Notas: formatação enquanto se escreve (celular) ─────────
     // Na nota aberta a barra de formatação só aparece enquanto se escreve
-    // no texto: uma pílula flutuando logo acima do teclado (web.css). No
-    // iPhone com iOS 26 o próprio teclado tem uma pílula (setas e ✓) que
-    // fica por cima da área visível — .pn-ios-floatbar sobe a nossa para
-    // acima dela. O rodapé sai do caminho. No computador a barra fica
-    // sempre visível no topo.
+    // no texto: uma pílula flutuando logo acima do teclado (web.css). Ela
+    // segue a área visível a cada quadro enquanto se escreve (o iPhone abre
+    // o teclado e arrasta a tela sem avisar na hora) e some enquanto a tela
+    // está sendo arrastada, voltando no lugar certo quando para. No iPhone
+    // com iOS 26 o teclado já tem ✓, então o "OK" sai. O rodapé sai do
+    // caminho. No computador a barra fica sempre visível no topo.
     const ndDetail = doc.querySelector("#noteDetailModal .bn-detail");
     const ndBody = doc.getElementById("ndBody");
     if (ndDetail && ndBody) {
@@ -840,12 +841,31 @@
         const a = doc.activeElement;
         return a === ndBody || ndBody.contains(a) || Boolean(a?.closest?.("#noteDetailToolbar, #ndLinkForm"));
       };
+      let lastKb = -1;
       const syncKeyboard = () => {
         const vv = window.visualViewport;
         const kb = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
+        if (kb === lastKb) return;
+        lastKb = kb;
         ndDetail.style.setProperty("--pn-kb", `${kb}px`);
       };
-      ndBody.addEventListener("focus", () => { ndDetail.classList.add("is-writing"); syncKeyboard(); });
+      // Segue a área visível a cada quadro, só enquanto se escreve.
+      let followId = 0;
+      const follow = () => {
+        syncKeyboard();
+        followId = ndDetail.classList.contains("is-writing") ? requestAnimationFrame(follow) : 0;
+      };
+      const startFollow = () => { if (!followId) followId = requestAnimationFrame(follow); };
+      // Tela sendo arrastada/teclado se mexendo: esconde a pílula e mostra
+      // de novo, já no lugar, quando tudo para.
+      let movingTimer = 0;
+      const onViewportMove = () => {
+        if (!ndDetail.classList.contains("is-writing")) return;
+        ndDetail.classList.add("pn-kb-moving");
+        clearTimeout(movingTimer);
+        movingTimer = setTimeout(() => { syncKeyboard(); ndDetail.classList.remove("pn-kb-moving"); }, 160);
+      };
+      ndBody.addEventListener("focus", () => { ndDetail.classList.add("is-writing"); syncKeyboard(); startFollow(); });
       // "OK" no fim da barra (celular sem a pílula do iOS 26, que já tem ✓):
       // fecha o teclado e o rodapé volta.
       const toolbar = doc.getElementById("noteDetailToolbar");
@@ -862,8 +882,8 @@
       doc.addEventListener("focusout", () => {
         setTimeout(() => { if (!keepWriting()) ndDetail.classList.remove("is-writing"); }, 60);
       });
-      window.visualViewport?.addEventListener("resize", syncKeyboard);
-      window.visualViewport?.addEventListener("scroll", syncKeyboard);
+      window.visualViewport?.addEventListener("resize", () => { syncKeyboard(); onViewportMove(); });
+      window.visualViewport?.addEventListener("scroll", () => { syncKeyboard(); onViewportMove(); });
     }
 
     // ── Checklist da nota: concluídos descem para o fim ─────────
