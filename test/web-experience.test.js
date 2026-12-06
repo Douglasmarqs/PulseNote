@@ -214,9 +214,9 @@ test("nota aberta (direção A): topo limpo, detalhes numa linha, formatação a
   assert.match(app, /if \(event\.target\.closest\("\[data-nd-details\]"\)\) \{\s*openNoteDetailsSheet\(note\.id\);/);
   // formatação: no celular só ao escrever, presa acima do teclado; rodapé sai
   assert.match(js, /ndDetail\.classList\.add\("is-writing"\)/);
-  assert.match(js, /--pn-kb/);
+  assert.match(js, /--pn-vvh/);
   assert.match(css, /\.bn-detail:not\(\.is-writing\) #noteDetailToolbar \{ display: none !important; \}/);
-  assert.match(css, /\.bn-detail\.is-writing \.bn-detail-foot \{ display: none !important; \}/);
+  assert.match(css, /\.bn-detail\.is-writing \.bn-detail-foot, \.bn-detail-wrap\.pn-kb-open \.bn-detail-foot \{ display: none !important; \}/);
   // rodapé: Concluir largo, Tarefa compacto
   assert.match(html, /id="ndConvertTaskBtn" aria-label="Virar tarefa"><svg class="i"><use href="#i-bolt"\/><\/svg><span>Tarefa<\/span>/);
   assert.match(css, /\.bn-detail \.bn-detail-foot \{ grid-template-columns: auto minmax\(0, 1fr\) !important; \}/);

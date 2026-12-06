@@ -741,30 +741,37 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
   .bn-detail .bn-toolbar { width: auto !important; margin: 10px 18px 0 !important; padding: 3px !important; border-radius: 12px !important; }
   .bn-detail .bn-toolbar > .bn-tool-row { -webkit-mask-image: none; mask-image: none; }
 }
-/* Celular: só aparece escrevendo, como uma pílula flutuando logo acima do
-   teclado (estilo do app Notas do iPhone); o rodapé sai do caminho.
-   --pn-kb = distância do fim da área visível até o fim da tela — no iOS 26
-   ela já desconta a pílula do teclado (setas e ✓), então a nossa fica logo
-   acima dela, com a mesma largura. web-motion.js acompanha a área visível a
-   cada quadro enquanto se escreve, e esconde a pílula enquanto o iPhone
-   arrasta a tela (.pn-kb-moving): nada de barra pulando ao rolar. */
+/* Celular: a nota aberta ocupa a tela real (100% da moldura fixa, não
+   100dvh — no iPhone o dvh fica velho depois que o teclado fecha e sobrava
+   uma faixa vazia embaixo do Concluir). Enquanto se escreve, a moldura
+   inteira acompanha a ÁREA VISÍVEL (.pn-vv-follow, web-motion.js): topo,
+   altura e a pílula de formatação andam juntos, então quando o iPhone
+   arrasta a tela para mostrar o cursor nada fica embaixo da hora nem
+   escondido atrás do teclado. A pílula fica presa no fim da área visível,
+   logo acima da pílula do teclado do iOS 26 (setas e ✓). */
 @media (max-width: 760px) {
-  .bn-detail { --pn-acc: 10px; }
+  .bn-detail-wrap > .bn-detail { height: 100% !important; min-height: 0 !important; max-height: none !important; }
+  .bn-detail-wrap.pn-vv-follow { inset: auto 0 auto 0 !important; top: var(--pn-vv-top, 0px) !important; height: var(--pn-vvh, 100%) !important; }
+  /* Atrás da barra translúcida e dos cantos do teclado: fundo da nota, não
+     a lista de notas que fica embaixo. */
+  .bn-detail-wrap.pn-vv-follow::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 100vh; background: var(--bd-bg); pointer-events: none; }
   /* No fim do texto, arrastar não "puxa" a tela inteira junto */
   .bn-detail.is-writing .bn-detail-scroll { overscroll-behavior: contain; }
-  .bn-detail.is-writing.pn-kb-moving #noteDetailToolbar { opacity: 0 !important; pointer-events: none; transition: opacity .1s ease; }
   .bn-detail:not(.is-writing) #noteDetailToolbar { display: none !important; }
   .bn-detail.is-writing #noteDetailToolbar {
-    position: fixed !important; top: auto !important; z-index: 40;
+    position: absolute !important; top: auto !important; z-index: 40;
     left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px));
-    bottom: calc(var(--pn-kb, 0px) + var(--pn-acc)) !important;
+    bottom: 10px !important;
     width: auto !important; margin: 0 !important; padding: 5px 6px !important;
     border-radius: 24px !important; border: 1px solid color-mix(in srgb, var(--bd-text) 12%, transparent) !important;
     background: color-mix(in srgb, var(--bd-card-2) 88%, transparent) !important;
     -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
     box-shadow: 0 10px 30px -12px rgba(0, 0, 0, .55) !important;
-    animation: pnToolsUp .26s cubic-bezier(.22, 1, .36, 1); transition: opacity .18s ease;
+    animation: pnToolsUp .26s cubic-bezier(.22, 1, .36, 1);
   }
+  /* Teclado ainda abrindo (área visível = tela toda): a pílula espera,
+     para não aparecer lá embaixo e pular para cima. */
+  .bn-detail-wrap:not(.pn-kb-open) .bn-detail.is-writing #noteDetailToolbar { visibility: hidden; animation: none; }
   /* Todos os ícones cabem na pílula: dividem a largura por igual (sem
      rolar para o lado nem ícone cortado na ponta). */
   .bn-detail.is-writing #noteDetailToolbar > .bn-tool-row { gap: 0; justify-content: space-between; overflow: visible; -webkit-mask-image: none; mask-image: none; }
@@ -772,8 +779,8 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
   .bn-detail.is-writing #noteDetailToolbar > .bn-tool-row > .bn-tool-sep { flex: none; margin: 0 2px; }
   .bn-detail.is-writing #noteDetailToolbar > .bn-tool-panel { padding: 8px 6px 4px; }
   @keyframes pnToolsUp { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
-  .bn-detail.is-writing .bn-detail-foot { display: none !important; }
-  .bn-detail.is-writing .bn-detail-scroll { padding-bottom: calc(var(--pn-acc) + 72px) !important; }
+  .bn-detail.is-writing .bn-detail-foot, .bn-detail-wrap.pn-kb-open .bn-detail-foot { display: none !important; }
+  .bn-detail.is-writing .bn-detail-scroll { padding-bottom: 72px !important; }
   /* Título com respiro abaixo do botão voltar (antes ficava a 4px). */
   .bn-detail .bn-nd-hero { padding-top: 16px !important; }
 }
