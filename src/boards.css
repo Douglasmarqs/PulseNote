@@ -2193,15 +2193,23 @@ html, body { overflow-x: clip; }
    legendas e o check ficava no canto, fora do círculo. */
 
 /* Carrossel: bolinhas só quando há o que deslizar; tocáveis. */
+/* A bolinha é desenhada num ::before dentro de um botão transparente maior:
+   no iPhone o fundo do próprio botão (6px de altura) saía com o topo
+   cortado. O botão maior também é mais fácil de tocar. */
+.bd-dots { align-items: center; gap: 0; min-height: 14px; margin-top: 0; }
 .bd-dots button {
-  position: relative; width: 6px; height: 6px; padding: 0; border: 0; border-radius: 999px;
-  background: var(--bd-line-strong); cursor: pointer;
-  transition: width .2s ease, background-color .2s ease;
+  -webkit-appearance: none; appearance: none; display: grid; place-items: center; flex: none;
+  width: 14px; height: 14px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0;
+  background: none; font-size: 0; line-height: 0; cursor: pointer; transition: width .2s ease;
 }
-.bd-dots button::after { content: ""; position: absolute; inset: -9px -5px; }
-.bd-dots button.active { width: 16px; background: var(--bd-primary); }
-.bd-dots button:focus-visible { outline: 2px solid var(--bd-primary); outline-offset: 3px; }
-.bd-dots { margin-top: 2px; }
+.bd-dots button::before {
+  content: ""; display: block; width: 6px; height: 6px; border-radius: 999px;
+  background: var(--bd-line-strong); transition: width .2s ease, background-color .2s ease;
+}
+.bd-dots button.active { width: 24px; }
+.bd-dots button.active::before { width: 16px; background: var(--bd-primary); }
+.bd-dots button:focus-visible { outline: 0; }
+.bd-dots button:focus-visible::before { outline: 2px solid var(--bd-primary); outline-offset: 3px; }
 @media (max-width: 760px) {
   .bd-kpis, #financesView .bf-kpis { overscroll-behavior-x: contain; }
 }

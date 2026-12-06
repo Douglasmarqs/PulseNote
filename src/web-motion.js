@@ -819,9 +819,10 @@
       setTimeout(() => burst.remove(), 1100);
     };
 
-    // ── Notas: formatação acima do teclado (celular) ────────────
+    // ── Notas: formatação enquanto se escreve (celular) ─────────
     // Na nota aberta a barra de formatação só aparece enquanto se escreve
-    // no texto, presa logo acima do teclado (onde o polegar já está); o
+    // no texto, presa no topo da área visível (web.css) — acima do teclado
+    // ela ficava escondida pela barra flutuante do teclado do iPhone. O
     // rodapé sai do caminho. No computador ela fica sempre visível no topo.
     const ndDetail = doc.querySelector("#noteDetailModal .bn-detail");
     const ndBody = doc.getElementById("ndBody");
@@ -834,6 +835,9 @@
         const vv = window.visualViewport;
         const kb = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
         ndDetail.style.setProperty("--pn-kb", `${kb}px`);
+        // Topo da área visível (o iPhone rola a tela para mostrar o cursor):
+        // a barra de formatação fica presa ali.
+        ndDetail.style.setProperty("--pn-vv-top", `${vv ? Math.max(0, Math.round(vv.offsetTop)) : 0}px`);
       };
       ndBody.addEventListener("focus", () => { ndDetail.classList.add("is-writing"); syncKeyboard(); });
       // "OK" no fim da barra (celular): fecha o teclado e o rodapé volta.
