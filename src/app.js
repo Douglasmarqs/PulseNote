@@ -30,15 +30,15 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=93";
+} from "./app/profile.js?v=94";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=93";
+} from "./app/xlsx-export.js?v=94";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=93";
+} from "./app/recurring.js?v=94";
 
 // ============================================================
 // Rede de segurança: mostra erros na TELA em vez de falhar calado
@@ -6170,15 +6170,36 @@ let bdCatsAnimated = false;
 let bdCatsSelected = null;
 let bdCatsData = null;
 
-// Gastos por categoria: rosca com pontas arredondadas e respiro entre as
-// fatias. Tocar numa fatia (ou na linha da legenda) destaca a categoria:
-// a fatia sai um pouco para fora, o centro mostra nome, valor e % e o
-// resumo embaixo conta quantos lançamentos e qual foi o maior. Tocar de
-// novo (ou no centro) volta ao total. Nada ali é texto selecionável.
-function renderBoardsCategories(monthEntries) {
+// Gastos por categoria: rosca com respiro entre as fatias e, ao lado, um
+// painel de resumo (total do mês, comparação com o mesmo ponto do mês
+// passado). Tocar numa fatia ou linha destaca a categoria: a fatia sai um
+// pouco para fora, o centro mostra a % e o painel mostra valor, lançamentos
+// e o maior gasto. Tocar de novo (ou no centro) volta ao total. As linhas
+// trazem a variação de cada categoria contra o mesmo dia do mês anterior.
+function bdCatsMonthName(monthKey) {
+  const [y, m] = monthKey.split("-").map(Number);
+  return new Date(y, m - 1, 15).toLocaleDateString("pt-BR", { month: "long" });
+}
+
+function bdCatsDeltaHtml(row, inSummary = false) {
+  if (row.prev === null) return "";
+  if (!row.prev) return inSummary ? `<span class="bd-cat-delta is-new" title="Sem gastos nessa categoria no mesmo período do mês passado">novo</span>` : "";
+  const pct = ((row.value - row.prev) / row.prev) * 100;
+  if (Math.abs(pct) < 1) return `<span class="bd-cat-delta is-flat" title="Igual ao mesmo período do mês passado">=</span>`;
+  const up = pct > 0;
+  return `<span class="bd-cat-delta ${up ? "is-up" : "is-down"}" title="${escapeHtml(formatCurrency(row.prev))} no mesmo período do mês passado">${bdIcon(up ? "arrow-up" : "arrow-down")}${pctLabel(Math.abs(pct))}</span>`;
+}
+
+function renderBoardsCategories(monthEntries, prevEntries = []) {
   const host = document.querySelector("#bdCats");
   if (!host) return;
   host.style.gridTemplateColumns = "";
+  const monthKey = todayIso.slice(0, 7);
+  const period = document.querySelector("#bdCatsPeriod");
+  if (period) {
+    period.hidden = false;
+    period.textContent = bdCatsMonthName(monthKey);
+  }
   const expenses = monthEntries.filter((f) => f.type === "despesa");
   const total = expenses.reduce((sum, f) => sum + (Number(f.amount) || 0), 0);
   if (!total) {
@@ -6190,6 +6211,16 @@ function renderBoardsCategories(monthEntries) {
     </div>`;
     return;
   }
+  // Mês anterior até o mesmo dia: comparação justa no meio do mês.
+  const prevExpenses = prevEntries.filter((f) => f.type === "despesa");
+  const hasPrev = prevExpenses.length > 0;
+  const prevByCat = new Map();
+  for (const f of prevExpenses) {
+    const id = f.category || "outros";
+    prevByCat.set(id, (prevByCat.get(id) || 0) + (Number(f.amount) || 0));
+  }
+  const prevTotal = [...prevByCat.values()].reduce((sum, v) => sum + v, 0);
+
   const byCat = new Map();
   for (const f of expenses) {
     const id = f.category || "outros";
@@ -6203,30 +6234,31 @@ function renderBoardsCategories(monthEntries) {
   const sorted = [...byCat.entries()].sort((a, b) => b[1].value - a[1].value);
   // Até 5 categorias com cor própria; o restante vira "Outros" (cinza).
   const named = sorted.filter(([id]) => id !== "outros").slice(0, 5);
-  const rows = named.map(([id, info], index) => ({ id, ...info, slot: index + 1 }));
+  const rows = named.map(([id, info], index) => ({ id, ...info, slot: index + 1, prev: hasPrev ? prevByCat.get(id) || 0 : null }));
   const restEntries = sorted.filter(([id]) => !named.some(([n]) => n === id));
   const restValue = restEntries.reduce((sum, [, info]) => sum + info.value, 0);
   if (restValue > 0.004) {
     const biggest = restEntries.map(([, info]) => info.biggest).sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0))[0];
-    rows.push({ id: "outros", value: restValue, count: restEntries.reduce((sum, [, info]) => sum + info.count, 0), biggest, slot: 0, rest: restEntries.length });
+    const restIds = new Set(restEntries.map(([id]) => id));
+    const prev = hasPrev ? [...prevByCat.entries()].filter(([id]) => restIds.has(id) || (!byCat.has(id) && !named.some(([n]) => n === id))).reduce((sum, [, v]) => sum + v, 0) : null;
+    rows.push({ id: "outros", value: restValue, count: restEntries.reduce((sum, [, info]) => sum + info.count, 0), biggest, slot: 0, rest: restEntries.length, prev });
   }
   rows.forEach((row) => { row.pct = (row.value / total) * 100; });
-  bdCatsData = { rows, total, count: expenses.length };
+  bdCatsData = { rows, total, count: expenses.length, prevTotal: hasPrev ? prevTotal : null, month: bdCatsMonthName(monthKey), prevMonth: bdCatsMonthName(getPreviousMonthKey(monthKey)) };
   if (bdCatsSelected && !rows.some((row) => row.id === bdCatsSelected)) bdCatsSelected = null;
 
   const size = 200;
   const c = size / 2;
-  const radius = 74;
+  const radius = 78;
   const stroke = 20;
   const capDeg = ((stroke / 2) / radius) * (180 / Math.PI); // quanto a ponta redonda avança
-  const gapDeg = rows.length > 1 ? 3 : 0;
+  const gapDeg = rows.length > 1 ? 3.2 : 0;
   let cursor = 0;
   const segments = rows.map((row, index) => {
     const sweep = (row.value / total) * 360;
     const mid = cursor + sweep / 2;
     let start = cursor + gapDeg / 2;
     let end = cursor + sweep - gapDeg / 2;
-    // Pontas redondas só cabem em fatias com espaço; as finas ficam retas.
     const round = rows.length > 1 && end - start > capDeg * 2 + 1.5;
     if (round) { start += capDeg; end -= capDeg; }
     end = Math.max(end, start + 0.6);
@@ -6236,38 +6268,33 @@ function renderBoardsCategories(monthEntries) {
       : bdArcPath(c, c, radius, start, Math.min(end, start + 359.4));
     const rad = (mid - 90) * Math.PI / 180;
     const label = row.id === "outros" && row.rest > 1 ? `Outros (${row.rest} categorias)` : bdCategoryLabel(row.id);
-    return `<g class="bd-donut-seg-g" data-cat-index="${index}" style="--seg:var(--bd-cat-${row.slot});--dx:${(Math.cos(rad) * 6).toFixed(2)}px;--dy:${(Math.sin(rad) * 6).toFixed(2)}px" role="button" tabindex="-1" aria-label="${escapeHtml(label)}: ${escapeHtml(formatCurrency(row.value))}, ${Math.round(row.pct)}%">
+    return `<g class="bd-donut-seg-g" data-cat-index="${index}" style="--seg:var(--bd-cat-${row.slot});--dx:${(Math.cos(rad) * 5).toFixed(2)}px;--dy:${(Math.sin(rad) * 5).toFixed(2)}px" role="button" tabindex="-1" aria-label="${escapeHtml(label)}: ${escapeHtml(formatCurrency(row.value))}, ${Math.round(row.pct)}%">
         <path class="bd-donut-hit" d="${d}"/>
         <path class="bd-donut-seg${round ? " is-round" : ""}" d="${d}" pathLength="100"/>
       </g>`;
   }).join("");
 
-  host.innerHTML = `<div class="bd-cats-viz${bdCatsAnimated ? "" : " is-intro"}">
-    <figure class="bd-donut" aria-label="Gastos do mês por categoria: total ${escapeHtml(formatCurrency(total))}">
-      <svg viewBox="0 0 ${size} ${size}">
-        <defs>
-          <radialGradient id="bdDonutGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="55%" stop-color="var(--bd-donut-glow)" stop-opacity="0"/>
-            <stop offset="100%" stop-color="var(--bd-donut-glow)" stop-opacity=".22"/>
-          </radialGradient>
-        </defs>
-        <circle class="bd-donut-halo" cx="${c}" cy="${c}" r="${radius - stroke / 2 - 4}" fill="url(#bdDonutGlow)"/>
-        <circle class="bd-donut-track" cx="${c}" cy="${c}" r="${radius}" stroke-width="${stroke}"/>
-        <circle class="bd-donut-inner" cx="${c}" cy="${c}" r="${radius - stroke / 2 - 7}"/>
-        <g class="bd-donut-segs" stroke-width="${stroke}">${segments}</g>
-      </svg>
-      <button type="button" class="bd-donut-center" data-cats-clear aria-label="Mostrar o total do mês"></button>
-    </figure>
+  host.innerHTML = `<div class="bd-cats-viz${bdCatsAnimated ? "" : " is-intro"}${rows.length === 1 ? " is-solo" : ""}">
+    <div class="bd-cats-top">
+      <figure class="bd-donut" aria-label="Gastos do mês por categoria: total ${escapeHtml(formatCurrency(total))}">
+        <svg viewBox="0 0 ${size} ${size}">
+          <circle class="bd-donut-track" cx="${c}" cy="${c}" r="${radius}" stroke-width="${stroke}"/>
+          <circle class="bd-donut-inner" cx="${c}" cy="${c}" r="${radius - stroke / 2 - 8}"/>
+          <g class="bd-donut-segs" stroke-width="${stroke}">${segments}</g>
+        </svg>
+        <button type="button" class="bd-donut-center" data-cats-clear aria-label="Mostrar o total do mês"></button>
+      </figure>
+      <div class="bd-cats-sum" aria-live="polite"></div>
+    </div>
     <ol class="bd-cat-list">
       ${rows.map((row, index) => {
         const label = row.id === "outros" && row.rest > 1 ? `Outros · ${row.rest} categorias` : bdCategoryLabel(row.id);
         return `<li class="bd-cat-row" data-cat-index="${index}" style="--seg:var(--bd-cat-${row.slot})" tabindex="0" role="button" aria-pressed="false">
           <span class="bd-cat-chip">${finCategoryIconHtml(row.id)}</span>
           <span class="bd-cat-main">
-            <span class="bd-cat-line"><strong>${escapeHtml(label)}</strong><b>${escapeHtml(formatCurrency(row.value))}</b></span>
-            <span class="bd-cat-meter"><i style="width:${Math.max(2, row.pct).toFixed(1)}%"></i></span>
+            <span class="bd-cat-line"><strong>${escapeHtml(label)}</strong>${bdCatsDeltaHtml(row)}<b>${escapeHtml(formatCurrency(row.value))}</b></span>
+            <span class="bd-cat-bar"><span class="bd-cat-meter"><i style="width:${Math.max(2, row.pct).toFixed(1)}%"></i></span><span class="bd-cat-share">${row.pct >= 10 ? Math.round(row.pct) : row.pct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</span></span>
           </span>
-          <span class="bd-cat-share">${row.pct >= 10 ? Math.round(row.pct) : row.pct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</span>
         </li>`;
       }).join("")}
     </ol>
@@ -6277,11 +6304,37 @@ function renderBoardsCategories(monthEntries) {
   paintBoardsCategories(null);
 }
 
+// Frase do rodapé quando nada está escolhido: a mudança que mais importa.
+function bdCatsInsightHtml() {
+  const { rows, total, prevTotal, prevMonth } = bdCatsData;
+  const top = rows[0];
+  const hint = `<em>Toque numa categoria para ver os detalhes.</em>`;
+  if (rows.length === 1) {
+    return { icon: "sparkle", html: `Todo o gasto do mês até agora está em <b>${escapeHtml(bdCategoryLabel(top.id))}</b>.${hint}` };
+  }
+  if (prevTotal) {
+    // Categoria que mais subiu em reais (mínimo de R$ 20 para não virar ruído).
+    const climber = rows
+      .filter((row) => row.prev !== null)
+      .map((row) => ({ row, diff: row.value - row.prev }))
+      .sort((a, b) => b.diff - a.diff)[0];
+    const diff = total - prevTotal;
+    if (climber && climber.diff >= 20 && diff > 0) {
+      const name = climber.row.id === "outros" && climber.row.rest > 1 ? "Outros" : bdCategoryLabel(climber.row.id);
+      return { icon: "trend-up", tone: "up", html: `Você gastou <b>${escapeHtml(formatCurrency(diff))} a mais</b> que no mesmo ponto de ${escapeHtml(prevMonth)}. <b>${escapeHtml(name)}</b> foi a que mais subiu (+${escapeHtml(formatCurrency(climber.diff))}).${hint}` };
+    }
+    if (diff < -1) {
+      return { icon: "trend-down", tone: "down", html: `Você gastou <b>${escapeHtml(formatCurrency(Math.abs(diff)))} a menos</b> que no mesmo ponto de ${escapeHtml(prevMonth)}. Bom ritmo!${hint}` };
+    }
+  }
+  return { icon: "sparkle", html: `<b>${escapeHtml(bdCategoryLabel(top.id))}</b> concentra ${Math.round(top.pct)}% dos gastos do mês.${hint}` };
+}
+
 // Desenha o estado atual: categoria escolhida (ou prévia do mouse) ou total.
 function paintBoardsCategories(previewIndex) {
   const host = document.querySelector("#bdCats");
   if (!host || !bdCatsData) return;
-  const { rows, total, count } = bdCatsData;
+  const { rows, total, count, prevTotal, month, prevMonth } = bdCatsData;
   const selectedIndex = bdCatsSelected ? rows.findIndex((row) => row.id === bdCatsSelected) : -1;
   const index = previewIndex !== null && previewIndex !== undefined ? previewIndex : selectedIndex;
   const row = index >= 0 ? rows[index] : null;
@@ -6292,37 +6345,71 @@ function paintBoardsCategories(previewIndex) {
     if (el.classList.contains("bd-cat-row")) el.setAttribute("aria-pressed", String(Number(el.dataset.catIndex) === selectedIndex));
   });
   const center = host.querySelector(".bd-donut-center");
+  const sum = host.querySelector(".bd-cats-sum");
   const insight = host.querySelector(".bd-cats-insight");
   const key = row ? `cat:${row.id}` : "total";
+  const smooth = (el) => {
+    if (prefersReducedMotion()) return;
+    el.getAnimations?.().forEach((a) => a.cancel());
+    el.animate?.([{ opacity: 0.35, transform: "translateY(3px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.9,.3,1)" });
+  };
   if (center && center.dataset.key !== key) {
     center.dataset.key = key;
     center.style.setProperty("--seg", row ? `var(--bd-cat-${row.slot})` : "var(--bd-primary)");
     center.innerHTML = row
-      ? `<span class="bd-dc-ico">${finCategoryIconHtml(row.id)}</span>
-         <small>${escapeHtml(row.id === "outros" && row.rest > 1 ? "Outros" : bdCategoryLabel(row.id)).replace(/\//g, "/<wbr>")}</small>
-         <strong>${escapeHtml(formatCurrency(row.value))}</strong>
-         <span class="bd-dc-pct">${Math.round(row.pct)}% do total</span>`
-      : `<small>Total gasto</small>
-         <strong>${escapeHtml(formatCurrency(total))}</strong>
-         <span>${count} lançamento${count === 1 ? "" : "s"}</span>`;
+      ? `<span class="bd-dc-ico">${finCategoryIconHtml(row.id)}</span><strong>${row.pct >= 10 ? Math.round(row.pct) : row.pct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</strong><small>do total</small>`
+      : `<strong>${rows.length}</strong><small>categoria${rows.length === 1 ? "" : "s"}</small>`;
     center.setAttribute("aria-label", row ? "Voltar ao total do mês" : `Total gasto no mês: ${formatCurrency(total)}`);
-    // Troca suave do centro: o conteúdo novo entra já meio visível (sem
-    // apagar e acender), e uma troca rápida cancela a anterior.
-    if (!prefersReducedMotion()) {
-      center.getAnimations?.().forEach((a) => a.cancel());
-      center.animate?.([{ opacity: 0.4, transform: "scale(.95)" }, { opacity: 1, transform: "scale(1)" }], { duration: 200, easing: "cubic-bezier(.2,.9,.3,1)" });
+    smooth(center);
+  }
+  if (sum && sum.dataset.key !== key) {
+    sum.dataset.key = key;
+    sum.style.setProperty("--seg", row ? `var(--bd-cat-${row.slot})` : "var(--bd-primary)");
+    if (row) {
+      const label = row.id === "outros" && row.rest > 1 ? `Outros · ${row.rest} categorias` : bdCategoryLabel(row.id);
+      const biggest = row.biggest;
+      sum.innerHTML = `<span class="bd-cats-sum-k"><i class="bd-cats-dot"></i>${escapeHtml(label)}</span>
+        <strong class="bd-cats-sum-v">${escapeHtml(formatCurrency(row.value))}</strong>
+        <span class="bd-cats-sum-meta">${row.count} lançamento${row.count === 1 ? "" : "s"}${bdCatsDeltaHtml(row, true)}</span>
+        ${biggest && row.count > 1 ? `<span class="bd-cats-sum-note">Maior: <b>${escapeHtml(formatCurrency(Number(biggest.amount) || 0))}</b> · ${escapeHtml(biggest.description || bdCategoryLabel(biggest.category))}</span>` : biggest?.description ? `<span class="bd-cats-sum-note">${escapeHtml(biggest.description)}</span>` : ""}`;
+    } else {
+      let trend = "";
+      if (prevTotal) {
+        const pct = ((total - prevTotal) / prevTotal) * 100;
+        const up = pct > 0;
+        trend = Math.abs(pct) < 1
+          ? `<span class="bd-cats-trend is-flat">Igual a ${escapeHtml(prevMonth)}</span>`
+          : `<span class="bd-cats-trend ${up ? "is-up" : "is-down"}" title="${escapeHtml(formatCurrency(prevTotal))} no mesmo ponto de ${escapeHtml(prevMonth)}">${bdIcon(up ? "arrow-up" : "arrow-down")}${pctLabel(Math.abs(pct))} <span>vs. ${escapeHtml(prevMonth)}</span></span>`;
+      }
+      sum.innerHTML = `<span class="bd-cats-sum-k">Total gasto no mês</span>
+        <strong class="bd-cats-sum-v">${escapeHtml(formatCurrency(total))}</strong>
+        <span class="bd-cats-sum-meta">${count} lançamento${count === 1 ? "" : "s"}</span>
+        ${trend}`;
     }
+    smooth(sum);
   }
   if (insight && insight.dataset.key !== key) {
     insight.dataset.key = key;
     if (row) {
-      const biggest = row.biggest;
-      const what = biggest ? escapeHtml(biggest.description || bdCategoryLabel(biggest.category)) : "";
-      insight.innerHTML = `${bdIcon("receipt")}<span><b>${row.count} lançamento${row.count === 1 ? "" : "s"}</b>${biggest ? ` · maior: <b>${escapeHtml(formatCurrency(Number(biggest.amount) || 0))}</b> em ${what}` : ""}</span>`;
+      let text;
+      if (row.prev !== null && row.prev > 0) {
+        const diff = row.value - row.prev;
+        text = Math.abs(diff) < 1
+          ? `Mesmo valor que no mesmo ponto de ${escapeHtml(prevMonth)}.`
+          : `<b>${escapeHtml(formatCurrency(Math.abs(diff)))} ${diff > 0 ? "a mais" : "a menos"}</b> que no mesmo ponto de ${escapeHtml(prevMonth)} (${escapeHtml(formatCurrency(row.prev))}).`;
+      } else if (row.prev === 0) {
+        text = `Nenhum gasto nessa categoria no mesmo ponto de ${escapeHtml(prevMonth)}.`;
+      } else {
+        text = `Representa <b>${Math.round(row.pct)}%</b> de tudo o que você gastou no mês.`;
+      }
+      insight.dataset.tone = "";
+      insight.innerHTML = `<span class="bd-cats-insight-ico" style="--seg:var(--bd-cat-${row.slot})">${finCategoryIconHtml(row.id)}</span><span>${text}<em>Toque de novo para voltar ao total.</em></span>`;
     } else {
-      const top = rows[0];
-      insight.innerHTML = `${bdIcon("sparkle")}<span><b>${escapeHtml(bdCategoryLabel(top.id))}</b> concentra ${Math.round(top.pct)}% dos gastos do mês. Toque numa fatia para detalhar.</span>`;
+      const info = bdCatsInsightHtml();
+      insight.dataset.tone = info.tone || "";
+      insight.innerHTML = `<span class="bd-cats-insight-ico">${bdIcon(info.icon)}</span><span>${info.html}</span>`;
     }
+    smooth(insight);
   }
 }
 
@@ -6611,9 +6698,10 @@ function bdTrendHtml(pct, { inverse = false } = {}) {
   return `<b class="${good ? "" : "down"}">${bdIcon(up ? "arrow-up" : "arrow-down")}${text}</b> vs. mês anterior`;
 }
 
-// Resultado do mês: quanto sobrou (ou faltou), a fatia da renda que já
-// foi gasta numa barra só e as duas linhas de entrada/saída.
-function renderBoardsResult(receitas, despesas) {
+// Resultado do mês: quanto sobrou (ou faltou), para onde foi a renda numa
+// barra só (gasto + sobra; ou, quando passou, o que a renda cobriu + o que
+// ficou acima, com textura) e os dois blocos de entrada/saída.
+function renderBoardsResult(receitas, despesas, meta = {}) {
   const card = document.querySelector("#bdResult");
   const result = receitas - despesas;
   document.querySelector("#bdResIn").textContent = formatCurrency(receitas);
@@ -6621,29 +6709,93 @@ function renderBoardsResult(receitas, despesas) {
   const totalEl = document.querySelector("#bdResTotal");
   totalEl.textContent = `${result > 0 ? "+ " : result < 0 ? "− " : ""}${formatCurrency(Math.abs(result))}`;
   if (!card) return;
+  const empty = !receitas && !despesas;
   const negative = result < 0;
+  const state = empty ? "empty" : negative ? (receitas > 0 ? "over" : "noincome") : "ok";
+  card.dataset.state = state;
   card.classList.toggle("is-negative", negative);
-  card.classList.toggle("is-empty", !receitas && !despesas);
+  card.classList.toggle("is-empty", empty);
   const label = document.querySelector("#bdResLabel");
-  if (label) label.textContent = !receitas && !despesas ? "Sem movimentação no mês" : negative ? "Faltou no mês" : "Sobrou no mês";
-  const spentPct = receitas > 0 ? (despesas / receitas) * 100 : despesas > 0 ? 100 : 0;
-  const meter = document.querySelector("#bdResMeter");
-  const bar = document.querySelector("#bdResMeterSpent");
-  if (bar) {
-    bar.style.width = `${Math.min(100, spentPct).toFixed(1)}%`;
-    bar.className = spentPct > 100 ? "is-over" : spentPct >= 85 ? "is-warn" : "";
+  if (label) label.textContent = empty ? "Sem movimentação no mês" : negative ? "Faltou no mês" : "Sobrou no mês";
+
+  const day = Number(todayIso.slice(8, 10));
+  const [y, m] = todayIso.slice(0, 7).split("-").map(Number);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const left = daysInMonth - day;
+  const sub = document.querySelector("#bdResSub");
+  if (sub) {
+    sub.textContent = state === "empty"
+      ? "Lance receitas e gastos para acompanhar o mês."
+      : state === "noincome"
+        ? "Nenhuma receita lançada neste mês ainda."
+        : `Dia ${day} de ${daysInMonth} · ${left ? `faltam ${left} dia${left === 1 ? "" : "s"}` : "último dia do mês"}`;
   }
-  if (meter) meter.setAttribute("aria-label", receitas > 0 ? `Gastos somam ${Math.round(spentPct)}% das receitas do mês` : "Sem receitas registradas no mês");
+
+  // Barra "para onde foi a renda".
+  const spentPct = receitas > 0 ? (despesas / receitas) * 100 : despesas > 0 ? 100 : 0;
+  const pctOf = (value, base) => (base > 0 ? (value / base) * 100 : 0);
+  let segs = [];
+  let legend = [];
+  if (state === "ok") {
+    segs = [{ cls: "spent", pct: pctOf(despesas, receitas) }, { cls: "left", pct: pctOf(result, receitas) }];
+    legend = [
+      { cls: "spent", name: "Gastou", value: pctLabel(pctOf(despesas, receitas)) },
+      { cls: "left", name: "Sobrou", value: pctLabel(pctOf(result, receitas)) },
+    ];
+  } else if (state === "over") {
+    segs = [{ cls: "covered", pct: pctOf(receitas, despesas) }, { cls: "excess", pct: pctOf(-result, despesas) }];
+    legend = [
+      { cls: "covered", name: "A renda cobriu", value: pctLabel(pctOf(receitas, despesas)) },
+      { cls: "excess", name: "Acima da renda", value: formatCurrency(-result) },
+    ];
+  } else if (state === "noincome") {
+    segs = [{ cls: "excess", pct: 100 }];
+    legend = [{ cls: "excess", name: "Sem receita para cobrir", value: formatCurrency(despesas) }];
+  }
+  const meter = document.querySelector("#bdResMeter");
+  if (meter) {
+    const html = segs.filter((s) => s.pct > 0.05).map((s) => `<i class="bd-res-seg is-${s.cls}" style="flex-grow:${s.pct.toFixed(2)}"></i>`).join("");
+    if (meter.dataset.html !== html) {
+      meter.dataset.html = html;
+      meter.innerHTML = html;
+    }
+    meter.setAttribute("aria-label", state === "ok"
+      ? `Gastos somam ${Math.round(spentPct)}% das receitas do mês; sobrou ${Math.round(100 - spentPct)}%`
+      : state === "over"
+        ? `Gastos passaram das receitas em ${formatCurrency(-result)}`
+        : state === "noincome" ? "Sem receitas registradas no mês" : "Sem movimentação no mês");
+  }
+  const legendEl = document.querySelector("#bdResLegend");
+  if (legendEl) {
+    legendEl.hidden = !legend.length;
+    legendEl.innerHTML = legend.map((l) => `<li class="is-${l.cls}"><i aria-hidden="true"></i><span>${escapeHtml(l.name)}</span><b>${escapeHtml(l.value)}</b></li>`).join("");
+  }
+
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const inNote = document.querySelector("#bdResInNote");
+  if (inNote) inNote.textContent = meta.inCount ? plural(meta.inCount, "entrada", "entradas") : "Nenhuma entrada";
   const outNote = document.querySelector("#bdResOutNote");
-  if (outNote) outNote.textContent = receitas > 0 ? `${pctLabel(spentPct)} das receitas` : "Saídas do mês";
+  if (outNote) {
+    outNote.textContent = receitas > 0 && despesas > 0
+      ? `${pctLabel(spentPct)} das receitas`
+      : meta.outCount ? plural(meta.outCount, "saída", "saídas") : "Nenhuma saída";
+  }
+
   const rate = document.querySelector("#bdResRate");
   if (rate) {
     const savings = receitas > 0 ? Math.round((result / receitas) * 100) : null;
-    rate.hidden = savings === null;
+    rate.hidden = savings === null && state !== "noincome";
     if (savings !== null) {
-      rate.className = `bd-res-badge ${savings >= 20 ? "is-good" : savings >= 0 ? "is-ok" : "is-bad"}`;
-      rate.textContent = savings >= 0 ? `Guardou ${pctLabel(savings)}` : `${pctLabel(Math.abs(savings))} acima`;
-      rate.title = savings >= 0 ? "Parte das receitas que sobrou no mês" : "Quanto os gastos passaram das receitas";
+      const tone = savings >= 20 ? "is-good" : savings >= 0 ? "is-ok" : "is-bad";
+      rate.className = `bd-res-badge ${tone}`;
+      rate.innerHTML = `${bdIcon(savings >= 20 ? "check-circle" : "alert")}<span>${savings >= 0 ? `Guardou ${pctLabel(savings)}` : `${pctLabel(Math.abs(savings))} acima`}</span>`;
+      rate.title = savings >= 20
+        ? "Parte das receitas que sobrou no mês"
+        : savings >= 0 ? "Sobrou pouco: menos de 20% das receitas" : "Quanto os gastos passaram das receitas";
+    } else if (state === "noincome") {
+      rate.className = "bd-res-badge is-bad";
+      rate.innerHTML = `${bdIcon("alert")}<span>Sem receitas</span>`;
+      rate.title = "Nenhuma receita lançada neste mês";
     }
   }
   renderBoardsPlanLink();
@@ -6714,11 +6866,16 @@ function renderBoardsDashboard() {
   const incomeTrend = document.querySelector("#bdIncomeTrend");
   if (incomeTrend) incomeTrend.innerHTML = prevIncome ? bdTrendHtml(((receitas - prevIncome) / prevIncome) * 100) : "Entradas do mês";
 
-  renderBoardsResult(receitas, despesas);
+  renderBoardsResult(receitas, despesas, {
+    inCount: monthEntries.filter((f) => f.type === "receita").length,
+    outCount: monthEntries.filter((f) => f.type === "despesa").length,
+  });
 
   renderBoardsSparkline(bdBalanceSeries(30));
   renderBoardsEvolution();
-  renderBoardsCategories(monthEntries);
+  // Mês passado até o mesmo dia, para comparar categoria por categoria.
+  const prevCutoff = `${prevMonthKey}-${String(prevDay).padStart(2, "0")}`;
+  renderBoardsCategories(monthEntries, entries.filter((f) => f.date.startsWith(prevMonthKey) && f.date <= prevCutoff));
   renderBoardsToday();
 
   updateBellDot();

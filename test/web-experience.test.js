@@ -168,9 +168,9 @@ test("gráfico redondo: fatia ativa não move a área de clique e não pisca", (
   // vãos entre fatias esperam antes de voltar ao total
   assert.match(app, /revertTimer = setTimeout\(\(\) => preview\(null\), 180\);/);
   // centro troca sem apagar
-  assert.match(app, /\{ opacity: 0\.4, transform: "scale\(\.95\)" \}/);
-  // texto de baixo com altura fixa
-  assert.match(css, /\.bd-cats-insight \{ min-height: 52px;/);
+  assert.match(app, /\{ opacity: 0\.35, transform: "translateY\(3px\)" \}/);
+  // rodapé com altura mínima (o cartão não pula ao passar o mouse) e respiro
+  assert.match(read("src/boards.css"), /min-height: 74px !important; margin: 18px 0 0; padding: 16px 0 0; border-top/);
 });
 
 test("site sem tremidinha: um movimento só por bloco, sem encolher ao tocar", () => {

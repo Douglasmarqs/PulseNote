@@ -116,7 +116,7 @@ test("Início: agenda, resultado e categorias com estrutura nova", () => {
   }
   assert.match(html, /symbol id="i-arrow-in"/);
   assert.match(app, /function bdAgendaItems\(\)/);
-  assert.match(app, /function renderBoardsResult\(receitas, despesas\)/);
+  assert.match(app, /function renderBoardsResult\(receitas, despesas, meta = \{\}\)/);
   assert.match(css, /--bd-cat-1: #2a78d6/);
   assert.match(css, /\.bd-chat-form input \{ font-size: 16px; \}/, "sem zoom do iPhone ao tocar no campo");
 });
