@@ -30,15 +30,15 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=95";
+} from "./app/profile.js?v=96";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=95";
+} from "./app/xlsx-export.js?v=96";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=95";
+} from "./app/recurring.js?v=96";
 
 // ============================================================
 // Rede de segurança: mostra erros na TELA em vez de falhar calado
@@ -9698,7 +9698,9 @@ function renderNotes() {
     notes,
     (note) => renderNoteCard(note, searchQuery),
     emptyStateHtml(
-      isFiltering
+      notesFolderFilter !== "all" && !searchQuery && filter === "all" && !state.notes.some((note) => !note.draft && ((note.folder || "").trim() || "Sem pasta") === notesFolderFilter)
+        ? { iconName: "folder", title: `A pasta ${escapeHtml(notesFolderFilter)} está vazia`, desc: "Toque em Nova nota para escrever a primeira nota dela.", ctaLabel: "Nova nota", ctaOnClick: "startNewNote()" }
+        : isFiltering
         ? { iconName: "inbox", title: "Nada por aqui com esse filtro", desc: "Tente limpar a busca, trocar a pasta ou o filtro." }
         : { iconName: "notebook", title: "Sua primeira nota está a um toque", desc: "Ideias, lembretes e recados soltos: tudo cabe aqui.", ctaLabel: "Nova nota", ctaOnClick: "startNewNote()", mascot: true, mascotBadgeIcon: "notebook" }
     ),
@@ -9724,6 +9726,8 @@ function renderNoteFolders() {
     const key = (n.folder || "").trim() || "Sem pasta";
     counts[key] = (counts[key] || 0) + 1;
   });
+  // Pastas recém-criadas em "+ Pasta" aparecem já, vazias, até a 1ª nota.
+  noteExtraFolders.forEach((name) => { if (!(name in counts)) counts[name] = 0; });
   const folders = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b, "pt-BR"));
   const chip = (value, label, count) => `<button type="button" class="bn-chip${notesFolderFilter === value ? " active" : ""}" data-note-folder="${escapeHtml(value)}" aria-pressed="${notesFolderFilter === value}">${escapeHtml(label)} <span>(${count})</span></button>`;
   root.innerHTML = [
@@ -11020,6 +11024,43 @@ function openNoteFolderSheet(noteId) {
   });
 }
 
+// "+ Pasta" na biblioteca: folha só com o nome da pasta. Cria a pasta,
+// seleciona o filtro dela e não abre nenhuma nota ("+ Nova nota" depois
+// já cria dentro dela).
+function openNewFolderSheet() {
+  document.querySelector("#noteNewFolderSheet")?.remove();
+  const sheet = document.createElement("div");
+  sheet.id = "noteNewFolderSheet";
+  sheet.className = "modal-backdrop";
+  sheet.innerHTML = `<div class="modal-card planner-action-sheet bn-folder-sheet" role="dialog" aria-modal="true" aria-labelledby="noteNewFolderTitle">
+    <div class="modal-header"><h2 id="noteNewFolderTitle">Nova pasta</h2><button type="button" class="icon-button" data-close aria-label="Fechar">${bdIcon("x")}</button></div>
+    <div class="modal-body planner-action-sheet-body">
+      <form class="bn-folder-new is-sheet" data-folder-form>
+        <input type="text" maxlength="40" placeholder="Nome da pasta" autocomplete="off" enterkeyhint="done" aria-label="Nome da nova pasta" />
+        <button type="submit" class="bd-btn bd-btn--primary">Criar pasta</button>
+      </form>
+    </div></div>`;
+  document.body.appendChild(sheet);
+  const close = () => { sheet.remove(); document.removeEventListener("keydown", onKey); repairViewportAfterOverlay(); };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  sheet.addEventListener("click", (e) => {
+    if (e.target === sheet || e.target.closest("[data-close]")) close();
+  });
+  const input = sheet.querySelector("input");
+  sheet.querySelector("[data-folder-form]")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = String(input.value || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    if (!name) { input.focus(); return; }
+    const existing = noteFolderOptions().find((folder) => folder.toLocaleLowerCase("pt-BR") === name.toLocaleLowerCase("pt-BR"));
+    if (!existing) noteExtraFolders.push(name);
+    close();
+    setNotesFolderFilter(existing || name);
+    showToast(existing ? `A pasta ${existing} já existe` : `Pasta ${name} criada`);
+  });
+  setTimeout(() => input?.focus({ preventScroll: true }), 30);
+}
+
 // Folha "Detalhes da nota": prioridade (escolha direta), pasta (abre
 // "Mover para pasta") e informações — contagem de palavras e quando foi
 // atualizada, que saíram do topo da nota.
@@ -11074,8 +11115,9 @@ function bindNotesBoard() {
   document.querySelector("#noteFormBackdrop")?.addEventListener("click", closeNotesFormSheet);
   document.querySelector("#noteFolders")?.addEventListener("click", (event) => {
     if (event.target.closest("[data-new-folder]")) {
-      // Nova nota já com a folha de pastas aberta (lá dá para criar a pasta).
-      startNewNote({ focusTitle: false, openFolders: true });
+      // Só cria a pasta — antes abria uma nota nova por baixo da folha e,
+      // ao fechar, parecia que o app tinha começado uma nota sozinho.
+      openNewFolderSheet();
       return;
     }
     const chip = event.target.closest("[data-note-folder]");
