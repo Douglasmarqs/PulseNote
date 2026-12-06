@@ -21,11 +21,15 @@ test("Notas: '+ Pasta' só cria a pasta (não abre nota nova)", () => {
   assert.match(app, /title: `A pasta \$\{escapeHtml\(notesFolderFilter\)\} está vazia`/);
 });
 
-test("Nota no celular: formatação no topo enquanto escreve e título com respiro", () => {
+test("Nota no celular: formatação em pílula acima do teclado (e da pílula do iOS 26) e título com respiro", () => {
   const css = read("src/web.css");
   const motion = read("src/web-motion.js");
-  assert.match(css, /\.bn-detail\.is-writing #noteDetailToolbar \{\s*position: fixed !important; left: 0; right: 0; top: calc\(var\(--pn-vv-top, 0px\) \+ env\(safe-area-inset-top, 0px\)\) !important; bottom: auto !important;/);
-  assert.match(motion, /ndDetail\.style\.setProperty\("--pn-vv-top"/);
+  assert.match(css, /\.bn-detail\.is-writing #noteDetailToolbar \{\s*position: fixed !important; top: auto !important;/);
+  assert.match(css, /bottom: calc\(var\(--pn-kb, 0px\) \+ var\(--pn-acc\)\) !important;/);
+  assert.match(css, /\.bn-detail\.pn-ios-floatbar \{ --pn-acc: 66px; \}/);
+  assert.match(css, /\.bn-detail\.pn-ios-floatbar \.bn-toolbar > \.pn-tool-done \{ display: none !important; \}/);
+  assert.doesNotMatch(css, /--pn-vv-top/);
+  assert.match(motion, /ndDetail\.classList\.toggle\("pn-ios-floatbar", ios26\)/);
   assert.match(css, /\.bn-detail \.bn-nd-hero \{ padding-top: 16px !important; \}/);
 });
 
