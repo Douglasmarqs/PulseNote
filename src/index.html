@@ -482,35 +482,32 @@
                 <article class="bd-card bd-result" id="bdResult">
                   <header class="bd-card-head"><h3>Resultado do mês <span class="bd-info" title="Receitas menos gastos do mês atual"><svg class="i"><use href="#i-info"/></svg></span></h3><span class="bd-res-badge" id="bdResRate" hidden></span></header>
                   <div class="bd-res-hero">
-                    <span class="bd-res-hero-label" id="bdResLabel">Sobrou no mês</span>
+                    <span class="bd-res-hero-label" id="bdResLabel">Resultado até hoje</span>
                     <strong class="bd-res-hero-value" id="bdResTotal">R$ 0,00</strong>
                     <span class="bd-res-hero-sub" id="bdResSub"></span>
                   </div>
-                  <!-- Para onde foi a renda: uma barra só, dividida em gasto e sobra
-                       (ou, quando passou, no que a renda cobriu e no que ficou acima). -->
-                  <div class="bd-res-flow">
-                    <div class="bd-res-meter" id="bdResMeter" role="img" aria-label="Quanto das receitas já foi gasto"></div>
-                    <ul class="bd-res-legend" id="bdResLegend"></ul>
-                  </div>
-                  <div class="bd-res-tiles">
-                    <div class="bd-res-tile is-in">
-                      <span class="bd-res-ico"><svg class="i"><use href="#i-arrow-in"/></svg></span>
-                      <span class="bd-res-tile-name">Receitas</span>
-                      <strong id="bdResIn">R$ 0,00</strong>
-                      <small id="bdResInNote">Entradas do mês</small>
+                  <!-- Curva do mês: resultado acumulado dia a dia até hoje e, tracejado,
+                       a previsão até o último dia (contas a pagar e entradas a receber). -->
+                  <div class="bd-res-chart" id="bdResChart" role="img" aria-label="Resultado acumulado no mês"></div>
+                  <dl class="bd-res-stats">
+                    <div class="bd-res-stat is-in">
+                      <dt><i aria-hidden="true"></i>Entrou</dt>
+                      <dd><strong id="bdResIn">R$ 0,00</strong><small id="bdResInNote">Entradas do mês</small></dd>
                     </div>
-                    <div class="bd-res-tile is-out">
-                      <span class="bd-res-ico"><svg class="i"><use href="#i-arrow-out"/></svg></span>
-                      <span class="bd-res-tile-name">Gastos</span>
-                      <strong id="bdResOut">R$ 0,00</strong>
-                      <small id="bdResOutNote">Saídas do mês</small>
+                    <div class="bd-res-stat is-out">
+                      <dt><i aria-hidden="true"></i>Saiu</dt>
+                      <dd><strong id="bdResOut">R$ 0,00</strong><small id="bdResOutNote">Saídas do mês</small></dd>
                     </div>
-                  </div>
+                    <div class="bd-res-stat is-due">
+                      <dt><i aria-hidden="true"></i>A pagar</dt>
+                      <dd><strong id="bdResDue">R$ 0,00</strong><small id="bdResDueNote">Até o fim do mês</small></dd>
+                    </div>
+                  </dl>
                   <!-- Ponte para o Plano do mês (Finanças › Controle) -->
                   <button type="button" class="bd-res-plan" id="bdResPlan" hidden>
                     <span class="bd-res-plan-ico" aria-hidden="true"><svg class="i"><use href="#i-target"/></svg></span>
-                    <span class="bd-res-plan-copy"><small>Livre para gastar até o fim do mês</small><b id="bdResPlanValue">R$ 0,00</b><em id="bdResPlanDay"></em></span>
-                    <svg class="i bd-res-plan-go" aria-hidden="true"><use href="#i-chev-right"/></svg>
+                    <span class="bd-res-plan-copy"><small>Pode gastar por dia</small><b id="bdResPlanValue">R$ 0,00</b></span>
+                    <span class="bd-res-plan-cta"><em id="bdResPlanDay">Ver plano</em><svg class="i bd-res-plan-go" aria-hidden="true"><use href="#i-chev-right"/></svg></span>
                   </button>
                 </article>
               </div>
