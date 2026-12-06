@@ -6705,12 +6705,21 @@ function bdResDayLabel(monthKey, day) {
   return `${day} ${new Date(y, m - 1, 15).toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}`;
 }
 
+// Valor em reais em partes (sinal, "R$", inteiro e centavos) para a
+// tipografia do Resultado do mês. O texto continua "R$5.220,00", então a
+// contagem suave (web-motion.js, data-money="split") segue reconhecendo.
+function bdMoneyHtml(text) {
+  const m = /^([+\-−])?\s?R\$\s?([\d.]+)(,\d{2})$/.exec(String(text).replace(/\s+/g, " ").trim());
+  if (!m) return escapeHtml(String(text));
+  return `${m[1] ? `<span class="pn-m-sign">${m[1]}</span>` : ""}<span class="pn-m-cur">R$</span><span class="pn-m-int">${m[2]}</span><span class="pn-m-dec">${m[3]}</span>`;
+}
+
 function renderBoardsResult(receitas, despesas, meta = {}) {
   const card = document.querySelector("#bdResult");
   const result = receitas - despesas;
-  document.querySelector("#bdResIn").textContent = formatCurrency(receitas);
-  document.querySelector("#bdResOut").textContent = formatCurrency(despesas);
-  document.querySelector("#bdResTotal").textContent = `${result > 0 ? "+ " : result < 0 ? "− " : ""}${formatCurrency(Math.abs(result))}`;
+  document.querySelector("#bdResIn").innerHTML = bdMoneyHtml(formatCurrency(receitas));
+  document.querySelector("#bdResOut").innerHTML = bdMoneyHtml(formatCurrency(despesas));
+  document.querySelector("#bdResTotal").innerHTML = bdMoneyHtml(`${result > 0 ? "+" : result < 0 ? "−" : ""}${formatCurrency(Math.abs(result))}`);
   if (!card) return;
   const monthKey = todayIso.slice(0, 7);
   const empty = !receitas && !despesas;
@@ -6824,7 +6833,7 @@ function renderBoardsPlanLink() {
   const text = over ? "Falta para fechar no azul" : "Pode gastar por dia";
   const value = over ? formatCurrency(Math.abs(plan.free)) : formatCurrency(plan.perDay);
   button.querySelector("small").textContent = text;
-  document.querySelector("#bdResPlanValue").textContent = value;
+  document.querySelector("#bdResPlanValue").innerHTML = bdMoneyHtml(value);
   document.querySelector("#bdResPlanDay").textContent = "Ver plano";
   button.setAttribute("aria-label", `${text}: ${value}. Abrir o plano do mês.`);
   if (!button.dataset.bound) {
