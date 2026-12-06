@@ -30,15 +30,15 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=94";
+} from "./app/profile.js?v=95";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=94";
+} from "./app/xlsx-export.js?v=95";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=94";
+} from "./app/recurring.js?v=95";
 
 // ============================================================
 // Rede de segurança: mostra erros na TELA em vez de falhar calado
