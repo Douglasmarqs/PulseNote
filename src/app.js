@@ -6698,16 +6698,8 @@ function bdTrendHtml(pct, { inverse = false } = {}) {
   return `<b class="${good ? "" : "down"}">${bdIcon(up ? "arrow-up" : "arrow-down")}${text}</b> vs. mês anterior`;
 }
 
-// Resultado do mês: o número do mês até hoje, a curva acumulada dia a dia
-// (sólida até hoje, tracejada até o fim com o que ainda entra e sai) e três
-// leituras: o que entrou, o que saiu e o que ainda vai sair.
-let bdResAnimated = false;
-let bdResSeries = null;
-
-function bdResSigned(value) {
-  return `${value > 0.004 ? "+ " : value < -0.004 ? "− " : ""}${formatCurrency(Math.abs(value))}`;
-}
-
+// Resultado do mês: o número do mês em destaque, a comparação com o mesmo
+// dia do mês passado e, na mesma escala, o que entrou e o que saiu.
 function bdResDayLabel(monthKey, day) {
   const [y, m] = monthKey.split("-").map(Number);
   return `${day} ${new Date(y, m - 1, 15).toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}`;
@@ -6728,17 +6720,12 @@ function renderBoardsResult(receitas, despesas, meta = {}) {
   card.classList.toggle("is-negative", negative);
   card.classList.toggle("is-empty", empty);
   const label = document.querySelector("#bdResLabel");
-  if (label) label.textContent = empty ? "Sem movimentação no mês" : negative ? "Faltou até hoje" : "Sobrou até hoje";
+  if (label) label.textContent = empty ? "Sem movimentação no mês" : negative ? "Faltou no mês" : "Sobrou no mês";
 
-  // Previsão: o que já está agendado para entrar e sair até o fim do mês.
-  const plan = finPlanData(monthKey);
-  const toPay = Math.max(0, plan.toPay || 0);
-  const toReceive = Math.max(0, plan.toReceive || 0);
-  const projected = result + toReceive - toPay;
+  // Linha de apoio: comparação justa com o mesmo dia do mês passado.
   const day = Number(todayIso.slice(8, 10));
-  const daysInMonth = plan.daysInMonth;
-
-  // Comparação justa: o mesmo dia do mês passado.
+  const [y, m] = monthKey.split("-").map(Number);
+  const daysInMonth = new Date(y, m, 0).getDate();
   const prevKey = getPreviousMonthKey(monthKey);
   const prev = finMonthTotalsUntilDay(prevKey, day);
   const sub = document.querySelector("#bdResSub");
@@ -6750,35 +6737,32 @@ function renderBoardsResult(receitas, despesas, meta = {}) {
     } else if (prev.count) {
       const diff = result - (prev.r - prev.d);
       const up = diff >= 0;
+      const [py, pm] = prevKey.split("-").map(Number);
+      const prevDay = Math.min(day, new Date(py, pm, 0).getDate());
       sub.innerHTML = Math.abs(diff) < 1
-        ? `<span class="bd-res-trend is-flat">Igual ao dia ${day} do mês passado</span>`
-        : `<span class="bd-res-trend ${up ? "is-up" : "is-down"}">${bdIcon(up ? "trend-up" : "trend-down")}${escapeHtml(formatCurrency(Math.abs(diff)))}</span><span class="bd-res-sub-text">${up ? "melhor" : "pior"} que em ${escapeHtml(bdResDayLabel(prevKey, Math.min(day, new Date(...prevKey.split("-").map(Number), 0).getDate())))}</span>`;
+        ? `<span class="bd-res-trend is-flat">Igual a ${escapeHtml(bdResDayLabel(prevKey, prevDay))}</span>`
+        : `<span class="bd-res-trend ${up ? "is-up" : "is-down"}">${bdIcon(up ? "arrow-up" : "arrow-down")}${escapeHtml(formatCurrency(Math.abs(diff)))}</span><span class="bd-res-sub-text">vs. ${escapeHtml(bdResDayLabel(prevKey, prevDay))}</span>`;
     } else {
       sub.innerHTML = `<span class="bd-res-sub-text">Dia ${day} de ${daysInMonth} · faltam ${daysInMonth - day} dia${daysInMonth - day === 1 ? "" : "s"}</span>`;
     }
   }
 
-  // Curva do mês.
-  const points = finMonthPulseSeries(monthKey);
-  bdResSeries = { points, monthKey, daysInMonth, projected, hasProjection: points.length - 1 < daysInMonth && (toPay > 0 || toReceive > 0 || !empty) };
-  const chart = document.querySelector("#bdResChart");
-  if (chart) {
-    chart.innerHTML = bdResChartHtml(bdResSeries, state);
-    bindBoardsResultChart(chart);
-    chart.setAttribute("aria-label", empty
-      ? "Sem movimentação no mês"
-      : `Resultado acumulado no mês: ${bdResSigned(result)} até hoje${bdResSeries.hasProjection ? `; previsão para o fim do mês ${bdResSigned(projected)}` : ""}`);
+  // Entrou x saiu na mesma escala (o maior ocupa a barra toda).
+  const scale = Math.max(receitas, despesas);
+  const inBar = document.querySelector("#bdResInBar");
+  const outBar = document.querySelector("#bdResOutBar");
+  if (inBar) inBar.style.width = `${scale ? Math.max(receitas ? 3 : 0, (receitas / scale) * 100).toFixed(1) : 0}%`;
+  if (outBar) {
+    outBar.style.width = `${scale ? Math.max(despesas ? 3 : 0, (despesas / scale) * 100).toFixed(1) : 0}%`;
+    outBar.classList.toggle("is-over", despesas > receitas);
   }
-
+  const plan = finPlanData(monthKey);
+  const toReceive = Math.max(0, plan.toReceive || 0);
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const inNote = document.querySelector("#bdResInNote");
   if (inNote) inNote.textContent = toReceive > 0 ? `+ ${finMoneyShort(toReceive)} a receber` : meta.inCount ? plural(meta.inCount, "entrada", "entradas") : "Nenhuma entrada";
   const outNote = document.querySelector("#bdResOutNote");
   if (outNote) outNote.textContent = receitas > 0 && despesas > 0 ? `${pctLabel((despesas / receitas) * 100)} da renda` : meta.outCount ? plural(meta.outCount, "saída", "saídas") : "Nenhuma saída";
-  const due = document.querySelector("#bdResDue");
-  if (due) due.textContent = formatCurrency(toPay);
-  const dueNote = document.querySelector("#bdResDueNote");
-  if (dueNote) dueNote.textContent = plan.bills ? plural(plan.bills, "conta", "contas") : "Nada agendado";
 
   const rate = document.querySelector("#bdResRate");
   if (rate) {
@@ -6796,117 +6780,6 @@ function renderBoardsResult(receitas, despesas, meta = {}) {
     }
   }
   renderBoardsPlanLink();
-}
-
-// SVG em coordenadas fixas (esticado na largura); pontos, etiquetas e a
-// dica ficam em HTML por cima, posicionados em %, para não deformar.
-function bdResChartHtml(series, state) {
-  const { points, monthKey, daysInMonth, projected, hasProjection } = series;
-  const W = 300;
-  const H = 100;
-  const last = points.length - 1; // último dia com movimento (ou hoje)
-  const values = [0, ...points, hasProjection ? projected : 0];
-  let min = Math.min(...values);
-  let max = Math.max(...values);
-  if (max - min < 1) { max += 1; min -= 1; }
-  const pad = (max - min) * 0.16;
-  min -= pad; max += pad;
-  const x = (d) => (d / daysInMonth) * W;
-  const y = (v) => H - ((v - min) / (max - min)) * H;
-  const zeroY = y(0);
-  const line = points.map((v, d) => `${d ? "L" : "M"}${x(d).toFixed(2)} ${y(v).toFixed(2)}`).join(" ");
-  const area = last > 0 ? `${line} L${x(last).toFixed(2)} ${zeroY.toFixed(2)} L0 ${zeroY.toFixed(2)} Z` : "";
-  const endV = points[last] || 0;
-  const proj = hasProjection ? `M${x(last).toFixed(2)} ${y(endV).toFixed(2)} L${W} ${y(projected).toFixed(2)}` : "";
-  const pct = (v, total) => ((v / total) * 100).toFixed(2);
-  const todayDay = Number(todayIso.slice(8, 10));
-  const intro = bdResAnimated ? "" : " is-intro";
-  bdResAnimated = true;
-  const endTone = projected < 0 ? "is-bad" : "is-good";
-  const nowTone = endV < 0 ? "is-bad" : "is-good";
-  const legend = `<div class="bd-res-key">
-      <span class="is-real"><i aria-hidden="true"></i>Até ${last === todayDay ? "hoje" : escapeHtml(bdResDayLabel(monthKey, last))}</span>
-      ${hasProjection ? `<span class="is-proj"><i aria-hidden="true"></i>Previsão ${escapeHtml(bdResDayLabel(monthKey, daysInMonth))}<b class="${endTone}">${escapeHtml(bdResSigned(projected))}</b></span>` : ""}
-    </div>`;
-  return `${legend}<div class="bd-res-plot${intro}" data-state="${state}">
-      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="bdResUp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--bd-green)" stop-opacity=".32"/><stop offset="1" stop-color="var(--bd-green)" stop-opacity="0"/></linearGradient>
-          <linearGradient id="bdResDown" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="var(--bd-red)" stop-opacity=".3"/><stop offset="1" stop-color="var(--bd-red)" stop-opacity="0"/></linearGradient>
-          <clipPath id="bdResAbove"><rect x="0" y="0" width="${W}" height="${Math.max(0, zeroY).toFixed(2)}"/></clipPath>
-          <clipPath id="bdResBelow"><rect x="0" y="${zeroY.toFixed(2)}" width="${W}" height="${Math.max(0, H - zeroY).toFixed(2)}"/></clipPath>
-        </defs>
-        <line class="bd-res-zero" x1="0" x2="${W}" y1="${zeroY.toFixed(2)}" y2="${zeroY.toFixed(2)}"/>
-        ${area ? `<path class="bd-res-area is-up" d="${area}" clip-path="url(#bdResAbove)"/><path class="bd-res-area is-down" d="${area}" clip-path="url(#bdResBelow)"/>` : ""}
-        ${proj ? `<path class="bd-res-proj" d="${proj}"/>` : ""}
-        ${last > 0 ? `<path class="bd-res-line is-up" d="${line}" clip-path="url(#bdResAbove)" pathLength="1"/><path class="bd-res-line is-down" d="${line}" clip-path="url(#bdResBelow)" pathLength="1"/>` : ""}
-      </svg>
-      <span class="bd-res-zero-label" style="top:${pct(zeroY, H)}%">R$ 0</span>
-      <span class="bd-res-guide" style="left:${pct(x(last), W)}%"></span>
-      <span class="bd-res-dot ${nowTone}" style="left:${pct(x(last), W)}%;top:${pct(y(endV), H)}%"></span>
-      ${hasProjection ? `<span class="bd-res-dot is-end ${endTone}" style="left:100%;top:${pct(y(projected), H)}%"></span>` : ""}
-      <span class="bd-res-hover" hidden><i></i></span>
-      <span class="bd-res-tip" hidden></span>
-    </div>
-    <div class="bd-res-axis">
-      <span>${escapeHtml(bdResDayLabel(monthKey, 1))}</span>
-      ${last > 2 && last < daysInMonth - 2 ? `<span class="is-today" style="left:${pct(x(last), W)}%">${last === todayDay ? "Hoje" : escapeHtml(bdResDayLabel(monthKey, last))}</span>` : ""}
-      <span>${escapeHtml(bdResDayLabel(monthKey, daysInMonth))}</span>
-    </div>`;
-}
-
-// Dica ao passar o mouse ou arrastar o dedo: dia e resultado acumulado.
-function bindBoardsResultChart(chart) {
-  if (chart.dataset.bound === "1") return;
-  chart.dataset.bound = "1";
-  let hideTimer = 0;
-  const show = (event) => {
-    const series = bdResSeries;
-    const plot = chart.querySelector(".bd-res-plot");
-    if (!series || !plot) return;
-    const rect = plot.getBoundingClientRect();
-    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-    const last = series.points.length - 1;
-    let day = Math.round(ratio * series.daysInMonth);
-    const isProj = series.hasProjection && day > last;
-    if (!isProj) day = Math.min(day, last);
-    const value = isProj ? series.projected : series.points[day] || 0;
-    if (!isProj && day === 0) return;
-    const values = [0, ...series.points, series.hasProjection ? series.projected : 0];
-    let min = Math.min(...values); let max = Math.max(...values);
-    if (max - min < 1) { max += 1; min -= 1; }
-    const pad = (max - min) * 0.16; min -= pad; max += pad;
-    const top = (1 - (value - min) / (max - min)) * 100;
-    const left = isProj ? 100 : (day / series.daysInMonth) * 100;
-    const hover = plot.querySelector(".bd-res-hover");
-    const tip = plot.querySelector(".bd-res-tip");
-    hover.hidden = false;
-    hover.style.left = `${left}%`;
-    hover.querySelector("i").style.top = `${top}%`;
-    hover.classList.toggle("is-bad", value < 0);
-    tip.hidden = false;
-    tip.innerHTML = `<small>${isProj ? `Previsão · ${escapeHtml(bdResDayLabel(series.monthKey, series.daysInMonth))}` : escapeHtml(bdResDayLabel(series.monthKey, day))}</small><b>${escapeHtml(bdResSigned(value))}</b>`;
-    tip.style.left = `${Math.min(82, Math.max(18, left))}%`;
-    tip.style.top = `${top}%`;
-    tip.classList.toggle("is-below", top < 42);
-    plot.classList.add("is-hovering");
-    clearTimeout(hideTimer);
-  };
-  const hide = (delay = 0) => {
-    clearTimeout(hideTimer);
-    hideTimer = setTimeout(() => {
-      const plot = chart.querySelector(".bd-res-plot");
-      if (!plot) return;
-      plot.classList.remove("is-hovering");
-      plot.querySelector(".bd-res-hover").hidden = true;
-      plot.querySelector(".bd-res-tip").hidden = true;
-    }, delay);
-  };
-  chart.addEventListener("pointermove", show);
-  chart.addEventListener("pointerdown", show);
-  chart.addEventListener("pointerleave", () => hide(0));
-  chart.addEventListener("pointerup", (event) => { if (event.pointerType !== "mouse") hide(1400); });
-  chart.addEventListener("pointercancel", () => hide(0));
 }
 
 // Atalho para o Plano do mês: o número que decide o dia, sem abrir Finanças.

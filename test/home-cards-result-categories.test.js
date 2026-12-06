@@ -9,22 +9,14 @@ const html = read("src/index.html");
 const app = read("src/app.js");
 const boards = read("src/boards.css");
 
-test("Resultado do mês: curva do mês com previsão, comparação e três leituras", () => {
-  for (const id of ["bdResSub", "bdResChart", "bdResIn", "bdResOut", "bdResDue", "bdResInNote", "bdResOutNote", "bdResDueNote"]) assert.match(html, new RegExp(`id="${id}"`), id);
-  assert.match(html, /<dl class="bd-res-stats">/);
-  assert.doesNotMatch(html, /bdResMeterSpent|class="bd-res-rows"|bdResLegend/, "barras antigas saíram");
+test("Resultado do mês: enxuto, com comparação e entrou x saiu na mesma escala", () => {
+  for (const id of ["bdResSub", "bdResIn", "bdResOut", "bdResInBar", "bdResOutBar", "bdResInNote", "bdResOutNote", "bdResPlan"]) assert.match(html, new RegExp(`id="${id}"`), id);
+  assert.doesNotMatch(html, /bdResChart|bdResDue|bdResMeterSpent|bdResLegend/, "nada de curva ou faixas extras: cartão no padrão");
   assert.match(app, /const state = empty \? "empty" : negative \? \(receitas > 0 \? "over" : "noincome"\) : "ok";/);
-  // previsão = resultado + a receber − a pagar (o que já está agendado)
-  assert.match(app, /const projected = result \+ toReceive - toPay;/);
-  // comparação justa: mesmo dia do mês passado
-  assert.match(app, /const prev = finMonthTotalsUntilDay\(prevKey, day\);/);
-  // curva acumulada, legenda e dica ao tocar
-  assert.match(app, /const points = finMonthPulseSeries\(monthKey\);/);
-  assert.match(app, /class="bd-res-key"/);
-  assert.match(app, /function bindBoardsResultChart\(chart\)/);
-  assert.match(boards, /\.bd-res-line \{[^}]*vector-effect: non-scaling-stroke;/);
-  // cartão estreito vira três linhas (nada cortado)
-  assert.match(boards, /@container \(max-width: 310px\) \{\n  \.bd-res-stats \{ grid-template-columns: 1fr;/);
+  assert.match(app, /const prev = finMonthTotalsUntilDay\(prevKey, day\);/, "compara com o mesmo dia do mês passado");
+  assert.match(app, /const scale = Math\.max\(receitas, despesas\);/, "barras na mesma escala");
+  assert.match(app, /outBar\.classList\.toggle\("is-over", despesas > receitas\)/);
+  assert.match(boards, /\.bd-res-flows \{ flex: 1 0 auto;/);
 });
 
 test("Gastos por categoria: resumo ao lado da rosca e comparação com o mês passado", () => {
