@@ -821,15 +821,16 @@
 
     // ── Notas: formatação enquanto se escreve (celular) ─────────
     // Na nota aberta a barra de formatação só aparece enquanto se escreve
-    // no texto: uma pílula flutuando logo acima do teclado (web.css). Ela
-    // segue a área visível a cada quadro enquanto se escreve (o iPhone abre
-    // o teclado e arrasta a tela sem avisar na hora) e some enquanto a tela
-    // está sendo arrastada, voltando no lugar certo quando para. No iPhone
-    // com iOS 26 o teclado já tem ✓, então o "OK" sai. O rodapé sai do
-    // caminho. No computador a barra fica sempre visível no topo.
+    // no texto: uma pílula no fim da área visível, logo acima do teclado
+    // (web.css). Enquanto se escreve no celular, a moldura da nota segue a
+    // ÁREA VISÍVEL a cada quadro (topo e altura): o iPhone abre o teclado e
+    // arrasta a tela sem avisar na hora, e assim cabeçalho, texto e pílula
+    // ficam sempre no lugar, sem pular. No iPhone com iOS 26 o teclado já
+    // tem ✓, então o "OK" sai. No computador a barra fica sempre no topo.
     const ndDetail = doc.querySelector("#noteDetailModal .bn-detail");
+    const ndWrap = doc.getElementById("noteDetailModal");
     const ndBody = doc.getElementById("ndBody");
-    if (ndDetail && ndBody) {
+    if (ndDetail && ndWrap && ndBody) {
       const ua = navigator.userAgent || "";
       const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       const safariMajor = Number((ua.match(/Version\/(\d+)/) || [])[1] || 0);
@@ -837,35 +838,58 @@
       // (o app da tela de início às vezes não traz "Version/" no UA).
       const ios26 = isIOS && (safariMajor >= 26 || Boolean(window.CSS?.supports?.("anchor-name: --pn")));
       ndDetail.classList.toggle("pn-ios-floatbar", ios26);
+      const phone = window.matchMedia("(max-width: 760px)");
       const keepWriting = () => {
         const a = doc.activeElement;
         return a === ndBody || ndBody.contains(a) || Boolean(a?.closest?.("#noteDetailToolbar, #ndLinkForm"));
       };
-      let lastKb = -1;
+      let last = "";
       const syncKeyboard = () => {
         const vv = window.visualViewport;
-        const kb = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
-        if (kb === lastKb) return;
-        lastKb = kb;
-        ndDetail.style.setProperty("--pn-kb", `${kb}px`);
+        // Escrevendo no texto ou em qualquer campo da nota (título, checklist).
+        const a = doc.activeElement;
+        const typing = ndDetail.classList.contains("is-writing") || (ndWrap.contains(a) && Boolean(a?.matches?.("input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable='true']")));
+        const writing = typing && !ndWrap.hidden && phone.matches && Boolean(vv);
+        if (!writing) {
+          if (last) {
+            last = "";
+            ndWrap.classList.remove("pn-vv-follow", "pn-kb-open");
+            ndWrap.style.removeProperty("--pn-vv-top");
+            ndWrap.style.removeProperty("--pn-vvh");
+          }
+          return;
+        }
+        const top = Math.max(0, Math.round(vv.offsetTop));
+        const h = Math.round(vv.height);
+        const key = `${top}/${h}`;
+        if (key === last) return;
+        last = key;
+        ndWrap.style.setProperty("--pn-vv-top", `${top}px`);
+        ndWrap.style.setProperty("--pn-vvh", `${h}px`);
+        ndWrap.classList.add("pn-vv-follow");
+        // Teclado aberto = área visível bem menor que a tela (ou, com teclado
+        // físico, depois de um instante: ver kbFallback).
+        if (innerHeight - h > 120) ndWrap.classList.add("pn-kb-open");
       };
       // Segue a área visível a cada quadro, só enquanto se escreve.
       let followId = 0;
       const follow = () => {
         syncKeyboard();
-        followId = ndDetail.classList.contains("is-writing") ? requestAnimationFrame(follow) : 0;
+        followId = last ? requestAnimationFrame(follow) : 0;
+        if (!followId) syncKeyboard();
       };
       const startFollow = () => { if (!followId) followId = requestAnimationFrame(follow); };
-      // Tela sendo arrastada/teclado se mexendo: esconde a pílula e mostra
-      // de novo, já no lugar, quando tudo para.
-      let movingTimer = 0;
-      const onViewportMove = () => {
-        if (!ndDetail.classList.contains("is-writing")) return;
-        ndDetail.classList.add("pn-kb-moving");
-        clearTimeout(movingTimer);
-        movingTimer = setTimeout(() => { syncKeyboard(); ndDetail.classList.remove("pn-kb-moving"); }, 160);
-      };
-      ndBody.addEventListener("focus", () => { ndDetail.classList.add("is-writing"); syncKeyboard(); startFollow(); });
+      // Qualquer campo da nota (título, checklist): a moldura segue a área
+      // visível enquanto o teclado está aberto.
+      ndWrap.addEventListener("focusin", () => { syncKeyboard(); startFollow(); });
+      let kbFallback = 0;
+      ndBody.addEventListener("focus", () => {
+        ndDetail.classList.add("is-writing");
+        syncKeyboard();
+        startFollow();
+        clearTimeout(kbFallback);
+        kbFallback = setTimeout(() => { if (ndDetail.classList.contains("is-writing")) ndWrap.classList.add("pn-kb-open"); }, 650);
+      });
       // "OK" no fim da barra (celular sem a pílula do iOS 26, que já tem ✓):
       // fecha o teclado e o rodapé volta.
       const toolbar = doc.getElementById("noteDetailToolbar");
@@ -876,14 +900,14 @@
         done.textContent = "OK";
         done.setAttribute("aria-label", "Fechar o teclado");
         done.addEventListener("mousedown", (e) => e.preventDefault());
-        done.addEventListener("click", () => { ndBody.blur(); ndDetail.classList.remove("is-writing"); });
+        done.addEventListener("click", () => { ndBody.blur(); ndDetail.classList.remove("is-writing"); syncKeyboard(); });
         toolbar.append(done);
       }
       doc.addEventListener("focusout", () => {
-        setTimeout(() => { if (!keepWriting()) ndDetail.classList.remove("is-writing"); }, 60);
+        setTimeout(() => { if (!keepWriting()) ndDetail.classList.remove("is-writing"); syncKeyboard(); }, 60);
       });
-      window.visualViewport?.addEventListener("resize", () => { syncKeyboard(); onViewportMove(); });
-      window.visualViewport?.addEventListener("scroll", () => { syncKeyboard(); onViewportMove(); });
+      window.visualViewport?.addEventListener("resize", syncKeyboard);
+      window.visualViewport?.addEventListener("scroll", syncKeyboard);
     }
 
     // ── Checklist da nota: concluídos descem para o fim ─────────
