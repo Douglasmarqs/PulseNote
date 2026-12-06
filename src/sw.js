@@ -110,6 +110,7 @@ const CORE_ASSETS = [
   "/src/finance-v2.css",
   "/src/planner-v2.css",
   "/src/profile-v3.css",
+  "/src/glass.css",
   "/src/web.css",
   "/src/plan-cards.css",
   "/src/plan-cards.js",
