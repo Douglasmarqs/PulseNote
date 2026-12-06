@@ -6708,18 +6708,24 @@ function bdResDayLabel(monthKey, day) {
 // Valor em reais em partes (sinal, "R$", inteiro e centavos) para a
 // tipografia do Resultado do mês. O texto continua "R$5.220,00", então a
 // contagem suave (web-motion.js, data-money="split") segue reconhecendo.
-function bdMoneyHtml(text) {
+function bdMoneyParts(text) {
   const m = /^([+\-−])?\s?R\$\s?([\d.]+)(,\d{2})$/.exec(String(text).replace(/\s+/g, " ").trim());
-  if (!m) return escapeHtml(String(text));
-  return `${m[1] ? `<span class="pn-m-sign">${m[1]}</span>` : ""}<span class="pn-m-cur">R$</span><span class="pn-m-int">${m[2]}</span><span class="pn-m-dec">${m[3]}</span>`;
+  if (!m) return null;
+  return [["pn-m-sign", m[1]], ["pn-m-cur", "R$"], ["pn-m-int", m[2]], ["pn-m-dec", m[3]]].filter(([, t]) => t);
+}
+function bdMoneyPaint(el, text) {
+  if (!el) return;
+  const parts = bdMoneyParts(text);
+  if (!parts) { el.textContent = text; return; }
+  el.replaceChildren(...parts.map(([cls, t]) => { const span = document.createElement("span"); span.className = cls; span.textContent = t; return span; }));
 }
 
 function renderBoardsResult(receitas, despesas, meta = {}) {
   const card = document.querySelector("#bdResult");
   const result = receitas - despesas;
-  document.querySelector("#bdResIn").innerHTML = bdMoneyHtml(formatCurrency(receitas));
-  document.querySelector("#bdResOut").innerHTML = bdMoneyHtml(formatCurrency(despesas));
-  document.querySelector("#bdResTotal").innerHTML = bdMoneyHtml(`${result > 0 ? "+" : result < 0 ? "−" : ""}${formatCurrency(Math.abs(result))}`);
+  bdMoneyPaint(document.querySelector("#bdResIn"), formatCurrency(receitas));
+  bdMoneyPaint(document.querySelector("#bdResOut"), formatCurrency(despesas));
+  bdMoneyPaint(document.querySelector("#bdResTotal"), `${result > 0 ? "+" : result < 0 ? "−" : ""}${formatCurrency(Math.abs(result))}`);
   if (!card) return;
   const monthKey = todayIso.slice(0, 7);
   const empty = !receitas && !despesas;
@@ -6833,7 +6839,7 @@ function renderBoardsPlanLink() {
   const text = over ? "Falta para fechar no azul" : "Pode gastar por dia";
   const value = over ? formatCurrency(Math.abs(plan.free)) : formatCurrency(plan.perDay);
   button.querySelector("small").textContent = text;
-  document.querySelector("#bdResPlanValue").innerHTML = bdMoneyHtml(value);
+  bdMoneyPaint(document.querySelector("#bdResPlanValue"), value);
   document.querySelector("#bdResPlanDay").textContent = "Ver plano";
   button.setAttribute("aria-label", `${text}: ${value}. Abrir o plano do mês.`);
   if (!button.dataset.bound) {

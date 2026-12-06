@@ -243,7 +243,8 @@
     const paint = (el, text) => {
       const m = el.dataset.money === "split" ? SPLIT.exec(text) : null;
       if (!m) { el.textContent = text; return; }
-      el.innerHTML = `${m[1] ? `<span class="pn-m-sign">${m[1]}</span>` : ""}<span class="pn-m-cur">R$</span><span class="pn-m-int">${m[2]}</span><span class="pn-m-dec">${m[3]}</span>`;
+      const parts = [["pn-m-sign", m[1]], ["pn-m-cur", "R$"], ["pn-m-int", m[2]], ["pn-m-dec", m[3]]].filter(([, t]) => t);
+      el.replaceChildren(...parts.map(([cls, t]) => { const s = doc.createElement("span"); s.className = cls; s.textContent = t; return s; }));
     };
     const easeOut = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
     function countFinish(el, text) {

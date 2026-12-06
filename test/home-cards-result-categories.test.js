@@ -40,17 +40,20 @@ test("Resultado do mês: painel em vidro e valores em partes (R$, inteiro, centa
   const motion = read("src/web-motion.js");
   assert.match(boards, /\.bd-res-panel \{[^}]*backdrop-filter: blur\(18px\)/);
   for (const id of ["bdResTotal", "bdResIn", "bdResOut"]) assert.match(html, new RegExp(`id="${id}" data-money="split"`));
-  assert.match(app, /function bdMoneyHtml\(text\)/);
-  assert.match(app, /#bdResTotal"\)\.innerHTML = bdMoneyHtml\(/);
-  assert.match(app, /#bdResPlanValue"\)\.innerHTML = bdMoneyHtml\(value\)/);
-  // A contagem suave escreve nas mesmas partes, sem perder o estilo.
+  assert.match(app, /function bdMoneyParts\(text\)/);
+  assert.match(app, /bdMoneyPaint\(document\.querySelector\("#bdResTotal"\), /);
+  assert.match(app, /bdMoneyPaint\(document\.querySelector\("#bdResPlanValue"\), value\)/);
+  // Partes montadas como elementos com textContent (nada de HTML em texto).
+  assert.doesNotMatch(app, /bdMoneyHtml|\.innerHTML = bdMoney/);
   assert.match(motion, /el\.dataset\.money === "split"/);
-  assert.doesNotMatch(motion, /el\.textContent = text;\n\s+countLast\.set\(el, text\);\n\s+\}\n\s+\/\/ Leitura/);
+  assert.match(motion, /el\.replaceChildren\(/);
+  assert.doesNotMatch(motion, /el\.innerHTML = `\$\{m\[1\]/);
   for (const part of ["pn-m-sign", "pn-m-cur", "pn-m-int", "pn-m-dec"]) assert.match(boards, new RegExp(`\\.${part}`));
-  // O texto lido continua um valor em reais reconhecível pela contagem.
-  const html2 = app.match(/function bdMoneyHtml[\s\S]*?\n\}/)[0];
-  const fn = new Function("escapeHtml", `${html2}; return bdMoneyHtml;`)((t) => t);
-  const text = fn("+R$ 5.220,00").replace(/<[^>]+>/g, "");
+  // O texto continua um valor em reais reconhecível pela contagem.
+  const src = app.match(/function bdMoneyParts[\s\S]*?\n\}/)[0];
+  const parts = new Function(`${src}; return bdMoneyParts;`)();
+  const text = parts("+R$ 5.220,00").map(([, t]) => t).join("");
   assert.equal(text, "+R$5.220,00");
   assert.match(text, /^([+\-−]\s?)?(R\$)(\s?)([\d.]+,\d{2})$/);
+  assert.equal(parts("Sem valor"), null);
 });
