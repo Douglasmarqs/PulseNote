@@ -357,6 +357,66 @@
     window.pnCountEnter = valuesEnter;
     window.pnCountTo = countTo;
 
+    // ── Valores em reais em partes (estilo Vidro) ───────────────
+    // Em Início, Finanças e Planner, cada "R$ 1.234,56" vira sinal, "R$",
+    // inteiro e centavos, para o CSS (glass.css) dar destaque ao inteiro e
+    // deixar "R$" e centavos discretos. O texto continua idêntico (mesmos
+    // caracteres e espaços), então quem lê textContent — inclusive a
+    // contagem suave acima — não percebe diferença. Texto corrido (p, a não
+    // ser o valor em negrito), campos, gráficos (svg), o Pulsinho e o Resultado do mês (que já
+    // escreve suas partes) ficam de fora.
+    const MONEY_ANY = /([+\-−]\s?)?(R\$\s?)(\d{1,3}(?:\.\d{3})*)(,\d{2})/g;
+    const MONEY_SKIP = "svg, input, textarea, select, option, [contenteditable], [data-money], .pn-m, .bd-chat, .bf-rep-sum, .bd-res-trend";
+    const moneyPart = (wrap, cls, text) => { const s = doc.createElement("span"); s.className = cls; s.textContent = text; wrap.append(s); };
+    function moneySplit(node) {
+      const text = node.nodeValue;
+      const host = node.parentElement;
+      if (!host || !text || !text.includes("R$") || host.closest(MONEY_SKIP)) return;
+      // Em texto corrido, só o valor destacado em negrito.
+      if (host.closest("p") && !host.closest("b, strong")) return;
+      MONEY_ANY.lastIndex = 0;
+      if (!MONEY_ANY.test(text)) return;
+      MONEY_ANY.lastIndex = 0;
+      const frag = doc.createDocumentFragment();
+      let last = 0, long = false, m;
+      while ((m = MONEY_ANY.exec(text))) {
+        if (m.index > last) frag.append(text.slice(last, m.index));
+        const wrap = doc.createElement("span");
+        wrap.className = "pn-m";
+        if (m[1]) moneyPart(wrap, "pn-m-sign", m[1]);
+        moneyPart(wrap, "pn-m-cur", m[2]);
+        moneyPart(wrap, "pn-m-int", m[3]);
+        moneyPart(wrap, "pn-m-dec", m[4]);
+        if (m[3].length >= 7) long = true; // 100.000 ou mais: valor longo
+        frag.append(wrap);
+        last = m.index + m[0].length;
+      }
+      if (last < text.length) frag.append(text.slice(last));
+      node.replaceWith(frag);
+      host.classList.toggle("pn-m-long", long);
+    }
+    function moneyScan(node) {
+      if (node.nodeType === 3) { moneySplit(node); return; }
+      if (node.nodeType !== 1 || node.closest(MONEY_SKIP)) return;
+      const walker = doc.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      const found = [];
+      for (let t = walker.nextNode(); t; t = walker.nextNode()) if (t.nodeValue.includes("R$")) found.push(t);
+      found.forEach(moneySplit);
+    }
+    // Síncrono (antes da pintura): o valor nunca aparece um quadro sem estilo.
+    const moneyObserver = new MutationObserver((records) => {
+      for (const r of records) {
+        if (r.type === "characterData") moneySplit(r.target);
+        else r.addedNodes.forEach(moneyScan);
+      }
+    });
+    ["dashboardView", "financesView", "plannerView"].forEach((id) => {
+      const view = doc.getElementById(id);
+      if (!view) return;
+      moneyScan(view);
+      moneyObserver.observe(view, { childList: true, characterData: true, subtree: true });
+    });
+
     // ── Tarefa concluída: faíscas na caixinha ───────────────────
     function pnSpark(rect, { count = 10, colors = ["#25d388", "#7c6bff", "#22d3ee", "#ffc83d"] } = {}) {
       if (calm() || !rect) return;

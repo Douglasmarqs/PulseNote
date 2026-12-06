@@ -1,0 +1,85 @@
+/* PulseNote — estilo Vidro (glass.css)
+   Carregado por último. Duas ideias, as mesmas do "Resultado do mês":
+   1. Superfícies de destaque em vidro: fundo translúcido com duas manchas de
+      cor suaves (o tom do bloco no canto de cima e o violeta do app embaixo),
+      borda clara e brilho fino no topo. Só nos blocos que resumem algo — o
+      resto continua com o cartão comum, para o destaque continuar destaque.
+   2. Valores em reais em partes (web-motion.js escreve as partes): o inteiro
+      manda; "R$" e centavos ficam menores e discretos. */
+
+/* ---------- 1. Superfícies em vidro ---------- */
+.bd-shell .bd-card:is(.bd-kpi, .bf-kpi, .bp-focus),
+.bd-shell .bf-plan-wrap > .bf-plan-hero,
+.bd-shell .bf-budget-list .bb-hero,
+.bd-shell .bf-rep .bf-rep-sum {
+  --pn-tone: var(--bd-primary);
+  border: 1px solid color-mix(in srgb, #fff 10%, var(--bd-line));
+  background:
+    radial-gradient(150px 150px at 100% 0%, color-mix(in srgb, var(--pn-tone) 30%, transparent) 0%, transparent 70%),
+    radial-gradient(150px 150px at 0% 100%, color-mix(in srgb, var(--bd-violet) 20%, transparent) 0%, transparent 70%),
+    color-mix(in srgb, var(--bd-card-2) 60%, transparent);
+  box-shadow: 0 10px 30px -14px rgba(0, 0, 0, .45), inset 0 1px 0 color-mix(in srgb, #fff 9%, transparent);
+}
+/* Tom de cada bloco: verde quando é entrada/saldo/bom, vermelho quando é
+   saída ou passou do limite, âmbar para atenção. */
+.bd-shell .bd-card:is(.bd-kpi--balance, .bd-kpi--income, .bf-kpi--in, .bf-kpi--bal, .bp-focus),
+.bd-shell .bf-plan-wrap > .bf-plan-hero.is-good { --pn-tone: var(--bd-green); }
+.bd-shell .bd-card:is(.bd-kpi--spend, .bf-kpi--out),
+.bd-shell .bd-card.bf-kpi.is-negative,
+.bd-shell .bf-plan-wrap > .bf-plan-hero.is-bad { --pn-tone: var(--bd-red); }
+.bd-shell .bf-plan-wrap > .bf-plan-hero.is-warn { --pn-tone: var(--bd-amber); }
+.bd-shell .bf-plan-wrap > .bf-plan-hero.is-muted { --pn-tone: var(--bd-text-3); }
+.bd-shell .bf-budget-list .bb-hero { --pn-tone: var(--bh-c); }
+
+/* O "livre para gastar" vira um painel dentro do cartão do plano. */
+.bd-shell .bf-plan-wrap > .bf-plan-hero { padding: 14px 16px; border-radius: 16px; }
+.bd-shell .bf-budget-list .bb-hero { border-radius: 18px; }
+
+/* ---------- 2. Valores em partes ---------- */
+.pn-m { white-space: nowrap; }
+.pn-m-int { font-variant-numeric: tabular-nums; }
+.pn-m-cur { font-size: .74em; font-weight: 600; opacity: .62; }
+.pn-m-dec { font-size: .8em; font-weight: 600; opacity: .62; }
+
+/* Valores principais: "R$" pequeno no alto, inteiro grande com um leve
+   degradê do tom do bloco, centavos discretos. */
+:is(.bd-kpi-value, .bf-kpi-body > strong, .bf-plan-hero > strong, .bb-hero-copy strong, .bd-cats-sum strong) .pn-m {
+  display: inline-flex; align-items: baseline; letter-spacing: -.04em;
+}
+:is(.bd-kpi-value, .bf-kpi-body > strong, .bf-plan-hero > strong, .bb-hero-copy strong, .bd-cats-sum strong) .pn-m-cur {
+  align-self: flex-start; margin: .24em .14em 0 0; font-size: .46em; letter-spacing: .01em; opacity: .7;
+}
+:is(.bd-kpi-value, .bf-kpi-body > strong, .bf-plan-hero > strong, .bb-hero-copy strong, .bd-cats-sum strong) .pn-m-dec { font-size: .55em; letter-spacing: -.01em; }
+:is(.bd-kpi-value, .bf-kpi-body > strong, .bf-plan-hero > strong, .bb-hero-copy strong, .bd-cats-sum strong) .pn-m-sign { align-self: center; margin-right: .06em; font-size: .62em; font-weight: 700; }
+:is(.bd-kpi-value, .bf-kpi-body > strong, .bf-plan-hero > strong, .bb-hero-copy strong) .pn-m-int {
+  background: linear-gradient(180deg, currentColor 40%, color-mix(in srgb, currentColor 72%, var(--pn-tone, var(--bd-primary))) 100%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+.bd-shell .bd-kpi-value, .bd-shell .bf-kpi-body > strong, .bd-shell .bf-plan-hero > strong, .bd-shell .bb-hero-copy strong { font-weight: 700; }
+.bd-shell .bd-kpi-value { font-size: 32px; }
+.bd-shell .bf-kpi-body > strong { font-size: 26px; }
+.bd-shell .bf-plan-hero > strong { font-size: clamp(36px, 3.6vw, 44px); }
+.bd-shell .bb-hero-copy strong { font-size: 30px; }
+
+/* Variações (↑ 20%, — igual) em pílula, como a comparação do Resultado do mês. */
+.bd-shell :is(.bd-trend, .bf-trend) > b { padding: 2px 8px 2px 6px; border-radius: 999px; background: color-mix(in srgb, var(--bd-text-3) 14%, transparent); }
+.bd-shell .bd-trend > b:not(.down), .bd-shell .bf-trend > b.good { background: var(--bd-green-soft); }
+.bd-shell .bd-trend > b.down, .bd-shell .bf-trend > b.bad { background: var(--bd-red-soft); }
+
+@media (max-width: 760px) {
+  .bd-shell .bd-kpi-value { font-size: 28px; }
+  .bd-shell .bf-kpi-body > strong, #financesView .bf-kpi-body > strong { font-size: 18.5px; letter-spacing: -.035em; }
+  .bd-shell .bf-plan-hero > strong { font-size: 40px; }
+  .bd-shell .bb-hero-copy strong { font-size: 30px; }
+}
+/* Valores longos (100.000 ou mais) encolhem para caber. */
+.bd-shell .bd-kpi-value.pn-m-long { font-size: 26px; }
+.bd-shell .bf-kpi-body > strong.pn-m-long { font-size: 20px; }
+.bd-shell .bf-plan-hero > strong.pn-m-long { font-size: 34px; }
+.bd-shell .bb-hero-copy strong.pn-m-long { font-size: 24px; }
+@media (max-width: 760px) {
+  .bd-shell .bd-kpi-value.pn-m-long { font-size: 22px; }
+  .bd-shell .bf-kpi-body > strong.pn-m-long, #financesView .bf-kpi-body > strong.pn-m-long { font-size: 15px; }
+  .bd-shell .bf-plan-hero > strong.pn-m-long { font-size: 32px; }
+  .bd-shell .bb-hero-copy strong.pn-m-long { font-size: 24px; }
+}
