@@ -480,27 +480,29 @@
                   <ul class="bd-list bd-agenda" id="bdToday"></ul>
                 </article>
                 <article class="bd-card bd-result" id="bdResult">
-                  <header class="bd-card-head"><h3>Resultado do mês <span class="bd-info" title="Receitas menos gastos do mês atual"><svg class="i"><use href="#i-info"/></svg></span></h3><span class="bd-res-badge" id="bdResRate" hidden></span></header>
-                  <div class="bd-res-hero">
-                    <span class="bd-res-hero-label" id="bdResLabel">Sobrou no mês</span>
+                  <header class="bd-card-head"><h3>Resultado do mês <span class="bd-info" title="Receitas menos gastos do mês atual"><svg class="i"><use href="#i-info"/></svg></span></h3><span class="bd-cats-period" id="bdResPeriod" hidden></span></header>
+                  <!-- Painel principal: quanto sobrou (ou faltou) e, numa barra só,
+                       para onde foi a renda do mês. -->
+                  <div class="bd-res-panel">
+                    <div class="bd-res-panel-top">
+                      <span class="bd-res-hero-label" id="bdResLabel">Sobrou no mês</span>
+                      <span class="bd-res-badge" id="bdResRate" hidden></span>
+                    </div>
                     <strong class="bd-res-hero-value" id="bdResTotal">R$ 0,00</strong>
                     <span class="bd-res-hero-sub" id="bdResSub"></span>
-                  </div>
-                  <!-- Entrou x saiu na mesma escala: dá para ver de relance quem é maior. -->
-                  <div class="bd-res-flows">
-                    <div class="bd-res-flow is-in">
-                      <span class="bd-res-ico" aria-hidden="true"><svg class="i"><use href="#i-arrow-in"/></svg></span>
-                      <span class="bd-res-flow-main">
-                        <span class="bd-res-flow-line"><span class="bd-res-flow-name">Entrou<small id="bdResInNote">Entradas do mês</small></span><strong id="bdResIn">R$ 0,00</strong></span>
-                        <span class="bd-res-bar" aria-hidden="true"><i id="bdResInBar"></i></span>
-                      </span>
+                    <div class="bd-res-split">
+                      <div class="bd-res-meter" id="bdResMeter" role="img" aria-label="Para onde foi a renda do mês"></div>
+                      <div class="bd-res-ends" id="bdResEnds"></div>
                     </div>
-                    <div class="bd-res-flow is-out">
+                  </div>
+                  <div class="bd-res-pair">
+                    <div class="bd-res-pair-item is-in">
+                      <span class="bd-res-ico" aria-hidden="true"><svg class="i"><use href="#i-arrow-in"/></svg></span>
+                      <span class="bd-res-pair-copy"><small>Entrou</small><strong id="bdResIn">R$ 0,00</strong><em id="bdResInNote">Entradas do mês</em></span>
+                    </div>
+                    <div class="bd-res-pair-item is-out">
                       <span class="bd-res-ico" aria-hidden="true"><svg class="i"><use href="#i-arrow-out"/></svg></span>
-                      <span class="bd-res-flow-main">
-                        <span class="bd-res-flow-line"><span class="bd-res-flow-name">Saiu<small id="bdResOutNote">Saídas do mês</small></span><strong id="bdResOut">R$ 0,00</strong></span>
-                        <span class="bd-res-bar" aria-hidden="true"><i id="bdResOutBar"></i></span>
-                      </span>
+                      <span class="bd-res-pair-copy"><small>Saiu</small><strong id="bdResOut">R$ 0,00</strong><em id="bdResOutNote">Saídas do mês</em></span>
                     </div>
                   </div>
                   <!-- Ponte para o Plano do mês (Finanças › Controle) -->

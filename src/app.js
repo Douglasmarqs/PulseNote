@@ -6747,22 +6747,51 @@ function renderBoardsResult(receitas, despesas, meta = {}) {
     }
   }
 
-  // Entrou x saiu na mesma escala (o maior ocupa a barra toda).
-  const scale = Math.max(receitas, despesas);
-  const inBar = document.querySelector("#bdResInBar");
-  const outBar = document.querySelector("#bdResOutBar");
-  if (inBar) inBar.style.width = `${scale ? Math.max(receitas ? 3 : 0, (receitas / scale) * 100).toFixed(1) : 0}%`;
-  if (outBar) {
-    outBar.style.width = `${scale ? Math.max(despesas ? 3 : 0, (despesas / scale) * 100).toFixed(1) : 0}%`;
-    outBar.classList.toggle("is-over", despesas > receitas);
+  const period = document.querySelector("#bdResPeriod");
+  if (period) {
+    period.hidden = false;
+    period.textContent = new Date(y, m - 1, 15).toLocaleDateString("pt-BR", { month: "long" });
+  }
+
+  // Para onde foi a renda: uma barra só, com o nome e a parte de cada lado
+  // escritos embaixo das pontas (nada depende só da cor).
+  const pctOf = (value, base) => (base > 0 ? (value / base) * 100 : 0);
+  let segs = [];
+  let ends = [];
+  if (state === "ok") {
+    segs = [{ cls: "spent", pct: pctOf(despesas, receitas) }, { cls: "left", pct: pctOf(result, receitas) }];
+    ends = [{ cls: "spent", name: "Gastou", value: pctLabel(pctOf(despesas, receitas)) }, { cls: "left", name: "Sobrou", value: pctLabel(pctOf(result, receitas)) }];
+  } else if (state === "over") {
+    segs = [{ cls: "spent", pct: pctOf(receitas, despesas) }, { cls: "excess", pct: pctOf(-result, despesas) }];
+    ends = [{ cls: "spent", name: "Renda cobriu", value: pctLabel(pctOf(receitas, despesas)) }, { cls: "excess", name: "Acima", value: finMoneyShort(-result) }];
+  } else if (state === "noincome") {
+    segs = [{ cls: "excess", pct: 100 }];
+    ends = [{ cls: "excess", name: "Sem receita para cobrir", value: "" }, { cls: "excess", name: "", value: finMoneyShort(despesas) }];
+  }
+  const meter = document.querySelector("#bdResMeter");
+  if (meter) {
+    const html = segs.filter((seg) => seg.pct > 0.05).map((seg) => `<i class="bd-res-seg is-${seg.cls}" style="flex-grow:${seg.pct.toFixed(2)}"></i>`).join("");
+    if (meter.dataset.html !== html) {
+      meter.dataset.html = html;
+      meter.innerHTML = html;
+    }
+    meter.setAttribute("aria-label", state === "ok"
+      ? `Gastou ${Math.round(pctOf(despesas, receitas))}% da renda do mês e sobrou ${Math.round(pctOf(result, receitas))}%`
+      : state === "over" ? `Os gastos passaram a renda em ${formatCurrency(-result)}`
+        : state === "noincome" ? "Sem receitas registradas no mês" : "Sem movimentação no mês");
+  }
+  const endsEl = document.querySelector("#bdResEnds");
+  if (endsEl) {
+    endsEl.hidden = !ends.length;
+    endsEl.innerHTML = ends.map((end) => `<span class="is-${end.cls}">${end.name ? `<i aria-hidden="true"></i>${escapeHtml(end.name)}` : ""}${end.value ? ` <b>${escapeHtml(end.value)}</b>` : ""}</span>`).join("");
   }
   const plan = finPlanData(monthKey);
   const toReceive = Math.max(0, plan.toReceive || 0);
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const inNote = document.querySelector("#bdResInNote");
-  if (inNote) inNote.textContent = toReceive > 0 ? `+ ${finMoneyShort(toReceive)} a receber` : meta.inCount ? plural(meta.inCount, "entrada", "entradas") : "Nenhuma entrada";
+  if (inNote) inNote.textContent = toReceive > 0 ? `${finMoneyShort(toReceive)} a receber` : meta.inCount ? plural(meta.inCount, "entrada", "entradas") : "Nenhuma entrada";
   const outNote = document.querySelector("#bdResOutNote");
-  if (outNote) outNote.textContent = receitas > 0 && despesas > 0 ? `${pctLabel((despesas / receitas) * 100)} da renda` : meta.outCount ? plural(meta.outCount, "saída", "saídas") : "Nenhuma saída";
+  if (outNote) outNote.textContent = meta.outCount ? plural(meta.outCount, "saída", "saídas") : "Nenhuma saída";
 
   const rate = document.querySelector("#bdResRate");
   if (rate) {

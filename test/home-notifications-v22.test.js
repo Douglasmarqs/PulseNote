@@ -111,7 +111,7 @@ test("push de teste vai só para os aparelhos da própria conta, 1 por minuto", 
 });
 
 test("Início: agenda, resultado e categorias com estrutura nova", () => {
-  for (const id of ["bdTodaySummary", "bdToday", "bdResult", "bdResTotal", "bdResIn", "bdResOut", "bdResInBar", "bdResRate", "bdCats", "bdChatMenu", "bdChatJump", "bdChatAvatar"]) {
+  for (const id of ["bdTodaySummary", "bdToday", "bdResult", "bdResTotal", "bdResIn", "bdResOut", "bdResMeter", "bdResRate", "bdCats", "bdChatMenu", "bdChatJump", "bdChatAvatar"]) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
   assert.match(html, /symbol id="i-arrow-in"/);
