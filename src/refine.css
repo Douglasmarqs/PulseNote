@@ -427,11 +427,6 @@
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
 .bd-cats { --bd-donut-glow: var(--bd-primary); }
-.bd-donut { width: 196px; }
-@container (min-width: 380px) {
-  .bd-cats-viz { grid-template-columns: 168px minmax(0, 1fr) !important; }
-  .bd-cats-viz .bd-donut { width: 168px !important; }
-}
 .bd-donut-track { stroke: color-mix(in srgb, var(--bd-text-3) 10%, transparent); }
 .bd-donut-inner { fill: none; stroke: color-mix(in srgb, var(--bd-text-3) 18%, transparent); stroke-width: 1; stroke-dasharray: 1.5 4; }
 .bd-donut-halo { transition: opacity .3s ease; opacity: .6; }

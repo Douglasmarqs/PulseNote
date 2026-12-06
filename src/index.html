@@ -168,9 +168,9 @@
     <!-- Camada de experiência: uma linguagem única para todas as áreas. -->
     <link rel="stylesheet" href="/src/experience.css?v=7" />
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
-    <link rel="stylesheet" href="/src/boards.css?v=30" />
+    <link rel="stylesheet" href="/src/boards.css?v=31" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
-    <link rel="stylesheet" href="/src/refine.css?v=4" />
+    <link rel="stylesheet" href="/src/refine.css?v=5" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
     <link rel="stylesheet" href="/src/finance-v2.css?v=13" />
     <!-- Perfil v3 -->
@@ -178,7 +178,7 @@
     <!-- Experiência no navegador: profundidade, barra lateral viva, movimento -->
     <link rel="stylesheet" href="/src/plan-cards.css?v=2" />
     <link rel="stylesheet" href="/src/planner-v2.css?v=6" />
-    <link rel="stylesheet" href="/src/web.css?v=24" />
+    <link rel="stylesheet" href="/src/web.css?v=25" />
   </head>
   <body class="bd">
     <!-- Tela de abertura já no HTML: aparece na primeira pintura, antes de
@@ -465,7 +465,7 @@
                   <div class="bd-evo-chart" id="bdEvoChart" role="img" aria-label="Gráfico de evolução do saldo"></div>
                 </article>
                 <article class="bd-card bd-cats">
-                  <header class="bd-card-head"><h3>Gastos por categoria (mês)</h3></header>
+                  <header class="bd-card-head"><h3>Gastos por categoria</h3><span class="bd-cats-period" id="bdCatsPeriod" hidden></span></header>
                   <div class="bd-cats-chart" id="bdCats"></div>
                 </article>
               </div>
@@ -484,18 +484,26 @@
                   <div class="bd-res-hero">
                     <span class="bd-res-hero-label" id="bdResLabel">Sobrou no mês</span>
                     <strong class="bd-res-hero-value" id="bdResTotal">R$ 0,00</strong>
+                    <span class="bd-res-hero-sub" id="bdResSub"></span>
                   </div>
-                  <div class="bd-res-meter" id="bdResMeter" role="img" aria-label="Quanto das receitas já foi gasto"><i id="bdResMeterSpent"></i></div>
-                  <div class="bd-res-rows">
-                    <div class="bd-res-row is-in">
+                  <!-- Para onde foi a renda: uma barra só, dividida em gasto e sobra
+                       (ou, quando passou, no que a renda cobriu e no que ficou acima). -->
+                  <div class="bd-res-flow">
+                    <div class="bd-res-meter" id="bdResMeter" role="img" aria-label="Quanto das receitas já foi gasto"></div>
+                    <ul class="bd-res-legend" id="bdResLegend"></ul>
+                  </div>
+                  <div class="bd-res-tiles">
+                    <div class="bd-res-tile is-in">
                       <span class="bd-res-ico"><svg class="i"><use href="#i-arrow-in"/></svg></span>
-                      <span class="bd-res-name">Receitas<small>Entradas do mês</small></span>
+                      <span class="bd-res-tile-name">Receitas</span>
                       <strong id="bdResIn">R$ 0,00</strong>
+                      <small id="bdResInNote">Entradas do mês</small>
                     </div>
-                    <div class="bd-res-row is-out">
+                    <div class="bd-res-tile is-out">
                       <span class="bd-res-ico"><svg class="i"><use href="#i-arrow-out"/></svg></span>
-                      <span class="bd-res-name">Gastos<small id="bdResOutNote">Saídas do mês</small></span>
+                      <span class="bd-res-tile-name">Gastos</span>
                       <strong id="bdResOut">R$ 0,00</strong>
+                      <small id="bdResOutNote">Saídas do mês</small>
                     </div>
                   </div>
                   <!-- Ponte para o Plano do mês (Finanças › Controle) -->
@@ -2181,7 +2189,7 @@
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=36" defer></script>
     <script src="/src/web-motion.js?v=23" defer></script>
-    <script type="module" src="/src/app.js?v=93"></script>
+    <script type="module" src="/src/app.js?v=94"></script>
     <script type="module" src="/src/push-notifications.js?v=35"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>
