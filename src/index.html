@@ -168,7 +168,7 @@
     <!-- Camada de experiência: uma linguagem única para todas as áreas. -->
     <link rel="stylesheet" href="/src/experience.css?v=7" />
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
-    <link rel="stylesheet" href="/src/boards.css?v=31" />
+    <link rel="stylesheet" href="/src/boards.css?v=32" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
     <link rel="stylesheet" href="/src/refine.css?v=5" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
@@ -480,37 +480,36 @@
                   <ul class="bd-list bd-agenda" id="bdToday"></ul>
                 </article>
                 <article class="bd-card bd-result" id="bdResult">
-                  <header class="bd-card-head"><h3>Resultado do mês <span class="bd-info" title="Receitas menos gastos do mês atual"><svg class="i"><use href="#i-info"/></svg></span></h3><span class="bd-res-badge" id="bdResRate" hidden></span></header>
-                  <div class="bd-res-hero">
-                    <span class="bd-res-hero-label" id="bdResLabel">Sobrou no mês</span>
-                    <strong class="bd-res-hero-value" id="bdResTotal">R$ 0,00</strong>
-                    <span class="bd-res-hero-sub" id="bdResSub"></span>
-                  </div>
-                  <!-- Para onde foi a renda: uma barra só, dividida em gasto e sobra
-                       (ou, quando passou, no que a renda cobriu e no que ficou acima). -->
-                  <div class="bd-res-flow">
-                    <div class="bd-res-meter" id="bdResMeter" role="img" aria-label="Quanto das receitas já foi gasto"></div>
-                    <ul class="bd-res-legend" id="bdResLegend"></ul>
-                  </div>
-                  <div class="bd-res-tiles">
-                    <div class="bd-res-tile is-in">
-                      <span class="bd-res-ico"><svg class="i"><use href="#i-arrow-in"/></svg></span>
-                      <span class="bd-res-tile-name">Receitas</span>
-                      <strong id="bdResIn">R$ 0,00</strong>
-                      <small id="bdResInNote">Entradas do mês</small>
+                  <header class="bd-card-head"><h3>Resultado do mês <span class="bd-info" title="Receitas menos gastos do mês atual"><svg class="i"><use href="#i-info"/></svg></span></h3><span class="bd-cats-period" id="bdResPeriod" hidden></span></header>
+                  <!-- Painel principal: quanto sobrou (ou faltou) e, numa barra só,
+                       para onde foi a renda do mês. -->
+                  <div class="bd-res-panel">
+                    <div class="bd-res-panel-top">
+                      <span class="bd-res-hero-label" id="bdResLabel">Sobrou no mês</span>
+                      <span class="bd-res-badge" id="bdResRate" hidden></span>
                     </div>
-                    <div class="bd-res-tile is-out">
-                      <span class="bd-res-ico"><svg class="i"><use href="#i-arrow-out"/></svg></span>
-                      <span class="bd-res-tile-name">Gastos</span>
-                      <strong id="bdResOut">R$ 0,00</strong>
-                      <small id="bdResOutNote">Saídas do mês</small>
+                    <strong class="bd-res-hero-value" id="bdResTotal" data-money="split">R$ 0,00</strong>
+                    <span class="bd-res-hero-sub" id="bdResSub"></span>
+                    <div class="bd-res-split">
+                      <div class="bd-res-meter" id="bdResMeter" role="img" aria-label="Para onde foi a renda do mês"></div>
+                      <div class="bd-res-ends" id="bdResEnds"></div>
+                    </div>
+                  </div>
+                  <div class="bd-res-pair">
+                    <div class="bd-res-pair-item is-in">
+                      <span class="bd-res-ico" aria-hidden="true"><svg class="i"><use href="#i-arrow-in"/></svg></span>
+                      <span class="bd-res-pair-copy"><small>Entrou</small><strong id="bdResIn" data-money="split">R$ 0,00</strong><em id="bdResInNote">Entradas do mês</em></span>
+                    </div>
+                    <div class="bd-res-pair-item is-out">
+                      <span class="bd-res-ico" aria-hidden="true"><svg class="i"><use href="#i-arrow-out"/></svg></span>
+                      <span class="bd-res-pair-copy"><small>Saiu</small><strong id="bdResOut" data-money="split">R$ 0,00</strong><em id="bdResOutNote">Saídas do mês</em></span>
                     </div>
                   </div>
                   <!-- Ponte para o Plano do mês (Finanças › Controle) -->
                   <button type="button" class="bd-res-plan" id="bdResPlan" hidden>
                     <span class="bd-res-plan-ico" aria-hidden="true"><svg class="i"><use href="#i-target"/></svg></span>
-                    <span class="bd-res-plan-copy"><small>Livre para gastar até o fim do mês</small><b id="bdResPlanValue">R$ 0,00</b><em id="bdResPlanDay"></em></span>
-                    <svg class="i bd-res-plan-go" aria-hidden="true"><use href="#i-chev-right"/></svg>
+                    <span class="bd-res-plan-copy"><small>Pode gastar por dia</small><b id="bdResPlanValue">R$ 0,00</b></span>
+                    <span class="bd-res-plan-cta"><em id="bdResPlanDay">Ver plano</em><svg class="i bd-res-plan-go" aria-hidden="true"><use href="#i-chev-right"/></svg></span>
                   </button>
                 </article>
               </div>
@@ -2188,8 +2187,8 @@
     <script src="/src/monthly-insights.js?v=1"></script>
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=36" defer></script>
-    <script src="/src/web-motion.js?v=23" defer></script>
-    <script type="module" src="/src/app.js?v=94"></script>
+    <script src="/src/web-motion.js?v=24" defer></script>
+    <script type="module" src="/src/app.js?v=95"></script>
     <script type="module" src="/src/push-notifications.js?v=35"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>

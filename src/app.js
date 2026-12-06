@@ -30,15 +30,15 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=94";
+} from "./app/profile.js?v=95";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=94";
+} from "./app/xlsx-export.js?v=95";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=94";
+} from "./app/recurring.js?v=95";
 
 // ============================================================
 // Rede de segurança: mostra erros na TELA em vez de falhar calado
@@ -6698,17 +6698,36 @@ function bdTrendHtml(pct, { inverse = false } = {}) {
   return `<b class="${good ? "" : "down"}">${bdIcon(up ? "arrow-up" : "arrow-down")}${text}</b> vs. mês anterior`;
 }
 
-// Resultado do mês: quanto sobrou (ou faltou), para onde foi a renda numa
-// barra só (gasto + sobra; ou, quando passou, o que a renda cobriu + o que
-// ficou acima, com textura) e os dois blocos de entrada/saída.
+// Resultado do mês: o número do mês em destaque, a comparação com o mesmo
+// dia do mês passado e, na mesma escala, o que entrou e o que saiu.
+function bdResDayLabel(monthKey, day) {
+  const [y, m] = monthKey.split("-").map(Number);
+  return `${day} ${new Date(y, m - 1, 15).toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}`;
+}
+
+// Valor em reais em partes (sinal, "R$", inteiro e centavos) para a
+// tipografia do Resultado do mês. O texto continua "R$5.220,00", então a
+// contagem suave (web-motion.js, data-money="split") segue reconhecendo.
+function bdMoneyParts(text) {
+  const m = /^([+\-−])?\s?R\$\s?([\d.]+)(,\d{2})$/.exec(String(text).replace(/\s+/g, " ").trim());
+  if (!m) return null;
+  return [["pn-m-sign", m[1]], ["pn-m-cur", "R$"], ["pn-m-int", m[2]], ["pn-m-dec", m[3]]].filter(([, t]) => t);
+}
+function bdMoneyPaint(el, text) {
+  if (!el) return;
+  const parts = bdMoneyParts(text);
+  if (!parts) { el.textContent = text; return; }
+  el.replaceChildren(...parts.map(([cls, t]) => { const span = document.createElement("span"); span.className = cls; span.textContent = t; return span; }));
+}
+
 function renderBoardsResult(receitas, despesas, meta = {}) {
   const card = document.querySelector("#bdResult");
   const result = receitas - despesas;
-  document.querySelector("#bdResIn").textContent = formatCurrency(receitas);
-  document.querySelector("#bdResOut").textContent = formatCurrency(despesas);
-  const totalEl = document.querySelector("#bdResTotal");
-  totalEl.textContent = `${result > 0 ? "+ " : result < 0 ? "− " : ""}${formatCurrency(Math.abs(result))}`;
+  bdMoneyPaint(document.querySelector("#bdResIn"), formatCurrency(receitas));
+  bdMoneyPaint(document.querySelector("#bdResOut"), formatCurrency(despesas));
+  bdMoneyPaint(document.querySelector("#bdResTotal"), `${result > 0 ? "+" : result < 0 ? "−" : ""}${formatCurrency(Math.abs(result))}`);
   if (!card) return;
+  const monthKey = todayIso.slice(0, 7);
   const empty = !receitas && !despesas;
   const negative = result < 0;
   const state = empty ? "empty" : negative ? (receitas > 0 ? "over" : "noincome") : "ok";
@@ -6718,68 +6737,76 @@ function renderBoardsResult(receitas, despesas, meta = {}) {
   const label = document.querySelector("#bdResLabel");
   if (label) label.textContent = empty ? "Sem movimentação no mês" : negative ? "Faltou no mês" : "Sobrou no mês";
 
+  // Linha de apoio: comparação justa com o mesmo dia do mês passado.
   const day = Number(todayIso.slice(8, 10));
-  const [y, m] = todayIso.slice(0, 7).split("-").map(Number);
+  const [y, m] = monthKey.split("-").map(Number);
   const daysInMonth = new Date(y, m, 0).getDate();
-  const left = daysInMonth - day;
+  const prevKey = getPreviousMonthKey(monthKey);
+  const prev = finMonthTotalsUntilDay(prevKey, day);
   const sub = document.querySelector("#bdResSub");
   if (sub) {
-    sub.textContent = state === "empty"
-      ? "Lance receitas e gastos para acompanhar o mês."
-      : state === "noincome"
-        ? "Nenhuma receita lançada neste mês ainda."
-        : `Dia ${day} de ${daysInMonth} · ${left ? `faltam ${left} dia${left === 1 ? "" : "s"}` : "último dia do mês"}`;
+    if (state === "empty") {
+      sub.innerHTML = `<span class="bd-res-sub-text">Lance receitas e gastos para acompanhar o mês.</span>`;
+    } else if (state === "noincome") {
+      sub.innerHTML = `<span class="bd-res-sub-text">Nenhuma receita lançada neste mês ainda.</span>`;
+    } else if (prev.count) {
+      const diff = result - (prev.r - prev.d);
+      const up = diff >= 0;
+      const [py, pm] = prevKey.split("-").map(Number);
+      const prevDay = Math.min(day, new Date(py, pm, 0).getDate());
+      sub.innerHTML = Math.abs(diff) < 1
+        ? `<span class="bd-res-trend is-flat">Igual a ${escapeHtml(bdResDayLabel(prevKey, prevDay))}</span>`
+        : `<span class="bd-res-trend ${up ? "is-up" : "is-down"}">${bdIcon(up ? "arrow-up" : "arrow-down")}${escapeHtml(formatCurrency(Math.abs(diff)))}</span><span class="bd-res-sub-text">vs. ${escapeHtml(bdResDayLabel(prevKey, prevDay))}</span>`;
+    } else {
+      sub.innerHTML = `<span class="bd-res-sub-text">Dia ${day} de ${daysInMonth} · faltam ${daysInMonth - day} dia${daysInMonth - day === 1 ? "" : "s"}</span>`;
+    }
   }
 
-  // Barra "para onde foi a renda".
-  const spentPct = receitas > 0 ? (despesas / receitas) * 100 : despesas > 0 ? 100 : 0;
+  const period = document.querySelector("#bdResPeriod");
+  if (period) {
+    period.hidden = false;
+    period.textContent = new Date(y, m - 1, 15).toLocaleDateString("pt-BR", { month: "long" });
+  }
+
+  // Para onde foi a renda: uma barra só, com o nome e a parte de cada lado
+  // escritos embaixo das pontas (nada depende só da cor).
   const pctOf = (value, base) => (base > 0 ? (value / base) * 100 : 0);
   let segs = [];
-  let legend = [];
+  let ends = [];
   if (state === "ok") {
     segs = [{ cls: "spent", pct: pctOf(despesas, receitas) }, { cls: "left", pct: pctOf(result, receitas) }];
-    legend = [
-      { cls: "spent", name: "Gastou", value: pctLabel(pctOf(despesas, receitas)) },
-      { cls: "left", name: "Sobrou", value: pctLabel(pctOf(result, receitas)) },
-    ];
+    ends = [{ cls: "spent", name: "Gastou", value: pctLabel(pctOf(despesas, receitas)) }, { cls: "left", name: "Sobrou", value: pctLabel(pctOf(result, receitas)) }];
   } else if (state === "over") {
-    segs = [{ cls: "covered", pct: pctOf(receitas, despesas) }, { cls: "excess", pct: pctOf(-result, despesas) }];
-    legend = [
-      { cls: "covered", name: "A renda cobriu", value: pctLabel(pctOf(receitas, despesas)) },
-      { cls: "excess", name: "Acima da renda", value: formatCurrency(-result) },
-    ];
+    segs = [{ cls: "spent", pct: pctOf(receitas, despesas) }, { cls: "excess", pct: pctOf(-result, despesas) }];
+    ends = [{ cls: "spent", name: "Renda cobriu", value: pctLabel(pctOf(receitas, despesas)) }, { cls: "excess", name: "Acima", value: finMoneyShort(-result) }];
   } else if (state === "noincome") {
     segs = [{ cls: "excess", pct: 100 }];
-    legend = [{ cls: "excess", name: "Sem receita para cobrir", value: formatCurrency(despesas) }];
+    ends = [{ cls: "excess", name: "Sem receita para cobrir", value: "" }, { cls: "excess", name: "", value: finMoneyShort(despesas) }];
   }
   const meter = document.querySelector("#bdResMeter");
   if (meter) {
-    const html = segs.filter((s) => s.pct > 0.05).map((s) => `<i class="bd-res-seg is-${s.cls}" style="flex-grow:${s.pct.toFixed(2)}"></i>`).join("");
+    const html = segs.filter((seg) => seg.pct > 0.05).map((seg) => `<i class="bd-res-seg is-${seg.cls}" style="flex-grow:${seg.pct.toFixed(2)}"></i>`).join("");
     if (meter.dataset.html !== html) {
       meter.dataset.html = html;
       meter.innerHTML = html;
     }
     meter.setAttribute("aria-label", state === "ok"
-      ? `Gastos somam ${Math.round(spentPct)}% das receitas do mês; sobrou ${Math.round(100 - spentPct)}%`
-      : state === "over"
-        ? `Gastos passaram das receitas em ${formatCurrency(-result)}`
+      ? `Gastou ${Math.round(pctOf(despesas, receitas))}% da renda do mês e sobrou ${Math.round(pctOf(result, receitas))}%`
+      : state === "over" ? `Os gastos passaram a renda em ${formatCurrency(-result)}`
         : state === "noincome" ? "Sem receitas registradas no mês" : "Sem movimentação no mês");
   }
-  const legendEl = document.querySelector("#bdResLegend");
-  if (legendEl) {
-    legendEl.hidden = !legend.length;
-    legendEl.innerHTML = legend.map((l) => `<li class="is-${l.cls}"><i aria-hidden="true"></i><span>${escapeHtml(l.name)}</span><b>${escapeHtml(l.value)}</b></li>`).join("");
+  const endsEl = document.querySelector("#bdResEnds");
+  if (endsEl) {
+    endsEl.hidden = !ends.length;
+    endsEl.innerHTML = ends.map((end) => `<span class="is-${end.cls}">${end.name ? `<i aria-hidden="true"></i>${escapeHtml(end.name)}` : ""}${end.value ? ` <b>${escapeHtml(end.value)}</b>` : ""}</span>`).join("");
   }
-
+  const plan = finPlanData(monthKey);
+  const toReceive = Math.max(0, plan.toReceive || 0);
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const inNote = document.querySelector("#bdResInNote");
-  if (inNote) inNote.textContent = meta.inCount ? plural(meta.inCount, "entrada", "entradas") : "Nenhuma entrada";
+  if (inNote) inNote.textContent = toReceive > 0 ? `${finMoneyShort(toReceive)} a receber` : meta.inCount ? plural(meta.inCount, "entrada", "entradas") : "Nenhuma entrada";
   const outNote = document.querySelector("#bdResOutNote");
-  if (outNote) {
-    outNote.textContent = receitas > 0 && despesas > 0
-      ? `${pctLabel(spentPct)} das receitas`
-      : meta.outCount ? plural(meta.outCount, "saída", "saídas") : "Nenhuma saída";
-  }
+  if (outNote) outNote.textContent = meta.outCount ? plural(meta.outCount, "saída", "saídas") : "Nenhuma saída";
 
   const rate = document.querySelector("#bdResRate");
   if (rate) {
@@ -6789,9 +6816,7 @@ function renderBoardsResult(receitas, despesas, meta = {}) {
       const tone = savings >= 20 ? "is-good" : savings >= 0 ? "is-ok" : "is-bad";
       rate.className = `bd-res-badge ${tone}`;
       rate.innerHTML = `${bdIcon(savings >= 20 ? "check-circle" : "alert")}<span>${savings >= 0 ? `Guardou ${pctLabel(savings)}` : `${pctLabel(Math.abs(savings))} acima`}</span>`;
-      rate.title = savings >= 20
-        ? "Parte das receitas que sobrou no mês"
-        : savings >= 0 ? "Sobrou pouco: menos de 20% das receitas" : "Quanto os gastos passaram das receitas";
+      rate.title = savings >= 20 ? "Parte das receitas que sobrou no mês" : savings >= 0 ? "Sobrou pouco: menos de 20% das receitas" : "Quanto os gastos passaram das receitas";
     } else if (state === "noincome") {
       rate.className = "bd-res-badge is-bad";
       rate.innerHTML = `${bdIcon("alert")}<span>Sem receitas</span>`;
@@ -6810,10 +6835,13 @@ function renderBoardsPlanLink() {
   if (button.hidden) return;
   const over = plan.free < 0;
   button.classList.toggle("is-over", over);
-  button.querySelector("small").textContent = over ? "Falta para fechar o mês" : "Livre para gastar até o fim do mês";
-  document.querySelector("#bdResPlanValue").textContent = formatCurrency(Math.abs(plan.free));
-  document.querySelector("#bdResPlanDay").textContent = over ? "Ver o plano" : `≈ ${formatCurrency(plan.perDay)} por dia`;
-  button.setAttribute("aria-label", `${over ? "Falta para fechar o mês" : "Livre para gastar até o fim do mês"}: ${formatCurrency(Math.abs(plan.free))}. Abrir o plano do mês.`);
+  // A previsão do mês já está na curva; aqui fica o número do dia a dia.
+  const text = over ? "Falta para fechar no azul" : "Pode gastar por dia";
+  const value = over ? formatCurrency(Math.abs(plan.free)) : formatCurrency(plan.perDay);
+  button.querySelector("small").textContent = text;
+  bdMoneyPaint(document.querySelector("#bdResPlanValue"), value);
+  document.querySelector("#bdResPlanDay").textContent = "Ver plano";
+  button.setAttribute("aria-label", `${text}: ${value}. Abrir o plano do mês.`);
   if (!button.dataset.bound) {
     button.dataset.bound = "1";
     button.addEventListener("click", () => { setView("finances"); setFinBoardTab("controle"); });

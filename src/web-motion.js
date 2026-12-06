@@ -236,6 +236,16 @@
       const negative = /[-−]/.test(m[1] || "");
       return { value: negative ? -abs : abs, abs, prefix: m[1] || "", sep: m[3] };
     };
+    // Valores marcados com data-money="split" são escritos em partes
+    // (sinal, "R$", inteiro, centavos) para a tipografia do Resultado do mês;
+    // o texto lido continua o mesmo, então a contagem não muda.
+    const SPLIT = /^([+\-−])?\s?R\$\s?([\d.]+)(,\d{2})$/;
+    const paint = (el, text) => {
+      const m = el.dataset.money === "split" ? SPLIT.exec(text) : null;
+      if (!m) { el.textContent = text; return; }
+      const parts = [["pn-m-sign", m[1]], ["pn-m-cur", "R$"], ["pn-m-int", m[2]], ["pn-m-dec", m[3]]].filter(([, t]) => t);
+      el.replaceChildren(...parts.map(([cls, t]) => { const s = doc.createElement("span"); s.className = cls; s.textContent = t; return s; }));
+    };
     const easeOut = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
     function countFinish(el, text) {
       const run = counting.get(el);
@@ -244,7 +254,7 @@
       cancelAnimationFrame(run.raf);
       el.style.minWidth = run.minWidth;
       if (run.inline) el.style.display = "";
-      el.textContent = text;
+      paint(el, text);
       countLast.set(el, text);
     }
     // Leitura separada da escrita: todos os valores da área são lidos de uma
@@ -268,7 +278,7 @@
       el.style.minWidth = `${Math.ceil(width)}px`;
       const writeAt = (abs) => {
         const text = `${target.prefix}R$${target.sep}${brl.format(abs)}`;
-        if (el.textContent !== text) el.textContent = text;
+        if (el.textContent !== text) paint(el, text);
         countLast.set(el, text);
       };
       writeAt(start);
