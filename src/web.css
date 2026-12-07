@@ -751,6 +751,12 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
    logo acima da pílula do teclado do iOS 26 (setas e ✓). */
 @media (max-width: 760px) {
   .bn-detail-wrap > .bn-detail { height: 100% !important; min-height: 0 !important; max-height: none !important; }
+  /* App instalado no iPhone: fora da digitação a moldura vai do topo até o
+     fim REAL da tela (100lvh, que não muda com o teclado). Com inset: 0 ela
+     seguia a área de layout, que o iOS deixa encurtada por um tempo (às
+     vezes até rolar) depois que o teclado fecha: o rodapé tremia e sobrava
+     uma faixa vazia embaixo do Concluir. */
+  :root.is-standalone .bn-detail-wrap:not(.pn-vv-follow) { inset: 0 0 auto 0 !important; height: 100vh !important; height: 100lvh !important; }
   .bn-detail-wrap.pn-vv-follow { inset: auto 0 auto 0 !important; top: var(--pn-vv-top, 0px) !important; height: var(--pn-vvh, 100%) !important; }
   /* Atrás da barra translúcida e dos cantos do teclado: fundo da nota, não
      a lista de notas que fica embaixo. */

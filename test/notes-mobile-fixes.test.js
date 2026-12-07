@@ -40,6 +40,19 @@ test("Nota no celular: moldura segue a área visível; pílula no fim dela; sem 
   assert.match(css, /\.bn-detail \.bn-nd-hero \{ padding-top: 16px !important; \}/);
 });
 
+test("Nota no celular: ✓ do teclado não treme nem deixa faixa vazia", () => {
+  const css = read("src/web.css");
+  const motion = read("src/web-motion.js");
+  const app = read("src/app.js");
+  // app instalado: fora da digitação a moldura vai até o fim real da tela
+  assert.match(css, /:root\.is-standalone \.bn-detail-wrap:not\(\.pn-vv-follow\) \{ inset: 0 0 auto 0 !important; height: 100vh !important; height: 100lvh !important; \}/);
+  // foco saindo para lugar nenhum (✓): sai da escrita na hora, sem seguir o teclado descendo
+  assert.match(motion, /if \(!e\.relatedTarget && ndWrap\.contains\(e\.target\) && Date\.now\(\) - toolTapAt > 500\) \{/);
+  assert.match(motion, /closest\?\.\("#noteDetailToolbar, #ndLinkForm"\)\) toolTapAt = Date\.now\(\)/);
+  // nada de rolar a página de trás enquanto a nota (ou o Pulsinho) cobre a tela
+  assert.match(app, /function repairViewportAfterOverlay\(\) \{\n[^]*?if \(document\.documentElement\.classList\.contains\("pn-scroll-locked"\)\) return;/);
+});
+
 test("Início: bolinhas do carrossel desenhadas num ::before (sem corte no iPhone)", () => {
   const css = read("src/boards.css");
   assert.match(css, /\.bd-dots button::before \{/);
