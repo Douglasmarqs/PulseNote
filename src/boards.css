@@ -737,10 +737,6 @@ body.bdo-open { overflow: hidden; }
 .bp-goals-modal .progress-track { height: 7px; border-radius: 99px; background: color-mix(in srgb, var(--bd-text) 12%, transparent); overflow: hidden; }
 .bp-goals-modal .progress-track > div { height: 100%; border-radius: inherit; }
 .bp-goals-modal .mini-button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 30px; min-width: 30px; padding: 0 9px; border: 1px solid var(--bd-line-strong); border-radius: 9px; background: var(--bd-card); color: var(--bd-text); font-size: 12.5px; }
-.bp-goals-modal .goal-milestone-row { display: flex; align-items: center; gap: 9px; padding: 4px 0; font-size: 13px; }
-.bp-goals-modal .goal-milestone-check { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 1.5px solid var(--bd-text-3); border-radius: 50%; background: transparent; color: #fff; }
-.bp-goals-modal .goal-milestone-check.done { background: var(--bd-green); border-color: var(--bd-green); }
-.bp-goals-modal .goal-milestone-row span.done { text-decoration: line-through; color: var(--bd-text-3); }
 .bp-goals-modal .planner-inline-add-form { display: flex; gap: 8px; }
 .bp-goals-modal .planner-inline-add-form input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--bd-line-strong); border-radius: 9px; background: var(--bd-input); color: var(--bd-text); font: inherit; }
 

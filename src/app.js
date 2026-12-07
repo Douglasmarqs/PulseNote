@@ -3297,7 +3297,6 @@ function pulsinhoTeaserMode() {
 }
 
 let pulsinhoTeaserIndex = 0;
-let pulsinhoTeaserTimer = 0;
 let pulsinhoTeaserCallsCache = [];
 
 function pulsinhoTeaserCalls() {
@@ -3340,44 +3339,97 @@ function pulsinhoTeaserCalls() {
   return calls;
 }
 
-function paintPulsinhoTeaser(call, { animate = false } = {}) {
-  const text = document.querySelector("#bdChatTeaserText");
+// Todas as falas ficam empilhadas no mesmo lugar (grade 1×1): o balão tem
+// sempre a altura da fala mais longa e não muda de tamanho ao trocar — a
+// página não "anda" enquanto você rola o Início. Quem marca o tempo é a
+// barrinha de progresso (CSS): ela para fora da tela, com o toque e com a
+// conversa aberta; ao terminar, o Pulsinho "digita" e troca a fala.
+const PULSINHO_TEASER_TYPING_MS = 560;
+let pulsinhoTeaserTypingTimer = 0;
+
+function paintPulsinhoTeaserSlides() {
+  const stack = document.querySelector("#bdChatTeaserText");
   const actions = document.querySelector("#bdChatTeaserActions");
-  if (!text || !actions || !call) return;
-  const apply = () => {
-    text.textContent = call.text;
-    actions.innerHTML = call.actions.map((action, index) => `<button type="button" class="bd-teaser-chip" data-teaser-action="${index}">${escapeHtml(action.label)}</button>`).join("");
-  };
-  const bubble = document.querySelector("#bdChatTeaser .bd-teaser-bubble");
-  if (!animate || prefersReducedMotion() || !bubble?.animate) { apply(); return; }
-  const out = [bubble, actions].map((el) => el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-4px)" }], { duration: 160, easing: "ease-in", fill: "forwards" }));
-  out[0].finished.then(() => {
-    apply();
-    out.forEach((animation) => animation.cancel());
-    bubble.animate([{ opacity: 0, transform: "translateY(5px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.9,.3,1)" });
-    actions.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 60, easing: "ease-out", fill: "backwards" });
-  }, apply);
+  const steps = document.querySelector("#bdChatTeaserSteps");
+  if (!stack || !actions) return false;
+  const calls = pulsinhoTeaserCallsCache;
+  const signature = calls.map((call) => `${call.text}|${call.actions.map((action) => action.label).join(",")}`).join("\n");
+  if (stack.dataset.sig === signature) return false;
+  stack.dataset.sig = signature;
+  stack.innerHTML = calls.map((call, index) => `<span class="bd-teaser-slide" data-slide="${index}">${escapeHtml(call.text)}</span>`).join("")
+    + '<span class="bd-teaser-typing" aria-hidden="true"><i></i><i></i><i></i></span>';
+  actions.innerHTML = calls.map((call, index) => `<span class="bd-teaser-set" data-slide="${index}">${call.actions.map((action, actionIndex) => `<button type="button" class="bd-teaser-chip" data-teaser-action="${actionIndex}">${escapeHtml(action.label)}</button>`).join("")}</span>`).join("");
+  if (steps) steps.innerHTML = calls.length > 1 ? calls.map(() => "<i><b></b></i>").join("") : "";
+  return true;
+}
+
+function setPulsinhoTeaserActive(index) {
+  const teaser = document.querySelector("#bdChatTeaser");
+  if (!teaser) return;
+  teaser.querySelectorAll(".bd-teaser-slide").forEach((slide) => {
+    const on = Number(slide.dataset.slide) === index;
+    slide.classList.toggle("is-active", on);
+    slide.setAttribute("aria-hidden", on ? "false" : "true");
+  });
+  teaser.querySelectorAll(".bd-teaser-set").forEach((set) => {
+    const on = Number(set.dataset.slide) === index;
+    set.classList.toggle("is-active", on);
+    set.inert = !on;
+  });
+  teaser.querySelectorAll("#bdChatTeaserSteps > i").forEach((step, stepIndex) => {
+    step.classList.toggle("is-done", stepIndex < index);
+    step.classList.remove("is-active");
+  });
+  // Recomeça a barrinha da fala atual (força o reinício da animação).
+  const current = teaser.querySelectorAll("#bdChatTeaserSteps > i")[index];
+  if (current) { void current.offsetWidth; current.classList.add("is-active"); }
+}
+
+function advancePulsinhoTeaser() {
+  const teaser = document.querySelector("#bdChatTeaser");
+  const total = pulsinhoTeaserCallsCache.length;
+  if (!teaser || total < 2 || teaser.classList.contains("is-typing")) return;
+  const next = (pulsinhoTeaserIndex + 1) % total;
+  const stack = document.querySelector("#bdChatTeaserText");
+  stack?.querySelector(".bd-teaser-slide.is-active")?.classList.remove("is-active");
+  teaser.querySelector(".bd-teaser-set.is-active")?.classList.remove("is-active");
+  teaser.classList.add("is-typing");
+  teaser.querySelector(".bd-teaser-mascot")?.animate?.(
+    [{ transform: "none" }, { transform: "translateY(-2px) rotate(-6deg)" }, { transform: "none" }],
+    { duration: 520, easing: "cubic-bezier(.3,.7,.3,1)" },
+  );
+  clearTimeout(pulsinhoTeaserTypingTimer);
+  pulsinhoTeaserTypingTimer = setTimeout(() => {
+    teaser.classList.remove("is-typing");
+    pulsinhoTeaserIndex = next;
+    setPulsinhoTeaserActive(next);
+  }, PULSINHO_TEASER_TYPING_MS);
 }
 
 function renderPulsinhoTeaser({ keepIndex = true } = {}) {
   if (!document.querySelector("#bdChatTeaser")) return;
   pulsinhoTeaserCallsCache = pulsinhoTeaserCalls();
   if (!keepIndex || pulsinhoTeaserIndex >= pulsinhoTeaserCallsCache.length) pulsinhoTeaserIndex = 0;
-  paintPulsinhoTeaser(pulsinhoTeaserCallsCache[pulsinhoTeaserIndex]);
+  const rebuilt = paintPulsinhoTeaserSlides();
+  // Mesmas falas: não mexe (a barrinha segue de onde estava).
+  if (rebuilt || !keepIndex) {
+    clearTimeout(pulsinhoTeaserTypingTimer);
+    document.querySelector("#bdChatTeaser")?.classList.remove("is-typing");
+    setPulsinhoTeaserActive(pulsinhoTeaserIndex);
+  }
   schedulePulsinhoTeaser();
 }
 
+// Pausa a troca de falas quando não faz sentido trocar (fora da tela,
+// conversa aberta, outra aba, dedo no balão). A barrinha congela junto.
 function schedulePulsinhoTeaser() {
-  clearTimeout(pulsinhoTeaserTimer);
-  if (prefersReducedMotion() || pulsinhoTeaserCallsCache.length < 2) return;
-  pulsinhoTeaserTimer = setTimeout(() => {
-    const visible = pulsinhoTeaserMode() && activeView === "dashboard" && !document.hidden && !isPulsinhoConvo();
-    if (visible) {
-      pulsinhoTeaserIndex = (pulsinhoTeaserIndex + 1) % pulsinhoTeaserCallsCache.length;
-      paintPulsinhoTeaser(pulsinhoTeaserCallsCache[pulsinhoTeaserIndex], { animate: true });
-    }
-    schedulePulsinhoTeaser();
-  }, 7000);
+  const teaser = document.querySelector("#bdChatTeaser");
+  if (!teaser) return;
+  const rotates = !prefersReducedMotion() && pulsinhoTeaserCallsCache.length > 1;
+  teaser.classList.toggle("is-rotating", rotates);
+  const paused = !rotates || teaser.dataset.onscreen === "0" || teaser.dataset.pressed === "1"
+    || activeView !== "dashboard" || document.hidden || isPulsinhoConvo();
+  teaser.classList.toggle("is-paused", paused);
 }
 
 function bindPulsinhoTeaser() {
@@ -3385,10 +3437,25 @@ function bindPulsinhoTeaser() {
   if (!teaser || teaser.dataset.bound === "1") return;
   teaser.dataset.bound = "1";
   document.querySelector("#bdChatTeaserOpen")?.addEventListener("click", () => openPulsinhoConvo());
+  // A barrinha da fala atual chegou ao fim: hora de trocar.
+  document.querySelector("#bdChatTeaserSteps")?.addEventListener("animationend", (event) => {
+    if (event.animationName === "pnTeaserStep" && event.target.parentElement?.classList.contains("is-active")) advancePulsinhoTeaser();
+  });
+  const press = (on) => { teaser.dataset.pressed = on ? "1" : "0"; schedulePulsinhoTeaser(); };
+  teaser.addEventListener("pointerdown", () => press(true), { passive: true });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((type) => teaser.addEventListener(type, () => press(false), { passive: true }));
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver((entries) => {
+      teaser.dataset.onscreen = entries.some((entry) => entry.isIntersecting) ? "1" : "0";
+      schedulePulsinhoTeaser();
+    }, { threshold: 0.6 }).observe(teaser);
+  }
+  document.addEventListener("visibilitychange", schedulePulsinhoTeaser);
   document.querySelector("#bdChatTeaserActions")?.addEventListener("click", (event) => {
     const chip = event.target.closest("[data-teaser-action]");
     if (!chip) return;
-    const action = pulsinhoTeaserCallsCache[pulsinhoTeaserIndex]?.actions?.[Number(chip.dataset.teaserAction)];
+    const slide = Number(chip.closest(".bd-teaser-set")?.dataset.slide ?? pulsinhoTeaserIndex);
+    const action = pulsinhoTeaserCallsCache[slide]?.actions?.[Number(chip.dataset.teaserAction)];
     if (!action) return;
     const input = document.querySelector("#pulseCommandInput");
     const form = document.querySelector("#pulseCommandForm");

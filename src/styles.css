@@ -1596,26 +1596,6 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
   gap: 14px;
 }
 
-.goal-card {
-  background: var(--surface);
-  border-radius: 20px;
-  border: 1.5px solid var(--line);
-  box-shadow: var(--shadow-card);
-  padding: 18px;
-  display: grid;
-  gap: 12px;
-  transition: transform 180ms, box-shadow 180ms;
-}
-@media (hover: hover) and (pointer: fine) { .goal-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-card-hover); } }
-
-.goal-card h2 { font-size: 0.95rem; font-weight: 700; }
-
-.goal-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .achievement {
   background: var(--surface);
   border: 1.5px solid var(--line);
@@ -2915,17 +2895,6 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
 .palette-result-sub { font-size: 0.72rem; color: var(--muted); }
 mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border-radius: 3px; padding: 0 1px; }
 
-
-/* ── Marcos de meta ──────────────────────────────────────────── */
-.goal-milestones { display: grid; gap: 6px; margin-top: 8px; }
-.goal-milestone-row { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; }
-.goal-milestone-check {
-  width: 18px; height: 18px; min-width: 18px; border-radius: 5px;
-  border: 1.5px solid var(--line); background: transparent;
-  display: grid; place-items: center; font-size: 0.65rem; color: var(--green);
-}
-.goal-milestone-check.done { background: var(--green); border-color: var(--green); color: #fff; }
-.goal-milestone-row span.done { text-decoration: line-through; opacity: 0.55; }
 
 /* ============================================================
    PLANNER (NOVO) — hub unificado inspirado no app Calendars.
