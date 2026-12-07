@@ -44,8 +44,11 @@ test("Nota no celular: ✓ do teclado não treme nem deixa faixa vazia", () => {
   const css = read("src/web.css");
   const motion = read("src/web-motion.js");
   const app = read("src/app.js");
-  // app instalado: fora da digitação a moldura vai até o fim real da tela
-  assert.match(css, /:root\.is-standalone \.bn-detail-wrap:not\(\.pn-vv-follow\) \{ inset: 0 0 auto 0 !important; height: 100vh !important; height: 100lvh !important; \}/);
+  // app instalado: página sempre da altura da tela (o iOS 26 não encurta a
+  // área desenhada) e a moldura NÃO passa do fim da área (100lvh cortava)
+  assert.match(css, /:root\.is-standalone \{ min-height: min\(100lvh, calc\(100% \+ env\(safe-area-inset-top, 0px\)\)\); \}/);
+  assert.doesNotMatch(css, /\.bn-detail-wrap:not\(\.pn-vv-follow\) \{[^}]*100lvh/);
+  assert.match(css, /html:has\(body\.note-detail-open\) \{ background: color-mix\(in srgb, var\(--bd-card\) 88%, var\(--bd-bg\)\); \}/);
   // foco saindo para lugar nenhum (✓): sai da escrita na hora, sem seguir o teclado descendo
   assert.match(motion, /if \(!e\.relatedTarget && ndWrap\.contains\(e\.target\) && Date\.now\(\) - toolTapAt > 500\) \{/);
   assert.match(motion, /closest\?\.\("#noteDetailToolbar, #ndLinkForm"\)\) toolTapAt = Date\.now\(\)/);
@@ -66,4 +69,15 @@ test("Colunas estreitas: nada vaza do cartão (tablet e tela média)", () => {
   assert.match(css, /@container bfrecent \(max-width: 420px\)/);
   assert.match(css, /\.bf-auto-sec \{ container: bfauto \/ inline-size; \}/);
   assert.match(css, /@container \(max-width: 290px\) \{\s*\.bd-cats-top \{ grid-template-columns: minmax\(0, 1fr\);/);
+});
+
+test("Barra da nota no celular: 10 ícones e o ✓ cabem até em 320px", () => {
+  const css = read("src/web.css");
+  const motion = read("src/web-motion.js");
+  assert.match(css, /#noteDetailToolbar > \.bn-tool-row > button \{ flex: 1 1 0; min-width: 24px;/);
+  assert.match(css, /#noteDetailToolbar > \.pn-tool-done \{ grid-row: 1; grid-column: 2; \}/);
+  assert.match(css, /@media \(max-width: 374px\) \{\s*\.bn-detail\.is-writing #noteDetailToolbar \{ left: max\(8px/);
+  assert.match(css, /\.pn-tool-done \{\s*display: inline-flex !important;[^}]*width: 34px; height: 34px; padding: 0;/);
+  assert.match(motion, /done\.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-check"\/><\/svg>';/);
+  assert.doesNotMatch(motion, /done\.textContent = "OK"/);
 });

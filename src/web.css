@@ -751,12 +751,9 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
    logo acima da pílula do teclado do iOS 26 (setas e ✓). */
 @media (max-width: 760px) {
   .bn-detail-wrap > .bn-detail { height: 100% !important; min-height: 0 !important; max-height: none !important; }
-  /* App instalado no iPhone: fora da digitação a moldura vai do topo até o
-     fim REAL da tela (100lvh, que não muda com o teclado). Com inset: 0 ela
-     seguia a área de layout, que o iOS deixa encurtada por um tempo (às
-     vezes até rolar) depois que o teclado fecha: o rodapé tremia e sobrava
-     uma faixa vazia embaixo do Concluir. */
-  :root.is-standalone .bn-detail-wrap:not(.pn-vv-follow) { inset: 0 0 auto 0 !important; height: 100vh !important; height: 100lvh !important; }
+  /* Se o iOS ainda deixar a faixa (ver :root.is-standalone mais abaixo),
+     ela ganha a cor do rodapé da nota em vez de um vão escuro. */
+  html:has(body.note-detail-open) { background: color-mix(in srgb, var(--bd-card) 88%, var(--bd-bg)); }
   .bn-detail-wrap.pn-vv-follow { inset: auto 0 auto 0 !important; top: var(--pn-vv-top, 0px) !important; height: var(--pn-vvh, 100%) !important; }
   /* Atrás da barra translúcida e dos cantos do teclado: fundo da nota, não
      a lista de notas que fica embaixo. */
@@ -781,9 +778,16 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
   /* Todos os ícones cabem na pílula: dividem a largura por igual (sem
      rolar para o lado nem ícone cortado na ponta). */
   .bn-detail.is-writing #noteDetailToolbar > .bn-tool-row { gap: 0; justify-content: space-between; overflow: visible; -webkit-mask-image: none; mask-image: none; }
-  .bn-detail.is-writing #noteDetailToolbar > .bn-tool-row > button { flex: 1 1 0; min-width: 28px; max-width: 44px; width: auto; height: 36px; border-radius: 18px; }
+  .bn-detail.is-writing #noteDetailToolbar > .bn-tool-row > button { flex: 1 1 0; min-width: 24px; max-width: 44px; width: auto; height: 36px; border-radius: 18px; }
+  /* O ✓ tem lugar próprio no fim (coluna 2): nunca fica por cima do "Aa". */
+  .bn-detail.is-writing #noteDetailToolbar > .pn-tool-done { grid-row: 1; grid-column: 2; }
   .bn-detail.is-writing #noteDetailToolbar > .bn-tool-row > .bn-tool-sep { flex: none; margin: 0 2px; }
   .bn-detail.is-writing #noteDetailToolbar > .bn-tool-panel { padding: 8px 6px 4px; }
+  /* Telas de 320px (iPhone SE, Galaxy compacto): pílula mais larga para os
+     10 ícones caberem sem cortar o último. */
+  @media (max-width: 374px) {
+    .bn-detail.is-writing #noteDetailToolbar { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); }
+  }
   @keyframes pnToolsUp { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
   .bn-detail.is-writing .bn-detail-foot, .bn-detail-wrap.pn-kb-open .bn-detail-foot { display: none !important; }
   .bn-detail.is-writing .bn-detail-scroll { padding-bottom: 72px !important; }
@@ -841,9 +845,10 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
 @media (max-width: 760px) {
   .bn-detail.pn-ios-floatbar .bn-toolbar > .pn-tool-done { display: none !important; }
   .bn-detail.is-writing:not(.pn-ios-floatbar) .bn-toolbar > .pn-tool-done {
-    display: inline-flex !important; align-items: center; justify-content: center; flex: none; height: 34px; padding: 0 14px;
-    border: 0; border-radius: 17px; background: var(--bd-primary); color: #fff; font: 700 13px var(--bd-font); cursor: pointer;
+    display: inline-flex !important; align-items: center; justify-content: center; flex: none; width: 34px; height: 34px; padding: 0;
+    border: 0; border-radius: 50%; background: var(--bd-primary); color: #fff; cursor: pointer;
   }
+  .bn-detail .bn-toolbar > .pn-tool-done .i { width: 18px; height: 18px; stroke-width: 2.4; }
 }
 /* Nota nova: título com convite e "Nova nota" no lugar do status */
 .bn-detail.is-new .bn-detail-title::placeholder { color: var(--bd-text-3); opacity: 1; }
@@ -1223,3 +1228,13 @@ html.pn-plans-open, html.pn-plans-open body { overflow: hidden; }
   .bf-arow > [data-recur-pause] { grid-area: pause; }
   .bf-arow > [data-recur-menu] { grid-area: menu; }
 }
+
+/* ---------- iPhone, app instalado: tela encurtada depois do teclado ----------
+   Bug do iOS 26 (WebKit 301108, com viewport-fit=cover e barra de status
+   translúcida): depois que o teclado abre, o app passa a se achar mais curto
+   que a tela (pela altura da barra de status) e deixa de desenhar elementos
+   fixos abaixo disso — sobrava uma faixa vazia embaixo do Concluir e, se a
+   nota fosse até o fim real da tela, os botões saíam cortados. Com a página
+   sempre pelo menos da altura da tela, o iOS não encurta. min() mantém tudo
+   igual quando a medida já está certa (100% = tela): nada passa a rolar. */
+:root.is-standalone { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
