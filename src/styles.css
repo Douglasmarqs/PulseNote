@@ -1040,7 +1040,7 @@ button.overview-card-action {
   flex-shrink: 0;
   position: relative;
 }
-.task-check:hover { border-color: var(--green); background: var(--green-soft); }
+@media (hover: hover) and (pointer: fine) { .task-check:hover { border-color: var(--green); background: var(--green-soft); } } /* no toque o :hover fica preso e parecia marcado */
 .task-check.is-done {
   background: var(--green);
   border-color: var(--green);

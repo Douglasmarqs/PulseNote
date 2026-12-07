@@ -564,7 +564,7 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
   width: 22px; height: 22px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--bd-text-3) 85%, transparent);
   transition: background .25s, border-color .25s, transform .3s cubic-bezier(.34, 1.5, .5, 1);
 }
-.bn-detail .bn-check-toggle:hover .bn-check-box { border-color: var(--bd-primary-2); }
+@media (hover: hover) and (pointer: fine) { .bn-detail .bn-check-toggle:hover .bn-check-box { border-color: var(--bd-primary-2); } } /* no toque o :hover fica preso */
 .bn-detail .bn-check-toggle:active .bn-check-box { transform: scale(.88); }
 .bn-detail .bn-check-row.is-done .bn-check-box { background: var(--bd-primary); border-color: var(--bd-primary); }
 .bn-detail .bn-check-row.is-done .bn-check-box .i { stroke-dasharray: 22; animation: pnCheckDraw .4s cubic-bezier(.65, 0, .35, 1) .05s backwards; }

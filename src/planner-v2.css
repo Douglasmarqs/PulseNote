@@ -57,8 +57,13 @@
 .pt-card[data-priority="Urgente"] .pt-check { --pv-c: var(--pv-urgent); }
 .pt-fill { fill: var(--bd-green); transform-origin: 12px 12px; transform: scale(0); transition: transform .38s var(--pv-spring); }
 .pt-tick { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; stroke-dashoffset: 16; transition: stroke-dashoffset .3s var(--pv-ease) .14s; }
-.pt-check:hover .pt-ring { stroke: var(--bd-green); }
-.pt-check:hover:not(.is-done) .pt-tick { stroke: var(--bd-green); stroke-dashoffset: 9; transition-delay: 0s; }
+/* Prévia do visto ao passar o mouse — só com mouse de verdade. No celular o
+   toque deixa o ":hover" preso: ao desmarcar, a tarefa continuava com o
+   círculo verde e meio visto, parecendo marcada. */
+@media (hover: hover) and (pointer: fine) {
+  .pt-check:hover .pt-ring { stroke: var(--bd-green); }
+  .pt-check:hover:not(.is-done) .pt-tick { stroke: var(--bd-green); stroke-dashoffset: 9; transition-delay: 0s; }
+}
 .pt-check:active { transform: scale(.9); }
 .pt-check.is-done .pt-fill, .pt-card.is-completing .pt-fill { transform: scale(1); }
 .pt-check.is-done .pt-tick, .pt-card.is-completing .pt-tick { stroke: #fff; stroke-dashoffset: 0; }

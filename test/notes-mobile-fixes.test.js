@@ -81,3 +81,13 @@ test("Barra da nota no celular: 10 ícones e o ✓ cabem até em 320px", () => {
   assert.match(motion, /done\.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-check"\/><\/svg>';/);
   assert.doesNotMatch(motion, /done\.textContent = "OK"/);
 });
+
+test("Toque: prévia do visto só com mouse (no celular o :hover fica preso)", () => {
+  const planner = read("src/planner-v2.css");
+  const web = read("src/web.css");
+  const styles = read("src/styles.css");
+  assert.match(planner, /@media \(hover: hover\) and \(pointer: fine\) \{\s*\.pt-check:hover \.pt-ring \{ stroke: var\(--bd-green\); \}\s*\.pt-check:hover:not\(\.is-done\) \.pt-tick/);
+  assert.doesNotMatch(planner.replace(/@media \(hover: hover\) and \(pointer: fine\) \{[^@]*?\n\}/g, ""), /\.pt-check:hover/);
+  assert.match(web, /@media \(hover: hover\) and \(pointer: fine\) \{ \.bn-detail \.bn-check-toggle:hover \.bn-check-box/);
+  assert.match(styles, /@media \(hover: hover\) and \(pointer: fine\) \{ \.task-check:hover/);
+});
