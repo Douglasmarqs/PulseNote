@@ -778,9 +778,16 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
   /* Todos os ícones cabem na pílula: dividem a largura por igual (sem
      rolar para o lado nem ícone cortado na ponta). */
   .bn-detail.is-writing #noteDetailToolbar > .bn-tool-row { gap: 0; justify-content: space-between; overflow: visible; -webkit-mask-image: none; mask-image: none; }
-  .bn-detail.is-writing #noteDetailToolbar > .bn-tool-row > button { flex: 1 1 0; min-width: 28px; max-width: 44px; width: auto; height: 36px; border-radius: 18px; }
+  .bn-detail.is-writing #noteDetailToolbar > .bn-tool-row > button { flex: 1 1 0; min-width: 24px; max-width: 44px; width: auto; height: 36px; border-radius: 18px; }
+  /* O ✓ tem lugar próprio no fim (coluna 2): nunca fica por cima do "Aa". */
+  .bn-detail.is-writing #noteDetailToolbar > .pn-tool-done { grid-row: 1; grid-column: 2; }
   .bn-detail.is-writing #noteDetailToolbar > .bn-tool-row > .bn-tool-sep { flex: none; margin: 0 2px; }
   .bn-detail.is-writing #noteDetailToolbar > .bn-tool-panel { padding: 8px 6px 4px; }
+  /* Telas de 320px (iPhone SE, Galaxy compacto): pílula mais larga para os
+     10 ícones caberem sem cortar o último. */
+  @media (max-width: 374px) {
+    .bn-detail.is-writing #noteDetailToolbar { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); }
+  }
   @keyframes pnToolsUp { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
   .bn-detail.is-writing .bn-detail-foot, .bn-detail-wrap.pn-kb-open .bn-detail-foot { display: none !important; }
   .bn-detail.is-writing .bn-detail-scroll { padding-bottom: 72px !important; }
@@ -838,9 +845,10 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
 @media (max-width: 760px) {
   .bn-detail.pn-ios-floatbar .bn-toolbar > .pn-tool-done { display: none !important; }
   .bn-detail.is-writing:not(.pn-ios-floatbar) .bn-toolbar > .pn-tool-done {
-    display: inline-flex !important; align-items: center; justify-content: center; flex: none; height: 34px; padding: 0 14px;
-    border: 0; border-radius: 17px; background: var(--bd-primary); color: #fff; font: 700 13px var(--bd-font); cursor: pointer;
+    display: inline-flex !important; align-items: center; justify-content: center; flex: none; width: 34px; height: 34px; padding: 0;
+    border: 0; border-radius: 50%; background: var(--bd-primary); color: #fff; cursor: pointer;
   }
+  .bn-detail .bn-toolbar > .pn-tool-done .i { width: 18px; height: 18px; stroke-width: 2.4; }
 }
 /* Nota nova: título com convite e "Nova nota" no lugar do status */
 .bn-detail.is-new .bn-detail-title::placeholder { color: var(--bd-text-3); opacity: 1; }

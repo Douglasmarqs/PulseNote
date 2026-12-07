@@ -897,7 +897,9 @@
         const done = doc.createElement("button");
         done.type = "button";
         done.className = "pn-tool-done";
-        done.textContent = "OK";
+        // ✓ redondo, como o do teclado do iPhone (menor que "OK": cabe ao
+        // lado dos 10 ícones até em tela de 320px).
+        done.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-check"/></svg>';
         done.setAttribute("aria-label", "Fechar o teclado");
         done.addEventListener("mousedown", (e) => e.preventDefault());
         done.addEventListener("click", () => { ndBody.blur(); ndDetail.classList.remove("is-writing"); syncKeyboard(); });

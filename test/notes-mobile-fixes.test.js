@@ -70,3 +70,14 @@ test("Colunas estreitas: nada vaza do cartão (tablet e tela média)", () => {
   assert.match(css, /\.bf-auto-sec \{ container: bfauto \/ inline-size; \}/);
   assert.match(css, /@container \(max-width: 290px\) \{\s*\.bd-cats-top \{ grid-template-columns: minmax\(0, 1fr\);/);
 });
+
+test("Barra da nota no celular: 10 ícones e o ✓ cabem até em 320px", () => {
+  const css = read("src/web.css");
+  const motion = read("src/web-motion.js");
+  assert.match(css, /#noteDetailToolbar > \.bn-tool-row > button \{ flex: 1 1 0; min-width: 24px;/);
+  assert.match(css, /#noteDetailToolbar > \.pn-tool-done \{ grid-row: 1; grid-column: 2; \}/);
+  assert.match(css, /@media \(max-width: 374px\) \{\s*\.bn-detail\.is-writing #noteDetailToolbar \{ left: max\(8px/);
+  assert.match(css, /\.pn-tool-done \{\s*display: inline-flex !important;[^}]*width: 34px; height: 34px; padding: 0;/);
+  assert.match(motion, /done\.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-check"\/><\/svg>';/);
+  assert.doesNotMatch(motion, /done\.textContent = "OK"/);
+});
