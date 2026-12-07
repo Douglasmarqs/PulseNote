@@ -92,6 +92,19 @@ test("Pulsinho: balão com chamada própria, sem a mãozinha, abre a conversa", 
   assert.doesNotMatch(html, /bd-chat-wave/, "a mãozinha saiu de vez (e a regra que a escondia também)");
 });
 
+test("Pulsinho: balão com altura fixa (falas empilhadas), digitando e barrinhas de progresso", () => {
+  assert.match(html, /id="bdChatTeaserSteps" aria-hidden="true"/);
+  assert.doesNotMatch(html, /id="bdChatTeaserText" aria-live/, "trocar a fala a cada 7 s não deve ficar sendo lida em voz alta");
+  assert.match(app, /class="bd-teaser-slide" data-slide="\$\{index\}"/);
+  assert.match(app, /class="bd-teaser-set" data-slide="\$\{index\}"/);
+  assert.match(app, /set\.inert = !on;/, "atalhos de falas escondidas não recebem toque");
+  assert.match(app, /event\.animationName === "pnTeaserStep"/, "a troca segue a barrinha (que pausa junto)");
+  assert.match(app, /if \(stack\.dataset\.sig === signature\) return false;/, "redesenhar o Início não reinicia a fala");
+  assert.doesNotMatch(app, /pulsinhoTeaserTimer/);
+  assert.match(refine, /\.bd-teaser-slide, \.bd-teaser-typing, \.bd-teaser-set \{ grid-area: 1 \/ 1; \}/);
+  assert.match(refine, /\.bd-chat-teaser\.is-paused \.bd-teaser-steps i\.is-active b \{ animation-play-state: paused; \}/);
+});
+
 test("Planner: sem botão flutuante, foco compacto e vivo, mês com agenda do dia", () => {
   assert.doesNotMatch(html, /id="plannerFab"/);
   assert.doesNotMatch(app, /#plannerFab/);

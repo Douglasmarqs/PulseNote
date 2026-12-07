@@ -30,15 +30,15 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=98";
+} from "./app/profile.js?v=99";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=98";
+} from "./app/xlsx-export.js?v=99";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=98";
+} from "./app/recurring.js?v=99";
 
 // ============================================================
 // Rede de segurança: mostra erros na TELA em vez de falhar calado
@@ -3297,7 +3297,6 @@ function pulsinhoTeaserMode() {
 }
 
 let pulsinhoTeaserIndex = 0;
-let pulsinhoTeaserTimer = 0;
 let pulsinhoTeaserCallsCache = [];
 
 function pulsinhoTeaserCalls() {
@@ -3340,44 +3339,97 @@ function pulsinhoTeaserCalls() {
   return calls;
 }
 
-function paintPulsinhoTeaser(call, { animate = false } = {}) {
-  const text = document.querySelector("#bdChatTeaserText");
+// Todas as falas ficam empilhadas no mesmo lugar (grade 1×1): o balão tem
+// sempre a altura da fala mais longa e não muda de tamanho ao trocar — a
+// página não "anda" enquanto você rola o Início. Quem marca o tempo é a
+// barrinha de progresso (CSS): ela para fora da tela, com o toque e com a
+// conversa aberta; ao terminar, o Pulsinho "digita" e troca a fala.
+const PULSINHO_TEASER_TYPING_MS = 560;
+let pulsinhoTeaserTypingTimer = 0;
+
+function paintPulsinhoTeaserSlides() {
+  const stack = document.querySelector("#bdChatTeaserText");
   const actions = document.querySelector("#bdChatTeaserActions");
-  if (!text || !actions || !call) return;
-  const apply = () => {
-    text.textContent = call.text;
-    actions.innerHTML = call.actions.map((action, index) => `<button type="button" class="bd-teaser-chip" data-teaser-action="${index}">${escapeHtml(action.label)}</button>`).join("");
-  };
-  const bubble = document.querySelector("#bdChatTeaser .bd-teaser-bubble");
-  if (!animate || prefersReducedMotion() || !bubble?.animate) { apply(); return; }
-  const out = [bubble, actions].map((el) => el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-4px)" }], { duration: 160, easing: "ease-in", fill: "forwards" }));
-  out[0].finished.then(() => {
-    apply();
-    out.forEach((animation) => animation.cancel());
-    bubble.animate([{ opacity: 0, transform: "translateY(5px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.9,.3,1)" });
-    actions.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 60, easing: "ease-out", fill: "backwards" });
-  }, apply);
+  const steps = document.querySelector("#bdChatTeaserSteps");
+  if (!stack || !actions) return false;
+  const calls = pulsinhoTeaserCallsCache;
+  const signature = calls.map((call) => `${call.text}|${call.actions.map((action) => action.label).join(",")}`).join("\n");
+  if (stack.dataset.sig === signature) return false;
+  stack.dataset.sig = signature;
+  stack.innerHTML = calls.map((call, index) => `<span class="bd-teaser-slide" data-slide="${index}">${escapeHtml(call.text)}</span>`).join("")
+    + '<span class="bd-teaser-typing" aria-hidden="true"><i></i><i></i><i></i></span>';
+  actions.innerHTML = calls.map((call, index) => `<span class="bd-teaser-set" data-slide="${index}">${call.actions.map((action, actionIndex) => `<button type="button" class="bd-teaser-chip" data-teaser-action="${actionIndex}">${escapeHtml(action.label)}</button>`).join("")}</span>`).join("");
+  if (steps) steps.innerHTML = calls.length > 1 ? calls.map(() => "<i><b></b></i>").join("") : "";
+  return true;
+}
+
+function setPulsinhoTeaserActive(index) {
+  const teaser = document.querySelector("#bdChatTeaser");
+  if (!teaser) return;
+  teaser.querySelectorAll(".bd-teaser-slide").forEach((slide) => {
+    const on = Number(slide.dataset.slide) === index;
+    slide.classList.toggle("is-active", on);
+    slide.setAttribute("aria-hidden", on ? "false" : "true");
+  });
+  teaser.querySelectorAll(".bd-teaser-set").forEach((set) => {
+    const on = Number(set.dataset.slide) === index;
+    set.classList.toggle("is-active", on);
+    set.inert = !on;
+  });
+  teaser.querySelectorAll("#bdChatTeaserSteps > i").forEach((step, stepIndex) => {
+    step.classList.toggle("is-done", stepIndex < index);
+    step.classList.remove("is-active");
+  });
+  // Recomeça a barrinha da fala atual (força o reinício da animação).
+  const current = teaser.querySelectorAll("#bdChatTeaserSteps > i")[index];
+  if (current) { void current.offsetWidth; current.classList.add("is-active"); }
+}
+
+function advancePulsinhoTeaser() {
+  const teaser = document.querySelector("#bdChatTeaser");
+  const total = pulsinhoTeaserCallsCache.length;
+  if (!teaser || total < 2 || teaser.classList.contains("is-typing")) return;
+  const next = (pulsinhoTeaserIndex + 1) % total;
+  const stack = document.querySelector("#bdChatTeaserText");
+  stack?.querySelector(".bd-teaser-slide.is-active")?.classList.remove("is-active");
+  teaser.querySelector(".bd-teaser-set.is-active")?.classList.remove("is-active");
+  teaser.classList.add("is-typing");
+  teaser.querySelector(".bd-teaser-mascot")?.animate?.(
+    [{ transform: "none" }, { transform: "translateY(-2px) rotate(-6deg)" }, { transform: "none" }],
+    { duration: 520, easing: "cubic-bezier(.3,.7,.3,1)" },
+  );
+  clearTimeout(pulsinhoTeaserTypingTimer);
+  pulsinhoTeaserTypingTimer = setTimeout(() => {
+    teaser.classList.remove("is-typing");
+    pulsinhoTeaserIndex = next;
+    setPulsinhoTeaserActive(next);
+  }, PULSINHO_TEASER_TYPING_MS);
 }
 
 function renderPulsinhoTeaser({ keepIndex = true } = {}) {
   if (!document.querySelector("#bdChatTeaser")) return;
   pulsinhoTeaserCallsCache = pulsinhoTeaserCalls();
   if (!keepIndex || pulsinhoTeaserIndex >= pulsinhoTeaserCallsCache.length) pulsinhoTeaserIndex = 0;
-  paintPulsinhoTeaser(pulsinhoTeaserCallsCache[pulsinhoTeaserIndex]);
+  const rebuilt = paintPulsinhoTeaserSlides();
+  // Mesmas falas: não mexe (a barrinha segue de onde estava).
+  if (rebuilt || !keepIndex) {
+    clearTimeout(pulsinhoTeaserTypingTimer);
+    document.querySelector("#bdChatTeaser")?.classList.remove("is-typing");
+    setPulsinhoTeaserActive(pulsinhoTeaserIndex);
+  }
   schedulePulsinhoTeaser();
 }
 
+// Pausa a troca de falas quando não faz sentido trocar (fora da tela,
+// conversa aberta, outra aba, dedo no balão). A barrinha congela junto.
 function schedulePulsinhoTeaser() {
-  clearTimeout(pulsinhoTeaserTimer);
-  if (prefersReducedMotion() || pulsinhoTeaserCallsCache.length < 2) return;
-  pulsinhoTeaserTimer = setTimeout(() => {
-    const visible = pulsinhoTeaserMode() && activeView === "dashboard" && !document.hidden && !isPulsinhoConvo();
-    if (visible) {
-      pulsinhoTeaserIndex = (pulsinhoTeaserIndex + 1) % pulsinhoTeaserCallsCache.length;
-      paintPulsinhoTeaser(pulsinhoTeaserCallsCache[pulsinhoTeaserIndex], { animate: true });
-    }
-    schedulePulsinhoTeaser();
-  }, 7000);
+  const teaser = document.querySelector("#bdChatTeaser");
+  if (!teaser) return;
+  const rotates = !prefersReducedMotion() && pulsinhoTeaserCallsCache.length > 1;
+  teaser.classList.toggle("is-rotating", rotates);
+  const paused = !rotates || teaser.dataset.onscreen === "0" || teaser.dataset.pressed === "1"
+    || activeView !== "dashboard" || document.hidden || isPulsinhoConvo();
+  teaser.classList.toggle("is-paused", paused);
 }
 
 function bindPulsinhoTeaser() {
@@ -3385,10 +3437,25 @@ function bindPulsinhoTeaser() {
   if (!teaser || teaser.dataset.bound === "1") return;
   teaser.dataset.bound = "1";
   document.querySelector("#bdChatTeaserOpen")?.addEventListener("click", () => openPulsinhoConvo());
+  // A barrinha da fala atual chegou ao fim: hora de trocar.
+  document.querySelector("#bdChatTeaserSteps")?.addEventListener("animationend", (event) => {
+    if (event.animationName === "pnTeaserStep" && event.target.parentElement?.classList.contains("is-active")) advancePulsinhoTeaser();
+  });
+  const press = (on) => { teaser.dataset.pressed = on ? "1" : "0"; schedulePulsinhoTeaser(); };
+  teaser.addEventListener("pointerdown", () => press(true), { passive: true });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((type) => teaser.addEventListener(type, () => press(false), { passive: true }));
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver((entries) => {
+      teaser.dataset.onscreen = entries.some((entry) => entry.isIntersecting) ? "1" : "0";
+      schedulePulsinhoTeaser();
+    }, { threshold: 0.6 }).observe(teaser);
+  }
+  document.addEventListener("visibilitychange", schedulePulsinhoTeaser);
   document.querySelector("#bdChatTeaserActions")?.addEventListener("click", (event) => {
     const chip = event.target.closest("[data-teaser-action]");
     if (!chip) return;
-    const action = pulsinhoTeaserCallsCache[pulsinhoTeaserIndex]?.actions?.[Number(chip.dataset.teaserAction)];
+    const slide = Number(chip.closest(".bd-teaser-set")?.dataset.slide ?? pulsinhoTeaserIndex);
+    const action = pulsinhoTeaserCallsCache[slide]?.actions?.[Number(chip.dataset.teaserAction)];
     if (!action) return;
     const input = document.querySelector("#pulseCommandInput");
     const form = document.querySelector("#pulseCommandForm");
@@ -7940,7 +8007,7 @@ function stepGoal(goalId, delta) {
   }
   // (sem etapas nomeadas, changeGoal já comemora sozinho)
   if (before.named && delta > 0 && !before.complete && goalStats(state.goals.find((g) => g.id === goalId)).complete) {
-    celebrate("Meta concluída! Mandou bem.");
+    celebrateGoal(goalId);
   }
 }
 
@@ -7952,7 +8019,7 @@ function setGoalStep(goalId, step) {
   const next = step === stats.done ? step - 1 : step;
   updateGoalProgress(goalId, next);
   renderPlannerGoalsStrip();
-  if (next >= stats.total && !stats.complete) celebrate("Meta concluída! Mandou bem.");
+  if (next >= stats.total && !stats.complete) celebrateGoal(goalId);
 }
 
 const GOAL_IDEAS = ["Ler 2 livros", "Correr 20 km", "Guardar R$ 500", "Estudar 10 horas"];
@@ -8000,6 +8067,7 @@ function renderPlannerFocus() {
     : `${stats.done} de ${stats.total} etapa${stats.total === 1 ? "" : "s"}${nextMs ? ` · próxima: ${nextMs.title}` : ` · falta${stats.remaining === 1 ? "" : "m"} ${stats.remaining}`}`;
   const sameGoal = plannerFocusPainted.goalId === goal.id;
   const fromPercent = sameGoal ? plannerFocusPainted.percent : 0;
+  const justDone = stats.complete && sameGoal && plannerFocusPainted.percent < 100;
   const pager = total > 1
     ? `<div class="wf-pager" role="group" aria-label="Trocar meta em foco">
         <button type="button" data-focus-action="prev" aria-label="Meta anterior">${bdIcon("chev-left")}</button>
@@ -8020,7 +8088,7 @@ function renderPlannerFocus() {
   const list = stats.named && plannerFocusExpanded
     ? `<ol class="wf-list">${stats.milestones.map((m) => `<li><button type="button" class="wf-item${m.done ? " is-done" : ""}" data-focus-action="toggle-ms" data-goal-id="${goal.id}" data-ms-id="${m.id}" aria-pressed="${m.done}"><i aria-hidden="true">${m.done ? bdIcon("check") : ""}</i><span>${escapeHtml(m.title)}</span></button></li>`).join("")}</ol>`
     : "";
-  root.innerHTML = `<div class="wf${stats.complete ? " is-complete" : ""}${sameGoal ? "" : " is-fresh"}" data-goal="${goal.id}">
+  root.innerHTML = `<div class="wf${stats.complete ? " is-complete" : ""}${justDone ? " is-just-done" : ""}${sameGoal ? "" : " is-fresh"}" data-goal="${goal.id}">
     <div class="wf-head">
       <span class="wf-kicker">${bdIcon("target")}Foco da semana <em>${escapeHtml(week)}</em></span>
       <div class="wf-tools">
@@ -8031,7 +8099,7 @@ function renderPlannerFocus() {
     <div class="wf-body">
       <span class="wf-ring${stats.complete ? " is-complete" : ""}" role="img" aria-label="${stats.percent}% concluído">
         <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="wf-ring-track" cx="22" cy="22" r="18"/><circle class="wf-ring-bar" cx="22" cy="22" r="18" pathLength="100" style="--p:${fromPercent}"/></svg>
-        <span>${stats.complete ? bdIcon("check") : `<b>${stats.percent}</b><small>%</small>`}</span>
+        <span class="wf-ring-label">${stats.complete ? bdIcon("check") : `<b>${stats.percent}</b><small>%</small>`}</span>
       </span>
       <div class="wf-main">
         <h3 title="${escapeHtml(goal.title)}">${escapeHtml(goal.title)}</h3>
@@ -8071,7 +8139,7 @@ function schedulePlannerFocusAdvance(goalId) {
     if (plannerFocusIndex < 0) plannerFocusIndex = null;
     plannerFocusExpanded = false;
     renderPlannerGoalsStrip();
-  }, 2600);
+  }, 3400);
 }
 
 // ── Tarefas por grupo ───────────────────────────────────────
@@ -8224,7 +8292,7 @@ function plannerCheckTask(id, button, event) {
 }
 
 // Faíscas curtas em volta do círculo (6 pontinhos, ~0,45 s).
-function plannerCheckSparks(button) {
+function plannerCheckSparks(button, { count = 6, dist: baseDist = 20 } = {}) {
   const rect = button.getBoundingClientRect();
   if (!rect.width) return;
   const host = document.createElement("span");
@@ -8232,13 +8300,14 @@ function plannerCheckSparks(button) {
   host.setAttribute("aria-hidden", "true");
   host.style.left = `${rect.left + rect.width / 2}px`;
   host.style.top = `${rect.top + rect.height / 2}px`;
-  const colors = ["var(--bd-green)", "#7c6cff", "#22c3a6", "#ffb020", "var(--bd-green)", "#5b8cff"];
+  const palette = ["var(--bd-green)", "#7c6cff", "#22c3a6", "#ffb020", "var(--bd-green)", "#5b8cff"];
+  const colors = Array.from({ length: count }, (_, i) => palette[i % palette.length]);
   colors.forEach((color, index) => {
     const dot = document.createElement("i");
     dot.style.background = color;
     host.append(dot);
     const angle = (index / colors.length) * Math.PI * 2 - Math.PI / 2 + 0.3;
-    const dist = 20 + (index % 2) * 6;
+    const dist = baseDist + (index % 2) * 6;
     dot.animate([
       { transform: "translate(-50%, -50%) scale(.4)", opacity: 1 },
       { transform: `translate(calc(-50% + ${Math.cos(angle) * dist}px), calc(-50% + ${Math.sin(angle) * dist}px)) scale(1)`, opacity: 1, offset: 0.55 },
@@ -8664,10 +8733,20 @@ function bindPlannerNav() {
     if (!button) return;
     const action = button.dataset.focusAction;
     const count = state.goals.length;
+    // Fixa a meta exibida: sem isso, ao concluir, o foco "pula" na hora para a
+    // próxima meta aberta e a conclusão (anel + visto) nem aparece.
+    const pinFocus = ["toggle-ms", "step", "set-step"].includes(action) && plannerFocusIndex === null && button.dataset.goalId;
+    if (pinFocus) {
+      const pinned = state.goals.findIndex((g) => g.id === button.dataset.goalId);
+      if (pinned >= 0) plannerFocusIndex = pinned;
+    }
     if (action === "toggle-ms") {
       const before = goalStats(state.goals.find((g) => g.id === button.dataset.goalId));
       toggleGoalMilestone(button.dataset.goalId, button.dataset.msId, event);
-      if (!before.complete && goalStats(state.goals.find((g) => g.id === button.dataset.goalId)).complete) celebrate("Meta concluída! Mandou bem.");
+      if (!before.complete && goalStats(state.goals.find((g) => g.id === button.dataset.goalId)).complete) {
+        const { goalId, msId } = button.dataset;
+        celebrateGoal(goalId, () => toggleGoalMilestone(goalId, msId));
+      }
     }
     else if (action === "step") stepGoal(button.dataset.goalId, Number(button.dataset.delta) || 0);
     else if (action === "set-step") setGoalStep(button.dataset.goalId, Number(button.dataset.step) || 0);
@@ -8687,6 +8766,8 @@ function bindPlannerNav() {
       renderPlannerGoalsStrip();
     }
     if (["toggle-ms", "step", "set-step"].includes(action) && button.dataset.goalId) schedulePlannerFocusAdvance(button.dataset.goalId);
+    // Só fica fixada se concluiu; senão volta ao automático (primeira em aberto).
+    if (pinFocus && !goalStats(state.goals.find((g) => g.id === button.dataset.goalId) || {}).complete) plannerFocusIndex = null;
   });
   // Painel "Metas": ações dos cartões
   document.querySelector("#plannerGoalsStrip")?.addEventListener("click", (event) => {
@@ -8697,7 +8778,12 @@ function bindPlannerNav() {
     if (action === "toggle-ms") {
       const before = goalStats(state.goals.find((g) => g.id === id));
       toggleGoalMilestone(id, button.dataset.msId, event);
-      if (!before.complete && goalStats(state.goals.find((g) => g.id === id)).complete) celebrate("Meta concluída! Mandou bem.");
+      // Só a etapa tocada "pula" (as já feitas não repetem a animação).
+      document.querySelector(`#plannerGoalsStrip .pf-chip.is-done[data-goal-id="${id}"][data-ms-id="${button.dataset.msId}"]`)?.classList.add("is-popping");
+      if (!before.complete && goalStats(state.goals.find((g) => g.id === id)).complete) {
+        const msId = button.dataset.msId;
+        celebrateGoal(id, () => toggleGoalMilestone(id, msId));
+      }
     } else if (action === "del-ms") deleteGoalMilestone(id, button.dataset.msId, event);
     else if (action === "step") stepGoal(id, Number(button.dataset.delta) || 0);
     else if (action === "set-step") setGoalStep(id, Number(button.dataset.step) || 0);
@@ -11628,11 +11714,7 @@ function updateTaskStatus(id, status, { smooth = false } = {}) {
   if (smooth) {
     // Só o Planner agora (a linha desliza); o resto depois da animação.
     renderPlanner();
-    // Uma tela por vez (cada uma num passo separado): nenhum quadro longo
-    // logo depois do check.
-    const rest = [renderDashboard, renderTasks, renderCalendar, renderGoals, renderProfile];
-    const next = () => { const fn = rest.shift(); if (!fn) return; fn(); window.setTimeout(next, 16); };
-    window.setTimeout(next, 340);
+    renderRestLater([renderDashboard, renderTasks, renderCalendar, renderGoals, renderProfile]);
   } else {
     renderAll();
   }
@@ -12024,10 +12106,13 @@ function changeGoal(id, delta) {
     goal.id === id ? { ...goal, current: Math.max(0, Math.min(goal.target, goal.current + delta)) } : goal
   );
   saveState();
-  renderAll();
+  // Só o que está à vista agora; o resto depois (antes: renderAll a cada +1).
+  renderPlannerGoalsStrip();
+  renderGoals();
+  renderRestLater([renderDashboard, renderProfile]);
   const updated = state.goals.find((goal) => goal.id === id);
   if (delta > 0 && previous && updated && previous.current < previous.target && updated.current >= updated.target) {
-    celebrate("Meta concluida. Medalha desbloqueada.");
+    celebrateGoal(id);
   }
 }
 
@@ -12187,21 +12272,39 @@ function showToast(message, options = {}) {
 }
 window.PulseNoteShowToast = showToast; // ponte para notifications.js (script externo ao módulo)
 
+// Comemoração = aviso de sucesso (a explosão em tela cheia com o mascote
+// saiu: era a animação antiga, cobria a tela e atrasava o toque seguinte).
 function celebrate(message) {
-  showToast(message);
-  const burst = document.createElement("div");
-  burst.className = "celebration-burst";
-  burst.innerHTML = `
-    <span></span><span></span><span></span><span></span><span></span><span></span>
-    <div class="pulsinho">
-      <div class="pulsinho__face">
-        <div class="pulsinho__eyes"><span class="pulsinho__eye"></span><span class="pulsinho__eye"></span></div>
-        <svg class="pulsinho__pulse" viewBox="0 0 120 26"><path d="M0,13 L28,13 L36,3 L44,23 L52,13 L64,13 L70,6 L76,20 L82,13 L120,13"/></svg>
-      </div>
-    </div>
-  `;
-  document.body.appendChild(burst);
-  window.setTimeout(() => burst.remove(), 900);
+  showToast(message, { tone: "success" });
+}
+
+// Telas que não estão à vista, uma por vez e depois da animação: nenhum
+// quadro longo logo depois de um toque.
+function renderRestLater(fns, delay = 340) {
+  const rest = [...fns];
+  const next = () => { const fn = rest.shift(); if (!fn) return; fn(); window.setTimeout(next, 16); };
+  window.setTimeout(next, delay);
+}
+
+// Meta concluída — uma vez só (vários caminhos chegam aqui no mesmo toque):
+// faíscas saindo do anel, aviso com "Desfazer" que volta a etapa que concluiu.
+const goalCelebratedAt = new Map();
+function celebrateGoal(goalId, undo = () => stepGoal(goalId, -1)) {
+  const now = Date.now();
+  if (now - (goalCelebratedAt.get(goalId) || 0) < 1500) return;
+  goalCelebratedAt.set(goalId, now);
+  // O anel que está à vista: o do painel "Metas" (se aberto) ou o do foco.
+  const ring = [...document.querySelectorAll(`[data-goal-id="${goalId}"] .pf-ring`)].find((el) => el.getClientRects().length)
+    || document.querySelector(`#plannerFocus .wf[data-goal="${goalId}"] .wf-ring`);
+  if (ring && !prefersReducedMotion()) {
+    if (ring.classList.contains("pf-ring")) ring.classList.add("is-popping");
+    window.setTimeout(() => plannerCheckSparks(ring, { count: 10, dist: 30 }), 320);
+  }
+  showToast("Meta concluída! Medalha desbloqueada.", {
+    tone: "success",
+    actionLabel: "Desfazer",
+    onAction: () => { clearTimeout(plannerFocusAdvanceTimer); goalCelebratedAt.delete(goalId); undo(); },
+  });
 }
 
 // ============================================================
@@ -12445,7 +12548,7 @@ function updateGoalProgress(id, value, event) {
     card.classList.toggle("is-complete", next >= goal.target);
   });
   renderGoals();
-  if (!wasComplete && next >= goal.target) celebrate("Meta concluída. Medalha desbloqueada.");
+  if (!wasComplete && next >= goal.target) celebrateGoal(id);
 }
 
 // ── Lançamento por texto (heurística local — sem IA externa) ───
