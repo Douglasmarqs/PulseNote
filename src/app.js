@@ -30,15 +30,15 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=97";
+} from "./app/profile.js?v=98";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=97";
+} from "./app/xlsx-export.js?v=98";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=97";
+} from "./app/recurring.js?v=98";
 
 // ============================================================
 // Rede de segurança: mostra erros na TELA em vez de falhar calado
@@ -8198,8 +8198,18 @@ function plannerCheckTask(id, button, event) {
   const task = state.tasks.find((item) => item.id === id);
   if (!task) return;
   const card = button?.closest?.(".pt-card");
-  if (task.status === "Concluida" || !card || prefersReducedMotion()) { toggleTask(id); return; }
-  if (card.classList.contains("is-completing")) return;
+  if (!card || prefersReducedMotion()) { toggleTask(id); return; }
+  if (card.classList.contains("is-completing") || card.classList.contains("is-reopening")) return;
+  // Desmarcar: o círculo esvazia na hora e a linha volta ao lugar sem
+  // redesenhar o app inteiro (antes: renderAll, que travava um instante).
+  if (task.status === "Concluida") {
+    card.classList.add("is-reopening");
+    card.classList.remove("is-done");
+    button.classList.remove("is-done");
+    button.setAttribute("aria-pressed", "false");
+    window.setTimeout(() => commitTaskStatusSmooth(id, "Pendente"), 170);
+    return;
+  }
   card.classList.add("is-completing");
   button.setAttribute("aria-pressed", "true");
   button.animate?.([
@@ -8209,7 +8219,8 @@ function plannerCheckTask(id, button, event) {
     { transform: "scale(1)" },
   ], { duration: 320, easing: "cubic-bezier(.3,.7,.4,1)" });
   plannerCheckSparks(button);
-  window.setTimeout(() => commitTaskDoneSmooth(id), 360);
+  // Salva assim que o visto termina de se desenhar (~0,2 s).
+  window.setTimeout(() => commitTaskStatusSmooth(id, "Concluida"), 220);
 }
 
 // Faíscas curtas em volta do círculo (6 pontinhos, ~0,45 s).
@@ -8238,23 +8249,25 @@ function plannerCheckSparks(button) {
   window.setTimeout(() => host.remove(), 600);
 }
 
-function commitTaskDoneSmooth(id) {
+function commitTaskStatusSmooth(id, status = "Concluida") {
   const view = document.querySelector("#plannerView");
   const cardsIn = () => [...(view?.querySelectorAll(".pt-card[data-task-id]") || [])].filter((el) => el.getClientRects().length);
   const before = new Map(cardsIn().map((el) => [el.dataset.taskId, el.getBoundingClientRect().top]));
   view?.classList.add("is-quiet-render");
-  updateTaskStatus(id, "Concluida", { smooth: true });
+  updateTaskStatus(id, status, { smooth: true });
   const moved = cardsIn();
   moved.forEach((el) => {
     const old = before.get(el.dataset.taskId);
     if (old == null) return;
     const delta = old - el.getBoundingClientRect().top;
     if (Math.abs(delta) < 1) return;
-    el.animate([{ transform: `translateY(${delta}px)` }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+    el.animate([{ transform: `translateY(${delta}px)` }, { transform: "none" }], { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" });
   });
-  const done = moved.find((el) => el.dataset.taskId === id);
-  done?.animate([{ backgroundColor: "color-mix(in srgb, var(--bd-green) 12%, transparent)" }, { backgroundColor: "transparent" }], { duration: 700, easing: "ease-out" });
-  window.setTimeout(() => view?.classList.remove("is-quiet-render"), 420);
+  if (status === "Concluida") {
+    const done = moved.find((el) => el.dataset.taskId === id);
+    done?.animate([{ backgroundColor: "color-mix(in srgb, var(--bd-green) 12%, transparent)" }, { backgroundColor: "transparent" }], { duration: 420, easing: "ease-out" });
+  }
+  window.setTimeout(() => view?.classList.remove("is-quiet-render"), 300);
 }
 
 // ── Folha da tarefa: abrir e mexer em tudo sem sair do Planner ──
@@ -8403,10 +8416,12 @@ function onTaskSheetClick(event) {
   let el;
   if ((el = hit("[data-ts-toggle]"))) {
     const completing = task.status !== "Concluida";
+    // Igual à lista: visto na hora, salva em ~0,2 s, só o Planner é
+    // redesenhado e o aviso "Desfazer" aparece (sem tela cheia de festa).
     if (completing && !prefersReducedMotion()) {
       el.classList.add("is-done", "is-popping");
-      window.setTimeout(() => { updateTaskStatus(task.id, "Concluida"); renderTaskSheet(); }, 420);
-    } else { updateTaskStatus(task.id, completing ? "Concluida" : "Pendente"); renderTaskSheet(); }
+      window.setTimeout(() => { updateTaskStatus(task.id, "Concluida", { smooth: true }); renderTaskSheet(); }, 220);
+    } else { updateTaskStatus(task.id, completing ? "Concluida" : "Pendente", { smooth: true }); renderTaskSheet(); }
     return;
   }
   if ((el = hit("[data-ts-date]"))) {
@@ -8418,7 +8433,7 @@ function onTaskSheetClick(event) {
     return taskSheetCommit();
   }
   if ((el = hit("[data-ts-prio]"))) { task.priority = el.dataset.tsPrio; return taskSheetCommit(); }
-  if ((el = hit("[data-ts-status]"))) { updateTaskStatus(task.id, el.dataset.tsStatus); renderTaskSheet(); return; }
+  if ((el = hit("[data-ts-status]"))) { updateTaskStatus(task.id, el.dataset.tsStatus, { smooth: true }); renderTaskSheet(); return; }
   if ((el = hit("[data-ts-rec]"))) {
     task.recurrence = el.dataset.tsRec === "none" ? null : el.dataset.tsRec;
     if (task.recurrence && !task.dueDate) task.dueDate = todayIso;
@@ -11613,12 +11628,16 @@ function updateTaskStatus(id, status, { smooth = false } = {}) {
   if (smooth) {
     // Só o Planner agora (a linha desliza); o resto depois da animação.
     renderPlanner();
-    window.setTimeout(() => { renderDashboard(); renderTasks(); renderCalendar(); renderGoals(); renderProfile(); }, 460);
+    // Uma tela por vez (cada uma num passo separado): nenhum quadro longo
+    // logo depois do check.
+    const rest = [renderDashboard, renderTasks, renderCalendar, renderGoals, renderProfile];
+    const next = () => { const fn = rest.shift(); if (!fn) return; fn(); window.setTimeout(next, 16); };
+    window.setTimeout(next, 340);
   } else {
     renderAll();
   }
   if (status === "Concluida" && previous !== "Concluida") {
-    if (smooth) showToast("Tarefa concluída. +XP", { tone: "success", actionLabel: "Desfazer", onAction: () => updateTaskStatus(id, previous || "Pendente") });
+    if (smooth) showToast("Tarefa concluída. +XP", { tone: "success", actionLabel: "Desfazer", onAction: () => commitTaskStatusSmooth(id, previous || "Pendente") });
     else celebrate("Tarefa concluída. XP ganho.");
     const task = state.tasks.find((t) => t.id === id);
     if (task?.recurrence) spawnNextRecurringTask(task);
@@ -12149,7 +12168,8 @@ function showToast(message, options = {}) {
     if (action) action.hidden = true;
     elements.toast.classList.remove("has-action");
   }
-  const duration = options.duration || (options.actionLabel ? 5000 : tone === "warn" ? 3600 : 2600);
+  // Com "Desfazer": 3 s bastam (antes 5 s, a barra ficava parada na tela).
+  const duration = options.duration || (options.actionLabel ? 3000 : tone === "warn" ? 3200 : 2400);
   toastEl.style.setProperty("--toast-life", `${duration}ms`);
   const timer = toastEl.querySelector(".toast-timer");
   if (timer) { timer.style.animation = "none"; void timer.offsetWidth; timer.style.animation = ""; }

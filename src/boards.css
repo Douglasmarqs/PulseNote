@@ -670,7 +670,7 @@ body.bdo-open { overflow: hidden; }
 .bp-check .i { width: 13px; height: 13px; stroke-width: 3; }
 .bp-check.is-done { background: var(--bd-green); border-color: var(--bd-green); }
 .bp-kebab { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--bd-text-2); }
-.bp-kebab:hover { background: var(--bd-card-2); color: var(--bd-text); }
+@media (hover: hover) and (pointer: fine) { .bp-kebab:hover { background: var(--bd-card-2); color: var(--bd-text); } }
 .bp-kebab .i { width: 16px; height: 16px; }
 .bp-task .task-subtasks { display: none; margin: 0 4px 10px 36px; padding: 10px; border: 1px solid var(--bd-line); border-radius: 12px; background: var(--bd-card-2); }
 .bp-task .task-subtasks.open { display: grid; gap: 8px; }
@@ -2992,7 +2992,7 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
   border-color: var(--bd-line-strong); background: color-mix(in srgb, var(--bd-card-2) 70%, transparent);
   transition: background .15s, border-color .15s, color .15s, transform .12s;
 }
-.bd-card .bd-icon-btn:hover, .bp-nav .bd-icon-btn:hover, .bp-agenda-nav .bd-icon-btn:hover { border-color: var(--bd-primary); color: var(--bd-primary-ink); background: var(--bd-primary-soft); }
+@media (hover: hover) and (pointer: fine) { .bd-card .bd-icon-btn:hover, .bp-nav .bd-icon-btn:hover, .bp-agenda-nav .bd-icon-btn:hover { border-color: var(--bd-primary); color: var(--bd-primary-ink); background: var(--bd-primary-soft); } }
 .bd-card .bd-icon-btn:active, .bp-nav .bd-icon-btn:active, .bp-agenda-nav .bd-icon-btn:active { transform: scale(.92); }
 .bd-card .bd-icon-btn:focus-visible, .bp-nav .bd-icon-btn:focus-visible { outline: 0; box-shadow: var(--bd-focus); }
 .bd-card .bd-icon-btn .i { stroke-width: 2.2; }
@@ -3098,7 +3098,7 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
   color: var(--bd-text-2) !important; font: inherit; font-size: 13.5px !important; font-weight: 600 !important; letter-spacing: .005em;
   cursor: pointer; transition: color .2s, transform .12s;
 }
-#plannerView .bp-tabs.planner-tabs button:hover { color: var(--bd-text) !important; }
+@media (hover: hover) and (pointer: fine) { #plannerView .bp-tabs.planner-tabs button:hover { color: var(--bd-text) !important; } }
 #plannerView .bp-tabs.planner-tabs button:active { transform: scale(.96); }
 #plannerView .bp-tabs.planner-tabs button.active { color: #fff !important; font-weight: 700 !important; }
 #plannerView .bp-tabs.planner-tabs button .i { width: 17px !important; height: 17px !important; flex: none; stroke-width: 2.1; transition: transform .3s cubic-bezier(.3,1.5,.5,1); }

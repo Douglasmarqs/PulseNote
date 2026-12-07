@@ -189,7 +189,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   background: color-mix(in srgb, var(--surface2) 64%, transparent);
   box-shadow: inset 0 1px rgba(255,255,255,.04);
 }
-#plannerView .planner-month-cell:hover { border-color: color-mix(in srgb, var(--accent) 48%, var(--pulse-glass-border)); background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface2)); }
+@media (hover: hover) and (pointer: fine) { #plannerView .planner-month-cell:hover { border-color: color-mix(in srgb, var(--accent) 48%, var(--pulse-glass-border)); background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface2)); } }
 #plannerView .planner-month-cell.is-blank { border-color: transparent; opacity: .34; }
 
 /* Notes — content first, formatting intentionally secondary. */
