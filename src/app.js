@@ -30,15 +30,15 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=96";
+} from "./app/profile.js?v=97";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=96";
+} from "./app/xlsx-export.js?v=97";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=96";
+} from "./app/recurring.js?v=97";
 
 // ============================================================
 // Rede de segurança: mostra erros na TELA em vez de falhar calado
@@ -10470,7 +10470,12 @@ function unlockBackgroundScroll() {
 // nada — por isso a página ganha 2px de altura por um instante, rola 1px
 // e volta, o que obriga o Safari a reposicionar a barra inferior.
 function repairViewportAfterOverlay() {
+  // Nota aberta ou conversa do Pulsinho em tela cheia: elas cobrem a tela e
+  // se ajustam sozinhas. Rolar a página de trás agora fazia a parte de baixo
+  // da nota tremer depois do ✓ do teclado; o reparo roda quando elas fecham.
+  if (document.documentElement.classList.contains("pn-scroll-locked")) return;
   const fix = () => {
+    if (document.documentElement.classList.contains("pn-scroll-locked")) return;
     const root = document.documentElement;
     const y = Math.max(0, Math.min(window.scrollY, root.scrollHeight - window.innerHeight));
     const previous = document.body.style.minHeight;

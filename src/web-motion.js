@@ -903,7 +903,21 @@
         done.addEventListener("click", () => { ndBody.blur(); ndDetail.classList.remove("is-writing"); syncKeyboard(); });
         toolbar.append(done);
       }
-      doc.addEventListener("focusout", () => {
+      // Toque na barra/no link: o foco pode sair do texto por um instante sem
+      // que a pessoa tenha parado de escrever.
+      let toolTapAt = 0;
+      doc.addEventListener("pointerdown", (e) => {
+        if (e.target?.closest?.("#noteDetailToolbar, #ndLinkForm")) toolTapAt = Date.now();
+      }, true);
+      doc.addEventListener("focusout", (e) => {
+        // ✓ do teclado do iPhone (ou toque fora): o foco sai da nota sem ir
+        // para outro campo. Sai da escrita NA HORA — esperar deixava a
+        // moldura acompanhar o teclado descendo por alguns quadros e depois
+        // pular para o tamanho final (a parte de baixo tremia).
+        if (!e.relatedTarget && ndWrap.contains(e.target) && Date.now() - toolTapAt > 500) {
+          ndDetail.classList.remove("is-writing");
+          syncKeyboard();
+        }
         setTimeout(() => { if (!keepWriting()) ndDetail.classList.remove("is-writing"); syncKeyboard(); }, 60);
       });
       window.visualViewport?.addEventListener("resize", syncKeyboard);
