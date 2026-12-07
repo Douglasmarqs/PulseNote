@@ -564,7 +564,7 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
   width: 22px; height: 22px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--bd-text-3) 85%, transparent);
   transition: background .25s, border-color .25s, transform .3s cubic-bezier(.34, 1.5, .5, 1);
 }
-@media (hover: hover) and (pointer: fine) { .bn-detail .bn-check-toggle:hover .bn-check-box { border-color: var(--bd-primary-2); } } /* no toque o :hover fica preso */
+@media (hover: hover) and (pointer: fine) { .bn-detail .bn-check-toggle:hover .bn-check-box { border-color: var(--bd-primary-2); } }
 .bn-detail .bn-check-toggle:active .bn-check-box { transform: scale(.88); }
 .bn-detail .bn-check-row.is-done .bn-check-box { background: var(--bd-primary); border-color: var(--bd-primary); }
 .bn-detail .bn-check-row.is-done .bn-check-box .i { stroke-dasharray: 22; animation: pnCheckDraw .4s cubic-bezier(.65, 0, .35, 1) .05s backwards; }
@@ -751,8 +751,7 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
    logo acima da pílula do teclado do iOS 26 (setas e ✓). */
 @media (max-width: 760px) {
   .bn-detail-wrap > .bn-detail { height: 100% !important; min-height: 0 !important; max-height: none !important; }
-  /* Se o iOS ainda deixar a faixa (ver :root.is-standalone mais abaixo),
-     ela ganha a cor do rodapé da nota em vez de um vão escuro. */
+  /* Faixa que o iOS ainda deixar: cor do rodapé, não vão escuro. */
   html:has(body.note-detail-open) { background: color-mix(in srgb, var(--bd-card) 88%, var(--bd-bg)); }
   .bn-detail-wrap.pn-vv-follow { inset: auto 0 auto 0 !important; top: var(--pn-vv-top, 0px) !important; height: var(--pn-vvh, 100%) !important; }
   /* Atrás da barra translúcida e dos cantos do teclado: fundo da nota, não
@@ -1229,12 +1228,7 @@ html.pn-plans-open, html.pn-plans-open body { overflow: hidden; }
   .bf-arow > [data-recur-menu] { grid-area: menu; }
 }
 
-/* ---------- iPhone, app instalado: tela encurtada depois do teclado ----------
-   Bug do iOS 26 (WebKit 301108, com viewport-fit=cover e barra de status
-   translúcida): depois que o teclado abre, o app passa a se achar mais curto
-   que a tela (pela altura da barra de status) e deixa de desenhar elementos
-   fixos abaixo disso — sobrava uma faixa vazia embaixo do Concluir e, se a
-   nota fosse até o fim real da tela, os botões saíam cortados. Com a página
-   sempre pelo menos da altura da tela, o iOS não encurta. min() mantém tudo
-   igual quando a medida já está certa (100% = tela): nada passa a rolar. */
+/* iOS 26 (WebKit 301108): depois do teclado o app instalado se acha mais
+   curto que a tela e não desenha fixos abaixo disso. Página >= tela evita;
+   min() não muda nada quando a medida já está certa. */
 :root.is-standalone { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }

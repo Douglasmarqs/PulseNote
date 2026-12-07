@@ -974,7 +974,7 @@ button.overview-card-action {
   align-items: stretch;
   gap: 8px;
 }
-.task-row:hover, .event-row:hover { background: var(--line); }
+@media (hover: hover) and (pointer: fine) { .task-row:hover, .event-row:hover { background: var(--line); } }
 
 .task-row-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .task-row-top .task-title { flex: 1; min-width: 0; }
@@ -1040,7 +1040,7 @@ button.overview-card-action {
   flex-shrink: 0;
   position: relative;
 }
-@media (hover: hover) and (pointer: fine) { .task-check:hover { border-color: var(--green); background: var(--green-soft); } } /* no toque o :hover fica preso e parecia marcado */
+@media (hover: hover) and (pointer: fine) { .task-check:hover { border-color: var(--green); background: var(--green-soft); } }
 .task-check.is-done {
   background: var(--green);
   border-color: var(--green);
@@ -1606,7 +1606,7 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
   gap: 12px;
   transition: transform 180ms, box-shadow 180ms;
 }
-.goal-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-card-hover); }
+@media (hover: hover) and (pointer: fine) { .goal-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-card-hover); } }
 
 .goal-card h2 { font-size: 0.95rem; font-weight: 700; }
 
@@ -3201,7 +3201,7 @@ mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border
   color: var(--text);
   transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
 }
-.planner-month-cell:hover { background: var(--line); }
+@media (hover: hover) and (pointer: fine) { .planner-month-cell:hover { background: var(--line); } }
 .planner-month-cell:active { transform: scale(0.98); }
 .planner-month-cell.is-blank { background: none; cursor: default; pointer-events: none; }
 .planner-month-cell.is-today { border-color: var(--accent); background: var(--accent-soft); }

@@ -91,3 +91,26 @@ test("Toque: prévia do visto só com mouse (no celular o :hover fica preso)", (
   assert.match(web, /@media \(hover: hover\) and \(pointer: fine\) \{ \.bn-detail \.bn-check-toggle:hover \.bn-check-box/);
   assert.match(styles, /@media \(hover: hover\) and \(pointer: fine\) \{ \.task-check:hover/);
 });
+
+test("Planner: check rápido, desmarcar sem redesenhar o app e aviso curto", () => {
+  const app = read("src/app.js");
+  const planner = read("src/planner-v2.css");
+  const fin = read("src/finance-v2.css");
+  // marcar salva em ~0,2 s; desmarcar esvazia na hora e não chama renderAll
+  assert.match(app, /window\.setTimeout\(\(\) => commitTaskStatusSmooth\(id, "Concluida"\), 220\);/);
+  assert.match(app, /card\.classList\.add\("is-reopening"\);[^]*?commitTaskStatusSmooth\(id, "Pendente"\), 170\)/);
+  assert.match(app, /onAction: \(\) => commitTaskStatusSmooth\(id, previous \|\| "Pendente"\)/);
+  // janela da tarefa: mesmo caminho (sem festa em tela cheia)
+  assert.match(app, /updateTaskStatus\(task\.id, "Concluida", \{ smooth: true \}\); renderTaskSheet\(\); \}, 220\);/);
+  // demais telas uma por vez depois da animação
+  assert.match(app, /const rest = \[renderDashboard, renderTasks, renderCalendar, renderGoals, renderProfile\];/);
+  // aviso com Desfazer: 3 s; entrada/saída rápidas
+  assert.match(app, /options\.actionLabel \? 3000 :/);
+  assert.match(fin, /--toast-open: 220ms;\s*--toast-close: 160ms;/);
+  assert.match(planner, /\.pt-card\.is-reopening \.pt-fill \{ transition: transform \.16s ease-in; \}/);
+  // nenhum :hover do Planner fora de "mouse de verdade" (no toque fica preso)
+  const outside = planner
+    .replace(/\/\*[^]*?\*\//g, "")
+    .replace(/@media \(hover: hover\) and \(pointer: fine\) \{[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, "");
+  assert.doesNotMatch(outside, /:hover/);
+});

@@ -16,21 +16,21 @@
   /* Tokens do transitions.dev */
   --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-bob: cubic-bezier(0.34, 1.35, 0.64, 1);
-  --toast-open: 350ms;
-  --toast-close: 250ms;
-  --toast-distance: 16px;
+  --toast-open: 220ms;
+  --toast-close: 160ms;
+  --toast-distance: 12px;
   --toast-blur: 2px;
   --toast-scale: 0.97;
   --toast-ease: var(--ease-smooth-out);
-  --check-opacity-dur: 500ms;
-  --check-rotate-dur: 500ms;
+  --check-opacity-dur: 260ms;
+  --check-rotate-dur: 300ms;
   --check-rotate-from: 80deg;
-  --check-bob-dur: 500ms;
+  --check-bob-dur: 300ms;
   --check-y-amount: 14px;
-  --check-blur-dur: 500ms;
+  --check-blur-dur: 260ms;
   --check-blur-from: 6px;
-  --check-path-dur: 500ms;
-  --check-path-delay: 100ms;
+  --check-path-dur: 280ms;
+  --check-path-delay: 40ms;
   --tilt-perspective: 700px;
   --tilt-return: 1000ms;
   --tilt-follow: 400ms;
@@ -138,7 +138,7 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
   opacity: 0;
   pointer-events: none;
 }
-.toast.is-open .toast-icon-glow { animation: toastGlow 900ms var(--ease-smooth-out) both; }
+.toast.is-open .toast-icon-glow { animation: toastGlow 560ms var(--ease-smooth-out) both; }
 @keyframes toastGlow { 0% { opacity: 0; transform: scale(.6); } 40% { opacity: .9; } 100% { opacity: 0; transform: scale(1.35); } }
 .toast-glyph { position: absolute; width: 20px; height: 20px; }
 .toast-glyph[hidden] { display: none; }
@@ -189,6 +189,8 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 
 @media (max-width: 820px) {
   .toast.t-toast { right: 12px; left: 12px; bottom: calc(var(--nav-height, 64px) + 14px + env(safe-area-inset-bottom, 0px)); max-width: none; justify-content: flex-start; }
+  /* sem desfoque animado no celular (pesado no iPhone) */
+  .toast.t-toast, .toast.t-toast.is-open, .toast.t-toast.show { filter: none; will-change: transform, opacity; transition-property: opacity, transform; }
 }
 
 /* --------------------------------------------------------------------------
