@@ -751,12 +751,9 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
    logo acima da pílula do teclado do iOS 26 (setas e ✓). */
 @media (max-width: 760px) {
   .bn-detail-wrap > .bn-detail { height: 100% !important; min-height: 0 !important; max-height: none !important; }
-  /* App instalado no iPhone: fora da digitação a moldura vai do topo até o
-     fim REAL da tela (100lvh, que não muda com o teclado). Com inset: 0 ela
-     seguia a área de layout, que o iOS deixa encurtada por um tempo (às
-     vezes até rolar) depois que o teclado fecha: o rodapé tremia e sobrava
-     uma faixa vazia embaixo do Concluir. */
-  :root.is-standalone .bn-detail-wrap:not(.pn-vv-follow) { inset: 0 0 auto 0 !important; height: 100vh !important; height: 100lvh !important; }
+  /* Se o iOS ainda deixar a faixa (ver :root.is-standalone mais abaixo),
+     ela ganha a cor do rodapé da nota em vez de um vão escuro. */
+  html:has(body.note-detail-open) { background: color-mix(in srgb, var(--bd-card) 88%, var(--bd-bg)); }
   .bn-detail-wrap.pn-vv-follow { inset: auto 0 auto 0 !important; top: var(--pn-vv-top, 0px) !important; height: var(--pn-vvh, 100%) !important; }
   /* Atrás da barra translúcida e dos cantos do teclado: fundo da nota, não
      a lista de notas que fica embaixo. */
@@ -1223,3 +1220,13 @@ html.pn-plans-open, html.pn-plans-open body { overflow: hidden; }
   .bf-arow > [data-recur-pause] { grid-area: pause; }
   .bf-arow > [data-recur-menu] { grid-area: menu; }
 }
+
+/* ---------- iPhone, app instalado: tela encurtada depois do teclado ----------
+   Bug do iOS 26 (WebKit 301108, com viewport-fit=cover e barra de status
+   translúcida): depois que o teclado abre, o app passa a se achar mais curto
+   que a tela (pela altura da barra de status) e deixa de desenhar elementos
+   fixos abaixo disso — sobrava uma faixa vazia embaixo do Concluir e, se a
+   nota fosse até o fim real da tela, os botões saíam cortados. Com a página
+   sempre pelo menos da altura da tela, o iOS não encurta. min() mantém tudo
+   igual quando a medida já está certa (100% = tela): nada passa a rolar. */
+:root.is-standalone { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }

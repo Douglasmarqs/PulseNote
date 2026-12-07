@@ -44,8 +44,11 @@ test("Nota no celular: ✓ do teclado não treme nem deixa faixa vazia", () => {
   const css = read("src/web.css");
   const motion = read("src/web-motion.js");
   const app = read("src/app.js");
-  // app instalado: fora da digitação a moldura vai até o fim real da tela
-  assert.match(css, /:root\.is-standalone \.bn-detail-wrap:not\(\.pn-vv-follow\) \{ inset: 0 0 auto 0 !important; height: 100vh !important; height: 100lvh !important; \}/);
+  // app instalado: página sempre da altura da tela (o iOS 26 não encurta a
+  // área desenhada) e a moldura NÃO passa do fim da área (100lvh cortava)
+  assert.match(css, /:root\.is-standalone \{ min-height: min\(100lvh, calc\(100% \+ env\(safe-area-inset-top, 0px\)\)\); \}/);
+  assert.doesNotMatch(css, /\.bn-detail-wrap:not\(\.pn-vv-follow\) \{[^}]*100lvh/);
+  assert.match(css, /html:has\(body\.note-detail-open\) \{ background: color-mix\(in srgb, var\(--bd-card\) 88%, var\(--bd-bg\)\); \}/);
   // foco saindo para lugar nenhum (✓): sai da escrita na hora, sem seguir o teclado descendo
   assert.match(motion, /if \(!e\.relatedTarget && ndWrap\.contains\(e\.target\) && Date\.now\(\) - toolTapAt > 500\) \{/);
   assert.match(motion, /closest\?\.\("#noteDetailToolbar, #ndLinkForm"\)\) toolTapAt = Date\.now\(\)/);
