@@ -523,7 +523,10 @@ const appReady = new Promise((resolve) => {
 
         // O espaço escolhido na configuração inicial vira o espaço ao abrir o app.
         if (firstSnapshotForUser && state.preferredWorkspace && state.preferredWorkspace !== "personal") {
-          setActiveFinanceWorkspace(state.preferredWorkspace);
+          // Espaço compartilhado só existe depois que a lista de espaços
+          // chega: fica guardado e é aplicado em loadFinanceSpaces().
+          if (["couple", "family", "business"].includes(state.preferredWorkspace)) setActiveFinanceWorkspace(state.preferredWorkspace);
+          else pendingWorkspaceRestore = state.preferredWorkspace;
         }
         renderAllUnlessEditingNote(); // re-renderiza com os dados confirmados do servidor
         if (onboardingReady) getOnboarding()?.sync();
@@ -750,6 +753,7 @@ let notesFolderFilter = "all"; // filtro de pasta ativo na biblioteca de Notas
 // Mês ativo na view de Finanças. Formato "YYYY-MM". Começa no mês atual.
 let finActiveMonth = todayIso.slice(0, 7);
 let activeWorkspaceId = "personal";
+let pendingWorkspaceRestore = ""; // espaço compartilhado lembrado, aplicado quando a lista de espaços chega
 let sharedFinanceSpaces = [];
 let sharedFinanceInvites = [];
 const sharedSpaceSyncTimers = new Map();
@@ -783,6 +787,10 @@ function playSplashExit(overlay) {
   const lift = Math.min(120, Math.abs(dy) * 0.35 + 40);
   hop.style.animation = "none";
   overlay.querySelectorAll(".pulsinho-ring, .pulsinho-orbit").forEach((el) => { el.style.display = "none"; });
+  // O lugar do logo fica vazio até ele pousar: antes o mascote do logo já
+  // estava lá enquanto o outro voava, e por um instante apareciam dois.
+  logo.style.opacity = "0";
+  const showLogo = () => { logo.style.opacity = ""; };
   const flight = hop.animate([
     { transform: "none" },
     { transform: "translateY(10px) scale(1.1, .88)", offset: 0.16 },
@@ -815,6 +823,7 @@ function playSplashExit(overlay) {
   const blocks = view ? [...(view.children.length === 1 ? view.firstElementChild.children : view.children)].filter((el) => el.getClientRects().length).slice(0, 8) : [];
   blocks.forEach((el, i) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 180 + i * 45, easing: "cubic-bezier(.33,1,.68,1)", fill: "backwards" }));
   flight.finished.then(() => {
+    showLogo();
     logo.animate([
       { transform: "scale(.7)" },
       { transform: "scale(1.22) rotate(-8deg)", offset: 0.45 },
@@ -829,7 +838,7 @@ function playSplashExit(overlay) {
     ring.animate([{ transform: "translate(-50%,-50%) scale(.5)", opacity: 0.9 }, { transform: "translate(-50%,-50%) scale(2.6)", opacity: 0 }], { duration: 760, easing: "cubic-bezier(.2,.7,.3,1)", fill: "forwards" })
       .finished.then(() => ring.remove(), () => ring.remove());
     overlay.remove();
-  }, () => overlay.remove());
+  }, () => { showLogo(); overlay.remove(); });
   return true;
 }
 
@@ -2651,7 +2660,10 @@ function normalizeState(parsed) {
   // não têm esses campos: avisos ficam todos ligados (como sempre foi) e quem
   // já tem dados nunca vê a configuração inicial.
   parsed.notificationPrefs = normalizeNotificationPrefs(parsed.notificationPrefs);
-  if (!["personal", "couple", "family", "business"].includes(parsed.preferredWorkspace)) parsed.preferredWorkspace = "personal";
+  // Modo financeiro em uso (o WhatsApp e a IA seguem o mesmo): um dos 4
+  // fixos ou o id de um espaço compartilhado.
+  if (!["personal", "couple", "family", "business"].includes(parsed.preferredWorkspace)
+    && !(typeof parsed.preferredWorkspace === "string" && /^[A-Za-z0-9_-]{6,128}$/.test(parsed.preferredWorkspace))) parsed.preferredWorkspace = "personal";
   if (typeof parsed.onboardingDone !== "boolean") parsed.onboardingDone = hasUserData(parsed);
   // Retrocompatibilidade: lançamentos, tarefas e metas antigos não tinham
   // esses campos — garantimos que existam pra não quebrar o restante do app.
@@ -2746,6 +2758,8 @@ function createDesignPreviewState(mode = "1") {
         checklist: [{ id: "pn5-1", text: "Capítulo 3", done: false }, { id: "pn5-2", text: "Artigo sobre hábitos", done: false }] },
       { id: "preview-note-6", title: "Finanças pessoais", description: "Revisar gastos do mês, ajustar metas e atualizar planilha.", descriptionHtml: 'Revisar gastos do mês, <span style="background-color: rgb(253, 224, 71);">ajustar metas</span> e atualizar planilha.', category: "Pessoal", folder: "Pessoal", tags: [], priority: "Media", color: "green", favorite: false, createdAt: offsetDate(-6), attachments: [], goal: "", observations: "",
         checklist: [{ id: "pn6-1", text: "Exportar extrato", done: true }, { id: "pn6-2", text: "Categorizar gastos", done: true }, { id: "pn6-3", text: "Atualizar planilha", done: true }] },
+      { id: "preview-note-7", title: "Mercado da semana", description: "", descriptionHtml: "", category: "Casa", folder: "Pessoal", tags: [], priority: "Media", color: "blue", favorite: false, createdAt: offsetDate(-1), attachments: [], goal: "", observations: "",
+        checklist: [{ id: "pn7-1", text: "Leite integral", done: false, qty: 2 }, { id: "pn7-2", text: "Pão francês", done: false, qty: 10 }, { id: "pn7-3", text: "Ovos", done: false }, { id: "pn7-4", text: "Arroz 5 kg", done: true }, { id: "pn7-5", text: "Detergente", done: true, qty: 3 }] },
     ],
     goals: [{ id: "preview-goal-1", title: "Concluir o relatório mensal e planejar fevereiro.", current: 72, target: 100, milestones: [
       { id: "ms-1", title: "Coletar dados", done: true },
@@ -2894,7 +2908,7 @@ function mountDesignPreviewToggle() {
 
 // Salva mudanças localmente de imediato e agenda o envio para o Firestore
 // (debounce de 1.2s — evita gravar a cada tecla digitada, por exemplo)
-function saveState() {
+function saveState({ skipSpaceSync = false } = {}) {
   for (const field of changedStateKeys(observedState, state, SERVER_OWNED_FIELDS)) {
     if (!(field in dirtyBases)) dirtyBases[field] = cloneState(observedState?.[field]);
     dirtyVersions[field] = (dirtyVersions[field] || 0) + 1;
@@ -2908,7 +2922,7 @@ function saveState() {
   // disparavam tentativas inválidas de sync antes da sessão estar pronta.
   if (currentUser && currentUser.emailVerified) {
     scheduleSyncToServer();
-    if (isSharedFinanceWorkspace(activeWorkspaceId)) scheduleSharedSpaceSync(activeWorkspaceId);
+    if (!skipSpaceSync && isSharedFinanceWorkspace(activeWorkspaceId)) scheduleSharedSpaceSync(activeWorkspaceId);
   }
 }
 
@@ -3016,9 +3030,9 @@ function bindPremiumDashboard() {
   bindBoardsShell();
   document.querySelector(".bd-ws")?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-workspace]");
-    if (button) setActiveFinanceWorkspace(button.dataset.workspace);
+    if (button) setActiveFinanceWorkspace(button.dataset.workspace, { remember: true });
   });
-  document.querySelector("#finWorkspaceSelect")?.addEventListener("change", (event) => setActiveFinanceWorkspace(event.target.value));
+  document.querySelector("#finWorkspaceSelect")?.addEventListener("change", (event) => setActiveFinanceWorkspace(event.target.value, { remember: true }));
 
   const commandForm = document.querySelector("#pulseCommandForm");
   const commandInput = document.querySelector("#pulseCommandInput");
@@ -4526,6 +4540,11 @@ async function loadFinanceSpaces({ silent = false } = {}) {
     observedState = cloneState(state);
     if (isSharedFinanceWorkspace(activeWorkspaceId) === false && !["personal", "couple", "family", "business"].includes(activeWorkspaceId)) activeWorkspaceId = "personal";
     renderFinanceWorkspaceOptions();
+    if (pendingWorkspaceRestore) {
+      const restore = pendingWorkspaceRestore;
+      pendingWorkspaceRestore = "";
+      if (sharedFinanceSpace(restore) && activeWorkspaceId === "personal") setActiveFinanceWorkspace(restore);
+    }
     renderSharedFinanceSpaces();
     applyFinanceSpacePermissions();
   } catch (error) {
@@ -4549,7 +4568,7 @@ async function createFinanceSpace(event) {
     event.currentTarget.hidden = true;
     renderFinanceWorkspaceOptions();
     renderSharedFinanceSpaces();
-    if (payload.space?.id) setActiveFinanceWorkspace(payload.space.id);
+    if (payload.space?.id) setActiveFinanceWorkspace(payload.space.id, { remember: true });
     showToast("Espaço compartilhado criado.", { tone: "success" });
   } catch (error) {
     console.warn("finance-space create failed", error?.code || error?.message);
@@ -4579,7 +4598,7 @@ async function handleSharedSpaceAction(event) {
   const button = event.target.closest("[data-shared-action]");
   if (!button) return;
   const action = button.dataset.sharedAction;
-  if (action === "open") return setActiveFinanceWorkspace(button.dataset.spaceId);
+  if (action === "open") return setActiveFinanceWorkspace(button.dataset.spaceId, { remember: true });
   button.disabled = true;
   try {
     if (action === "accept") {
@@ -4629,9 +4648,16 @@ async function syncSharedFinanceSpace(workspaceId) {
   }
 }
 
-function setActiveFinanceWorkspace(workspaceId) {
+// `remember`: a troca veio da pessoa (seletor de modo). Guarda o modo em
+// preferredWorkspace — o app abre nele e o WhatsApp lança/consulta nele.
+function setActiveFinanceWorkspace(workspaceId, { remember = false } = {}) {
   const allowed = new Set(["personal", "couple", "family", "business", ...sharedFinanceSpaces.map((space) => space.id)]);
   activeWorkspaceId = allowed.has(workspaceId) ? workspaceId : "personal";
+  if (remember && state.preferredWorkspace !== activeWorkspaceId) {
+    state.preferredWorkspace = activeWorkspaceId;
+    saveState({ skipSpaceSync: true });
+    if (state.whatsappLinkedPhone) showToast(`Modo ${workspaceLabel(activeWorkspaceId)}: o WhatsApp e o Pulsinho também usam este espaço.`);
+  }
   document.querySelectorAll("[data-workspace]").forEach((item) => {
     const active = item.dataset.workspace === activeWorkspaceId;
     item.classList.toggle("active", active);
@@ -5318,7 +5344,7 @@ function saveNote(event) {
   const existing = state.notes.find((note) => note.id === id);
   const newDescription = valueOf("#noteDescription");
   const items = noteDraftChecklist
-    .map((item) => ({ id: item.id || crypto.randomUUID(), text: String(item.text || "").trim(), done: Boolean(item.done) }))
+    .map((item) => noteChecklistItemWith(item, { text: String(item.text || "").trim(), done: Boolean(item.done) }))
     .filter((item) => item.text);
   const typedTitle = valueOf("#noteTitle");
   if (!typedTitle && !newDescription && !items.length) {
@@ -10138,6 +10164,54 @@ function noteChecklistItemDone(item) {
   return typeof item === "object" && !!item?.done;
 }
 
+// Quantidade do item (lista de compras): 1 quando não foi informada.
+function noteChecklistItemQty(item) {
+  const qty = Math.round(Number(typeof item === "object" ? item?.qty : 0));
+  return qty > 1 ? Math.min(qty, 999) : 1;
+}
+
+// Recria o item no formato atual sem perder a quantidade.
+function noteChecklistItemWith(item, patch = {}) {
+  const next = {
+    id: typeof item === "object" && item?.id ? item.id : crypto.randomUUID(),
+    text: noteChecklistItemText(item),
+    done: noteChecklistItemDone(item),
+    qty: noteChecklistItemQty(item),
+    ...patch,
+  };
+  if (!(next.qty > 1)) delete next.qty;
+  return next;
+}
+
+// "2 leite", "2x leite", "leite x2" → { qty: 2, text: "leite" }.
+// Medidas ("5 kg arroz", "2 litros de leite") ficam no texto.
+const CHECK_UNIT_RE = /^(?:kg|g|gr|mg|ml|l|lt|litros?|gramas?|quilos?|metros?|m|cm|un|und|unid|unidades?|pct|pacotes?|caixas?|cx|duzias?|dúzias?|latas?|garrafas?|fardos?)\b/i;
+function parseChecklistQty(raw) {
+  const text = String(raw || "").trim().replace(/\s+/g, " ");
+  let m = text.match(/^(\d{1,3})\s*x\s*(\S.*)$/i) || null;
+  let qty = 0, rest = "";
+  if (m) { qty = Number(m[1]); rest = m[2]; }
+  else if ((m = text.match(/^(.*\S)\s+(?:x\s*(\d{1,3})|(\d{1,3})\s*x)$/i))) { qty = Number(m[2] || m[3]); rest = m[1]; }
+  else if ((m = text.match(/^(\d{1,3})\s+(\S.*)$/)) && !CHECK_UNIT_RE.test(m[2]) && /^\p{L}/u.test(m[2])) { qty = Number(m[1]); rest = m[2]; }
+  if (qty > 1 && qty <= 999 && rest.trim()) { const t = rest.trim(); return { qty, text: t.charAt(0).toLocaleUpperCase("pt-BR") + t.slice(1) }; }
+  return { qty: 1, text };
+}
+
+// Lista de compras? (pelo título/pasta ou porque algum item tem quantidade)
+// Muda só os rótulos e mostra o − n +; a lista funciona igual.
+function noteChecklistIsShopping(note) {
+  if (!note) return false;
+  if ((note.checklist || []).some((item) => noteChecklistItemQty(item) > 1)) return true;
+  const where = `${note.title || ""} ${note.folder || ""} ${note.category || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return /\b(?:mercado|supermercado|compras?|feira|padaria|farmacia|acougue|hortifruti|atacad\w*|sacolao|mercearia|despensa)\b/.test(where);
+}
+
+function noteChecklistLabels(note) {
+  return noteChecklistIsShopping(note)
+    ? { todo: "Falta pegar", done: "No carrinho", clear: "Limpar carrinho", shop: true }
+    : { todo: "A fazer", done: "Concluídos", clear: "Limpar concluídos", shop: false };
+}
+
 // Envolve trechos que batem com a busca em <mark>, pra destacar visualmente
 // onde o termo pesquisado aparece (só quando há uma busca ativa).
 function highlightMatch(safeHtml, query) {
@@ -10183,11 +10257,7 @@ function editNote(id) {
   document.querySelector("#noteColor").value = note.color || "blue";
   setNoteDraftTextColor(note.textColor || "");
   setNoteFolderValue(note.folder || "");
-  noteDraftChecklist = (note.checklist || []).map((item) => ({
-    id: typeof item === "object" && item.id ? item.id : crypto.randomUUID(),
-    text: noteChecklistItemText(item),
-    done: noteChecklistItemDone(item),
-  }));
+  noteDraftChecklist = (note.checklist || []).map((item) => noteChecklistItemWith(item));
   renderNoteChecklistBuilder();
 
   // Editar abre a própria nota (a mesma tela de criar e ler).
@@ -11237,37 +11307,47 @@ function renderNoteDetailChecklist(note) {
   if (!section || !list || !summary) return;
   const items = note?.checklist || [];
   section.hidden = items.length === 0 && !ndChecklistAdding;
-  updateNoteDetailChecklistProgress(note);
-  list.innerHTML = items.map((item, index) => {
+  // Dois grupos: "Falta pegar"/"A fazer" e "No carrinho"/"Concluídos".
+  // Os rótulos vêm primeiro no HTML; a ordem visual (CSS order) coloca o
+  // segundo logo antes dos itens que já desceram.
+  list.innerHTML = `<div class="bn-check-group" data-check-group="todo"><span id="ndCheckTodoLabel"></span></div>
+    <div class="bn-check-group bn-check-group--done" data-check-group="done"><span id="ndCheckDoneLabel"></span><button type="button" class="bn-check-clear" data-nd-check-clear>${noteChecklistLabels(note).clear}</button></div>` + items.map((item, index) => {
     const done = noteChecklistItemDone(item);
     const text = escapeHtml(noteChecklistItemText(item));
+    const qty = noteChecklistItemQty(item);
     return `<div class="bn-check-row${done ? " is-done" : ""}" data-check-index="${index}">
       <button type="button" class="bn-check-toggle" data-nd-check-toggle="${index}" aria-pressed="${done}" aria-label="${done ? "Desmarcar" : "Marcar"}: ${text}"><span class="bn-check-box">${done ? bdIcon("check") : ""}</span></button>
       <textarea class="bn-check-text" rows="1" data-nd-check-text="${index}" maxlength="120" autocomplete="off" enterkeyhint="done" aria-label="Item da checklist">${text}</textarea>
+      <span class="bn-check-qty" role="group" aria-label="Quantidade de ${text}"><button type="button" data-nd-qty="${index}" data-step="-1" aria-label="Diminuir quantidade"${qty <= 1 ? " disabled" : ""}>${bdIcon("minus")}</button><output aria-live="polite">${qty}</output><button type="button" data-nd-qty="${index}" data-step="1" aria-label="Aumentar quantidade">${bdIcon("plus")}</button></span>
+      <span class="bn-check-qtytag${qty > 1 ? "" : " is-one"}">${qty}×</span>
       <button type="button" class="bn-check-del" data-nd-check-del="${index}" aria-label="Remover “${text}”">${bdIcon("x")}</button>
     </div>`;
   }).join("");
+  updateNoteDetailChecklistProgress(note); // depois do HTML: preenche os rótulos dos grupos
   requestAnimationFrame(() => list.querySelectorAll(".bn-check-text").forEach(autosizeCheckText));
 }
 
 function updateNoteDetailChecklistProgress(note) {
   const section = document.querySelector("#ndChecklistSection");
   const summary = document.querySelector("#ndChecklistSummary");
-  const progress = document.querySelector("#ndChecklistProgress");
-  const progressBar = document.querySelector("#ndChecklistProgressBar");
   const items = note?.checklist || [];
   const completed = items.filter(noteChecklistItemDone).length;
-  const pct = items.length ? Math.round((completed / items.length) * 100) : 0;
   section?.classList.toggle("is-complete", items.length > 0 && completed === items.length);
   section?.classList.toggle("is-empty", items.length === 0);
+  const labels = noteChecklistLabels(note);
+  section?.classList.toggle("is-shop", labels.shop);
+  const todoLabel = document.querySelector("#ndCheckTodoLabel");
+  const doneLabel = document.querySelector("#ndCheckDoneLabel");
+  if (todoLabel) todoLabel.textContent = `${labels.todo} · ${items.length - completed}`;
+  if (doneLabel) doneLabel.textContent = `${labels.done} · ${completed}`;
+  const clearBtn = document.querySelector("[data-nd-check-clear]");
+  if (clearBtn) clearBtn.textContent = labels.clear;
   if (summary) summary.textContent = !items.length ? "Checklist vazio" : completed === items.length ? "Tudo concluído" : `${items.length - completed} ${items.length - completed === 1 ? "item pendente" : "itens pendentes"}`;
-  if (progress) progress.textContent = !items.length ? "Sem itens ainda" : completed === items.length ? "Tudo feito" : `${completed} de ${items.length} concluídos`;
   const tabCount = document.querySelector("#ndTabCount");
   if (tabCount) {
     tabCount.textContent = items.length ? `${completed}/${items.length}` : "";
     tabCount.classList.toggle("is-done", items.length > 0 && completed === items.length);
   }
-  if (progressBar) progressBar.style.width = `${pct}%`;
 }
 
 function toggleNoteChecklistItem(noteId, index) {
@@ -11275,11 +11355,7 @@ function toggleNoteChecklistItem(noteId, index) {
   if (!note || !note.checklist?.[index]) return;
   const current = note.checklist[index];
   const done = !noteChecklistItemDone(current);
-  note.checklist[index] = {
-    id: typeof current === "object" && current.id ? current.id : crypto.randomUUID(),
-    text: noteChecklistItemText(current),
-    done,
-  };
+  note.checklist[index] = noteChecklistItemWith(current, { done });
   note.updatedAt = new Date().toISOString();
   // Atualiza só a linha tocada (sem recriar os campos de texto).
   const row = document.querySelector(`#ndChecklistItems [data-check-index="${index}"]`);
@@ -11700,8 +11776,62 @@ function bindNoteDetail() {
     const toggle = event.target.closest("[data-nd-check-toggle]");
     if (toggle && ndCurrentNoteId) { toggleNoteChecklistItem(ndCurrentNoteId, Number(toggle.dataset.ndCheckToggle)); return; }
     const del = event.target.closest("[data-nd-check-del]");
-    if (del) removeChecklistItem(Number(del.dataset.ndCheckDel));
+    if (del) { removeChecklistItem(Number(del.dataset.ndCheckDel)); return; }
+    const step = event.target.closest("[data-nd-qty]");
+    if (step) { stepChecklistQty(Number(step.dataset.ndQty), Number(step.dataset.step)); return; }
+    if (event.target.closest("[data-nd-check-clear]")) clearDoneChecklistItems();
   });
+  // − n +: muda só o número da linha (o campo de texto continua focado).
+  const stepChecklistQty = (index, delta) => {
+    const note = state.notes.find((n) => n.id === ndCurrentNoteId);
+    if (!note || !note.checklist?.[index]) return;
+    const wasShop = noteChecklistIsShopping(note);
+    const qty = Math.max(1, Math.min(999, noteChecklistItemQty(note.checklist[index]) + delta));
+    note.checklist[index] = noteChecklistItemWith(note.checklist[index], { qty });
+    note.updatedAt = new Date().toISOString();
+    const row = checklistList.querySelector(`[data-check-index="${index}"]`);
+    if (row) {
+      row.querySelector(".bn-check-qty output").textContent = String(qty);
+      row.querySelector('.bn-check-qty [data-step="-1"]').disabled = qty <= 1;
+      const tag = row.querySelector(".bn-check-qtytag");
+      tag.textContent = `${qty}×`;
+      tag.classList.toggle("is-one", qty <= 1);
+    }
+    if (wasShop !== noteChecklistIsShopping(note)) updateNoteDetailChecklistProgress(note);
+    queueNotePersist();
+    scheduleNotesListRefresh();
+  };
+  // Limpar: tira da lista os itens já marcados (pergunta antes; dá para desfazer).
+  const clearDoneChecklistItems = async () => {
+    const note = state.notes.find((n) => n.id === ndCurrentNoteId);
+    const doneCount = (note?.checklist || []).filter(noteChecklistItemDone).length;
+    if (!note || !doneCount) return;
+    const labels = noteChecklistLabels(note);
+    const ok = await confirmAction({
+      title: labels.shop ? "Limpar o carrinho?" : "Limpar os concluídos?",
+      message: `${doneCount === 1 ? "O item marcado sai" : `Os ${doneCount} itens marcados saem`} da lista. Os outros continuam.`,
+      confirmLabel: "Limpar",
+    });
+    if (!ok) return;
+    const before = [...note.checklist];
+    note.checklist = note.checklist.filter((item) => !noteChecklistItemDone(item));
+    note.updatedAt = new Date().toISOString();
+    renderNoteDetailChecklist(note);
+    queueNotePersist();
+    scheduleNotesListRefresh();
+    showToast(doneCount === 1 ? "1 item removido" : `${doneCount} itens removidos`, {
+      actionLabel: "Desfazer",
+      onAction: () => {
+        const current = state.notes.find((n) => n.id === note.id);
+        if (!current) return;
+        current.checklist = before;
+        current.updatedAt = new Date().toISOString();
+        if (ndCurrentNoteId === current.id) renderNoteDetailChecklist(current);
+        queueNotePersist();
+        scheduleNotesListRefresh();
+      },
+    });
+  };
   checklistList?.addEventListener("input", (event) => {
     const input = event.target.closest("[data-nd-check-text]");
     const note = state.notes.find((n) => n.id === ndCurrentNoteId);
@@ -11712,7 +11842,7 @@ function bindNoteDetail() {
     const text = input.value.trim();
     if (!text) return; // vazio: decide ao sair do campo
     const current = note.checklist[index];
-    note.checklist[index] = { id: typeof current === "object" && current.id ? current.id : crypto.randomUUID(), text, done: noteChecklistItemDone(current) };
+    note.checklist[index] = noteChecklistItemWith(current, { text });
     note.updatedAt = new Date().toISOString();
     markNdDirty(); // salva junto com a nota, ao sair ou em Salvar
   });
@@ -11870,7 +12000,8 @@ function bindNoteDetail() {
     const text = input.value.trim();
     const note = state.notes.find((n) => n.id === ndCurrentNoteId);
     if (!text || !note) { input.focus(); return; }
-    note.checklist = [...(note.checklist || []), { id: crypto.randomUUID(), text, done: false }];
+    const parsed = parseChecklistQty(text);
+    note.checklist = [...(note.checklist || []), noteChecklistItemWith({ id: crypto.randomUUID(), text: parsed.text, done: false, qty: parsed.qty })];
     note.updatedAt = new Date().toISOString();
     input.value = "";
     renderNoteDetailChecklist(note);
@@ -14592,7 +14723,7 @@ function bindFinanceBoard() {
 
   document.querySelector("#finWsSeg")?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-workspace]");
-    if (button) setActiveFinanceWorkspace(button.dataset.workspace);
+    if (button) setActiveFinanceWorkspace(button.dataset.workspace, { remember: true });
   });
 
   const moreBtn = document.querySelector("#finMoreBtn");

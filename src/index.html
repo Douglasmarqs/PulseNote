@@ -1194,14 +1194,12 @@
                   <div class="bn-detail-scroll">
                     <div id="ndBody" class="bn-detail-body" contenteditable="true" data-placeholder="Escreva livremente aqui..."></div>
                     <section id="ndChecklistSection" class="bn-check" hidden aria-label="Checklist da nota">
-                      <div class="bn-check-head"><span>Checklist</span><span id="ndChecklistProgress"></span></div>
                       <p id="ndChecklistSummary" class="sr-only"></p>
-                      <div class="bn-check-track" aria-hidden="true"><span id="ndChecklistProgressBar"></span></div>
-                      <div id="ndChecklistItems" class="bn-check-items"></div>
                       <form class="bn-check-add" id="ndChecklistAddForm">
-                        <input id="ndChecklistAddInput" type="text" maxlength="120" placeholder="Adicionar item" enterkeyhint="enter" autocomplete="off" aria-label="Novo item da checklist" />
-                        <button type="submit" class="bd-icon-btn" aria-label="Adicionar item"><svg class="i"><use href="#i-plus"/></svg></button>
+                        <input id="ndChecklistAddInput" type="text" maxlength="120" placeholder="Adicionar item…" enterkeyhint="enter" autocomplete="off" aria-label="Novo item da checklist" />
+                        <button type="submit" class="bn-check-addbtn"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>Adicionar</span></button>
                       </form>
+                      <div id="ndChecklistItems" class="bn-check-items"></div>
                     </section>
                   </div>
 

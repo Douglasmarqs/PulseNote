@@ -427,11 +427,8 @@
 .bn-check-row { grid-template-columns: 36px minmax(0, 1fr) auto !important; gap: 2px !important; }
 .bn-check-toggle { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: none; cursor: pointer; }
 .bn-check-toggle:focus-visible { outline: 0; box-shadow: var(--bd-focus); }
-.bn-check-row.is-done .bn-check-box { background: var(--bd-primary); border-color: var(--bd-primary); }
 .bn-check-text { width: 100%; min-width: 0; height: 36px; padding: 0 8px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--bd-text); font: inherit; font-size: 14px; transition: color .2s ease; }
 .bn-check-text:focus { outline: 0; border-color: var(--bd-line-strong); background: var(--bd-card); }
-.bn-check-row.is-done .bn-check-text { color: var(--bd-text-2); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--bd-text-2) 55%, transparent); }
-.bn-check.is-empty .bn-check-head, .bn-check.is-empty .bn-check-track { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .bn-card.is-flash, .bn-clb-row, .bn-folder-new { animation: none; }
 }

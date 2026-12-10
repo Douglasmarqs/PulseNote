@@ -78,6 +78,7 @@ module.exports = async (req, res) => {
       question: body.question,
       history: body.history,
       workspaceId,
+      workspaceName: finance.shared ? finance.name : ({ personal: "Pessoal", couple: "Casal", family: "Família", business: "Empresa" })[workspaceId] || "Pessoal",
       name: typeof decoded.name === "string" ? decoded.name : "",
       channel: "app",
       providerPreference: ["openai", "anthropic"].includes(body.providerPreference) ? body.providerPreference : state.aiProviderPreference,

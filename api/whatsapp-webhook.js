@@ -57,7 +57,11 @@
 
 const crypto = require("node:crypto");
 const { AsyncLocalStorage } = require("node:async_hooks");
-const { getFirebaseAdmin } = require("./_lib/firebaseAdmin");
+const { FieldValue, getFirebaseAdmin } = require("./_lib/firebaseAdmin");
+const {
+  parseWorkspaceCommand, listMemberSpaces, chooseWorkspaceForTarget, resolveWorkspace,
+  inWorkspace, workspaceFinances, stateForWorkspace, workspaceLine, withSpaceData, isFinanceAction,
+} = require("./_lib/workspaceMode");
 const { createAiQuota, aiQuotaNotice } = require("./_lib/aiQuota");
 const { rememberRequestOidc } = require("./_lib/aiGatewayFetch");
 const { parseTransactionImage, parseNoteImage, transcribeAudio } = require("./_lib/parseTransactionAI");
@@ -381,6 +385,32 @@ async function withUserData(fb, uid, mutator, operationName = "") {
   return result;
 }
 
+// ── Modo financeiro (Pessoal, Casal, Família, Empresa, compartilhado) ──
+// O WhatsApp segue o modo escolhido no app (state.preferredWorkspace):
+// lança, consulta e responde nele. Resolvido uma vez por mensagem em
+// getUserCategoriesAndContext().
+function currentWorkspace() {
+  return messageContext.getStore()?.workspace || { id: "personal", label: "Pessoal", shared: false };
+}
+function currentFinances(state) {
+  return workspaceFinances(state, currentWorkspace());
+}
+// Escreve finanças no modo em uso. Pessoal/Casal/Família/Empresa ficam no
+// documento da pessoa (com workspaceId); espaço compartilhado grava no
+// documento do espaço. O mutator recebe (dados, { inWs, workspace }).
+async function withFinanceData(fb, uid, mutator, operationName = "") {
+  const workspace = currentWorkspace();
+  if (!workspace.shared) {
+    return withUserData(fb, uid, (state) => mutator(state, { inWs: (item) => inWorkspace(item, workspace.id), workspace }), operationName);
+  }
+  const inboundId = messageContext.getStore()?.messageId;
+  const operationId = inboundId && operationName
+    ? crypto.createHash("sha256").update(`${uid}:${inboundId}:${operationName}`).digest("hex")
+    : null;
+  const appliedRef = operationId ? fb.firestore().collection("whatsappAppliedOperations").doc(operationId) : null;
+  return withSpaceData(fb.firestore(), uid, workspace, (data) => mutator(data, { inWs: () => true, workspace }), { appliedRef, FieldValue });
+}
+
 async function getAppliedOperation(fb, uid, messageId, operationName) {
   if (!messageId) return null;
   const id = crypto.createHash("sha256").update(`${uid}:${messageId}:${operationName}`).digest("hex");
@@ -517,7 +547,15 @@ async function getUserCategoriesAndContext(fb, uid) {
   ].map((c) => ({ id: c.id, type: "receita", label: c.label }));
 
   const categories = [...despesa, ...receita];
-  const finances = Array.isArray(state.finances) ? state.finances : [];
+  let workspace = { id: "personal", label: "Pessoal", shared: false };
+  try {
+    workspace = await resolveWorkspace(fb.firestore(), uid, state);
+  } catch (error) {
+    console.warn("whatsapp_workspace_resolve_failed", { code: error?.code || error?.name || "error" });
+  }
+  const store = messageContext.getStore();
+  if (store) store.workspace = workspace;
+  const finances = workspaceFinances(state, workspace);
   const lastFinanceEntry = finances.find((f) => f.source === "whatsapp") || null;
   const pendingClarification = state.whatsappPendingClarification || null;
   const pendingFinanceEdit = state.whatsappPendingFinanceEdit || null;
@@ -666,9 +704,20 @@ async function clearPendingAssistantAction(fb, uid) {
 // revalidado aqui — se o item sumiu pelo app, nada acontece com ele.
 async function applyPendingAssistantActions(fb, uid, pending) {
   if (!pendingIsFresh(pending)) return null;
-  return withUserData(fb, uid, (state) => {
+  const actions = Array.isArray(pending.actions) ? pending.actions.slice(0, 6) : [];
+  // Espaço compartilhado: exclusões/correções de lançamentos valem lá.
+  const toSpace = currentWorkspace().shared ? actions.filter(isFinanceAction) : [];
+  const spaceDone = toSpace.length ? await withFinanceData(fb, uid, (data) => {
     const done = [];
-    for (const action of Array.isArray(pending.actions) ? pending.actions.slice(0, 6) : []) {
+    for (const action of toSpace) {
+      const result = applyActionToState(data, action);
+      if (result.ok) done.push({ type: action.type, title: action.targetTitle || action.record?.title || action.record?.description || "", summary: action.summary });
+    }
+    return done.length ? done : undefined;
+  }, "apply_assistant_actions_space") : null;
+  return withUserData(fb, uid, (state) => {
+    const done = Array.isArray(spaceDone) ? [...spaceDone] : [];
+    for (const action of actions.filter((item) => !toSpace.includes(item))) {
       const result = applyActionToState(state, action);
       if (result.ok) done.push({ type: action.type, title: action.targetTitle || action.record?.title || action.record?.description || "", summary: action.summary });
     }
@@ -707,7 +756,7 @@ async function applyPendingAssistantAction(fb, uid, pending) {
       if (!amount) return undefined;
       const type = payload.type === "receita" ? "receita" : "despesa";
       state.finances = Array.isArray(state.finances) ? state.finances : [];
-      state.finances.unshift({ id, type, amount, category: String(payload.category || (type === "receita" ? "outros_receita" : "outros")).slice(0, 60), description: title, date: isoDate(payload.date), accountId: "", workspaceId: "personal", source: "whatsapp", createdAt: new Date().toISOString() });
+      state.finances.unshift({ id, type, amount, category: String(payload.category || (type === "receita" ? "outros_receita" : "outros")).slice(0, 60), description: title, date: isoDate(payload.date), accountId: "", workspaceId: currentWorkspace().shared ? "personal" : currentWorkspace().id, source: "whatsapp", createdAt: new Date().toISOString() });
     } else {
       return undefined;
     }
@@ -789,7 +838,7 @@ function matchClarificationReply(text, options, categories) {
 // `rawMessage`: o texto exatamente como a pessoa mandou (ou um marcador
 // pra lançamentos por foto) — guardado pra auditoria, nunca reescrito.
 async function appendFinanceEntry(fb, uid, entry, rawMessage) {
-  return withUserData(fb, uid, (state) => {
+  return withFinanceData(fb, uid, (state, { inWs, workspace }) => {
     const finances = Array.isArray(state.finances) ? state.finances : (state.finances = []);
     // Como a pessoa já categorizou essa descrição antes vale mais que o
     // palpite — exceto quando ela acabou de escolher a categoria (1, 2, 3…).
@@ -808,13 +857,14 @@ async function appendFinanceEntry(fb, uid, entry, rawMessage) {
       date: entry.date,
       whatsappRawMessage: rawMessage || "",
       paymentMethod: paymentMethodForEntry(entry, rawMessage),
+      ...(workspace.id !== "personal" ? { workspaceId: workspace.id } : {}),
     };
     finances.unshift(record);
-    const categoryGoal = (state.finGoals || []).find((goal) => goal.categoryId === entry.categoryId && Number(goal.limit) > 0);
+    const categoryGoal = (state.finGoals || []).find((goal) => inWs(goal) && goal.categoryId === entry.categoryId && Number(goal.limit) > 0);
     if (entry.type === "despesa" && categoryGoal) {
       const month = String(entry.date || "").slice(0, 7);
       const spent = finances
-        .filter((item) => item.type === "despesa" && item.category === entry.categoryId && String(item.date || "").startsWith(month))
+        .filter((item) => inWs(item) && item.type === "despesa" && item.category === entry.categoryId && String(item.date || "").startsWith(month))
         .reduce((sum, item) => sum + Number(item.amount || 0), 0);
       record.budgetUsagePercent = Math.round((spent / Number(categoryGoal.limit)) * 10000) / 100;
     }
@@ -952,6 +1002,8 @@ function formatWhatsAppFinanceConfirmation(record, entry, categories) {
     `📅 Data: ${formatDateBr(record?.date || entry.date, { includeYear: true })}`,
     `⚙️ ID: #${reference}`,
     paymentMethod ? `💳 Pagamento: ${paymentMethod}` : "",
+    workspaceLine(currentWorkspace()),
+    currentWorkspace().notice ? `ℹ️ ${currentWorkspace().notice}` : "",
   ].filter(Boolean).join("\n") + budgetLine;
 }
 
@@ -1063,7 +1115,7 @@ async function findLastWhatsAppEntry(fb, uid, target) {
   if (!target || target.underspecified || ![0, 1].includes(target.offset)
     || ![null, "receita", "despesa"].includes(target.type)) return null;
   const state = await loadUserState(fb, uid);
-  const finances = Array.isArray(state.finances) ? state.finances : [];
+  const finances = currentFinances(state);
   const matching = finances.filter((entry) => entry?.source === "whatsapp" && /^wa_/.test(String(entry.id || "")) && (!target.type || entry.type === target.type));
   return matching[target.offset] || null;
 }
@@ -1072,10 +1124,10 @@ async function deleteLastWhatsAppEntry(fb, uid, target) {
   if (!target || target.underspecified || ![0, 1].includes(target.offset)
     || ![null, "receita", "despesa"].includes(target.type)) return undefined;
   const { offset, type } = target;
-  return withUserData(fb, uid, (state) => {
+  return withFinanceData(fb, uid, (state, { inWs }) => {
     const finances = Array.isArray(state.finances) ? state.finances : [];
     const matchingIndexes = finances.flatMap((entry, index) =>
-      entry.source === "whatsapp" && (!type || entry.type === type) ? [index] : []);
+      inWs(entry) && entry.source === "whatsapp" && (!type || entry.type === type) ? [index] : []);
     const idx = matchingIndexes[offset] ?? -1;
     if (idx === -1) return undefined;
     const deletedEntry = finances[idx];
@@ -1087,9 +1139,9 @@ async function deleteLastWhatsAppEntry(fb, uid, target) {
 // Corrige o ÚLTIMO lançamento feito pelo WhatsApp com só os campos que
 // vieram na intenção "finance_edit_last" (o resto fica como estava).
 async function editLastWhatsAppEntry(fb, uid, patch) {
-  return withUserData(fb, uid, (state) => {
+  return withFinanceData(fb, uid, (state, { inWs }) => {
     const finances = Array.isArray(state.finances) ? state.finances : [];
-    const idx = finances.findIndex((f) => f.source === "whatsapp");
+    const idx = finances.findIndex((f) => inWs(f) && f.source === "whatsapp");
     if (idx === -1) return undefined;
     const current = finances[idx];
     const updated = {
@@ -1106,12 +1158,36 @@ async function editLastWhatsAppEntry(fb, uid, patch) {
 }
 
 async function getWhatsAppEntryById(fb, uid, recordId) {
+  const shared = currentWorkspace().shared ? currentFinances({}) : [];
+  const fromSpace = shared.find((item) => item.id === recordId && item.source === "whatsapp");
+  if (fromSpace) return fromSpace;
   const snap = await fb.firestore().collection("userData").doc(uid).get();
   const finances = snap.exists && Array.isArray(snap.data()?.data?.finances) ? snap.data().data.finances : [];
   return finances.find((item) => item.id === recordId && item.source === "whatsapp") || null;
 }
 
 async function editWhatsAppEntryById(fb, uid, recordId, patch) {
+  // Lançamento de espaço compartilhado: edita lá e limpa a pendência no
+  // documento da pessoa (o documento do espaço só guarda finanças).
+  if (currentWorkspace().shared) {
+    const updated = await withFinanceData(fb, uid, (data) => {
+      const finances = Array.isArray(data.finances) ? data.finances : [];
+      const idx = finances.findIndex((item) => item.id === recordId && item.source === "whatsapp");
+      if (idx < 0) return undefined;
+      finances[idx] = {
+        ...finances[idx],
+        amount: patch.amount ?? finances[idx].amount,
+        description: patch.description || finances[idx].description,
+        category: patch.categoryId || finances[idx].category,
+        date: patch.date || finances[idx].date,
+      };
+      return finances[idx];
+    }, "edit_finance_by_id_space");
+    if (updated) {
+      await clearPendingFinanceEdit(fb, uid);
+      return updated;
+    }
+  }
   return withUserData(fb, uid, (state) => {
     const finances = Array.isArray(state.finances) ? state.finances : [];
     const idx = finances.findIndex((item) => item.id === recordId && item.source === "whatsapp");
@@ -1130,6 +1206,16 @@ async function editWhatsAppEntryById(fb, uid, recordId, patch) {
 }
 
 async function deleteWhatsAppEntryById(fb, uid, recordId) {
+  if (currentWorkspace().shared) {
+    const removed = await withFinanceData(fb, uid, (data) => {
+      const finances = Array.isArray(data.finances) ? data.finances : [];
+      const idx = finances.findIndex((item) => item.id === recordId && item.source === "whatsapp");
+      if (idx < 0) return undefined;
+      const [item] = finances.splice(idx, 1);
+      return item;
+    }, "delete_finance_by_id_space");
+    if (removed) return removed;
+  }
   return withUserData(fb, uid, (state) => {
     const finances = Array.isArray(state.finances) ? state.finances : [];
     const idx = finances.findIndex((item) => item.id === recordId && item.source === "whatsapp");
@@ -1182,7 +1268,10 @@ function parseFinanceReferenceCommand(normalizedText) {
 
 async function findWhatsAppEntryIdByReference(fb, uid, reference) {
   const snap = await fb.firestore().collection("userData").doc(uid).get();
-  const finances = snap.exists && Array.isArray(snap.data()?.data?.finances) ? snap.data().data.finances : [];
+  const finances = [
+    ...(currentWorkspace().shared ? currentFinances({}) : []),
+    ...(snap.exists && Array.isArray(snap.data()?.data?.finances) ? snap.data().data.finances : []),
+  ];
   const matches = finances.filter((item) => item.source === "whatsapp" &&
     typeof item.id === "string" && item.id.endsWith(reference));
   return matches.length === 1 ? matches[0].id : null;
@@ -1194,7 +1283,7 @@ async function findWhatsAppEntryIdByReference(fb, uid, reference) {
 async function searchFinanceEntries(fb, uid, { query, month, year }, categories) {
   const doc = await fb.firestore().collection("userData").doc(uid).get();
   const state = doc.exists ? doc.data().data || {} : {};
-  const finances = Array.isArray(state.finances) ? state.finances : [];
+  const finances = currentFinances(state);
   const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const q = norm(query);
 
@@ -1214,7 +1303,7 @@ async function searchFinanceEntries(fb, uid, { query, month, year }, categories)
 async function buildBalanceSummary(fb, uid, todayIso) {
   const doc = await fb.firestore().collection("userData").doc(uid).get();
   const state = doc.exists ? doc.data().data || {} : {};
-  const finances = Array.isArray(state.finances) ? state.finances : [];
+  const finances = currentFinances(state);
   const monthPrefix = todayIso.slice(0, 7); // "2026-07"
 
   let income = 0;
@@ -1238,7 +1327,7 @@ async function buildBalanceSummary(fb, uid, todayIso) {
 async function buildMonthlyReport(fb, uid, month, year) {
   const doc = await fb.firestore().collection("userData").doc(uid).get();
   const state = doc.exists ? doc.data().data || {} : {};
-  const finances = Array.isArray(state.finances) ? state.finances : [];
+  const finances = currentFinances(state);
   const monthPrefix = `${year}-${String(month).padStart(2, "0")}`;
 
   const entries = finances.filter((f) => typeof f.date === "string" && f.date.startsWith(monthPrefix));
@@ -1372,7 +1461,7 @@ async function buildAgendaMessage(fb, uid, filter, todayIso) {
 // Boleto lido por foto/PDF e ainda não pago vira conta agendada (mesmo
 // formato do "Agendar conta" do app), no espaço pessoal.
 async function scheduleBillFromWhatsApp(fb, uid, entry, dueDate) {
-  return withUserData(fb, uid, (state) => {
+  return withFinanceData(fb, uid, (state, { workspace }) => {
     const scheduled = Array.isArray(state.scheduledFinances) ? state.scheduledFinances : (state.scheduledFinances = []);
     const item = {
       id: crypto.randomUUID(),
@@ -1382,7 +1471,7 @@ async function scheduleBillFromWhatsApp(fb, uid, entry, dueDate) {
       type: "despesa",
       categoryId: entry.categoryId || "contas",
       status: "scheduled",
-      workspaceId: "personal",
+      workspaceId: workspace.id,
       source: "whatsapp",
       createdAt: new Date().toISOString(),
     };
@@ -1719,10 +1808,12 @@ async function sendBrainFiles({ fb, uid, phone, files, categories, pdfReportsEna
 
 async function handleBrainMessage({ fb, uid, phone, rawText, history, categories, lastFinanceEntry, fromAudio, pdfReportsEnabled = false }) {
   const store = messageContext.getStore();
-  const state = await loadUserState(fb, uid);
+  const workspace = currentWorkspace();
+  const state = stateForWorkspace(await loadUserState(fb, uid), workspace);
   const quota = createAiQuota({ db: fb.firestore(), uid, actor: store?.userActor || {} });
   const brain = await timeStage("pulsinho_brain", store?.messageId, () => converse({
     state, message: rawText, history, name: store?.userName || "", channel: "whatsapp", categories,
+    workspaceId: workspace.id, workspaceName: workspace.label,
     providerPreference: state.aiProviderPreference, fromAudio, lastFinanceEntry, allowSmallTalk: false,
     paymentMethodFor: () => inferPaymentMethod(rawText), quota,
   }));
@@ -1754,15 +1845,21 @@ async function handleBrainMessage({ fb, uid, phone, rawText, history, categories
 
   let applied = [];
   if (autos.length) {
-    const result = await withUserData(fb, uid, (s) => {
+    // Espaço compartilhado: lançamentos vão para o documento do espaço;
+    // tarefas, notas e agenda continuam no da pessoa.
+    const toSpace = workspace.shared ? autos.filter(isFinanceAction) : [];
+    const toUser = autos.filter((action) => !toSpace.includes(action));
+    const applyAll = (list) => (s) => {
       const out = [];
-      for (const action of autos) {
+      for (const action of list) {
         const outcome = applyActionToState(s, action);
         if (outcome.ok) out.push({ type: action.type, summary: action.summary, record: outcome.record || null });
       }
       return out.length ? out : undefined;
-    }, "pulsinho_actions");
-    applied = Array.isArray(result) ? result : [];
+    };
+    const fromSpace = toSpace.length ? await withFinanceData(fb, uid, applyAll(toSpace), "pulsinho_actions_space") : null;
+    const fromUser = toUser.length ? await withUserData(fb, uid, applyAll(toUser), "pulsinho_actions") : null;
+    applied = [...(Array.isArray(fromSpace) ? fromSpace : []), ...(Array.isArray(fromUser) ? fromUser : [])];
   }
   if (confirms.length) {
     await savePendingAssistantAction(fb, uid, { version: 2, actions: confirms.map(serializeAction), summary: confirms.map((a) => a.summary).join("\n") });
@@ -1836,6 +1933,29 @@ async function handlePulsinhoConfirmation(fb, uid, phone, decision, pending, { f
   }
 }
 
+// "modo casal", "modo pessoal", "qual modo?": mostra ou troca o modo usado
+// pelo WhatsApp (o mesmo seletor de Finanças do app).
+async function handleWorkspaceCommand(fb, uid, phone, command) {
+  const current = currentWorkspace();
+  if (command.kind === "show") {
+    await sendWhatsAppMessage(phone, `📂 Agora estou lançando e consultando em *${current.label}*.\nPara trocar, mande *modo pessoal*, *modo casal*, *modo família* ou *modo empresa*. É o mesmo modo que você escolhe em Finanças no app.`);
+    return;
+  }
+  let spaces = [];
+  try {
+    spaces = await listMemberSpaces(fb.firestore(), uid);
+  } catch (error) {
+    console.warn("whatsapp_spaces_list_failed", { code: error?.code || error?.name || "error" });
+  }
+  const chosen = chooseWorkspaceForTarget(command.target, spaces);
+  await withUserData(fb, uid, (state) => {
+    state.preferredWorkspace = chosen.id;
+    return chosen.id;
+  }, "set_workspace");
+  const emoji = { personal: "👤", couple: "💑", family: "🏠", business: "💼" }[command.target] || "📂";
+  await sendWhatsAppMessage(phone, `${emoji} Pronto! Agora o que você lançar por aqui vai para *${chosen.label}*, e as perguntas de gastos e saldo também olham esse espaço.\nPara voltar: *modo pessoal*.`);
+}
+
 const { OFFICIAL_APP_URL } = require("./_lib/billing");
 const PRIVACY_URL = `${String(process.env.APP_BASE_URL || process.env.PUBLIC_APP_URL || OFFICIAL_APP_URL).trim().replace(/\/$/, "")}/privacy`;
 
@@ -1851,6 +1971,7 @@ Pode falar comigo do seu jeito, como numa conversa normal — não precisa decor
 "errei, foi 60" — corrijo o lançamento
 "quanto gastei com uber esse mês?" · "como estão minhas finanças?"
 "posso comprar um tênis de 300?" — simulo com suas contas previstas
+"modo casal" · "modo família" · "modo empresa" · "modo pessoal" — escolho onde lanço (o mesmo modo do app)
 "manda o PDF do mês passado" — relatório em arquivo
 📷 foto de cupom, comprovante ou boleto — leio o valor
 
@@ -2224,6 +2345,13 @@ module.exports = async (req, res) => {
           await handlePulsinhoConfirmation(fb, uid, fromPhone, decision, pendingAssistantAction, { fromAudio: message.wasAudio });
           return respondOk();
         }
+      }
+
+      // "modo casal" / "qual modo?" — troca ou mostra o modo financeiro.
+      const workspaceCommand = parseWorkspaceCommand(rawText);
+      if (workspaceCommand) {
+        await handleWorkspaceCommand(fb, uid, fromPhone, workspaceCommand);
+        return respondOk();
       }
 
       // Resposta digitada à pergunta da prioridade ("alta", "urgente"…).

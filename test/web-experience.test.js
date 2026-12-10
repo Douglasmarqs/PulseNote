@@ -227,12 +227,12 @@ test("checklist leve e prático", () => {
   const html = read("src/index.html");
   // checklist tem campo próprio (aba): a área de texto não é mais encurtada
   assert.doesNotMatch(css, /\.bn-detail-scroll:has\(#ndChecklistSection/);
-  // concluídos descem para o fim sob "Concluídos"
-  assert.match(css, /\.bn-check-row\.pn-sunk \{ order: 1; \}/);
-  assert.match(css, /content: "Concluídos"/);
+  // concluídos descem para o fim, sob o grupo "No carrinho"/"Concluídos"
+  // (direção B, 10/12: rótulo é um elemento com o botão Limpar)
+  assert.match(css, /\.bn-detail \.bn-check-row\.pn-sunk \{ order: 1; \}/);
+  assert.match(css, /\.bn-detail \.bn-check-group--done \{ order: 1;/);
   assert.match(js, /flip\(\(\) => row\.classList\.add\("pn-sunk"\)\)/);
-  assert.match(html, /<span>Checklist<\/span><span id="ndChecklistProgress">/);
-  assert.match(html, /placeholder="Adicionar item"/);
+  assert.match(html, /placeholder="Adicionar item…"/);
 });
 
 test("nota: Anotação e Checklist em abas separadas", () => {

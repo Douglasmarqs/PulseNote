@@ -250,7 +250,7 @@ function quickCommandActions(text, { state, now, workspaceId }) {
   return actions.filter((action) => action.risk === "auto");
 }
 
-async function askPulsinho({ state, question, workspaceId, providerPreference, history, name = "", channel = "app", now = brazilNow(), callModel, skipBrain = false, webSearch, quota = null, aiLimit = null }) {
+async function askPulsinho({ state, question, workspaceId, workspaceName = "", providerPreference, history, name = "", channel = "app", now = brazilNow(), callModel, skipBrain = false, webSearch, quota = null, aiLimit = null }) {
   const cleanQuestion = String(question || "").trim().slice(0, 1600);
   if (cleanQuestion.length < 1) return { ok: false, status: 400, error: "invalid_question" };
   const safeState = state || {};
@@ -259,7 +259,7 @@ async function askPulsinho({ state, question, workspaceId, providerPreference, h
   const forecast = buildFinanceForecast(safeState, { workspaceId, purchaseAmount });
   const brainOptions = {
     state: safeState, history: safeHistory, name, channel, categories: buildCategoryList(safeState), providerPreference,
-    workspaceId: workspaceId || "personal", now, allowSmallTalk: false,
+    workspaceId: workspaceId || "personal", workspaceName, now, allowSmallTalk: false,
     ...(callModel ? { callModel } : {}), ...(webSearch ? { webSearch } : {}), ...(quota ? { quota } : {}),
   };
 

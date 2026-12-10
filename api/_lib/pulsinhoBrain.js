@@ -287,7 +287,7 @@ function monthlyHistory(finances, today) {
   }).filter(Boolean);
 }
 
-function buildBrainContext(state, { now, workspaceId, lastFinanceEntry, message = "" } = {}) {
+function buildBrainContext(state, { now, workspaceId, workspaceName = "", lastFinanceEntry, message = "" } = {}) {
   const today = now.today;
   let forecast = null;
   try { forecast = buildFinanceForecast(state || {}, { workspaceId }); } catch { forecast = null; }
@@ -313,6 +313,9 @@ function buildBrainContext(state, { now, workspaceId, lastFinanceEntry, message 
   return {
     agora: { data: today, diaDaSemana: now.weekday, hora: now.time, fuso: TIME_ZONE },
     financas: {
+      // Espaço financeiro em uso (Pessoal, Casal, Família, Empresa ou um
+      // espaço compartilhado): todos os números abaixo são dele.
+      espaco: workspaceName || ({ personal: "Pessoal", couple: "Casal", family: "Família", business: "Empresa" })[ws] || "Pessoal",
       saldoAtual: forecast?.currentBalance ?? null,
       saldoProjetadoFimDoMes: forecast?.projectedBalance ?? null,
       margemSeguraParaGastar: forecast?.safeToSpend ?? null,
@@ -370,7 +373,7 @@ O QUE VOCÊ FAZ
    • Conteúdo de notas: se leituraDasNotas for "permitida", você pode usar e citar o conteúdo das notas para responder ("qual a senha do wifi que anotei?"). Se estiver desativada, diga que só vê os títulos e que a pessoa pode liberar em Configurações → Inteligência.
 3) Consultas que precisam de MAIS dados do que o contexto tem (lançamentos de meses antigos ou de um estabelecimento específico fora do mês, nota que não apareceu completa): em vez de responder, devolva "lookups" e deixe "reply" vazio. Você receberá os resultados e responderá em seguida.
 4) Informação atual da internet (notícias, cotações de hoje, clima, placares, preços atuais, eventos recentes, "quem é o atual..."): ${webAvailable ? 'devolva "lookups": [{"type":"web","query":"busca objetiva em português"}] e "reply" vazio — a pesquisa é feita e respondida com fontes.' : "você não tem acesso à internet agora; diga isso com naturalidade e ofereça o que dá para ajudar."}
-5) Ações no PulseNote: quando a pessoa pedir ou relatar algo que deve ser registrado, devolva em "actions". Você pode devolver VÁRIAS ações numa mesma mensagem (ex.: "gastei 30 no uber e 20 na padaria" = 2 lançamentos).
+5) Ações no PulseNote: quando a pessoa pedir ou relatar algo que deve ser registrado, devolva em "actions". Finanças (consultas e lançamentos) são do espaço em financas.espaco; quando ele não for "Pessoal", diga isso na resposta sobre dinheiro (ex.: "no Casal você gastou…", "lancei no Casal"). Você pode devolver VÁRIAS ações numa mesma mensagem (ex.: "gastei 30 no uber e 20 na padaria" = 2 lançamentos).
 
 QUANDO CRIAR AÇÕES
 • add_transaction: gasto ou receita que JÁ aconteceu ("gastei", "paguei", "comprei", "recebi", "ganhei", "caiu o salário", "35 de uber"). Perguntas ("posso gastar 50?", "quanto gastei?") e planos ("vou comprar") NÃO são lançamentos.
@@ -712,7 +715,7 @@ const NOTE_PREFIX_RE = /^\s*(?:anotar?|anote|nota)\s*[:\-–—]\s*/i;
 
 async function converse({
   state = {}, message, history = [], name = "", channel = "app", categories = [],
-  providerPreference = "auto", fromAudio = false, workspaceId = "personal", lastFinanceEntry = null,
+  providerPreference = "auto", fromAudio = false, workspaceId = "personal", workspaceName = "", lastFinanceEntry = null,
   paymentMethodFor, now = brazilNow(), callModel = callBrainModel, allowSmallTalk = true,
   facts = null, webSearch, quota = null,
 }) {
@@ -730,7 +733,7 @@ async function converse({
   }
 
   const search = webSearch || (process.env.GEMINI_API_KEY ? defaultWebSearch : null);
-  const context = buildBrainContext(state, { now, workspaceId, lastFinanceEntry, message: text });
+  const context = buildBrainContext(state, { now, workspaceId, workspaceName, lastFinanceEntry, message: text });
   const systemPrompt = buildSystemPrompt({ name, now, channel, context, categories, facts, webAvailable: Boolean(search) });
   // Cota diária de conversas com IA (só conta o que realmente chama a IA).
   const usage = quota ? await quota.consume() : null;
