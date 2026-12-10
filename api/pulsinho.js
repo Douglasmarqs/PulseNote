@@ -1,3 +1,4 @@
+const { callName } = require("./_lib/nickname");
 const { getFirebaseAdmin } = require("./_lib/firebaseAdmin");
 const { createAiQuota } = require("./_lib/aiQuota");
 const { rememberRequestOidc } = require("./_lib/aiGatewayFetch");
@@ -79,7 +80,8 @@ module.exports = async (req, res) => {
       history: body.history,
       workspaceId,
       workspaceName: finance.shared ? finance.name : ({ personal: "Pessoal", couple: "Casal", family: "Família", business: "Empresa" })[workspaceId] || "Pessoal",
-      name: typeof decoded.name === "string" ? decoded.name : "",
+      // Apelido salvo (WhatsApp ou app) vale aqui também.
+      name: callName(personal.state, typeof decoded.name === "string" ? decoded.name : ""),
       channel: "app",
       providerPreference: ["openai", "anthropic"].includes(body.providerPreference) ? body.providerPreference : state.aiProviderPreference,
     });

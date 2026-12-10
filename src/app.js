@@ -29,16 +29,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=100";
+} from "./app/profile.js?v=101";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=100";
+} from "./app/xlsx-export.js?v=101";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=100";
-import { normalizeMoneyWords } from "./app/money-words.js?v=100";
+} from "./app/recurring.js?v=101";
+import { normalizeMoneyWords } from "./app/money-words.js?v=101";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -1287,6 +1287,8 @@ function fileToCompressedDataUrl(file) {
 // tela já apareça correta ao navegar até ela.
 function renderSettings() {
   const nameEl  = document.getElementById("settingsNameInput");
+  const nickEl = document.getElementById("settingsNicknameInput");
+  if (nickEl && document.activeElement !== nickEl) nickEl.value = bdNickname();
   const emailEl = document.getElementById("settingsUserEmail");
   const userNameEl = document.getElementById("settingsUserName");
   const preview = document.getElementById("settingsAvatarPreview");
@@ -2252,12 +2254,25 @@ function bindSettingsView() {
     hideSettingsMsg();
     const newName = document.getElementById("settingsNameInput").value.trim();
     if (!newName) { showSettingsMsg("Informe um nome.", "error"); return; }
+    const nickInput = document.getElementById("settingsNicknameInput");
+    const newNick = String(nickInput?.value || "").replace(/\s+/g, " ").trim();
+    if (newNick && !NICKNAME_RE.test(newNick)) {
+      showSettingsMsg("Apelido: use só letras (até 24), sem números ou símbolos.", "error");
+      nickInput?.focus();
+      return;
+    }
     try {
-      await updateProfile(currentUser, { displayName: newName });
+      if (newNick !== bdNickname()) {
+        if (newNick) state.nickname = newNick;
+        else delete state.nickname;
+        saveState();
+        renderAll();
+      }
+      if (newName !== (currentUser?.displayName || "")) await updateProfile(currentUser, { displayName: newName });
       const nameEl = document.querySelector(".user-dropdown-header strong");
       if (nameEl) nameEl.textContent = newName;
       renderSettings();
-      showSettingsMsg("Nome atualizado!", "success");
+      showSettingsMsg("Perfil atualizado!", "success");
       showToast("Perfil atualizado!");
     } catch (err) {
       console.error("Erro ao salvar nome:", err);
@@ -3441,7 +3456,7 @@ let pulsinhoTeaserIndex = 0;
 let pulsinhoTeaserCallsCache = [];
 
 function pulsinhoTeaserCalls() {
-  const firstName = (getUser()?.name || "").trim().split(/\s+/)[0] || "";
+  const firstName = bdNickname() || (getUser()?.name || "").trim().split(/\s+/)[0] || "";
   const hour = new Date().getHours();
   const hello = `${greetingForHour(hour)}${firstName ? `, ${firstName}` : ""}!`;
   const now = new Date();
@@ -6260,8 +6275,16 @@ function bdSetupPager(scroller, dots, itemSelector) {
   paint();
 }
 
+// Apelido (Configurações > Perfil ou "me chama de …" no WhatsApp). Mesma
+// regra do servidor (api/_lib/nickname.js): só letras, espaço, ' e -.
+const NICKNAME_RE = /^[\p{L}][\p{L}\p{M}' -]{0,23}$/u;
+function bdNickname() {
+  const nick = String(state?.nickname || "").replace(/\s+/g, " ").trim();
+  return NICKNAME_RE.test(nick) ? nick : "";
+}
+
 function bdFirstName() {
-  return (getUser()?.name || "Usuário").trim().split(/\s+/)[0] || "Usuário";
+  return bdNickname() || (getUser()?.name || "Usuário").trim().split(/\s+/)[0] || "Usuário";
 }
 
 function bdInitials(name) {

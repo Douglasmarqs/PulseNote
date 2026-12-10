@@ -2,7 +2,7 @@
   "name": "PulseNote — Produtividade Pessoal",
   "short_name": "PulseNote",
   "description": "Notas, tarefas, finanças e metas em um só app, com sincronização na nuvem.",
-  "version": "2026.12.04",
+  "version": "2026.12.10",
   "start_url": "/",
   "id": "/",
   "scope": "/",
@@ -13,7 +13,7 @@
   ],
   "orientation": "portrait-primary",
   "background_color": "#0a1020",
-  "theme_color": "#5146e5",
+  "theme_color": "#0a1020",
   "lang": "pt-BR",
   "dir": "ltr",
   "categories": [

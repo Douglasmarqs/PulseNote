@@ -79,6 +79,7 @@ const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, learnedCategoryId
 const { converse, detectSmallTalk, buildSmallTalkReply, greetingLine, firstName, brazilNow } = require("./_lib/pulsinhoBrain");
 const { applyActionToState, serializeAction } = require("./_lib/pulsinhoActions");
 const { mentionsPriority, parsePriorityReply, twinWithOtherPriority, priorityLabel } = require("./_lib/taskPriority");
+const { cleanNickname, parseNicknameCommand, parseNicknameReply, callName } = require("./_lib/nickname");
 const messageContext = new AsyncLocalStorage();
 
 function logStage(stage, startedAt, messageId) {
@@ -518,7 +519,26 @@ async function handleLinkCommand(fb, phone, text) {
   }
   let name = "";
   try { name = (await fb.auth().getUser(matchUid))?.displayName || ""; } catch { name = ""; }
-  for (const part of buildWelcomeMessages(name)) await sendWhatsAppMessage(phone, part);
+  // Modo em uso (Pessoal, Casal…) e apelido já salvo, para a mensagem de
+  // boas-vindas falar do jeito certo desde a primeira linha.
+  let workspaceLabel = "Pessoal";
+  let nickname = "";
+  try {
+    const userState = (await db.collection("userData").doc(matchUid).get()).data()?.data || {};
+    nickname = cleanNickname(userState.nickname);
+    workspaceLabel = (await resolveWorkspace(db, matchUid, userState))?.label || "Pessoal";
+  } catch (error) {
+    console.warn("whatsapp_welcome_context_failed", { code: error?.code || error?.name || "error" });
+  }
+  const welcome = buildWelcomeMessages(name, { workspaceLabel, nickname });
+  for (const part of welcome.messages) await sendWhatsAppMessage(phone, part);
+  if (welcome.nicknameQuestion) {
+    await withUserData(fb, matchUid, (state) => {
+      state.whatsappPendingNickname = { createdAt: new Date().toISOString() };
+      return true;
+    }, "ask_nickname_welcome");
+    await sendWhatsAppButtons(phone, welcome.nicknameQuestion, [{ id: "nick:keep", title: "Pode ser pelo nome" }], "Ou responda com o apelido");
+  }
 }
 
 // Categorias fixas + as que o usuário criou (state.customCategories),
@@ -554,7 +574,12 @@ async function getUserCategoriesAndContext(fb, uid) {
     console.warn("whatsapp_workspace_resolve_failed", { code: error?.code || error?.name || "error" });
   }
   const store = messageContext.getStore();
-  if (store) store.workspace = workspace;
+  if (store) {
+    store.workspace = workspace;
+    // Apelido escolhido pela pessoa substitui o nome da conta nas conversas.
+    if (store.accountName === undefined) store.accountName = store.userName || "";
+    store.userName = callName(state, store.accountName);
+  }
   const finances = workspaceFinances(state, workspace);
   const lastFinanceEntry = finances.find((f) => f.source === "whatsapp") || null;
   const pendingClarification = state.whatsappPendingClarification || null;
@@ -564,8 +589,9 @@ async function getUserCategoriesAndContext(fb, uid) {
   const pendingAssistantAction = state.whatsappPendingAssistantAction || null;
   const pendingTaskPriority = state.whatsappPendingTaskPriority || null;
   const pendingTaskTwin = state.whatsappPendingTaskTwin || null;
+  const pendingNickname = state.whatsappPendingNickname || null;
 
-  return { categories, lastFinanceEntry, pendingClarification, pendingFinanceEdit, pendingMediaEntry, pendingDelete, pendingAssistantAction, pendingTaskPriority, pendingTaskTwin };
+  return { categories, lastFinanceEntry, pendingClarification, pendingFinanceEdit, pendingMediaEntry, pendingDelete, pendingAssistantAction, pendingTaskPriority, pendingTaskTwin, pendingNickname };
 }
 
 // ── Prioridade de tarefas criadas pelo WhatsApp ─────────────────
@@ -1956,6 +1982,58 @@ async function handleWorkspaceCommand(fb, uid, phone, command) {
   await sendWhatsAppMessage(phone, `${emoji} Pronto! Agora o que você lançar por aqui vai para *${chosen.label}*, e as perguntas de gastos e saldo também olham esse espaço.\nPara voltar: *modo pessoal*.`);
 }
 
+// Apelido: "me chama de Sam", "me chama pelo nome", "qual meu apelido?" e a
+// resposta à pergunta feita logo depois de vincular. Vale para o WhatsApp,
+// o Pulsinho do app e a saudação do Início (userData.data.nickname).
+const NICKNAME_QUESTION_TTL_MS = 24 * 60 * 60 * 1000;
+function accountFirstName() {
+  return firstName(messageContext.getStore()?.accountName || "");
+}
+async function handleNicknameAnswer(fb, uid, phone, answer) {
+  const first = accountFirstName();
+  const byName = first ? `de *${first}*` : "pelo seu nome";
+  if (answer.kind === "set") {
+    const saved = await withUserData(fb, uid, (state) => {
+      state.nickname = answer.nickname;
+      delete state.whatsappPendingNickname;
+      return answer.nickname;
+    }, "set_nickname");
+    await sendWhatsAppMessage(phone, `Combinado, *${saved}*! 💜 Vou te chamar assim daqui pra frente, aqui e no app.\nPara trocar, mande *me chama de* + apelido. Para voltar ao seu nome, *me chama pelo nome*.`);
+    return;
+  }
+  if (answer.kind === "ask") {
+    await withUserData(fb, uid, (state) => {
+      state.whatsappPendingNickname = { createdAt: new Date().toISOString() };
+      return true;
+    }, "ask_nickname");
+    await sendWhatsAppMessage(phone, "Claro! Como você quer que eu te chame? Responda só com o apelido 😊");
+    return;
+  }
+  if (answer.kind === "show") {
+    const nick = cleanNickname((await fb.firestore().collection("userData").doc(uid).get()).data()?.data?.nickname);
+    await sendWhatsAppMessage(phone, nick
+      ? `Eu te chamo de *${nick}* 😊 Para trocar, mande *me chama de* + apelido. Para voltar ao seu nome, *me chama pelo nome*.`
+      : `Ainda não tenho um apelido seu, então te chamo ${byName}. Se quiser um, mande *me chama de* + apelido.`);
+    return;
+  }
+  // "clear" (me chama pelo nome) e "decline" (não quero apelido)
+  await withUserData(fb, uid, (state) => {
+    delete state.nickname;
+    delete state.whatsappPendingNickname;
+    return true;
+  }, `nickname_${answer.kind}`);
+  await sendWhatsAppMessage(phone, answer.kind === "clear"
+    ? `Tudo bem! Volto a te chamar ${byName} 😊`
+    : `Fechado, sigo te chamando ${byName} 😊 Se um dia quiser um apelido, é só mandar *me chama de* + apelido.`);
+}
+async function clearPendingNickname(fb, uid) {
+  await withUserData(fb, uid, (state) => {
+    if (!state.whatsappPendingNickname) return undefined;
+    delete state.whatsappPendingNickname;
+    return true;
+  });
+}
+
 const { OFFICIAL_APP_URL } = require("./_lib/billing");
 const PRIVACY_URL = `${String(process.env.APP_BASE_URL || process.env.PUBLIC_APP_URL || OFFICIAL_APP_URL).trim().replace(/\/$/, "")}/privacy`;
 
@@ -1964,6 +2042,7 @@ Pode falar comigo do seu jeito, como numa conversa normal — não precisa decor
 
 💬 *Conversa*
 "bom dia pulsinho", tirar dúvidas, pedir ideias, ajuda pra escrever uma mensagem…
+"me chama de Sam" — passo a te chamar pelo apelido (aqui e no app)
 
 💸 *Finanças*
 "gastei 45 no mercado" · "recebi 200 de freela"
@@ -2002,31 +2081,38 @@ Pode falar comigo do seu jeito, como numa conversa normal — não precisa decor
 🔐 Exclusões sempre pedem sua confirmação (e nunca por áudio). Tudo fica sincronizado com o app.
 ✨ "sugestões" — mostra o que dá para resolver agora (tarefas atrasadas, notas, assinaturas).`;
 
-// Boas-vindas depois de vincular: curta e prática. Antes eram três
-// mensagens, a do meio com a lista inteira de comandos (~40 linhas) logo de
-// cara. Agora: (1) confirmação + quatro exemplos prontos para copiar e o que
-// mais funciona (áudio, foto); (2) próximo passo e como os dados são
-// tratados. A lista completa continua a um "ajuda" de distância.
-function buildWelcomeMessages(name) {
-  const first = String(name || "").trim().split(/\s+/)[0];
-  const hello = first && !/^(usu[aá]rio|user)$/i.test(first) ? `Oi, ${first}! 💜` : "Oi! 💜";
-  return [
-    `${hello} *WhatsApp conectado ao PulseNote* ✅
+// Boas-vindas depois de vincular, em três partes curtas:
+// (1) confirmação + exemplos prontos para copiar; (2) modo em uso, ajuda e
+// privacidade; (3) a pergunta do apelido (com botão "Pode ser pelo nome").
+// Se a pessoa já tem apelido (revinculou o número), ele é usado e a
+// pergunta não é feita de novo. A lista completa fica a um "ajuda".
+function buildWelcomeMessages(name, { workspaceLabel = "Pessoal", nickname = "" } = {}) {
+  const first = firstName(name);
+  const nick = cleanNickname(nickname);
+  const who = nick || first;
+  const hello = who ? `Oi, ${who}! 💜` : "Oi! 💜";
+  const messages = [
+    `${hello} *Seu WhatsApp está conectado ao PulseNote* ✅
 
-Eu sou o *Pulsinho*. O que você me mandar aqui entra direto no app — e o que está no app eu também enxergo.
+Eu sou o *Pulsinho*, seu assistente. O que você me mandar aqui entra direto no app, e o que está no app eu também enxergo.
 
-*Experimente agora* (é só copiar e enviar):
+*Teste agora* (é só copiar e enviar):
 💸 gastei 32 no almoço
 ⏰ me lembra de pagar o aluguel dia 5 às 9h
 ✅ tarefa: enviar o relatório sexta
 📅 o que tenho amanhã?
+💬 como estão minhas finanças?
 
 🎙️ Pode mandar *áudio* e 📷 *foto* de comprovante ou boleto que eu leio e registro.`,
-    `👉 Comece contando um gasto de hoje ou pedindo um lembrete.
-📋 *ajuda* mostra tudo o que eu faço · *saldo* mostra como está o mês.
+    `📂 Estou lançando em *${workspaceLabel}*, o mesmo modo escolhido em Finanças no app. Para trocar, mande *modo pessoal*, *modo casal*, *modo família* ou *modo empresa*.
 
+📋 *ajuda* mostra tudo o que eu faço · *saldo* mostra como está o mês.
 🔐 Nada é apagado sem a sua confirmação. Como cuido dos seus dados: ${PRIVACY_URL}`,
   ];
+  const nicknameQuestion = nick ? "" : `Última coisa: como você prefere que eu te chame? 😊
+Pode ser um apelido (é só responder, por exemplo, *Sam*)${first ? ` ou toque em *Pode ser pelo nome* para eu seguir te chamando de ${first}` : ""}.
+Dá para trocar quando quiser com *me chama de* + apelido.`;
+  return { messages, nicknameQuestion };
 }
 
 async function handleAutopilotText(fb, uid, phone, rawText) {
@@ -2280,7 +2366,7 @@ module.exports = async (req, res) => {
     const mediaRecognitionEnabled = canUse("mediaRecognition");
     const pdfReportsEnabled = canUse("pdfReports");
 
-    const { categories, lastFinanceEntry, pendingClarification, pendingFinanceEdit, pendingMediaEntry, pendingDelete, pendingAssistantAction, pendingTaskPriority, pendingTaskTwin } =
+    const { categories, lastFinanceEntry, pendingClarification, pendingFinanceEdit, pendingMediaEntry, pendingDelete, pendingAssistantAction, pendingTaskPriority, pendingTaskTwin, pendingNickname } =
       await timeStage("load_user_context", message.id, () => getUserCategoriesAndContext(fb, uid));
     const today = getTodayInBrazil();
 
@@ -2326,6 +2412,10 @@ module.exports = async (req, res) => {
         }
         return respondOk();
       }
+      if (replyId === "nick:keep") {
+        await handleNicknameAnswer(fb, uid, fromPhone, { kind: "decline" });
+        return respondOk();
+      }
       if (await handleTaskPriorityButton(fb, uid, fromPhone, replyId)) return respondOk();
       if (await handleAutopilotButton(fb, uid, fromPhone, replyId)) return respondOk();
       if (await handleFinanceButton(fb, uid, fromPhone, replyId, categories)) return respondOk();
@@ -2345,6 +2435,25 @@ module.exports = async (req, res) => {
           await handlePulsinhoConfirmation(fb, uid, fromPhone, decision, pendingAssistantAction, { fromAudio: message.wasAudio });
           return respondOk();
         }
+      }
+
+      // Apelido: comando a qualquer hora ou resposta à pergunta das boas-vindas.
+      const nicknameCommand = parseNicknameCommand(rawText);
+      if (nicknameCommand) {
+        await handleNicknameAnswer(fb, uid, fromPhone, nicknameCommand);
+        return respondOk();
+      }
+      if (pendingNickname && pendingIsFresh(pendingNickname, NICKNAME_QUESTION_TTL_MS)) {
+        const answer = parseNicknameReply(rawText, accountFirstName());
+        if (answer) {
+          await handleNicknameAnswer(fb, uid, fromPhone, answer);
+          return respondOk();
+        }
+        // Mandou outra coisa (um gasto, uma tarefa): segue o fluxo e não
+        // pergunta de novo.
+        await clearPendingNickname(fb, uid);
+      } else if (pendingNickname) {
+        await clearPendingNickname(fb, uid);
       }
 
       // "modo casal" / "qual modo?" — troca ou mostra o modo financeiro.
