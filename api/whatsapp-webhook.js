@@ -1998,7 +1998,7 @@ async function handleNicknameAnswer(fb, uid, phone, answer) {
       delete state.whatsappPendingNickname;
       return answer.nickname;
     }, "set_nickname");
-    await sendWhatsAppMessage(phone, `Combinado, *${saved}*! 💜 Vou te chamar assim daqui pra frente, aqui e no app.\nPara trocar, mande *me chama de …*. Para voltar ao seu nome, *me chama pelo nome*.`);
+    await sendWhatsAppMessage(phone, `Combinado, *${saved}*! 💜 Vou te chamar assim daqui pra frente, aqui e no app.\nPara trocar, mande *me chama de* + apelido. Para voltar ao seu nome, *me chama pelo nome*.`);
     return;
   }
   if (answer.kind === "ask") {
@@ -2012,8 +2012,8 @@ async function handleNicknameAnswer(fb, uid, phone, answer) {
   if (answer.kind === "show") {
     const nick = cleanNickname((await fb.firestore().collection("userData").doc(uid).get()).data()?.data?.nickname);
     await sendWhatsAppMessage(phone, nick
-      ? `Eu te chamo de *${nick}* 😊 Para trocar, mande *me chama de …*. Para voltar ao seu nome, *me chama pelo nome*.`
-      : `Ainda não tenho um apelido seu, então te chamo ${byName}. Se quiser um, mande *me chama de …*.`);
+      ? `Eu te chamo de *${nick}* 😊 Para trocar, mande *me chama de* + apelido. Para voltar ao seu nome, *me chama pelo nome*.`
+      : `Ainda não tenho um apelido seu, então te chamo ${byName}. Se quiser um, mande *me chama de* + apelido.`);
     return;
   }
   // "clear" (me chama pelo nome) e "decline" (não quero apelido)
@@ -2024,7 +2024,7 @@ async function handleNicknameAnswer(fb, uid, phone, answer) {
   }, `nickname_${answer.kind}`);
   await sendWhatsAppMessage(phone, answer.kind === "clear"
     ? `Tudo bem! Volto a te chamar ${byName} 😊`
-    : `Fechado, sigo te chamando ${byName} 😊 Se um dia quiser um apelido, é só mandar *me chama de …*.`);
+    : `Fechado, sigo te chamando ${byName} 😊 Se um dia quiser um apelido, é só mandar *me chama de* + apelido.`);
 }
 async function clearPendingNickname(fb, uid) {
   await withUserData(fb, uid, (state) => {
@@ -2042,6 +2042,7 @@ Pode falar comigo do seu jeito, como numa conversa normal — não precisa decor
 
 💬 *Conversa*
 "bom dia pulsinho", tirar dúvidas, pedir ideias, ajuda pra escrever uma mensagem…
+"me chama de Sam" — passo a te chamar pelo apelido (aqui e no app)
 
 💸 *Finanças*
 "gastei 45 no mercado" · "recebi 200 de freela"
@@ -2110,7 +2111,7 @@ Eu sou o *Pulsinho*, seu assistente. O que você me mandar aqui entra direto no 
   ];
   const nicknameQuestion = nick ? "" : `Última coisa: como você prefere que eu te chame? 😊
 Pode ser um apelido (é só responder, por exemplo, *Sam*)${first ? ` ou toque em *Pode ser pelo nome* para eu seguir te chamando de ${first}` : ""}.
-Dá para trocar quando quiser com *me chama de …*.`;
+Dá para trocar quando quiser com *me chama de* + apelido.`;
   return { messages, nicknameQuestion };
 }
 
