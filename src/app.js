@@ -4,7 +4,6 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
-import { createAutopilotUI } from "./autopilot-ui.js";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
@@ -30,15 +29,17 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=99";
+} from "./app/profile.js?v=100";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=99";
+} from "./app/xlsx-export.js?v=100";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=99";
+} from "./app/recurring.js?v=100";
+import { normalizeMoneyWords } from "./app/money-words.js?v=100";
+import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
 // Rede de segurança: mostra erros na TELA em vez de falhar calado
@@ -54,6 +55,8 @@ let lastShownRuntimeError = "";
 const pulsinhoConversation = [];
 let pulsinhoConversationRestored = "";
 let pendingPulsinhoAction = null;
+let pulsinhoBusy = false; // uma pergunta por vez (ver askPulsinhoFromDashboard)
+let pulsinhoLastFailed = ""; // pergunta que falhou, para "Tentar de novo"
 // Ações que o Pulsinho devolveu e que precisam de um "sim" (exclusões,
 // gasto com categoria incerta). As demais são aplicadas na hora, com
 // botão de desfazer no próprio balão da conversa.
@@ -344,7 +347,9 @@ async function performSyncToServer() {
     console.error("Erro ao salvar no Firestore:", err);
     const key = getStorageKey();
     if (key) localStorage.setItem(key, JSON.stringify(state)); // nunca perde o dado localmente
-    window.dispatchEvent(new CustomEvent("pulsenote:synced", { detail: { ok: false, offline: !navigator.onLine } }));
+    // willRetry: ainda há nova tentativa automática (o selo segue "Salvando…");
+    // sem ela, quem mostra estado de salvamento exibe "Erro ao salvar".
+    window.dispatchEvent(new CustomEvent("pulsenote:synced", { detail: { ok: false, offline: !navigator.onLine, willRetry: navigator.onLine && _syncRetries < 3 } }));
     if (!navigator.onLine) return;
     // Retry com backoff exponencial (máx 3 tentativas, 2s/4s/8s)
     if (_syncRetries < 3) {
@@ -518,11 +523,13 @@ const appReady = new Promise((resolve) => {
 
         // O espaço escolhido na configuração inicial vira o espaço ao abrir o app.
         if (firstSnapshotForUser && state.preferredWorkspace && state.preferredWorkspace !== "personal") {
-          setActiveFinanceWorkspace(state.preferredWorkspace);
+          // Espaço compartilhado só existe depois que a lista de espaços
+          // chega: fica guardado e é aplicado em loadFinanceSpaces().
+          if (["couple", "family", "business"].includes(state.preferredWorkspace)) setActiveFinanceWorkspace(state.preferredWorkspace);
+          else pendingWorkspaceRestore = state.preferredWorkspace;
         }
         renderAllUnlessEditingNote(); // re-renderiza com os dados confirmados do servidor
         if (onboardingReady) getOnboarding()?.sync();
-        autopilotUi.invalidate();
         if (firstSnapshotForUser && Object.keys(dirtyBases).length) scheduleSyncToServer();
         firstSnapshotForUser = false;
 
@@ -746,6 +753,7 @@ let notesFolderFilter = "all"; // filtro de pasta ativo na biblioteca de Notas
 // Mês ativo na view de Finanças. Formato "YYYY-MM". Começa no mês atual.
 let finActiveMonth = todayIso.slice(0, 7);
 let activeWorkspaceId = "personal";
+let pendingWorkspaceRestore = ""; // espaço compartilhado lembrado, aplicado quando a lista de espaços chega
 let sharedFinanceSpaces = [];
 let sharedFinanceInvites = [];
 const sharedSpaceSyncTimers = new Map();
@@ -759,13 +767,6 @@ const elements = {
   globalSearch: document.querySelector("#globalSearch"),
   toast: document.querySelector("#toast"),
 };
-// Sugestões inteligentes: faixas no Planner, Notas e Finanças e
-// "Próximos passos" na conversa do Pulsinho (ver autopilot-ui.js).
-const autopilotUi = createAutopilotUI({
-  getToken: () => currentUser,
-  notify: (message) => showToast(message),
-  onChange: () => updatePulsinhoSuggestions(),
-});
 
 // Saída da abertura: o Pulsinho dá um impulso e voa em arco até o logo do
 // app (barra lateral no computador, topo no celular) enquanto a tela se
@@ -786,12 +787,16 @@ function playSplashExit(overlay) {
   const lift = Math.min(120, Math.abs(dy) * 0.35 + 40);
   hop.style.animation = "none";
   overlay.querySelectorAll(".pulsinho-ring, .pulsinho-orbit").forEach((el) => { el.style.display = "none"; });
+  // O lugar do logo fica vazio até ele pousar: antes o mascote do logo já
+  // estava lá enquanto o outro voava, e por um instante apareciam dois.
+  logo.style.opacity = "0";
+  const showLogo = () => { logo.style.opacity = ""; };
   const flight = hop.animate([
     { transform: "none" },
     { transform: "translateY(10px) scale(1.1, .88)", offset: 0.16 },
     { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - lift}px) scale(${(1 + scale) / 2}) rotate(-12deg)`, offset: 0.58 },
     { transform: `translate(${dx}px, ${dy}px) scale(${scale}) rotate(0deg)` },
-  ], { duration: 820, easing: "cubic-bezier(.45,0,.2,1)", fill: "forwards" });
+  ], { duration: 640, easing: "cubic-bezier(.45,0,.2,1)", fill: "forwards" });
   // A tela aparece por baixo: o fundo da abertura esmaece enquanto a tela
   // assenta com um zoom leve (de 98,5% para 100%) e os blocos chegam em
   // sequência. Só opacidade e transform — quem desenha é a placa de vídeo,
@@ -806,18 +811,19 @@ function playSplashExit(overlay) {
   const veil = document.createElement("i");
   veil.className = "app-loading-veil";
   overlay.prepend(veil);
-  veil.animate([{ opacity: 1 }, { opacity: 1, offset: 0.28 }, { opacity: 0 }], { duration: 800, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
+  veil.animate([{ opacity: 1 }, { opacity: 1, offset: 0.28 }, { opacity: 0 }], { duration: 620, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
   const view = document.querySelector(".view.active-view");
   if (view) {
     const origin = `${cx - view.getBoundingClientRect().left}px 0px`;
     view.animate([
       { transform: "translateY(10px) scale(.985)", transformOrigin: origin },
       { transform: "none", transformOrigin: origin },
-    ], { duration: 900, delay: 140, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards" });
+    ], { duration: 700, delay: 100, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards" });
   }
   const blocks = view ? [...(view.children.length === 1 ? view.firstElementChild.children : view.children)].filter((el) => el.getClientRects().length).slice(0, 8) : [];
-  blocks.forEach((el, i) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 480, delay: 240 + i * 60, easing: "cubic-bezier(.33,1,.68,1)", fill: "backwards" }));
+  blocks.forEach((el, i) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 180 + i * 45, easing: "cubic-bezier(.33,1,.68,1)", fill: "backwards" }));
   flight.finished.then(() => {
+    showLogo();
     logo.animate([
       { transform: "scale(.7)" },
       { transform: "scale(1.22) rotate(-8deg)", offset: 0.45 },
@@ -832,7 +838,7 @@ function playSplashExit(overlay) {
     ring.animate([{ transform: "translate(-50%,-50%) scale(.5)", opacity: 0.9 }, { transform: "translate(-50%,-50%) scale(2.6)", opacity: 0 }], { duration: 760, easing: "cubic-bezier(.2,.7,.3,1)", fill: "forwards" })
       .finished.then(() => ring.remove(), () => ring.remove());
     overlay.remove();
-  }, () => overlay.remove());
+  }, () => { showLogo(); overlay.remove(); });
   return true;
 }
 
@@ -878,7 +884,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // começava e, no mesmo instante, a montagem de todas as telas travava o
   // processador por meio segundo (no celular): a saída nascia congelada.
   const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  const minShow = reduceMotion ? 900 : 1250;
+  const minShow = reduceMotion ? 700 : 950;
   let splashLeaving = false;
   const leaveSplash = async () => {
     if (splashLeaving) return;
@@ -963,7 +969,6 @@ async function mountAppAfterSplashData() {
   await yieldToBrowser();
   bindPremiumDashboard();
   await loadFinanceSpaces({ silent: true });
-  autopilotUi.bind();
   bindPlannerNav();
   bindPlannerQuickAdd();
   bindNoteDetail();
@@ -1004,7 +1009,6 @@ async function mountAppAfterSplashData() {
   }
   await yieldToBrowser();
   await renderAllInSteps();
-  autopilotUi.load();
   handlePwaShortcutAction();
 }
 
@@ -1122,7 +1126,7 @@ function renderProfileButton(user) {
   // assim ele nunca fica "preso" num container estreito que quebra
   // o posicionamento no mobile (bug do print: dropdown cortado à esquerda).
   wrapper.innerHTML = `
-    <button class="user-avatar-btn" id="profileBtn" title="${escapeHtml(user?.name || "Perfil")}" style="overflow:hidden">
+    <button type="button" class="user-avatar-btn" id="profileBtn" title="${escapeHtml(user?.name || "Perfil")}" aria-label="Menu da conta${user?.name ? ` de ${escapeHtml(user.name)}` : ""}" aria-expanded="false" style="overflow:hidden">
       ${avatarContent}
     </button>
   `;
@@ -1176,8 +1180,16 @@ function renderProfileButton(user) {
     dropdown.style.left  = "auto";
   }
 
-  function openDropdown()  { positionDropdown(); dropdown.hidden = false; backdrop.hidden = false; }
-  function closeDropdown() { dropdown.hidden = true; backdrop.hidden = true; }
+  // aria-expanded acompanha o menu; Esc fecha e devolve o foco ao avatar.
+  const avatarBtn = () => document.getElementById("profileBtn");
+  function openDropdown()  { positionDropdown(); dropdown.hidden = false; backdrop.hidden = false; avatarBtn()?.setAttribute("aria-expanded", "true"); }
+  function closeDropdown() {
+    const hadFocus = dropdown.contains(document.activeElement);
+    dropdown.hidden = true; backdrop.hidden = true;
+    avatarBtn()?.setAttribute("aria-expanded", "false");
+    if (hadFocus) avatarBtn()?.focus();
+  }
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !dropdown.hidden) closeDropdown(); });
 
   document.getElementById("profileBtn").addEventListener("click", (e) => {
     e.stopPropagation();
@@ -1189,7 +1201,7 @@ function renderProfileButton(user) {
 
   document.getElementById("dropdownLogout").addEventListener("click", async () => {
     closeDropdown();
-    if (!confirm("Deseja sair da sua conta?")) return;
+    if (!(await confirmAction({ title: "Sair da sua conta?", message: "Seus dados ficam salvos na nuvem.", confirmLabel: "Sair", danger: false }))) return;
     clearTimeout(syncTimer);
     try { await syncToServer(); } finally { await logout(); }
   });
@@ -1374,7 +1386,70 @@ function renderSettingsBoard() {
   if (notesSwitch) notesSwitch.setAttribute("aria-checked", String(state?.aiReadNotes !== false));
 
   renderNotifPrefs();
+  renderSettingsQuick();
   if (typeof renderAutopilotAiPreference === "function") renderAutopilotAiPreference();
+}
+
+// "Ative o essencial" (topo de Configurações): as quatro chaves que mais
+// fazem diferença, sem precisar abrir Integrações/Notificações. Cada uma
+// usa a mesma ação da chave completa lá dentro (ficam sempre iguais).
+function renderSettingsQuick() {
+  const root = document.getElementById("stQuick");
+  if (!root) return;
+  const linked = Boolean(state?.whatsappLinkedPhone);
+  const pushOn = Boolean(document.getElementById("appReminderOptIn")?.checked);
+  const waRemind = linked && Boolean(state?.whatsappReminderOptIn);
+  const notesOn = state?.aiReadNotes !== false;
+  const setText = (id, text) => { const el = document.getElementById(id); if (el && el.textContent !== text) el.textContent = text; };
+  const waBtn = document.getElementById("stQuickWaBtn");
+  if (waBtn) {
+    waBtn.textContent = linked ? "Gerenciar" : "Conectar";
+    waBtn.classList.toggle("is-primary", !linked);
+    waBtn.setAttribute("aria-label", linked ? "Gerenciar o WhatsApp conectado" : "Conectar o WhatsApp");
+  }
+  setText("stQuickWaSub", linked ? `Conectado • +${state.whatsappLinkedPhone}` : "Anote gastos e tarefas por mensagem");
+  document.getElementById("stQuickWaSub")?.classList.toggle("is-on", linked);
+  document.getElementById("stQuickPush")?.setAttribute("aria-checked", String(pushOn));
+  setText("stQuickPushSub", pushOn ? "Ativas — lembretes de tarefas e agenda" : "Lembretes de tarefas e agenda");
+  const remind = document.getElementById("stQuickWaRemind");
+  if (remind) {
+    remind.setAttribute("aria-checked", String(waRemind));
+    remind.classList.toggle("is-locked", !linked);
+  }
+  setText("stQuickWaRemindSub", linked ? (waRemind ? "Ativos — tarefas, agenda e orçamento" : "Tarefas, agenda e orçamento") : "Conecte o WhatsApp para ativar");
+  document.getElementById("stQuickNotes")?.setAttribute("aria-checked", String(notesOn));
+  setText("stQuickNotesSub", notesOn ? "Responde com base no que você anotou" : "Desligado — o Pulsinho vê só os títulos");
+  const on = [linked, pushOn, waRemind, notesOn].filter(Boolean).length;
+  setText("stQuickCount", `${on} de 4`);
+  root.classList.toggle("is-complete", on === 4);
+  setText("stQuickSub", on === 4 ? "Tudo ligado. Você pode desligar qualquer item aqui." : "Receba lembretes e fale com o Pulsinho de onde estiver.");
+}
+
+function bindSettingsQuick() {
+  const root = document.getElementById("stQuick");
+  if (!root || root.dataset.bound) return;
+  root.dataset.bound = "1";
+  root.addEventListener("click", (event) => {
+    if (event.target.closest("#stQuickWaBtn")) {
+      if (state.whatsappLinkedPhone) openSettingsSection("integracoes");
+      else { startWhatsappLink(); setTimeout(renderSettingsBoard, 400); }
+      return;
+    }
+    if (event.target.closest("#stQuickPush")) { document.getElementById("stPushSwitch")?.click(); return; }
+    if (event.target.closest("#stQuickNotes")) { document.getElementById("stAiNotesSwitch")?.click(); return; }
+    if (event.target.closest("#stQuickWaRemind")) {
+      if (!state.whatsappLinkedPhone) {
+        showToast("Conecte o WhatsApp primeiro — depois é só ligar os lembretes.");
+        startWhatsappLink();
+        return;
+      }
+      const box = document.getElementById("whatsappReminderOptIn");
+      if (!box) return;
+      box.checked = !box.checked;
+      box.dispatchEvent(new Event("change", { bubbles: true }));
+      renderSettingsQuick();
+    }
+  });
 }
 
 // "O que avisar" (Configurações › Notificações): liga/desliga cada tipo
@@ -1442,8 +1517,46 @@ function stSetActiveNav(key) {
   });
 }
 
+// Indicador da seção ativa (computador): acompanha a rolagem da página.
+// Antes ficava preso em "Conta" (ou no último item clicado) mesmo com a
+// tela já mostrando outra seção. A linha de referência fica a ~35% da
+// altura; no fim da página, vale a última seção. Logo após um clique, a
+// rolagem suave não "rouba" o destaque do item escolhido.
+let stSpyHoldUntil = 0;
+let stNavBeforeDrawer = "";
+let stSpyFrame = 0;
+function stSyncNavToScroll() {
+  stSpyFrame = 0;
+  if (stIsMobile() || stOpenKey || performance.now() < stSpyHoldUntil) return;
+  const view = document.getElementById("settingsView");
+  if (!view || view.hidden || !view.getClientRects().length) return;
+  const cards = [...view.querySelectorAll("[data-st-spy]")].filter((el) => el.getClientRects().length);
+  if (!cards.length) return;
+  const vh = window.innerHeight || document.documentElement.clientHeight;
+  const line = vh * 0.35;
+  const scroller = document.scrollingElement || document.documentElement;
+  // Página que não rola (tela alta): tudo está à vista; vale o último clique.
+  if (scroller.scrollHeight <= scroller.clientHeight + 4) return;
+  const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
+  let pick = scroller.scrollTop <= 4 ? cards[0] : null;
+  if (!pick && atEnd) {
+    pick = cards.filter((el) => el.getBoundingClientRect().bottom <= vh + 1).pop();
+  }
+  if (!pick) {
+    pick = cards.find((el) => { const r = el.getBoundingClientRect(); return r.top <= line && r.bottom >= line; });
+  }
+  if (!pick) {
+    let best = Infinity;
+    cards.forEach((el) => { const r = el.getBoundingClientRect(); const d = Math.min(Math.abs(r.top - line), Math.abs(r.bottom - line)); if (d < best) { best = d; pick = el; } });
+  }
+  if (pick) stSetActiveNav(pick.dataset.stSpy);
+}
+function stQueueNavSync() { if (!stSpyFrame) stSpyFrame = requestAnimationFrame(stSyncNavToScroll); }
+
 function openSettingsSection(key) {
   if (!ST_TITLES[key]) return;
+  stSpyHoldUntil = performance.now() + 900;
+  if (!stOpenKey) stNavBeforeDrawer = document.querySelector(".st-nav-item.active")?.dataset.st || "conta";
   stSetActiveNav(key);
   const inline = key === "aparencia" || key === "inteligencia";
   if (inline && !stIsMobile()) {
@@ -1492,7 +1605,11 @@ function closeSettingsDrawer({ keepNav = false } = {}) {
     if (drawer) { drawer.hidden = true; drawer.style.pointerEvents = ""; }
     document.body.classList.remove("st-drawer-open");
   };
-  if (!keepNav && stOpenKey) stSetActiveNav(stIsMobile() ? "" : "conta");
+  if (!keepNav && stOpenKey) {
+    if (stIsMobile()) stSetActiveNav("");
+    // O fundo não rola com o painel aberto: volta ao destaque de antes.
+    else stSetActiveNav(stNavBeforeDrawer || "conta");
+  }
   stOpenKey = "";
   const card = drawer?.querySelector(".st-drawer-card");
   if (!wasOpen || keepNav || !card?.animate || prefersReducedMotion()) { finish(); return; }
@@ -1519,6 +1636,8 @@ function bindSettingsBoard() {
     const proxy = event.target.closest("[data-st-proxy]");
     if (proxy) document.getElementById(proxy.dataset.stProxy)?.click();
   });
+  document.addEventListener("scroll", stQueueNavSync, { passive: true, capture: true });
+  window.addEventListener("resize", stQueueNavSync, { passive: true });
   document.getElementById("stDrawerClose")?.addEventListener("click", () => closeSettingsDrawer());
   document.getElementById("stDrawerBack")?.addEventListener("click", () => closeSettingsDrawer());
   document.getElementById("stDrawer")?.addEventListener("click", (event) => { if (event.target.id === "stDrawer") closeSettingsDrawer(); });
@@ -1552,7 +1671,8 @@ function bindSettingsBoard() {
   });
   document.getElementById("appReminderOptIn")?.addEventListener("change", () => setTimeout(renderSettingsBoard, 0));
   bindNotifPrefs();
-  window.matchMedia("(max-width: 760px)").addEventListener?.("change", () => { if (stOpenKey) closeSettingsDrawer(); stSetActiveNav(stIsMobile() ? "" : "conta"); });
+  bindSettingsQuick();
+  window.matchMedia("(max-width: 760px)").addEventListener?.("change", () => { if (stOpenKey) closeSettingsDrawer(); if (stIsMobile()) stSetActiveNav(""); else { stSetActiveNav("conta"); stQueueNavSync(); } });
   if (stIsMobile()) stSetActiveNav("");
 }
 
@@ -2197,7 +2317,7 @@ function bindSettingsView() {
 
   // ── Sair da conta ───────────────────────────────────────────────
   document.getElementById("settingsLogoutBtn").addEventListener("click", async () => {
-    if (!confirm("Deseja sair da sua conta?")) return;
+    if (!(await confirmAction({ title: "Sair da sua conta?", message: "Seus dados ficam salvos na nuvem.", confirmLabel: "Sair", danger: false }))) return;
     await syncToServer();
     await logout();
   });
@@ -2250,7 +2370,7 @@ function bindSettingsView() {
   // ── WhatsApp: desvincular ──────────────────────────────────────────
   document.getElementById("settingsWhatsappUnlinkBtn")?.addEventListener("click", async () => {
     hideSettingsMsg();
-    if (!confirm("Desvincular esse número do WhatsApp? Você pode gerar um novo código depois, a qualquer momento.")) return;
+    if (!(await confirmAction({ title: "Desvincular o WhatsApp?", message: "Você pode gerar um novo código depois, a qualquer momento.", confirmLabel: "Desvincular" }))) return;
     try {
       const token = await currentUser?.getIdToken();
       const response = await fetch("/api/whatsapp-unlink", {
@@ -2298,12 +2418,12 @@ function bindSettingsView() {
     e.target.value = "";
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         const parsed = JSON.parse(reader.result);
         const incoming = parsed?.data && parsed?.pulsenoteBackup ? parsed.data : parsed;
         if (!incoming || typeof incoming !== "object") throw new Error("formato inválido");
-        if (!confirm("Isso vai SUBSTITUIR todos os seus dados atuais pelos do backup. Essa ação não pode ser desfeita. Continuar?")) return;
+        if (!(await confirmAction({ title: "Substituir seus dados pelo backup?", message: "Tudo o que está no app agora será trocado pelo conteúdo do arquivo. Essa ação não pode ser desfeita.", confirmLabel: "Substituir" }))) return;
         state = normalizeState(incoming);
         saveState();
         renderAll();
@@ -2337,7 +2457,7 @@ function bindSettingsView() {
       showSettingsMsg("Entre novamente na sua conta antes de excluí-la.", "error");
       return;
     }
-    if (!confirm("Tem certeza que quer excluir sua conta? Todos os seus dados (notas, tarefas, agenda, metas e finanças) serão apagados PERMANENTEMENTE. Essa ação não pode ser desfeita.")) return;
+    if (!(await confirmAction({ title: "Excluir sua conta?", message: "Todos os seus dados (notas, tarefas, agenda, metas e finanças) serão apagados para sempre. Essa ação não pode ser desfeita.", confirmLabel: "Excluir conta" }))) return;
 
     accountDeletionRequested = true;
     let whatsappUnlinked = false;
@@ -2540,7 +2660,10 @@ function normalizeState(parsed) {
   // não têm esses campos: avisos ficam todos ligados (como sempre foi) e quem
   // já tem dados nunca vê a configuração inicial.
   parsed.notificationPrefs = normalizeNotificationPrefs(parsed.notificationPrefs);
-  if (!["personal", "couple", "family", "business"].includes(parsed.preferredWorkspace)) parsed.preferredWorkspace = "personal";
+  // Modo financeiro em uso (o WhatsApp e a IA seguem o mesmo): um dos 4
+  // fixos ou o id de um espaço compartilhado.
+  if (!["personal", "couple", "family", "business"].includes(parsed.preferredWorkspace)
+    && !(typeof parsed.preferredWorkspace === "string" && /^[A-Za-z0-9_-]{6,128}$/.test(parsed.preferredWorkspace))) parsed.preferredWorkspace = "personal";
   if (typeof parsed.onboardingDone !== "boolean") parsed.onboardingDone = hasUserData(parsed);
   // Retrocompatibilidade: lançamentos, tarefas e metas antigos não tinham
   // esses campos — garantimos que existam pra não quebrar o restante do app.
@@ -2635,6 +2758,8 @@ function createDesignPreviewState(mode = "1") {
         checklist: [{ id: "pn5-1", text: "Capítulo 3", done: false }, { id: "pn5-2", text: "Artigo sobre hábitos", done: false }] },
       { id: "preview-note-6", title: "Finanças pessoais", description: "Revisar gastos do mês, ajustar metas e atualizar planilha.", descriptionHtml: 'Revisar gastos do mês, <span style="background-color: rgb(253, 224, 71);">ajustar metas</span> e atualizar planilha.', category: "Pessoal", folder: "Pessoal", tags: [], priority: "Media", color: "green", favorite: false, createdAt: offsetDate(-6), attachments: [], goal: "", observations: "",
         checklist: [{ id: "pn6-1", text: "Exportar extrato", done: true }, { id: "pn6-2", text: "Categorizar gastos", done: true }, { id: "pn6-3", text: "Atualizar planilha", done: true }] },
+      { id: "preview-note-7", title: "Mercado da semana", description: "", descriptionHtml: "", category: "Casa", folder: "Pessoal", tags: [], priority: "Media", color: "blue", favorite: false, createdAt: offsetDate(-1), attachments: [], goal: "", observations: "",
+        checklist: [{ id: "pn7-1", text: "Leite integral", done: false, qty: 2 }, { id: "pn7-2", text: "Pão francês", done: false, qty: 10 }, { id: "pn7-3", text: "Ovos", done: false }, { id: "pn7-4", text: "Arroz 5 kg", done: true }, { id: "pn7-5", text: "Detergente", done: true, qty: 3 }] },
     ],
     goals: [{ id: "preview-goal-1", title: "Concluir o relatório mensal e planejar fevereiro.", current: 72, target: 100, milestones: [
       { id: "ms-1", title: "Coletar dados", done: true },
@@ -2783,7 +2908,7 @@ function mountDesignPreviewToggle() {
 
 // Salva mudanças localmente de imediato e agenda o envio para o Firestore
 // (debounce de 1.2s — evita gravar a cada tecla digitada, por exemplo)
-function saveState() {
+function saveState({ skipSpaceSync = false } = {}) {
   for (const field of changedStateKeys(observedState, state, SERVER_OWNED_FIELDS)) {
     if (!(field in dirtyBases)) dirtyBases[field] = cloneState(observedState?.[field]);
     dirtyVersions[field] = (dirtyVersions[field] || 0) + 1;
@@ -2797,7 +2922,7 @@ function saveState() {
   // disparavam tentativas inválidas de sync antes da sessão estar pronta.
   if (currentUser && currentUser.emailVerified) {
     scheduleSyncToServer();
-    if (isSharedFinanceWorkspace(activeWorkspaceId)) scheduleSharedSpaceSync(activeWorkspaceId);
+    if (!skipSpaceSync && isSharedFinanceWorkspace(activeWorkspaceId)) scheduleSharedSpaceSync(activeWorkspaceId);
   }
 }
 
@@ -2905,9 +3030,9 @@ function bindPremiumDashboard() {
   bindBoardsShell();
   document.querySelector(".bd-ws")?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-workspace]");
-    if (button) setActiveFinanceWorkspace(button.dataset.workspace);
+    if (button) setActiveFinanceWorkspace(button.dataset.workspace, { remember: true });
   });
-  document.querySelector("#finWorkspaceSelect")?.addEventListener("change", (event) => setActiveFinanceWorkspace(event.target.value));
+  document.querySelector("#finWorkspaceSelect")?.addEventListener("change", (event) => setActiveFinanceWorkspace(event.target.value, { remember: true }));
 
   const commandForm = document.querySelector("#pulseCommandForm");
   const commandInput = document.querySelector("#pulseCommandInput");
@@ -2971,9 +3096,23 @@ function bindPremiumDashboard() {
       commandForm?.requestSubmit();
       return;
     }
+    if (event.target.closest("[data-pulsinho-retry]")) {
+      retryPulsinhoQuestion();
+      return;
+    }
     const undo = event.target.closest("[data-pulsinho-undo]");
     if (undo) {
       undoPulsinhoAction(undo.dataset.pulsinhoUndo);
+      return;
+    }
+    const prio = event.target.closest("[data-pulsinho-prio]");
+    if (prio) {
+      setPulsinhoTaskPriority(prio.dataset.task, prio.dataset.pulsinhoPrio);
+      return;
+    }
+    const twin = event.target.closest("[data-pulsinho-twin]");
+    if (twin) {
+      resolvePulsinhoTaskTwin(twin.dataset.task, twin.dataset.pulsinhoTwin);
       return;
     }
     if (event.target.closest("[data-pulsinho-action-confirm]")) {
@@ -3185,7 +3324,7 @@ function renderPulsinhoConversation({ loading = false, error = "" } = {}) {
       ? `<div class="bd-msg-actions">${message.actions.map((item) => `<div class="bd-msg-action${item.undone ? " is-undone" : ""}"><span>${escapeHtml(toastCleanText(item.summary) || item.summary)}</span>${item.undone ? "<em>Desfeito</em>" : item.undoKey ? `<button type="button" data-pulsinho-undo="${escapeHtml(item.undoKey)}">Desfazer</button>` : ""}</div>`).join("")}</div>`
       : "";
     const text = side === "ai" ? pulsinhoCleanReply(message.content) : message.content;
-    return `<div class="${classes}">${escapeHtml(text)}${actionsHtml}${followUpHtml}</div>`;
+    return `<div class="${classes}">${escapeHtml(text)}${actionsHtml}${pulsinhoTaskAskHtml(message.taskAsk)}${followUpHtml}</div>`;
   }).join("");
   pulsinhoRenderedCount = pulsinhoConversation.length;
   const multi = pendingPulsinhoActions.length
@@ -3216,8 +3355,10 @@ function renderPulsinhoConversation({ loading = false, error = "" } = {}) {
         </div>
       </section>`
     : "");
-  const loadingMessage = loading ? pulsinhoTypingHtml("Pulsinho está pensando") : "";
-  const errorMessage = error ? `<div class="bd-chat-error">${escapeHtml(error)}</div>` : "";
+  // Carregando: batimento + etapa em texto ("Lendo seus dados…"), que
+  // pulsinhoLoadingStages() atualiza sem redesenhar a conversa.
+  const loadingMessage = loading ? `${pulsinhoTypingHtml("Pulsinho está pensando")}<p class="bd-typing-note" id="bdTypingNote" aria-live="polite">Pensando…</p>` : "";
+  const errorMessage = error ? `<div class="bd-chat-error" role="alert">${escapeHtml(error)}${pulsinhoLastFailed ? ' <button type="button" class="bd-chat-retry" data-pulsinho-retry>Tentar de novo</button>' : ""}</div>` : "";
   root.innerHTML = `${intro}${messages}${loadingMessage}${errorMessage}${action}`;
   document.querySelector("#bdChat")?.classList.toggle("is-thinking", loading);
   const status = document.querySelector("#bdChatStatus");
@@ -3546,9 +3687,6 @@ function updatePulsinhoSuggestions() {
   // sugestões preenchem o espaço até a primeira mensagem da pessoa.
   const docked = window.matchMedia("(min-width: 761px)").matches;
   box.hidden = !(isPulsinhoConvo() || docked) || hasUserMessage || Boolean(document.querySelector("#pulseCommandInput")?.value.trim());
-  // "Próximos passos" (sugestões inteligentes) seguem a mesma regra dos atalhos.
-  const steps = document.querySelector("#bdChatSteps");
-  if (steps) steps.hidden = box.hidden || !Number(steps.dataset.count || 0);
 }
 
 // Recorte (clip-path) que mostra só a área `rect` dentro do cartão `box`.
@@ -3905,8 +4043,31 @@ function updatePulsinhoJump() {
   jump.hidden = root.scrollHeight - root.scrollTop - root.clientHeight < 80;
 }
 
+// Etapas visíveis enquanto o Pulsinho pensa (texto sob o batimento e no
+// status do topo): a pessoa vê que está andando, não travado.
+function pulsinhoLoadingStages() {
+  const steps = [[2200, "Lendo seus dados…"], [6500, "Montando a resposta…"], [15000, "Está levando mais que o normal…"]];
+  const timers = steps.map(([ms, text]) => setTimeout(() => {
+    const note = document.querySelector("#bdTypingNote");
+    if (note) note.textContent = text;
+    const status = document.querySelector("#bdChatStatus");
+    if (status && document.querySelector("#bdChat")?.classList.contains("is-thinking")) status.textContent = text;
+  }, ms));
+  return () => timers.forEach(clearTimeout);
+}
+
+// Uma pergunta por vez (antes, Enter duas vezes mandava duas) e limite de
+// espera: depois de 35 s a conversa mostra o erro com "Tentar de novo".
+const PULSINHO_TIMEOUT_MS = 35000;
 async function askPulsinhoFromDashboard(question) {
+  if (pulsinhoBusy) return;
+  pulsinhoBusy = true;
+  pulsinhoLastFailed = "";
   const input = document.querySelector("#pulseCommandInput");
+  const form = document.querySelector("#pulseCommandForm");
+  form?.setAttribute("aria-busy", "true");
+  const sendButton = form?.querySelector("[type=submit]");
+  if (sendButton) sendButton.disabled = true;
   // O histórico leva também o resumo do que foi feito em cada resposta,
   // para "na verdade foi 40" ou "desfaz a tarefa" terem contexto.
   const history = pulsinhoConversation.map(({ role, content, actions }) => ({
@@ -3918,19 +4079,45 @@ async function askPulsinhoFromDashboard(question) {
   pendingPulsinhoActions = [];
   if (input) input.value = "";
   renderPulsinhoConversation({ loading: true });
+  const stopStages = pulsinhoLoadingStages();
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timeout = setTimeout(() => controller?.abort(), PULSINHO_TIMEOUT_MS);
   try {
+    if (navigator.onLine === false) throw Object.assign(new Error("offline"), { code: "offline" });
     const payload = await pulseApi("/api/pulsinho", {
       method: "POST",
       body: JSON.stringify({ question, history, workspaceId: activeWorkspaceId, providerPreference: state.aiProviderPreference || "auto" }),
+      ...(controller ? { signal: controller.signal } : {}),
     });
     handlePulsinhoPayload(payload);
   } catch (error) {
+    const unavailable = error?.code === "ai_not_configured" || error?.code === "assistant_unavailable";
+    pulsinhoLastFailed = unavailable ? "" : question;
     renderPulsinhoConversation({
-      error: error?.code === "ai_not_configured" || error?.code === "assistant_unavailable"
+      error: unavailable
         ? "A IA conversacional ainda não está disponível neste ambiente. Seus dados não foram alterados."
-        : "A conexão falhou. Seus dados não foram alterados; tente novamente em instantes.",
+        : error?.name === "AbortError"
+          ? "O Pulsinho demorou demais para responder. Seus dados não foram alterados."
+          : error?.code === "offline" || navigator.onLine === false
+            ? "Sem conexão com a internet. Seus dados não foram alterados."
+            : "A conexão falhou. Seus dados não foram alterados.",
     });
+  } finally {
+    clearTimeout(timeout);
+    stopStages();
+    pulsinhoBusy = false;
+    form?.removeAttribute("aria-busy");
+    if (sendButton) sendButton.disabled = false;
   }
+}
+
+// "Tentar de novo": reenvia a última pergunta que falhou (sem duplicá-la).
+function retryPulsinhoQuestion() {
+  const question = pulsinhoLastFailed;
+  if (!question || pulsinhoBusy) return;
+  const last = pulsinhoConversation[pulsinhoConversation.length - 1];
+  if (last?.role === "user" && last.content === question) pulsinhoConversation.pop();
+  askPulsinhoFromDashboard(question);
 }
 
 const PULSINHO_COLLECTIONS = {
@@ -3991,10 +4178,101 @@ function applyPulsinhoActions(actions) {
   return applied;
 }
 
+// ── Prioridade das tarefas criadas pelo Pulsinho ──────────────────
+// Tarefa/lembrete sem prioridade na frase: entra como Média e a resposta
+// traz os botões Baixa · Média · Alta · Urgente. Depois de escolher (ou se
+// a frase já dizia), se existir a MESMA tarefa pendente com outra
+// prioridade, ele pergunta: manter as duas ou excluir a outra.
+const PN_PRIORITIES = [["Baixa", "Baixa"], ["Media", "Média"], ["Alta", "Alta"], ["Urgente", "Urgente"]];
+const pnPriorityLabel = (key) => (PN_PRIORITIES.find(([k]) => k === key) || PN_PRIORITIES[1])[1];
+function pnTaskTitleKey(title) {
+  return String(title || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+}
+function pnTaskTwin(task) {
+  const key = pnTaskTitleKey(task?.title);
+  if (!key) return null;
+  return (state.tasks || []).find((item) => item.id !== task.id && item.status !== "Concluida" && item.status !== "Cancelada"
+    && pnTaskTitleKey(item.title) === key && (item.priority || "Media") !== (task.priority || "Media")) || null;
+}
+function pulsinhoTaskAskFor(actions) {
+  for (const action of actions) {
+    if (action?.type !== "add_task" || !action.record?.id) continue;
+    const task = (state.tasks || []).find((item) => item.id === action.record.id);
+    if (!task) continue;
+    if (action.askPriority) return { taskId: task.id, step: "priority" };
+    const twin = pnTaskTwin(task);
+    if (twin) return { taskId: task.id, step: "twin", twinId: twin.id };
+  }
+  return null;
+}
+function pulsinhoTaskAskHtml(ask) {
+  if (!ask) return "";
+  const task = (state.tasks || []).find((item) => item.id === ask.taskId);
+  if (!task) return "";
+  const id = escapeHtml(task.id);
+  if (ask.step === "priority") {
+    return `<div class="bd-task-ask" role="group" aria-label="Prioridade de “${escapeHtml(task.title)}”">
+      <span class="bd-task-ask-q">Qual a prioridade?</span>
+      <div class="bd-task-ask-opts">${PN_PRIORITIES.map(([key, label]) => `<button type="button" class="bd-prio-chip is-${key.toLowerCase()}${(task.priority || "Media") === key ? " is-current" : ""}" data-pulsinho-prio="${key}" data-task="${id}" aria-pressed="${(task.priority || "Media") === key}"><i aria-hidden="true"></i>${label}</button>`).join("")}</div>
+    </div>`;
+  }
+  if (ask.step === "twin") {
+    const twin = (state.tasks || []).find((item) => item.id === ask.twinId);
+    if (!twin) return "";
+    return `<div class="bd-task-ask is-twin" role="group" aria-label="Tarefa repetida">
+      <span class="bd-task-ask-q">Você já tem “${escapeHtml(twin.title)}” com prioridade <b>${pnPriorityLabel(twin.priority)}</b>. Esta ficou <b>${pnPriorityLabel(task.priority)}</b>. O que prefere?</span>
+      <div class="bd-task-ask-opts">
+        <button type="button" class="bd-btn" data-pulsinho-twin="keep" data-task="${id}">Manter as duas</button>
+        <button type="button" class="bd-btn bd-btn--danger" data-pulsinho-twin="delete" data-task="${id}">Excluir a outra (${pnPriorityLabel(twin.priority)})</button>
+      </div>
+    </div>`;
+  }
+  return ask.done ? `<div class="bd-task-ask is-done">${bdIcon("check")}<span>${escapeHtml(ask.done)}</span></div>` : "";
+}
+function pulsinhoAskMessage(taskId) {
+  return [...pulsinhoConversation].reverse().find((message) => message.taskAsk?.taskId === taskId);
+}
+function setPulsinhoTaskPriority(taskId, priority) {
+  const message = pulsinhoAskMessage(taskId);
+  const task = (state.tasks || []).find((item) => item.id === taskId);
+  if (!message || !task || !PN_PRIORITIES.some(([key]) => key === priority)) return;
+  task.priority = priority;
+  const twin = pnTaskTwin(task);
+  message.taskAsk = twin
+    ? { taskId, step: "twin", twinId: twin.id }
+    : { taskId, step: "done", done: `Prioridade ${pnPriorityLabel(priority)} em “${task.title}”.` };
+  saveState();
+  renderAll();
+  renderPulsinhoConversation();
+}
+function resolvePulsinhoTaskTwin(taskId, choice) {
+  const message = pulsinhoAskMessage(taskId);
+  const task = (state.tasks || []).find((item) => item.id === taskId);
+  if (!message || !task || message.taskAsk?.step !== "twin") return;
+  const twinId = message.taskAsk.twinId;
+  if (choice === "delete") {
+    // A escolha explícita é a confirmação; ainda dá para desfazer.
+    const index = state.tasks.findIndex((item) => item.id === twinId);
+    if (index < 0) { message.taskAsk = { taskId, step: "done", done: "A outra tarefa já não existe mais." }; renderPulsinhoConversation(); return; }
+    const [removed] = state.tasks.splice(index, 1);
+    message.taskAsk = { taskId, step: "done", done: `Excluí a outra “${removed.title}” (${pnPriorityLabel(removed.priority)}). Ficou só a ${pnPriorityLabel(task.priority)}.` };
+    saveState();
+    renderAll();
+    showToast("Tarefa repetida excluída.", {
+      actionLabel: "Desfazer",
+      onAction: () => { state.tasks.splice(Math.min(index, state.tasks.length), 0, removed); saveState(); renderAll(); },
+    });
+  } else {
+    message.taskAsk = { taskId, step: "done", done: "Mantive as duas, cada uma com a sua prioridade." };
+  }
+  renderPulsinhoConversation();
+}
+
 function handlePulsinhoPayload(payload) {
   const actions = Array.isArray(payload?.actions) ? payload.actions : [];
   const needsConfirm = (action) => action.risk !== "auto" || action.lowConfidence;
-  const applied = applyPulsinhoActions(actions.filter((action) => !needsConfirm(action)));
+  const autos = actions.filter((action) => !needsConfirm(action));
+  const applied = applyPulsinhoActions(autos);
   pendingPulsinhoActions = actions.filter(needsConfirm);
   pulsinhoConversation.push({
     role: "assistant",
@@ -4002,6 +4280,7 @@ function handlePulsinhoPayload(payload) {
     followUps: Array.isArray(payload?.followUps) ? payload.followUps : [],
     provider: payload?.provider || "",
     actions: applied,
+    taskAsk: applied.length ? pulsinhoTaskAskFor(autos) : null,
   });
   // Versões antigas do servidor devolvem só uma proposta única.
   pendingPulsinhoAction = !actions.length && payload?.proposedAction?.requiresConfirmation ? payload.proposedAction : null;
@@ -4261,6 +4540,11 @@ async function loadFinanceSpaces({ silent = false } = {}) {
     observedState = cloneState(state);
     if (isSharedFinanceWorkspace(activeWorkspaceId) === false && !["personal", "couple", "family", "business"].includes(activeWorkspaceId)) activeWorkspaceId = "personal";
     renderFinanceWorkspaceOptions();
+    if (pendingWorkspaceRestore) {
+      const restore = pendingWorkspaceRestore;
+      pendingWorkspaceRestore = "";
+      if (sharedFinanceSpace(restore) && activeWorkspaceId === "personal") setActiveFinanceWorkspace(restore);
+    }
     renderSharedFinanceSpaces();
     applyFinanceSpacePermissions();
   } catch (error) {
@@ -4274,7 +4558,7 @@ async function createFinanceSpace(event) {
   event.preventDefault();
   const name = valueOf("#finSharedSpaceName").trim();
   const type = valueOf("#finSharedSpaceType") || "group";
-  if (name.length < 2) return showToast("Dê um nome ao espaço compartilhado.");
+  if (flagFields([["#finSharedSpaceName", name.length < 2 ? "Dê um nome com pelo menos 2 letras ao espaço." : ""]])) return;
   const submit = event.currentTarget.querySelector('[type="submit"]');
   if (submit) submit.disabled = true;
   try {
@@ -4284,7 +4568,7 @@ async function createFinanceSpace(event) {
     event.currentTarget.hidden = true;
     renderFinanceWorkspaceOptions();
     renderSharedFinanceSpaces();
-    if (payload.space?.id) setActiveFinanceWorkspace(payload.space.id);
+    if (payload.space?.id) setActiveFinanceWorkspace(payload.space.id, { remember: true });
     showToast("Espaço compartilhado criado.", { tone: "success" });
   } catch (error) {
     console.warn("finance-space create failed", error?.code || error?.message);
@@ -4314,7 +4598,7 @@ async function handleSharedSpaceAction(event) {
   const button = event.target.closest("[data-shared-action]");
   if (!button) return;
   const action = button.dataset.sharedAction;
-  if (action === "open") return setActiveFinanceWorkspace(button.dataset.spaceId);
+  if (action === "open") return setActiveFinanceWorkspace(button.dataset.spaceId, { remember: true });
   button.disabled = true;
   try {
     if (action === "accept") {
@@ -4323,7 +4607,7 @@ async function handleSharedSpaceAction(event) {
       showToast("Convite aceito. O espaço já está disponível.");
     }
     if (action === "leave") {
-      if (!confirm("Sair deste espaço compartilhado? Seus dados pessoais não serão alterados.")) return;
+      if (!(await confirmAction({ title: "Sair deste espaço compartilhado?", message: "Seus dados pessoais não serão alterados.", confirmLabel: "Sair do espaço" }))) return;
       await pulseApi("/api/finance-spaces", { method: "POST", body: JSON.stringify({ action: "leave", spaceId: button.dataset.spaceId }) });
       if (activeWorkspaceId === button.dataset.spaceId) activeWorkspaceId = "personal";
       await loadFinanceSpaces();
@@ -4364,9 +4648,16 @@ async function syncSharedFinanceSpace(workspaceId) {
   }
 }
 
-function setActiveFinanceWorkspace(workspaceId) {
+// `remember`: a troca veio da pessoa (seletor de modo). Guarda o modo em
+// preferredWorkspace — o app abre nele e o WhatsApp lança/consulta nele.
+function setActiveFinanceWorkspace(workspaceId, { remember = false } = {}) {
   const allowed = new Set(["personal", "couple", "family", "business", ...sharedFinanceSpaces.map((space) => space.id)]);
   activeWorkspaceId = allowed.has(workspaceId) ? workspaceId : "personal";
+  if (remember && state.preferredWorkspace !== activeWorkspaceId) {
+    state.preferredWorkspace = activeWorkspaceId;
+    saveState({ skipSpaceSync: true });
+    if (state.whatsappLinkedPhone) showToast(`Modo ${workspaceLabel(activeWorkspaceId)}: o WhatsApp e o Pulsinho também usam este espaço.`);
+  }
   document.querySelectorAll("[data-workspace]").forEach((item) => {
     const active = item.dataset.workspace === activeWorkspaceId;
     item.classList.toggle("active", active);
@@ -4414,10 +4705,7 @@ function saveFinanceAccount(event) {
   const institution = valueOf("#finAccountInstitution").trim().slice(0, 40);
   const workspaceId = valueOf("#finAccountWorkspace") || "personal";
   if (!requireFinanceWorkspaceEdit(workspaceId)) return;
-  if (name.length < 2) {
-    showToast("Informe um nome para a conta.");
-    return;
-  }
+  if (flagFields([["#finAccountName", name.length < 2 ? "Informe um nome para a conta (pelo menos 2 letras)." : ""]])) return;
   state.financeAccounts ||= [];
   if (id) {
     state.financeAccounts = state.financeAccounts.map((account) => account.id === id
@@ -4442,10 +4730,10 @@ function editFinanceAccount(id) {
   if (account) toggleFinanceAccountForm(true, account);
 }
 
-function archiveFinanceAccount(id) {
+async function archiveFinanceAccount(id) {
   const account = (state.financeAccounts || []).find((item) => item.id === id);
   if (account && !requireFinanceWorkspaceEdit(account.workspaceId || "personal")) return;
-  if (!account || !confirm(`Arquivar a conta “${account.name}”? Os lançamentos existentes serão preservados.`)) return;
+  if (!account || !(await confirmAction({ title: `Arquivar a conta “${account.name}”?`, message: "Os lançamentos existentes serão preservados.", confirmLabel: "Arquivar" }))) return;
   account.archived = true;
   account.updatedAt = new Date().toISOString();
   saveState();
@@ -4490,10 +4778,12 @@ function saveCreditCard(event) {
   const limit = parseSignedMoneyInput(valueOf("#finCardLimit"));
   const closingDay = Number(valueOf("#finCardClosingDay"));
   const dueDay = Number(valueOf("#finCardDueDay"));
-  if (name.length < 2 || limit <= 0 || closingDay < 1 || closingDay > 31 || dueDay < 1 || dueDay > 31) {
-    showToast("Revise o nome, o limite e as datas do cartão.");
-    return;
-  }
+  if (flagFields([
+    ["#finCardName", name.length < 2 ? "Informe o nome do cartão (pelo menos 2 letras)." : ""],
+    ["#finCardLimit", limit <= 0 ? "Informe um limite maior que zero." : ""],
+    ["#finCardClosingDay", closingDay >= 1 && closingDay <= 31 ? "" : "Use um dia entre 1 e 31."],
+    ["#finCardDueDay", dueDay >= 1 && dueDay <= 31 ? "" : "Use um dia entre 1 e 31."],
+  ])) return;
   state.creditCards ||= [];
   const network = valueOf("#finCardNetwork") || "";
   state.creditCards.push({
@@ -4537,10 +4827,13 @@ function saveCreditCardPurchase(event) {
   const purchaseDate = valueOf("#finCardPurchaseDate");
   const installments = Number(valueOf("#finCardPurchaseInstallments"));
   const buildPlan = window.PulseCardInstallments?.buildInstallmentPlan;
-  if (description.length < 2 || amount <= 0 || !purchaseDate || installments < 1 || installments > 48 || typeof buildPlan !== "function") {
-    showToast("Revise a descrição, o valor, a data e as parcelas.");
-    return;
-  }
+  if (flagFields([
+    ["#finCardPurchaseDescription", description.length < 2 ? "Descreva a compra (pelo menos 2 letras)." : ""],
+    ["#finCardPurchaseAmount", amount <= 0 ? "Informe um valor maior que zero." : ""],
+    ["#finCardPurchaseDate", purchaseDate ? "" : "Escolha a data da compra."],
+    ["#finCardPurchaseInstallments", installments >= 1 && installments <= 48 ? "" : "Use de 1 a 48 parcelas."],
+  ])) return;
+  if (typeof buildPlan !== "function") { showToast("Não foi possível calcular as parcelas agora. Recarregue o app e tente de novo."); return; }
 
   const purchaseId = crypto.randomUUID();
   const plan = buildPlan({ amount, installments, purchaseDate, closingDay: card.closingDay, dueDay: card.dueDay });
@@ -4587,10 +4880,10 @@ function payCreditCardInvoice(cardId, invoiceId) {
   showToast(`Fatura de ${formatCurrency(invoice.amount)} marcada como paga.`);
 }
 
-function archiveCreditCard(cardId) {
+async function archiveCreditCard(cardId) {
   const card = (state.creditCards || []).find((item) => item.id === cardId);
   if (!card || !requireFinanceWorkspaceEdit(card.workspaceId || "personal")) return;
-  if (!confirm(`Arquivar o cartão “${card.name}”? As faturas existentes serão preservadas.`)) return;
+  if (!(await confirmAction({ title: `Arquivar o cartão “${card.name}”?`, message: "As faturas existentes serão preservadas.", confirmLabel: "Arquivar" }))) return;
   card.archived = true;
   card.updatedAt = new Date().toISOString();
   saveState();
@@ -4897,12 +5190,12 @@ function setView(view, { fromHistory = false } = {}) {
   activeView = view;
   trackUsageArea(view);
   // Sync sidebar nav
-  document.querySelectorAll("[data-nav]").forEach((item) => {
-    item.classList.toggle("active", item.dataset.view === view);
-  });
-  // Sync bottom nav (mobile)
-  document.querySelectorAll("[data-bnav]").forEach((item) => {
-    item.classList.toggle("active", item.dataset.view === view);
+  // aria-current="page" diz ao leitor de tela qual área está aberta.
+  document.querySelectorAll("[data-nav], [data-bnav]").forEach((item) => {
+    const on = item.dataset.view === view;
+    item.classList.toggle("active", on);
+    if (on) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
   });
   document.querySelectorAll(".view").forEach((section) => section.classList.remove("active-view"));
   target.classList.add("active-view");
@@ -4936,7 +5229,6 @@ function setView(view, { fromHistory = false } = {}) {
   // o mapa mudava de altura e empurrava o resto (o "tremido" do Perfil).
   if (view === "profile") pfxRenderHeatmap({ fromView: true });
   if (view === "dashboard") fitCurrencyValues("summaryFinSaldo", "dashFinReceitas", "dashFinDespesas", "dashFinSaldo");
-  if (["dashboard", "planner", "notes", "finances"].includes(view)) autopilotUi.show();
   if (previousView !== view) {
     syncTabbarInk(view, { animate: true });
     animateViewEntrance(target, previousView, view);
@@ -5052,7 +5344,7 @@ function saveNote(event) {
   const existing = state.notes.find((note) => note.id === id);
   const newDescription = valueOf("#noteDescription");
   const items = noteDraftChecklist
-    .map((item) => ({ id: item.id || crypto.randomUUID(), text: String(item.text || "").trim(), done: Boolean(item.done) }))
+    .map((item) => noteChecklistItemWith(item, { text: String(item.text || "").trim(), done: Boolean(item.done) }))
     .filter((item) => item.text);
   const typedTitle = valueOf("#noteTitle");
   if (!typedTitle && !newDescription && !items.length) {
@@ -5169,7 +5461,7 @@ function saveTask(event) {
   showToast("Tarefa adicionada.");
 }
 
-function saveEvent(event) {
+async function saveEvent(event) {
   event.preventDefault();
   const date = valueOf("#eventDate");
   const time = valueOf("#eventTime");
@@ -5186,7 +5478,7 @@ function saveEvent(event) {
       return Math.abs((eh * 60 + em) - newMinutes) < 30;
     });
     if (conflict) {
-      if (!confirm(`Você já tem "${conflict.title}" às ${conflict.time} nesse dia, bem perto desse horário. Adicionar mesmo assim?`)) return;
+      if (!(await confirmAction({ title: "Horário quase igual a outro compromisso", message: `Você já tem “${conflict.title}” às ${conflict.time} nesse dia. Adicionar mesmo assim?`, confirmLabel: "Adicionar", danger: false }))) return;
     }
   }
 
@@ -5277,10 +5569,11 @@ function toggleGoalMilestone(goalId, msId, event) {
   renderPlannerGoalsStrip();
 }
 
-function deleteGoalMilestone(goalId, msId, event) {
+async function deleteGoalMilestone(goalId, msId, event) {
   event?.stopPropagation();
   const goal = state.goals.find((g) => g.id === goalId);
   if (!goal) return;
+  if (!(await confirmDelete("a etapa", (goal.milestones || []).find((m) => m.id === msId)?.title))) return;
   goal.milestones = (goal.milestones || []).filter((m) => m.id !== msId);
   syncGoalFromMilestones(goal);
   saveState();
@@ -8513,18 +8806,18 @@ function onTaskSheetClick(event) {
     return taskSheetCommit();
   }
   if ((el = hit("[data-ts-sub-del]"))) {
-    task.subtasks = (task.subtasks || []).filter((s) => s.id !== el.dataset.tsSubDel);
-    return taskSheetCommit();
+    const subId = el.dataset.tsSubDel;
+    const sub = (task.subtasks || []).find((s) => s.id === subId);
+    confirmDelete("a subtarefa", sub?.title).then((ok) => {
+      if (!ok) return;
+      task.subtasks = (task.subtasks || []).filter((s) => s.id !== subId);
+      taskSheetCommit();
+    });
+    return;
   }
   if (hit("[data-ts-edit]")) { const id = task.id; closeTaskSheet(true); openPlannerTaskEditor(id); return; }
   if (hit("[data-ts-delete]")) {
-    const position = state.tasks.indexOf(task);
-    closeTaskSheet(true);
-    deleteTask(task.id);
-    showToast(`Tarefa “${task.title}” excluída.`, {
-      actionLabel: "Desfazer",
-      onAction: () => { state.tasks.splice(Math.max(0, position), 0, task); saveState(); renderAll(); },
-    });
+    deleteTask(task.id).then((deleted) => { if (deleted) closeTaskSheet(true); });
   }
 }
 
@@ -8625,7 +8918,7 @@ function openPlannerEventActions(id, event) {
   sheet.addEventListener("click", (e) => { if (e.target === sheet) closePlannerEventActions(); });
   sheet.querySelector("#plannerEventActionsClose").addEventListener("click", closePlannerEventActions);
   sheet.querySelector("#plannerEventActionsEdit").addEventListener("click", () => { closePlannerEventActions(); openPlannerEventEditor(id); });
-  sheet.querySelector("#plannerEventActionsDelete").addEventListener("click", () => { closePlannerEventActions(); deleteEvent(id); showToast("Compromisso excluído."); });
+  sheet.querySelector("#plannerEventActionsDelete").addEventListener("click", () => { closePlannerEventActions(); deleteEvent(id); });
 }
 
 // Editar tarefa (título, prioridade, data, horário) reaproveitando o formulário de adicionar
@@ -8795,16 +9088,10 @@ function bindPlannerNav() {
       renderPlannerGoalsStrip();
       showToast("Meta colocada em foco.");
     } else if (action === "delete") {
-      const goal = state.goals.find((g) => g.id === id);
-      if (!goal) return;
-      const position = state.goals.indexOf(goal);
-      deleteGoal(id);
-      if (plannerFocusIndex !== null && plannerFocusIndex >= state.goals.length) plannerFocusIndex = null;
-      renderPlannerGoalsStrip();
-      // Desfazer em vez de pedir confirmação (confirm() falha no PWA do iPhone).
-      showToast(`Meta “${goal.title}” excluída.`, {
-        actionLabel: "Desfazer",
-        onAction: () => { state.goals.splice(position, 0, goal); saveState(); renderAll(); renderPlannerGoalsStrip(); },
+      deleteGoal(id).then((deleted) => {
+        if (!deleted) return;
+        if (plannerFocusIndex !== null && plannerFocusIndex >= state.goals.length) plannerFocusIndex = null;
+        renderPlannerGoalsStrip();
       });
     }
   });
@@ -9623,9 +9910,7 @@ function bindPlannerQuickAdd() {
   document.querySelector("#pqaDelete")?.addEventListener("click", () => {
     const id = plannerEditingEventId;
     if (!id) return;
-    closePlannerQuickAdd();
-    deleteEvent(id);
-    showToast("Compromisso excluído.");
+    deleteEvent(id).then((deleted) => { if (deleted) closePlannerQuickAdd(); });
   });
 }
 
@@ -9651,10 +9936,7 @@ function submitPlannerQuickAdd(event) {
     const date = document.querySelector("#pqaEventDate").value || todayIso;
     const time = document.querySelector("#pqaEventTime").value || "09:00";
     const endTimeRaw = document.querySelector("#pqaEventEndTime").value || "";
-    if (endTimeRaw && endTimeRaw <= time) {
-      showToast("O término precisa ser depois do início.");
-      return;
-    }
+    if (flagFields([["#pqaEventEndTime", endTimeRaw && endTimeRaw <= time ? "O término precisa ser depois do início." : ""]])) return;
     const location = valueOf("#pqaEventLocation") || "Sem local";
     const reminder = readReminderChoice("#pqaEventReminder", "#pqaEventReminderMinutes");
     const notes = valueOf("#pqaEventNotes") || "";
@@ -9882,6 +10164,54 @@ function noteChecklistItemDone(item) {
   return typeof item === "object" && !!item?.done;
 }
 
+// Quantidade do item (lista de compras): 1 quando não foi informada.
+function noteChecklistItemQty(item) {
+  const qty = Math.round(Number(typeof item === "object" ? item?.qty : 0));
+  return qty > 1 ? Math.min(qty, 999) : 1;
+}
+
+// Recria o item no formato atual sem perder a quantidade.
+function noteChecklistItemWith(item, patch = {}) {
+  const next = {
+    id: typeof item === "object" && item?.id ? item.id : crypto.randomUUID(),
+    text: noteChecklistItemText(item),
+    done: noteChecklistItemDone(item),
+    qty: noteChecklistItemQty(item),
+    ...patch,
+  };
+  if (!(next.qty > 1)) delete next.qty;
+  return next;
+}
+
+// "2 leite", "2x leite", "leite x2" → { qty: 2, text: "leite" }.
+// Medidas ("5 kg arroz", "2 litros de leite") ficam no texto.
+const CHECK_UNIT_RE = /^(?:kg|g|gr|mg|ml|l|lt|litros?|gramas?|quilos?|metros?|m|cm|un|und|unid|unidades?|pct|pacotes?|caixas?|cx|duzias?|dúzias?|latas?|garrafas?|fardos?)\b/i;
+function parseChecklistQty(raw) {
+  const text = String(raw || "").trim().replace(/\s+/g, " ");
+  let m = text.match(/^(\d{1,3})\s*x\s*(\S.*)$/i) || null;
+  let qty = 0, rest = "";
+  if (m) { qty = Number(m[1]); rest = m[2]; }
+  else if ((m = text.match(/^(.*\S)\s+(?:x\s*(\d{1,3})|(\d{1,3})\s*x)$/i))) { qty = Number(m[2] || m[3]); rest = m[1]; }
+  else if ((m = text.match(/^(\d{1,3})\s+(\S.*)$/)) && !CHECK_UNIT_RE.test(m[2]) && /^\p{L}/u.test(m[2])) { qty = Number(m[1]); rest = m[2]; }
+  if (qty > 1 && qty <= 999 && rest.trim()) { const t = rest.trim(); return { qty, text: t.charAt(0).toLocaleUpperCase("pt-BR") + t.slice(1) }; }
+  return { qty: 1, text };
+}
+
+// Lista de compras? (pelo título/pasta ou porque algum item tem quantidade)
+// Muda só os rótulos e mostra o − n +; a lista funciona igual.
+function noteChecklistIsShopping(note) {
+  if (!note) return false;
+  if ((note.checklist || []).some((item) => noteChecklistItemQty(item) > 1)) return true;
+  const where = `${note.title || ""} ${note.folder || ""} ${note.category || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return /\b(?:mercado|supermercado|compras?|feira|padaria|farmacia|acougue|hortifruti|atacad\w*|sacolao|mercearia|despensa)\b/.test(where);
+}
+
+function noteChecklistLabels(note) {
+  return noteChecklistIsShopping(note)
+    ? { todo: "Falta pegar", done: "No carrinho", clear: "Limpar carrinho", shop: true }
+    : { todo: "A fazer", done: "Concluídos", clear: "Limpar concluídos", shop: false };
+}
+
 // Envolve trechos que batem com a busca em <mark>, pra destacar visualmente
 // onde o termo pesquisado aparece (só quando há uma busca ativa).
 function highlightMatch(safeHtml, query) {
@@ -9927,11 +10257,7 @@ function editNote(id) {
   document.querySelector("#noteColor").value = note.color || "blue";
   setNoteDraftTextColor(note.textColor || "");
   setNoteFolderValue(note.folder || "");
-  noteDraftChecklist = (note.checklist || []).map((item) => ({
-    id: typeof item === "object" && item.id ? item.id : crypto.randomUUID(),
-    text: noteChecklistItemText(item),
-    done: noteChecklistItemDone(item),
-  }));
+  noteDraftChecklist = (note.checklist || []).map((item) => noteChecklistItemWith(item));
   renderNoteChecklistBuilder();
 
   // Editar abre a própria nota (a mesma tela de criar e ler).
@@ -9969,32 +10295,12 @@ function convertNoteToTask(id) {
   setView("planner");
 }
 
-function deleteNote(id) {
+function deleteNoteForGood(id) {
+  if (!state.notes.some((note) => note.id === id)) return;
   state.notes = state.notes.filter((note) => note.id !== id);
   saveState();
   renderAll();
-  showToast("Nota excluída");
-}
-
-function deleteNoteWithUndo(id) {
-  const index = state.notes.findIndex((note) => note.id === id);
-  if (index < 0) return;
-  const removed = state.notes[index];
-  state.notes = state.notes.filter((note) => note.id !== id);
-  saveState();
-  renderAll();
-  showToast("Nota excluída.", {
-    actionLabel: "Desfazer",
-    onAction: () => {
-      if (state.notes.some((note) => note.id === removed.id)) return;
-      const notes = [...state.notes];
-      notes.splice(Math.min(index, notes.length), 0, removed);
-      state.notes = notes;
-      saveState();
-      renderAll();
-      showToast("Nota restaurada.");
-    },
-  });
+  showToast("Nota excluída.");
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -10570,11 +10876,19 @@ function unlockBackgroundScroll() {
 // Em página curta (que não rola), rolar para a "mesma posição" não faz
 // nada — por isso a página ganha 2px de altura por um instante, rola 1px
 // e volta, o que obriga o Safari a reposicionar a barra inferior.
+// Vários gatilhos chegam juntos ao fechar uma tela (fechar a nota destrava a
+// rolagem E esconde a moldura): eles viram UM reparo só. Antes rodavam
+// quatro, e cada um mexia a página 1px — a lista "se ajustava" depois do
+// Concluir.
+let viewportRepairBusy = false;
 function repairViewportAfterOverlay() {
   // Nota aberta ou conversa do Pulsinho em tela cheia: elas cobrem a tela e
   // se ajustam sozinhas. Rolar a página de trás agora fazia a parte de baixo
   // da nota tremer depois do ✓ do teclado; o reparo roda quando elas fecham.
   if (document.documentElement.classList.contains("pn-scroll-locked")) return;
+  if (viewportRepairBusy) return;
+  viewportRepairBusy = true;
+  setTimeout(() => { viewportRepairBusy = false; }, 420);
   const fix = () => {
     if (document.documentElement.classList.contains("pn-scroll-locked")) return;
     const root = document.documentElement;
@@ -10679,8 +10993,11 @@ function renderNoteDetailMeta(note) {
 //   saving  → "Salvando…"    (a gravação começou)
 //   saved   → "Salvo"        (a nuvem confirmou — evento pulsenote:synced)
 //   local   → "Salvo no aparelho" (sem internet/sem sessão; sobe depois)
+//   error   → "Erro ao salvar" (a nuvem recusou e as novas tentativas
+//             acabaram; o texto segue guardado no aparelho e "Salvar"
+//             tenta de novo)
 // O texto troca com fade ("Text states swap", transitions.dev).
-const ND_STATUS_LABELS = { new: "Nova nota", editing: "Não salvo", saving: "Salvando…", saved: "Salvo", local: "Salvo no aparelho" };
+const ND_STATUS_LABELS = { new: "Nova nota", editing: "Não salvo", saving: "Salvando…", saved: "Salvo", local: "Salvo no aparelho", error: "Erro ao salvar" };
 function setNdStatus(mode) {
   const el = document.querySelector("#ndStatus");
   if (!el) return;
@@ -10697,7 +11014,9 @@ function setNdStatus(mode) {
   const time = ndSavedAt ? `${String(ndSavedAt.getHours()).padStart(2, "0")}:${String(ndSavedAt.getMinutes()).padStart(2, "0")}` : "";
   el.title = state === "saved" && time ? `Salvo na nuvem às ${time}`
     : state === "local" ? "Guardado neste aparelho. Sobe para a nuvem assim que a conexão voltar."
-    : state === "editing" ? "As alterações são salvas quando você sai da nota ou toca em Salvar" : "";
+    : state === "editing" ? "As alterações são salvas quando você sai da nota ou toca em Salvar"
+    : state === "error" ? "Não foi possível salvar na nuvem. A nota está guardada neste aparelho; toque em Salvar para tentar de novo." : "";
+  if (state !== "saving") clearTimeout(ndSyncFallbackTimer);
   updateNdSaveButton();
 }
 function ndStatusIsSaved() {
@@ -10709,14 +11028,35 @@ function ndStatusIsSaved() {
 // nenhuma tecla nova chegou no meio do caminho.
 let ndAwaitingSync = false;
 let ndSyncFallbackTimer = 0;
+let syncErrorToastAt = 0;
 window.addEventListener("pulsenote:synced", (event) => {
   const current = document.querySelector("#ndStatus")?.dataset.state;
-  if (!ndAwaitingSync || !["saving", "local"].includes(current)) return;
-  if (!event.detail?.ok && current === "local") return; // segue aguardando a próxima tentativa
-  ndAwaitingSync = !event.detail?.ok;
-  clearTimeout(ndSyncFallbackTimer);
-  setNdStatus(event.detail?.ok ? "saved" : "local");
+  const detail = event.detail || {};
+  const failedForGood = !detail.ok && !detail.willRetry && !detail.offline;
+  if (!ndAwaitingSync || !["saving", "local"].includes(current)) {
+    // Fora da nota aberta (ex.: "Concluir" no celular), a falha definitiva
+    // também aparece — no máximo um aviso por minuto.
+    if (failedForGood && Date.now() - syncErrorToastAt > 60000) {
+      syncErrorToastAt = Date.now();
+      showToast("Erro ao salvar na nuvem. Suas alterações estão guardadas neste aparelho e serão enviadas na próxima tentativa.");
+    }
+    return;
+  }
+  if (detail.ok) { ndAwaitingSync = false; setNdStatus("saved"); return; }
+  if (detail.willRetry) return; // nova tentativa automática a caminho
+  if (detail.offline) { setNdStatus("local"); return; } // sobe quando a conexão voltar
+  ndAwaitingSync = false;
+  syncErrorToastAt = Date.now();
+  setNdStatus("error");
+  showToast("Não foi possível salvar a nota na nuvem. Ela está guardada neste aparelho — toque em Salvar para tentar de novo.");
 });
+// Gravação que não responde (rede presa): não fica "Salvando…" para sempre.
+function ndArmSyncFallback() {
+  clearTimeout(ndSyncFallbackTimer);
+  ndSyncFallbackTimer = setTimeout(() => {
+    if (ndAwaitingSync && document.querySelector("#ndStatus")?.dataset.state === "saving") setNdStatus("local");
+  }, 20000);
+}
 
 function updateNdSaveButton() {
   const button = document.querySelector("#ndSaveBtn");
@@ -10829,11 +11169,66 @@ function setNdTab(tab, { focus = false, animate = true } = {}) {
   }
 }
 
+// Onde a pessoa parou em cada nota (neste aparelho): posição da rolagem e
+// do cursor. Ao reabrir, a nota volta para esse ponto — não para o topo —
+// e, ao tocar no texto de novo sem escolher lugar, o cursor volta para lá.
+const ND_POS_KEY = "pn-nd-pos";
+let ndPosRestoreCaret = null;
+function ndReadPositions() {
+  try { return JSON.parse(localStorage.getItem(ND_POS_KEY) || "{}") || {}; } catch { return {}; }
+}
+function ndCaretOffset(body) {
+  const sel = window.getSelection?.();
+  if (!sel || !sel.rangeCount || !body.contains(sel.getRangeAt(0).endContainer)) return null;
+  const range = document.createRange();
+  range.selectNodeContents(body);
+  range.setEnd(sel.getRangeAt(0).endContainer, sel.getRangeAt(0).endOffset);
+  return range.toString().length;
+}
+function ndRememberPosition(noteId) {
+  const body = document.querySelector("#ndBody");
+  const scroller = document.querySelector("#noteDetailModal .bn-detail-scroll");
+  if (!noteId || !body || !scroller) return;
+  const all = ndReadPositions();
+  const previous = all[noteId] || {};
+  const caret = ndCaretOffset(body);
+  all[noteId] = { t: Math.round(scroller.scrollTop), c: caret ?? previous.c ?? null, at: Date.now() };
+  const ids = Object.keys(all).sort((a, b) => (all[b].at || 0) - (all[a].at || 0));
+  ids.slice(40).forEach((id) => delete all[id]);
+  try { localStorage.setItem(ND_POS_KEY, JSON.stringify(all)); } catch { /* sem espaço/privado: só não lembra */ }
+}
+function ndRestorePosition(noteId) {
+  const saved = ndReadPositions()[noteId];
+  const scroller = document.querySelector("#noteDetailModal .bn-detail-scroll");
+  ndPosRestoreCaret = saved && Number.isFinite(saved.c) ? { id: noteId, offset: saved.c } : null;
+  if (!scroller) return;
+  scroller.scrollTop = 0;
+  if (!saved?.t) return;
+  requestAnimationFrame(() => { if (ndCurrentNoteId === noteId) scroller.scrollTop = Math.min(saved.t, scroller.scrollHeight - scroller.clientHeight); });
+}
+// Põe o cursor no ponto guardado (offset de texto dentro do corpo).
+function ndPlaceCaretAt(body, offset) {
+  const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  let left = offset;
+  let node = walker.nextNode();
+  const range = document.createRange();
+  while (node) {
+    if (left <= node.length) { range.setStart(node, left); break; }
+    left -= node.length;
+    node = walker.nextNode();
+  }
+  if (!node) { range.selectNodeContents(body); range.collapse(false); } else range.collapse(true);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
 function openNoteDetail(id) {
   const note = state.notes.find((item) => item.id === id);
   if (!note) return;
   if (ndCurrentNoteId && ndCurrentNoteId !== id) {
     const savedId = ndCurrentNoteId;
+    ndRememberPosition(savedId);
     const flushed = flushNoteDetailSave();
     const draftResult = finalizeNoteDraft(savedId);
     // A nota anterior foi salva agora: atualiza o cartão dela na lista.
@@ -10880,6 +11275,7 @@ function openNoteDetail(id) {
   const wasHidden = modal.hidden;
   modal.hidden = false;
   modal.classList.remove("is-leaving");
+  ndRestorePosition(id);
   const emptyPanel = document.querySelector("#noteDetailEmpty");
   if (emptyPanel) emptyPanel.hidden = true;
   document.querySelectorAll("#notesList .bn-card").forEach((card) => card.classList.toggle("is-selected", notesPanelMode() && card.dataset.noteId === id));
@@ -10911,37 +11307,47 @@ function renderNoteDetailChecklist(note) {
   if (!section || !list || !summary) return;
   const items = note?.checklist || [];
   section.hidden = items.length === 0 && !ndChecklistAdding;
-  updateNoteDetailChecklistProgress(note);
-  list.innerHTML = items.map((item, index) => {
+  // Dois grupos: "Falta pegar"/"A fazer" e "No carrinho"/"Concluídos".
+  // Os rótulos vêm primeiro no HTML; a ordem visual (CSS order) coloca o
+  // segundo logo antes dos itens que já desceram.
+  list.innerHTML = `<div class="bn-check-group" data-check-group="todo"><span id="ndCheckTodoLabel"></span></div>
+    <div class="bn-check-group bn-check-group--done" data-check-group="done"><span id="ndCheckDoneLabel"></span><button type="button" class="bn-check-clear" data-nd-check-clear>${noteChecklistLabels(note).clear}</button></div>` + items.map((item, index) => {
     const done = noteChecklistItemDone(item);
     const text = escapeHtml(noteChecklistItemText(item));
+    const qty = noteChecklistItemQty(item);
     return `<div class="bn-check-row${done ? " is-done" : ""}" data-check-index="${index}">
       <button type="button" class="bn-check-toggle" data-nd-check-toggle="${index}" aria-pressed="${done}" aria-label="${done ? "Desmarcar" : "Marcar"}: ${text}"><span class="bn-check-box">${done ? bdIcon("check") : ""}</span></button>
       <textarea class="bn-check-text" rows="1" data-nd-check-text="${index}" maxlength="120" autocomplete="off" enterkeyhint="done" aria-label="Item da checklist">${text}</textarea>
+      <span class="bn-check-qty" role="group" aria-label="Quantidade de ${text}"><button type="button" data-nd-qty="${index}" data-step="-1" aria-label="Diminuir quantidade"${qty <= 1 ? " disabled" : ""}>${bdIcon("minus")}</button><output aria-live="polite">${qty}</output><button type="button" data-nd-qty="${index}" data-step="1" aria-label="Aumentar quantidade">${bdIcon("plus")}</button></span>
+      <span class="bn-check-qtytag${qty > 1 ? "" : " is-one"}">${qty}×</span>
       <button type="button" class="bn-check-del" data-nd-check-del="${index}" aria-label="Remover “${text}”">${bdIcon("x")}</button>
     </div>`;
   }).join("");
+  updateNoteDetailChecklistProgress(note); // depois do HTML: preenche os rótulos dos grupos
   requestAnimationFrame(() => list.querySelectorAll(".bn-check-text").forEach(autosizeCheckText));
 }
 
 function updateNoteDetailChecklistProgress(note) {
   const section = document.querySelector("#ndChecklistSection");
   const summary = document.querySelector("#ndChecklistSummary");
-  const progress = document.querySelector("#ndChecklistProgress");
-  const progressBar = document.querySelector("#ndChecklistProgressBar");
   const items = note?.checklist || [];
   const completed = items.filter(noteChecklistItemDone).length;
-  const pct = items.length ? Math.round((completed / items.length) * 100) : 0;
   section?.classList.toggle("is-complete", items.length > 0 && completed === items.length);
   section?.classList.toggle("is-empty", items.length === 0);
+  const labels = noteChecklistLabels(note);
+  section?.classList.toggle("is-shop", labels.shop);
+  const todoLabel = document.querySelector("#ndCheckTodoLabel");
+  const doneLabel = document.querySelector("#ndCheckDoneLabel");
+  if (todoLabel) todoLabel.textContent = `${labels.todo} · ${items.length - completed}`;
+  if (doneLabel) doneLabel.textContent = `${labels.done} · ${completed}`;
+  const clearBtn = document.querySelector("[data-nd-check-clear]");
+  if (clearBtn) clearBtn.textContent = labels.clear;
   if (summary) summary.textContent = !items.length ? "Checklist vazio" : completed === items.length ? "Tudo concluído" : `${items.length - completed} ${items.length - completed === 1 ? "item pendente" : "itens pendentes"}`;
-  if (progress) progress.textContent = !items.length ? "Sem itens ainda" : completed === items.length ? "Tudo feito" : `${completed} de ${items.length} concluídos`;
   const tabCount = document.querySelector("#ndTabCount");
   if (tabCount) {
     tabCount.textContent = items.length ? `${completed}/${items.length}` : "";
     tabCount.classList.toggle("is-done", items.length > 0 && completed === items.length);
   }
-  if (progressBar) progressBar.style.width = `${pct}%`;
 }
 
 function toggleNoteChecklistItem(noteId, index) {
@@ -10949,11 +11355,7 @@ function toggleNoteChecklistItem(noteId, index) {
   if (!note || !note.checklist?.[index]) return;
   const current = note.checklist[index];
   const done = !noteChecklistItemDone(current);
-  note.checklist[index] = {
-    id: typeof current === "object" && current.id ? current.id : crypto.randomUUID(),
-    text: noteChecklistItemText(current),
-    done,
-  };
+  note.checklist[index] = noteChecklistItemWith(current, { done });
   note.updatedAt = new Date().toISOString();
   // Atualiza só a linha tocada (sem recriar os campos de texto).
   const row = document.querySelector(`#ndChecklistItems [data-check-index="${index}"]`);
@@ -11002,6 +11404,7 @@ function closeNoteDetailUI() {
     modal.hidden = true;
   }
   unlockBackgroundScroll();
+  ndRememberPosition(ndCurrentNoteId);
   ndCurrentNoteId = null;
   const emptyPanel = document.querySelector("#noteDetailEmpty");
   if (emptyPanel) emptyPanel.hidden = false;
@@ -11040,7 +11443,9 @@ function saveNoteDetail() {
   if (notesPanelMode()) {
     clearTimeout(ndAutosaveTimer);
     const draftId = ndCurrentNoteId;
-    let changed = flushNoteDetailSave({ persist: "now" });
+    // Depois de um erro, "Salvar" reenvia mesmo sem alteração nova.
+    const retrying = document.querySelector("#ndStatus")?.dataset.state === "error";
+    let changed = flushNoteDetailSave({ persist: "now" }) || retrying;
     if (finalizeNoteDraft(draftId) === "created") {
       changed = true;
       document.querySelector("#noteDetailModal .bn-detail")?.classList.remove("is-new");
@@ -11054,6 +11459,7 @@ function saveNoteDetail() {
     if (changed && currentUser?.emailVerified && navigator.onLine) {
       ndAwaitingSync = true;
       setNdStatus("saving");
+      ndArmSyncFallback();
       clearTimeout(syncTimer);
       syncToServer(); // "Salvar agora" envia na hora, sem esperar o agendamento
     } else {
@@ -11294,12 +11700,14 @@ function bindNoteDetail() {
     }
   });
 
-  // Excluir sem confirm() (falha no app instalado do iPhone): a nota sai
-  // na hora e o aviso oferece "Desfazer", que devolve ela no mesmo lugar.
-  document.querySelector("#ndDeleteBtn").addEventListener("click", () => {
+  // Excluir: confirma na janela do app (o confirm() nativo falha no app
+  // instalado do iPhone); só depois de "Excluir" a nota fecha e sai da lista.
+  document.querySelector("#ndDeleteBtn").addEventListener("click", async () => {
     if (!ndCurrentNoteId) return;
     const id = ndCurrentNoteId;
-    closeNoteDetailThen(() => deleteNoteWithUndo(id));
+    const note = state.notes.find((n) => n.id === id);
+    if (!(await confirmDelete("a nota", note?.title && note.title !== "Sem título" ? note.title : ""))) return;
+    closeNoteDetailThen(() => deleteNoteForGood(id));
   });
 
   document.querySelector("#ndFavBtn").addEventListener("click", () => {
@@ -11368,8 +11776,62 @@ function bindNoteDetail() {
     const toggle = event.target.closest("[data-nd-check-toggle]");
     if (toggle && ndCurrentNoteId) { toggleNoteChecklistItem(ndCurrentNoteId, Number(toggle.dataset.ndCheckToggle)); return; }
     const del = event.target.closest("[data-nd-check-del]");
-    if (del) removeChecklistItem(Number(del.dataset.ndCheckDel));
+    if (del) { removeChecklistItem(Number(del.dataset.ndCheckDel)); return; }
+    const step = event.target.closest("[data-nd-qty]");
+    if (step) { stepChecklistQty(Number(step.dataset.ndQty), Number(step.dataset.step)); return; }
+    if (event.target.closest("[data-nd-check-clear]")) clearDoneChecklistItems();
   });
+  // − n +: muda só o número da linha (o campo de texto continua focado).
+  const stepChecklistQty = (index, delta) => {
+    const note = state.notes.find((n) => n.id === ndCurrentNoteId);
+    if (!note || !note.checklist?.[index]) return;
+    const wasShop = noteChecklistIsShopping(note);
+    const qty = Math.max(1, Math.min(999, noteChecklistItemQty(note.checklist[index]) + delta));
+    note.checklist[index] = noteChecklistItemWith(note.checklist[index], { qty });
+    note.updatedAt = new Date().toISOString();
+    const row = checklistList.querySelector(`[data-check-index="${index}"]`);
+    if (row) {
+      row.querySelector(".bn-check-qty output").textContent = String(qty);
+      row.querySelector('.bn-check-qty [data-step="-1"]').disabled = qty <= 1;
+      const tag = row.querySelector(".bn-check-qtytag");
+      tag.textContent = `${qty}×`;
+      tag.classList.toggle("is-one", qty <= 1);
+    }
+    if (wasShop !== noteChecklistIsShopping(note)) updateNoteDetailChecklistProgress(note);
+    queueNotePersist();
+    scheduleNotesListRefresh();
+  };
+  // Limpar: tira da lista os itens já marcados (pergunta antes; dá para desfazer).
+  const clearDoneChecklistItems = async () => {
+    const note = state.notes.find((n) => n.id === ndCurrentNoteId);
+    const doneCount = (note?.checklist || []).filter(noteChecklistItemDone).length;
+    if (!note || !doneCount) return;
+    const labels = noteChecklistLabels(note);
+    const ok = await confirmAction({
+      title: labels.shop ? "Limpar o carrinho?" : "Limpar os concluídos?",
+      message: `${doneCount === 1 ? "O item marcado sai" : `Os ${doneCount} itens marcados saem`} da lista. Os outros continuam.`,
+      confirmLabel: "Limpar",
+    });
+    if (!ok) return;
+    const before = [...note.checklist];
+    note.checklist = note.checklist.filter((item) => !noteChecklistItemDone(item));
+    note.updatedAt = new Date().toISOString();
+    renderNoteDetailChecklist(note);
+    queueNotePersist();
+    scheduleNotesListRefresh();
+    showToast(doneCount === 1 ? "1 item removido" : `${doneCount} itens removidos`, {
+      actionLabel: "Desfazer",
+      onAction: () => {
+        const current = state.notes.find((n) => n.id === note.id);
+        if (!current) return;
+        current.checklist = before;
+        current.updatedAt = new Date().toISOString();
+        if (ndCurrentNoteId === current.id) renderNoteDetailChecklist(current);
+        queueNotePersist();
+        scheduleNotesListRefresh();
+      },
+    });
+  };
   checklistList?.addEventListener("input", (event) => {
     const input = event.target.closest("[data-nd-check-text]");
     const note = state.notes.find((n) => n.id === ndCurrentNoteId);
@@ -11380,7 +11842,7 @@ function bindNoteDetail() {
     const text = input.value.trim();
     if (!text) return; // vazio: decide ao sair do campo
     const current = note.checklist[index];
-    note.checklist[index] = { id: typeof current === "object" && current.id ? current.id : crypto.randomUUID(), text, done: noteChecklistItemDone(current) };
+    note.checklist[index] = noteChecklistItemWith(current, { text });
     note.updatedAt = new Date().toISOString();
     markNdDirty(); // salva junto com a nota, ao sair ou em Salvar
   });
@@ -11412,9 +11874,17 @@ function bindNoteDetail() {
     saveNdSelection();
     updateNdToolbarState();
   });
-  body.addEventListener("pointerdown", () => { if (notePending?.editor === body) notePending = null; });
+  let ndBodyPointerAt = 0;
+  body.addEventListener("pointerdown", () => { ndBodyPointerAt = Date.now(); if (notePending?.editor === body) notePending = null; });
   body.addEventListener("focus", () => {
     if (ndSavedRange && !body.contains(ndSavedRange.commonAncestorContainer)) ndSavedRange = null;
+    // Voltou para a nota pelo teclado (sem tocar num ponto do texto): o
+    // cursor reaparece onde a pessoa parou da última vez.
+    const resume = ndPosRestoreCaret;
+    ndPosRestoreCaret = null;
+    if (resume && resume.id === ndCurrentNoteId && Date.now() - ndBodyPointerAt > 600) {
+      ndPlaceCaretAt(body, resume.offset);
+    }
     updateNdToolbarState();
   });
   body.addEventListener("blur", () => setTimeout(() => {
@@ -11530,7 +12000,8 @@ function bindNoteDetail() {
     const text = input.value.trim();
     const note = state.notes.find((n) => n.id === ndCurrentNoteId);
     if (!text || !note) { input.focus(); return; }
-    note.checklist = [...(note.checklist || []), { id: crypto.randomUUID(), text, done: false }];
+    const parsed = parseChecklistQty(text);
+    note.checklist = [...(note.checklist || []), noteChecklistItemWith({ id: crypto.randomUUID(), text: parsed.text, done: false, qty: parsed.qty })];
     note.updatedAt = new Date().toISOString();
     input.value = "";
     renderNoteDetailChecklist(note);
@@ -11630,7 +12101,7 @@ function renderTaskRow(task) {
           <div class="task-subtask-row">
             <button class="task-subtask-check ${s.done ? "done" : ""}" onclick="toggleSubtask('${task.id}','${s.id}', event)">${s.done ? icon("check", 11) : ""}</button>
             <span class="${s.done ? "done" : ""}">${escapeHtml(s.title)}</span>
-            <button class="mini-button" onclick="deleteSubtask('${task.id}','${s.id}', event)" style="padding:0;width:22px;height:22px;margin-left:auto">${icon("x", 11)}</button>
+            <button type="button" class="mini-button" onclick="deleteSubtask('${task.id}','${s.id}', event)" aria-label="Excluir subtarefa ${escapeHtml(s.title || "")}" title="Excluir subtarefa" style="padding:0;width:22px;height:22px;margin-left:auto">${icon("x", 11)}</button>
           </div>`).join("") || `<div class="empty-state" style="padding:8px 0">Sem itens na checklist.</div>`}
         <button class="mini-button" onclick="addSubtask('${task.id}', event)" style="width:100%;margin-top:4px">${icon("plus", 13)} Item da checklist</button>
       </div>
@@ -11807,10 +12278,11 @@ function toggleSubtask(taskId, subId, event) {
   renderPlanner();
 }
 
-function deleteSubtask(taskId, subId, event) {
+async function deleteSubtask(taskId, subId, event) {
   event?.stopPropagation();
   const task = state.tasks.find((t) => t.id === taskId);
   if (!task) return;
+  if (!(await confirmDelete("a subtarefa", (task.subtasks || []).find((s) => s.id === subId)?.title))) return;
   task.subtasks = (task.subtasks || []).filter((s) => s.id !== subId);
   saveState();
   renderTasks();
@@ -11839,10 +12311,16 @@ function submitSubtaskForm(id, event) {
   return false;
 }
 
-function deleteTask(id) {
-  state.tasks = state.tasks.filter((task) => task.id !== id);
+// Exclusões pedem confirmação dentro da própria função: qualquer botão
+// que chame (lista, folha, menu) passa pela janela. Devolvem true/false.
+async function deleteTask(id) {
+  const task = state.tasks.find((item) => item.id === id);
+  if (!task || !(await confirmDelete("a tarefa", task.title))) return false;
+  state.tasks = state.tasks.filter((item) => item.id !== id);
   saveState();
   renderAll();
+  showToast("Tarefa excluída.");
+  return true;
 }
 
 // Menu único de ações de uma tarefa no Planner: status + repetição +
@@ -11878,7 +12356,7 @@ function openPlannerTaskActions(taskId, event) {
     <div class="modal-card planner-action-sheet">
       <div class="modal-header">
         <h2>${escapeHtml(task.title)}</h2>
-        <button class="icon-button" id="plannerTaskActionsClose">${icon("x", 18)}</button>
+        <button type="button" class="icon-button" id="plannerTaskActionsClose" aria-label="Fechar">${icon("x", 18)}</button>
       </div>
       <div class="modal-body planner-action-sheet-body">
         <div>
@@ -11943,8 +12421,8 @@ function openPlannerTaskActions(taskId, event) {
   });
 
   sheet.querySelector("#plannerTaskActionsDelete").addEventListener("click", () => {
-    deleteTask(taskId);
     closePlannerTaskActions();
+    deleteTask(taskId);
   });
 }
 
@@ -12050,10 +12528,14 @@ function sortEvent(first, second) {
   return `${first.date}${first.time}`.localeCompare(`${second.date}${second.time}`);
 }
 
-function deleteEvent(id) {
-  state.events = state.events.filter((event) => event.id !== id);
+async function deleteEvent(id) {
+  const ev = state.events.find((item) => item.id === id);
+  if (!ev || !(await confirmDelete("o compromisso", ev.title))) return false;
+  state.events = state.events.filter((item) => item.id !== id);
   saveState();
   renderAll();
+  showToast("Compromisso excluído.");
+  return true;
 }
 
 function renderGoals() {
@@ -12116,10 +12598,14 @@ function changeGoal(id, delta) {
   }
 }
 
-function deleteGoal(id) {
-  state.goals = state.goals.filter((goal) => goal.id !== id);
+async function deleteGoal(id) {
+  const goal = state.goals.find((item) => item.id === id);
+  if (!goal || !(await confirmDelete("a meta", goal.title))) return false;
+  state.goals = state.goals.filter((item) => item.id !== id);
   saveState();
   renderAll();
+  showToast("Meta excluída.");
+  return true;
 }
 
 function renderAchievements() {
@@ -12211,6 +12697,73 @@ function toastCleanText(message) {
     .replace(/^(?:[\p{Extended_Pictographic}☀-➿️‍✓✔]+\s*)+/u, "")
     .replace(/\s*(?:[\p{Extended_Pictographic}️‍]+)\s*$/u, "")
     .trim();
+}
+
+// Confirmação do app para tudo que apaga dado de vez. Substitui o confirm()
+// nativo (falha ou passa despercebido no app instalado do iPhone). Janela
+// acessível: role="alertdialog", foco começa em "Cancelar" (a opção segura),
+// Tab fica preso nos dois botões, Esc/toque fora = cancelar, e o foco volta
+// para quem abriu. Resolve true só com o "sim" explícito.
+let confirmActionOpen = null;
+// Atalho para excluir: título com o nome do item e aviso de que não volta.
+// Validação visível (src/form-validation.js): marca os campos com problema
+// com mensagem fixa abaixo de cada um e foca o primeiro. Recebe pares
+// [seletor ou elemento, mensagem]; mensagem vazia = campo certo (limpa).
+// Devolve true se algum campo estava errado.
+installFormValidation();
+function flagFields(pairs) {
+  const resolved = pairs.map(([field, message]) => [typeof field === "string" ? document.querySelector(field) : field, message]);
+  const missing = resolved.find(([field, message]) => message && !field);
+  if (missing) showToast(missing[1]); // campo não está na tela: avisa mesmo assim
+  return pnFlagFields(resolved) || Boolean(missing);
+}
+
+function confirmDelete(what, name = "", message = "Essa ação não pode ser desfeita.") {
+  const label = String(name || "").trim();
+  return confirmAction({ title: `Excluir ${what}${label ? ` “${label.length > 60 ? `${label.slice(0, 57)}…` : label}”` : ""}?`, message, confirmLabel: "Excluir" });
+}
+function confirmAction({ title, message = "", confirmLabel = "Excluir", cancelLabel = "Cancelar", danger = true } = {}) {
+  confirmActionOpen?.(false);
+  return new Promise((resolve) => {
+    const opener = document.activeElement;
+    const wrap = document.createElement("div");
+    wrap.id = "pnConfirm";
+    wrap.className = "pn-confirm";
+    wrap.innerHTML = `<div class="pn-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="pnConfirmTitle"${message ? ' aria-describedby="pnConfirmText"' : ""}>
+      <span class="pn-confirm-ico${danger ? " is-danger" : ""}" aria-hidden="true">${bdIcon(danger ? "trash" : "alert")}</span>
+      <h2 id="pnConfirmTitle">${escapeHtml(title)}</h2>
+      ${message ? `<p id="pnConfirmText">${escapeHtml(message)}</p>` : ""}
+      <div class="pn-confirm-actions">
+        <button type="button" class="pn-confirm-btn" data-answer="0">${escapeHtml(cancelLabel)}</button>
+        <button type="button" class="pn-confirm-btn is-ok${danger ? " is-danger" : ""}" data-answer="1">${escapeHtml(confirmLabel)}</button>
+      </div></div>`;
+    const done = (answer) => {
+      if (confirmActionOpen !== done) return;
+      confirmActionOpen = null;
+      document.removeEventListener("keydown", onKey, true);
+      wrap.classList.add("is-leaving");
+      setTimeout(() => wrap.remove(), prefersReducedMotion() ? 0 : 160);
+      if (opener?.isConnected) opener.focus?.({ preventScroll: true });
+      resolve(Boolean(answer));
+    };
+    const onKey = (event) => {
+      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); done(false); return; }
+      if (event.key !== "Tab") return;
+      const buttons = [...wrap.querySelectorAll("button")];
+      const at = buttons.indexOf(document.activeElement);
+      event.preventDefault();
+      buttons[(at + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length].focus();
+    };
+    confirmActionOpen = done;
+    wrap.addEventListener("click", (event) => {
+      if (event.target === wrap) return done(false);
+      const button = event.target.closest("[data-answer]");
+      if (button) done(button.dataset.answer === "1");
+    });
+    document.addEventListener("keydown", onKey, true);
+    document.body.appendChild(wrap);
+    wrap.querySelector('[data-answer="0"]').focus({ preventScroll: true });
+  });
 }
 
 function showToast(message, options = {}) {
@@ -12447,7 +13000,7 @@ function showMonthCloseRecap(monthKey, receitas, despesas, saldoFinal) {
     <div class="modal-card month-close-recap">
       <div class="modal-header">
         <h2>${finMonthLabel(monthKey)} fechado ${bdIcon("lock")}</h2>
-        <button class="icon-button" id="closeMonthRecap">${icon("x", 18)}</button>
+        <button type="button" class="icon-button" id="closeMonthRecap" aria-label="Fechar resumo do mês">${icon("x", 18)}</button>
       </div>
       <div class="modal-body month-close-recap-body">
         <div class="pulsinho month-close-mascot mood-${mood}">
@@ -12471,10 +13024,10 @@ function showMonthCloseRecap(monthKey, receitas, despesas, saldoFinal) {
 }
 
 // Remove o fechamento do mês (reabre para edições)
-function reopenMonth(monthKey) {
+async function reopenMonth(monthKey) {
   if (!requireFinanceWorkspaceEdit()) return;
   if (!isMonthClosed(monthKey)) return;
-  if (!confirm(`Reabrir ${finMonthLabel(monthKey)} para edição?`)) return;
+  if (!(await confirmAction({ title: `Reabrir ${finMonthLabel(monthKey)} para edição?`, message: "Novos lançamentos voltam a ser aceitos nesse mês.", confirmLabel: "Reabrir", danger: false }))) return;
   state.monthClosures = (state.monthClosures || []).filter((c) => !(c.monthKey === monthKey && (c.workspaceId || "personal") === activeWorkspaceId));
   saveState();
   renderFinances();
@@ -12627,8 +13180,21 @@ const FIN_WEEKDAY_NAMES = {
   domingo: 0, segunda: 1, terca: 2, quarta: 3, quinta: 4, sexta: 5, sabado: 6,
 };
 
+// Palavra inteira (com acento) — "gastei" não contém a categoria "gás" e
+// "barbearia" não é "bar". Aceita plural simples ("lanches", "pães" não).
+const finWordRegexCache = new Map();
+function finHasWord(text, word) {
+  let re = finWordRegexCache.get(word);
+  if (!re) {
+    re = new RegExp(`(?<![\\p{L}\\d])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:s|es)?(?![\\p{L}\\d])`, "iu");
+    finWordRegexCache.set(word, re);
+  }
+  return re.test(text);
+}
+
 function parseFinanceText(text) {
-  let working = text.toLowerCase();
+  // "gastei um real", "vinte e cinco reais", "R$ trinta" → algarismos.
+  let working = normalizeMoneyWords(text).toLowerCase();
   const today = new Date(todayIso + "T12:00:00");
 
   // 1) Data — extraída e REMOVIDA do texto antes de procurar o valor,
@@ -12736,7 +13302,7 @@ function parseFinanceText(text) {
   const pool = type === "receita" ? incomeCategories : expenseCategories;
   for (const cat of pool) {
     for (const kw of FIN_CATEGORY_KEYWORDS[cat.id] || []) {
-      if (kw.length > bestMatchLen && working.includes(kw)) {
+      if (kw.length > bestMatchLen && finHasWord(working, kw)) {
         categoryId = cat.id;
         bestMatchLen = kw.length;
       }
@@ -12746,7 +13312,7 @@ function parseFinanceText(text) {
   for (const cat of custom) {
     const words = cat.label.replace(/^\S+\s*/, "").toLowerCase().split(/\s+/).filter((w) => w.length > 2);
     for (const w of words) {
-      if (w.length > bestMatchLen && working.includes(w)) {
+      if (w.length > bestMatchLen && finHasWord(working, w)) {
         categoryId = cat.id;
         bestMatchLen = w.length;
       }
@@ -12762,13 +13328,18 @@ function parseFinanceText(text) {
   // categoria (era esse o problema relatado).
   let description = cleanText;
   for (const word of FIN_FILLER_WORDS) {
-    description = description.replace(new RegExp(`\\b${word}\\b`, "gi"), " ");
+    // Limites com acento: "\\b" do JS trata "ç"/"ã" como separador e
+    // cortava "almoço" em "almoç" ao remover o conector "o".
+    description = description.replace(new RegExp(`(?<![\\p{L}\\d])${word}(?![\\p{L}\\d])`, "giu"), " ");
   }
   description = description.replace(/\s+/g, " ").trim();
+  // "compra de 1 real": "compra" é conector, mas é tudo o que descreve.
+  if (description.length < 2 && /\bcompra\b/.test(working)) description = "compra";
   if (description.length < 2) {
     // Nada de descritivo sobrou (ex.: o usuário só disse "50 reais ontem")
     // — nesse caso só o nome da categoria mesmo serve de descrição.
-    description = findCategory(categoryId).label.replace(/^\S+\s*/, "");
+    // ("gastei um real hoje" sem categoria vira "Gasto", não "Outros").
+    description = categoryId === "outros" ? "Gasto" : categoryId === "outros_receita" ? "Recebimento" : findCategory(categoryId).label.replace(/^\S+\s*/, "");
   } else {
     description = description.charAt(0).toUpperCase() + description.slice(1);
   }
@@ -12831,7 +13402,8 @@ function bindAiQuickEntry() {
   }
 
   async function runAiQuickEntry() {
-    const text = input.value.trim();
+    // Valor por extenso ("gastei um real hoje") vira algarismo antes de tudo.
+    const text = normalizeMoneyWords(input.value.trim());
     if (text.length < 3) {
       showToast('Descreva um pouco melhor o lançamento (ex.: "almoço 32 reais ontem").');
       return;
@@ -12961,7 +13533,7 @@ function saveExpense(event) {
 
   const defaultCategory = type === "receita" ? "outros_receita" : "outros";
   const amount = parseMoneyInput(valueOf("#expenseAmount"));
-  if (isNaN(amount) || amount <= 0) { showToast("Informe um valor válido."); return; }
+  if (flagFields([["#expenseAmount", isNaN(amount) || amount <= 0 ? "Informe um valor maior que zero." : ""]])) return;
 
   const categoryId = valueOf("#expenseCategory") || defaultCategory;
   // Antes, quando a descrição ficava em branco, o título do lançamento caía
@@ -13118,9 +13690,10 @@ function editFinance(id) {
   document.querySelector(".fin-form-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function deleteFinance(id) {
+async function deleteFinance(id) {
   const entry = state.finances.find((f) => f.id === id);
-  if (!entry || !requireFinanceWorkspaceEdit(entry.workspaceId || "personal")) return;
+  if (!entry || !requireFinanceWorkspaceEdit(entry.workspaceId || "personal")) return false;
+  if (!(await confirmDelete("o lançamento", entry.description || finCatName(entry.category), `${formatCurrency(entry.amount)} · ${formatDate(entry.date)}. Essa ação não pode ser desfeita.`))) return false;
   state.finances = state.finances.filter((f) => f.id !== id);
   saveState();
   renderFinances();
@@ -13705,7 +14278,7 @@ function openFinTxActions(id, event) {
     else if (e.target.closest("[data-edit]")) { closeFinTxActions(); setFinBoardTab("lancamentos"); editFinance(id); }
     else if (e.target.closest("[data-delete]")) {
       closeFinTxActions();
-      if (confirm(`Excluir “${entry.description || finCatName(entry.category)}”?`)) deleteFinance(id);
+      deleteFinance(id);
     }
   });
 }
@@ -13996,15 +14569,31 @@ const FIN_MEDIA_ERRORS = {
   unsupported_media: "Formato não suportado. Use foto (JPG, PNG, WEBP), PDF ou áudio.",
   audio_not_understood: "Não consegui entender o áudio. Tente falar mais perto do microfone.",
   ai_rate_limited: "O limite da IA foi atingido por agora. Tente em alguns minutos.",
+  timeout: "A leitura demorou demais. Confira sua internet e tente de novo.",
+  offline: "Sem internet agora. Conecte-se e tente de novo — ou preencha manualmente.",
+  network: "Não consegui falar com o servidor. Tente de novo em instantes.",
+  unreadable: "Não achei um valor nesse arquivo. Tente uma foto mais nítida ou preencha manualmente.",
 };
 
-async function finCallParser(body) {
+// Com prazo: se a leitura travar, o botão não fica "Lendo…" para sempre.
+async function finCallParser(body, { timeoutMs = 45000 } = {}) {
+  if (navigator.onLine === false) throw { handled: true, code: "offline" };
   const token = await currentUser?.getIdToken();
-  const response = await fetch("/api/parse-transaction", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ ...body, categories: buildCategoryPayload(), today: todayIso }),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let response;
+  try {
+    response = await fetch("/api/parse-transaction", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ ...body, categories: buildCategoryPayload(), today: todayIso }),
+      signal: controller.signal,
+    });
+  } catch (error) {
+    throw { handled: true, code: error?.name === "AbortError" ? "timeout" : navigator.onLine === false ? "offline" : "network" };
+  } finally {
+    clearTimeout(timer);
+  }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw { handled: true, code: data.error, transcript: data.transcript };
   return data;
@@ -14036,25 +14625,60 @@ function finMediaBusy(button, busy, text) {
   if (!button) return;
   button.disabled = busy;
   button.classList.toggle("is-busy", busy);
+  button.setAttribute("aria-busy", busy ? "true" : "false");
   const label = button.querySelector("span");
   if (label && text) label.textContent = text;
+}
+
+// Situação da leitura do comprovante, visível logo abaixo dos botões (e
+// anunciada pelo leitor de tela): lendo → lido (com o que foi achado) ou erro
+// (com "Tentar de novo"). Some sozinha depois de um tempo quando dá certo.
+let finReceiptStatusTimer = 0;
+function setFinReceiptStatus(kind, text = "") {
+  const box = document.querySelector("#finReceiptStatus");
+  const button = document.querySelector("#finReceiptBtn");
+  if (button) {
+    button.classList.toggle("is-done", kind === "success");
+    button.classList.toggle("is-error", kind === "error");
+  }
+  if (!box) return;
+  clearTimeout(finReceiptStatusTimer);
+  if (!kind) { box.hidden = true; box.dataset.state = ""; box.innerHTML = ""; return; }
+  box.dataset.state = kind;
+  const iconName = kind === "loading" ? "refresh" : kind === "success" ? "check-circle" : "alert";
+  box.innerHTML = `<span class="bf-rs-ico" aria-hidden="true">${bdIcon(iconName)}</span><span style="flex:1;min-width:0">${escapeHtml(text)}</span>${kind === "error" ? '<button type="button" class="bf-rs-retry" data-receipt-retry>Tentar de novo</button>' : ""}`;
+  box.hidden = false;
+  if (kind === "success") finReceiptStatusTimer = setTimeout(() => setFinReceiptStatus(null), 9000);
+}
+
+function openFinReceiptPicker() {
+  const input = document.querySelector("#finReceiptInput");
+  const button = document.querySelector("#finReceiptBtn");
+  if (!input || button?.disabled) return;
+  setFinReceiptStatus(null);
+  input.value = "";
+  input.click();
 }
 
 async function handleFinReceipt(file) {
   const button = document.querySelector("#finReceiptBtn");
   if (!file) return;
-  const isPdf = file.type === "application/pdf";
-  if (!isPdf && !file.type.startsWith("image/")) { showToast(FIN_MEDIA_ERRORS.unsupported_media); return; }
-  if (isPdf && file.size > 2.5 * 1024 * 1024) { showToast(FIN_MEDIA_ERRORS.media_too_large); return; }
+  const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
+  const isImage = file.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name || "");
+  if (!isPdf && !isImage) { setFinReceiptStatus("error", FIN_MEDIA_ERRORS.unsupported_media); return; }
+  if (isPdf && file.size > 2.5 * 1024 * 1024) { setFinReceiptStatus("error", FIN_MEDIA_ERRORS.media_too_large); return; }
   finMediaBusy(button, true, "Lendo comprovante…");
+  setFinReceiptStatus("loading", `Lendo “${String(file.name || "comprovante").slice(0, 40)}”…`);
   try {
     const media = isPdf ? { base64: await finBlobToBase64(file), mimeType: "application/pdf" } : await finCompressImage(file);
     const data = await finCallParser({ mode: "image", imageBase64: media.base64, mimeType: media.mimeType });
     if (!data.amount) throw { handled: true, code: "unreadable" };
     const assessment = data.assessment || {};
+    const found = `${data.description || "Comprovante"} · ${formatCurrency(data.amount)}`;
     // Boleto em aberto com vencimento: agendar (entra em "Próximos 30 dias"
     // e na previsão do mês) ou registrar como pago hoje — a pessoa escolhe.
     if (assessment.documentKind === "boleto" && assessment.paymentStatus !== "pago" && /^\d{4}-\d{2}-\d{2}$/.test(assessment.dueDate || "") && data.type !== "receita") {
+      setFinReceiptStatus("success", `Boleto lido: ${found}. Escolha o que fazer com ele.`);
       finActionSheet({
         title: "Boleto em aberto",
         sub: `${data.description || "Boleto"} · ${formatCurrency(data.amount)} · vence ${finDayMonth(assessment.dueDate)}`,
@@ -14066,10 +14690,10 @@ async function handleFinReceipt(file) {
       return;
     }
     fillExpenseFormFrom(data, "foto");
-    showToast("Comprovante lido! Confira os dados e toque em Registrar.");
+    setFinReceiptStatus("success", `Comprovante lido: ${found}. Confira e toque em Registrar.`);
   } catch (err) {
     if (!err?.handled) console.error("Falha ao ler comprovante:", err);
-    showToast(FIN_MEDIA_ERRORS[err?.code] || "Não consegui ler esse comprovante. Tente uma foto mais nítida ou preencha manualmente.");
+    setFinReceiptStatus("error", FIN_MEDIA_ERRORS[err?.code] || "Não consegui ler esse comprovante. Tente uma foto mais nítida ou preencha manualmente.");
   } finally {
     finMediaBusy(button, false, "Foto / PDF do comprovante");
   }
@@ -14099,7 +14723,7 @@ function bindFinanceBoard() {
 
   document.querySelector("#finWsSeg")?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-workspace]");
-    if (button) setActiveFinanceWorkspace(button.dataset.workspace);
+    if (button) setActiveFinanceWorkspace(button.dataset.workspace, { remember: true });
   });
 
   const moreBtn = document.querySelector("#finMoreBtn");
@@ -14158,8 +14782,9 @@ function bindFinanceBoard() {
   bdSetupPager(document.querySelector("#finKpis"), document.querySelector("#finKpiDots"), ".bf-kpi");
 
   const receiptInput = document.querySelector("#finReceiptInput");
-  document.querySelector("#finReceiptBtn")?.addEventListener("click", () => receiptInput?.click());
+  document.querySelector("#finReceiptBtn")?.addEventListener("click", openFinReceiptPicker);
   receiptInput?.addEventListener("change", () => { handleFinReceipt(receiptInput.files?.[0]); receiptInput.value = ""; });
+  document.querySelector("#finReceiptStatus")?.addEventListener("click", (event) => { if (event.target.closest("[data-receipt-retry]")) openFinReceiptPicker(); });
 }
 
 // Barra de escopo (QA 18/11): com categoria ou busca ativas, os cartões de
@@ -14580,11 +15205,11 @@ function normalizeForSearch(value) {
 // app). Lançamentos já registrados nela continuam existindo — só a opção
 // some da lista; se a categoria excluída for a que está selecionada no
 // formulário agora, o formulário volta pra "Outros" daquele tipo.
-function deleteCustomCategory(catId, onDone) {
+async function deleteCustomCategory(catId, onDone) {
   const cat = (state.customCategories || []).find((c) => c.id === catId);
   if (!cat) return;
   const cleanName = cat.label.replace(/^\S+\s*/, "");
-  if (!confirm(`Excluir a categoria "${cleanName}"?\n\nLançamentos já registrados nela continuam salvos, só a opção some da lista.`)) return;
+  if (!(await confirmDelete("a categoria", cleanName, "Lançamentos já registrados nela continuam salvos; só a opção some da lista."))) return;
 
   state.customCategories = state.customCategories.filter((c) => c.id !== catId);
   saveState();
@@ -15531,7 +16156,7 @@ function finPlanUpdateTest(plan = finPlanData()) {
   if (!out) return;
   out.classList.remove("is-ok", "is-bad");
   if (!amount) {
-    out.textContent = "A barra mostra na hora quanto a compra ocupa do que está livre.";
+    out.textContent = "Digite o valor: a resposta e a barra aparecem na hora.";
     return;
   }
   const free = Math.max(0, plan.free);
@@ -15576,9 +16201,10 @@ function bindFinPlan() {
   const input = card.querySelector("#finPlanTestAmount");
   let frame = 0;
   input?.addEventListener("input", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => finPlanUpdateTest()); });
+  // O resultado sai enquanto se digita: não há botão "Ver se cabe". Enter
+  // (ou "OK" do teclado do celular) só fecha o teclado.
   card.querySelector("#finPlanTest")?.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (!finPlanTestAmount(finPlanData())) { showToast("Digite o valor da compra."); input?.focus(); return; }
     finPlanUpdateTest();
     input?.blur();
   });
@@ -16034,12 +16660,19 @@ function onBudgetBuilderInput(event) {
   finBudgetBuilderRefresh();
 }
 
-function applyBudgetBuilder() {
+async function applyBudgetBuilder() {
   const b = bbBuilder;
   if (!b || !requireFinanceWorkspaceEdit()) return;
   const chosen = b.rows.filter((r) => r.on && r.limit > 0);
   if (!chosen.length) return;
   const off = new Set(b.rows.filter((r) => !r.on || r.limit <= 0).map((r) => r.id));
+  // Limites que já existiam e foram desligados no montador saem só com confirmação.
+  const dropping = (state.finGoals || []).filter((g) => finInWs(g) && off.has(g.categoryId));
+  if (dropping.length && !(await confirmAction({
+    title: dropping.length === 1 ? `Remover o limite de “${finCatName(dropping[0].categoryId)}”?` : `Remover ${dropping.length} limites?`,
+    message: "Categorias desligadas no plano deixam de ter limite. Seus lançamentos continuam salvos.",
+    confirmLabel: "Remover e aplicar",
+  }))) return;
   state.finGoals = (state.finGoals || []).filter((g) => !(finInWs(g) && off.has(g.categoryId)));
   chosen.forEach((r) => finSaveBudgetLimit(r.id, r.limit));
   state.financialSettings ||= {};
@@ -16372,7 +17005,7 @@ function saveBudgetSheet() {
   if (!requireFinanceWorkspaceEdit() || !budgetSheetCat) return;
   const limit = budgetSheetLimitValue();
   if (!limit || limit <= 0) {
-    showToast("Informe um limite maior que zero.");
+    flagFields([["#bbLimitInput", "Informe um limite maior que zero."]]);
     const box = document.querySelector("#bbLimitInput")?.closest("label");
     if (box && !prefersReducedMotion()) { box.classList.remove("is-shake"); void box.offsetWidth; box.classList.add("is-shake"); }
     document.querySelector("#bbLimitInput")?.focus();
@@ -16410,7 +17043,7 @@ function onBudgetSheetClick(event) {
   if (event.target.closest("[data-bb-save]")) { saveBudgetSheet(); return; }
   if (event.target.closest("[data-bb-remove]")) {
     const goal = (state.finGoals || []).find((g) => g.categoryId === budgetSheetCat && finInWs(g));
-    if (goal) { closeBudgetSheet(); deleteFinGoal(goal.id); }
+    if (goal) deleteFinGoal(goal.id).then((removed) => { if (removed) closeBudgetSheet(); });
   }
 }
 
@@ -16448,12 +17081,15 @@ function onBudgetChartPointer(event) {
   read.innerHTML = `<b>Dia ${day}</b><span>${pt ? escapeHtml(formatCurrency(data.cum[day] || 0)) : "ainda não chegou"}</span><span class="is-muted">ideal ${escapeHtml(formatCurrency((data.limit * day) / data.N))}</span>`;
 }
 
-function deleteFinGoal(id) {
-  if (!requireFinanceWorkspaceEdit()) return;
+async function deleteFinGoal(id) {
+  if (!requireFinanceWorkspaceEdit()) return false;
+  const limit = (state.finGoals || []).find((g) => g.id === id);
+  if (!limit || !(await confirmDelete("o limite de", finCatName(limit.categoryId), "O limite deixa de ser acompanhado; seus lançamentos continuam salvos."))) return false;
   state.finGoals = (state.finGoals || []).filter((g) => g.id !== id);
   saveState();
   renderFinances();
   showToast("Limite removido.");
+  return true;
 }
 
 function finExpenseCategoriesForGoals() {
@@ -16522,14 +17158,16 @@ function bindFinGoalsModal() {
   document.querySelector("#finDeleteGoal")?.addEventListener("click", (event) => {
     const id = event.currentTarget.dataset.goalId;
     if (!id) return;
-    deleteFinGoal(id);
-    syncFinGoalsModal();
+    deleteFinGoal(id).then((removed) => { if (removed) syncFinGoalsModal(); });
   });
   document.querySelector("#finSaveGoal")?.addEventListener("click", () => {
     if (!requireFinanceWorkspaceEdit()) return;
     const catId = valueOf("#goalCategory");
     const limit = parseMoneyInput(valueOf("#goalLimit"));
-    if (!catId || !limit || limit <= 0) { showToast("Escolha a categoria e informe o limite."); return; }
+    if (flagFields([
+      ["#goalCategory", catId ? "" : "Escolha a categoria."],
+      ["#goalLimit", limit > 0 ? "" : "Informe um limite maior que zero."],
+    ])) return;
     state.finGoals ||= [];
     const existing = state.finGoals.find((g) => g.categoryId === catId && finInWs(g));
     if (existing) existing.limit = limit;
@@ -16592,7 +17230,11 @@ function saveFinSavings(event) {
   const target = parseMoneyInput(valueOf("#savingsTarget"));
   const saved = parseMoneyInput(valueOf("#savingsSaved")) || 0;
   const icon = document.querySelector('input[name="savingsIcon"]:checked')?.value || "star";
-  if (name.length < 2 || !target || target <= 0 || saved < 0) { showToast("Informe o nome e o valor da meta."); return; }
+  if (flagFields([
+    ["#savingsName", name.length < 2 ? "Dê um nome à meta (pelo menos 2 letras)." : ""],
+    ["#savingsTarget", target > 0 ? "" : "Informe o valor da meta (maior que zero)."],
+    ["#savingsSaved", saved < 0 ? "O valor guardado não pode ser negativo." : ""],
+  ])) return;
   state.savingsGoals ||= [];
   const now = new Date().toISOString();
   const existing = state.savingsGoals.find((g) => g.id === id);
@@ -16607,7 +17249,8 @@ function saveFinSavings(event) {
 function depositFinSavings() {
   const goal = (state.savingsGoals || []).find((g) => g.id === valueOf("#savingsId"));
   const amount = parseMoneyInput(valueOf("#savingsDeposit"));
-  if (!goal || !amount || amount <= 0) { showToast("Informe quanto você guardou."); return; }
+  if (!goal) { showToast("Meta não encontrada. Feche e abra de novo."); return; }
+  if (flagFields([["#savingsDeposit", amount > 0 ? "" : "Informe quanto você guardou (maior que zero)."]])) return;
   if (!requireFinanceWorkspaceEdit()) return;
   goal.saved = Math.round(((Number(goal.saved) || 0) + amount) * 100) / 100;
   goal.updatedAt = new Date().toISOString();
@@ -16619,10 +17262,10 @@ function depositFinSavings() {
   showToast(goal.saved >= goal.target ? `🎉 Meta “${goal.name}” concluída!` : `${formatCurrency(amount)} guardados em “${goal.name}”.`);
 }
 
-function deleteFinSavings() {
+async function deleteFinSavings() {
   const goal = (state.savingsGoals || []).find((g) => g.id === valueOf("#savingsId"));
   if (!goal || !requireFinanceWorkspaceEdit()) return;
-  if (!confirm(`Excluir a meta “${goal.name}”?`)) return;
+  if (!(await confirmDelete("a meta", goal.name))) return;
   state.savingsGoals = state.savingsGoals.filter((g) => g.id !== goal.id);
   saveState();
   renderFinSavings();
@@ -17332,10 +17975,10 @@ function settleFinScheduled(id) {
   showToast(`“${item.description}” registrada nos lançamentos de hoje.`);
 }
 
-function cancelFinScheduled(id) {
+async function cancelFinScheduled(id) {
   const item = (state.scheduledFinances || []).find((entry) => entry.id === id);
   if (!item || !requireFinanceWorkspaceEdit(item.workspaceId || "personal")) return;
-  if (!confirm(`Cancelar o agendamento “${item.description}”?`)) return;
+  if (!(await confirmAction({ title: `Cancelar o agendamento “${item.description}”?`, message: "Ele não será mais lançado na data marcada.", confirmLabel: "Cancelar agendamento", cancelLabel: "Manter" }))) return;
   item.status = "cancelled";
   item.updatedAt = new Date().toISOString();
   saveState();
@@ -17365,7 +18008,11 @@ function saveFinScheduled(event) {
   const amount = parseMoneyInput(valueOf("#schedAmount"));
   const date = valueOf("#schedDate");
   const type = valueOf("#schedType") === "receita" ? "receita" : "despesa";
-  if (description.length < 2 || !amount || amount <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { showToast("Preencha descrição, valor e vencimento."); return; }
+  if (flagFields([
+    ["#schedDesc", description.length < 2 ? "Descreva a conta (pelo menos 2 letras)." : ""],
+    ["#schedAmount", amount > 0 ? "" : "Informe um valor maior que zero."],
+    ["#schedDate", /^\d{4}-\d{2}-\d{2}$/.test(date) ? "" : "Escolha o vencimento."],
+  ])) return;
   state.scheduledFinances ||= [];
   state.scheduledFinances.push({ id: crypto.randomUUID(), description, amount, date, type, categoryId: valueOf("#schedCategory"), status: "scheduled", workspaceId: activeWorkspaceId, createdAt: new Date().toISOString() });
   finLogActivity("scheduled", `Conta agendada: ${description} (${finDayMonth(date)})`);
@@ -17450,7 +18097,10 @@ function saveFinRule(event) {
   const type = valueOf("#ruleType") === "receita" ? "receita" : "despesa";
   const categoryId = valueOf("#ruleCategory");
   const name = valueOf("#ruleName").trim();
-  if (match.length < 2 || !categoryId) { showToast("Informe o texto e a categoria da regra."); return; }
+  if (flagFields([
+    ["#ruleMatch", match.length < 2 ? "Informe o texto que a descrição deve conter (pelo menos 2 letras)." : ""],
+    ["#ruleCategory", categoryId ? "" : "Escolha a categoria."],
+  ])) return;
   state.finRules ||= [];
   const existing = state.finRules.find((rule) => rule.id === id);
   if (existing) Object.assign(existing, { match, type, categoryId, name, updatedAt: new Date().toISOString() });
@@ -17461,10 +18111,10 @@ function saveFinRule(event) {
   showToast(existing ? "Regra atualizada." : "Regra criada! Ela vale para os próximos lançamentos.");
 }
 
-function deleteFinRule(id) {
+async function deleteFinRule(id) {
   const rule = (state.finRules || []).find((item) => item.id === id);
   if (!rule || !requireFinanceWorkspaceEdit()) return;
-  if (!confirm(`Excluir a regra “${finRuleTitle(rule)}”?`)) return;
+  if (!(await confirmDelete("a regra", finRuleTitle(rule)))) return;
   state.finRules = state.finRules.filter((item) => item.id !== id);
   saveState();
   renderFinRules();
@@ -17505,7 +18155,9 @@ function openFinIngest(key) {
     return;
   }
   setFinBoardTab("lancamentos");
-  requestAnimationFrame(() => document.querySelector("#finReceiptBtn")?.click());
+  // Abre o seletor ainda dentro do toque: o Safari bloqueia seletor de
+  // arquivo aberto depois (num requestAnimationFrame/timeout).
+  openFinReceiptPicker();
 }
 
 // ---------- Fechamento mensal ----------
@@ -17716,7 +18368,6 @@ window.toggleFavorite = toggleFavorite;
 window.toggleNoteChecklistPreview = toggleNoteChecklistPreview;
 window.toggleNoteChecklistItem = toggleNoteChecklistItem;
 window.convertNoteToTask = convertNoteToTask;
-window.deleteNote = deleteNote;
 window.openNoteDetail = openNoteDetail;
 window.openNotesFormSheet = openNotesFormSheet;
 window.openFinTxActions = openFinTxActions;
@@ -17788,10 +18439,10 @@ if (isLocalDesignPreview) {
 // usam estas ligações dentro de funções, nunca durante o carregamento).
 export {
   activeWorkspaceId, assertMonthNotClosed, bdIcon, bdInitials, calculateStreak, calculateXpStats,
-  canEditFinanceWorkspace, currentUser, escapeHtml, finActiveMonth, finCatName, finLogActivity,
+  canEditFinanceWorkspace, confirmAction, currentUser, escapeHtml, finActiveMonth, finCatName, finLogActivity,
   finMonthLabel, finUpcomingItems, findCategory, formatCurrency, formatDate, getAchievementsList,
   getAllCategories, getCarryOverBalance, getSavedTheme, getUser, isMonthClosed,
-  openSettingsSection, renderFinRecurrents, renderFinances, renderRecurringSuggestions,
+  openSettingsSection, parseFinanceText, renderFinRecurrents, renderFinances, renderRecurringSuggestions,
   requireFinanceWorkspaceEdit, safeFormatDate, saveState, setView, showToast, state, toLocalIso,
   todayIso,
 };

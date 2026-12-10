@@ -12,7 +12,7 @@ const FEATURE_LABELS = {
   whatsapp: ["WhatsApp", "Comandos, lançamentos e consultas por mensagem"],
   aiParsing: ["Interpretação com IA", "Reconhecimento inteligente de texto"],
   reminders: ["Lembretes", "Agendamento de notificações e avisos"],
-  autopilot: ["Sugestões inteligentes", "Faixas no Planner, Notas e Finanças, próximos passos no Pulsinho e comando no WhatsApp — sempre com confirmação"],
+  autopilot: ["Sugestões inteligentes", "Comando “sugestões” no WhatsApp — sempre com confirmação antes de mudar algo"],
   mediaRecognition: ["Fotos, áudio e PDF", "Leitura de comprovantes, boletos, documentos e comandos de voz"],
   whatsappReminders: ["Lembretes no WhatsApp", "Avisos agendados enviados para o número vinculado"],
   pushNotifications: ["Notificações push", "Avisos entregues mesmo com o aplicativo fechado"],

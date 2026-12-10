@@ -255,7 +255,7 @@ test("site não publica código do servidor, testes nem arquivos internos", () =
   const ignore = fs.readFileSync(path.join(root, ".vercelignore"), "utf8");
   assert.match(ignore, /^functions\/$/m);
   // Sessão revogada (conta bloqueada) vale na hora em todas as APIs.
-  for (const file of ["api/pulsinho.js", "api/parse-transaction.js", "api/autopilot.js"]) {
+  for (const file of ["api/pulsinho.js", "api/parse-transaction.js"]) {
     assert.match(fs.readFileSync(path.join(root, file), "utf8"), /verifyIdToken\(token, true\)/, file);
   }
 });

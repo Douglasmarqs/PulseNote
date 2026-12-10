@@ -21,6 +21,7 @@ const crypto = require("node:crypto");
 const { findBestMatches } = require("./parseCommandIntent");
 const { guessSpecificCategoryId } = require("./localTextFallback");
 const { learnedCategoryId } = require("./financeCategories");
+const { mentionsPriority, twinWithOtherPriority, priorityLabel } = require("./taskPriority");
 
 // Categorias amplas que podem ser refinadas pelo que está escrito na
 // descrição (ex.: "alimentação" + "Mercado" → Mercado).
@@ -269,10 +270,17 @@ function normalizeAction(raw, ctx) {
       dueTime, reminder, sourceNoteId: "", subtasks: [], recurrence: null, ...origin,
     };
     const when = formatWhen(dueDate, dueTime, today);
+    // Sem prioridade na frase: cria como Média e pergunta qual é (o app
+    // mostra os botões; o WhatsApp pergunta por mensagem).
+    const askPriority = !mentionsPriority(`${ctx.rawMessage || ""} ${raw.title || ""}`);
+    // Já existe a mesma tarefa com outra prioridade: o app/WhatsApp
+    // pergunta se mantém as duas ou exclui a outra.
+    const twin = askPriority ? null : twinWithOtherPriority(state.tasks, record);
     return {
       ok: true,
       action: {
-        type, risk: "auto", record,
+        type, risk: "auto", record, askPriority,
+        ...(twin ? { twin: { id: twin.id, title: twin.title, priority: twin.priority || "Media", priorityLabel: priorityLabel(twin.priority) } } : {}),
         summary: `📋 Tarefa “${title}”${when ? ` — ${when}` : ""}${dueTime ? ` (${reminderLabel(reminder)})` : ""}${priority === "Alta" || priority === "Urgente" ? " · prioridade alta" : ""}`,
       },
     };
@@ -463,6 +471,8 @@ function serializeAction(action) {
   if (action.targetId) Object.assign(base, { targetId: action.targetId, targetTitle: action.targetTitle });
   if (action.patch) Object.assign(base, { patch: action.patch, previous: action.previous });
   if (action.lowConfidence) Object.assign(base, { lowConfidence: true, categoryAlternatives: action.categoryAlternatives || [] });
+  if (action.askPriority) base.askPriority = true;
+  if (action.twin) base.twin = action.twin;
   return base;
 }
 

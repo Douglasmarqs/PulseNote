@@ -81,6 +81,7 @@ const FIN_WEEKDAY_NAMES = {
   domingo: 0, segunda: 1, terca: 2, quarta: 3, quinta: 4, sexta: 5, sabado: 6,
 };
 
+const { normalizeMoneyWords } = require("./moneyWords");
 function normalizeFinAmount(raw) {
   let s = raw.trim();
   const hasComma = s.includes(",");
@@ -300,7 +301,7 @@ function extractTimeFromText(text) {
 }
 
 function extractAmountFromText(text) {
-  const working = extractDateAndClean(text, new Date().toISOString().slice(0, 10)).cleaned;
+  const working = extractDateAndClean(normalizeMoneyWords(text), new Date().toISOString().slice(0, 10)).cleaned;
   const moneyMatch =
     working.match(/r\$\s*([\d.,]+)/) ||
     working.match(/([\d.,]+)\s*(?:reais|real)\b/) ||
@@ -391,7 +392,7 @@ function stripDateWordsFromDescription(text) {
 
 function guessDescription(text, amountRaw) {
   let working = String(text || "").toLowerCase();
-  if (amountRaw) working = working.replace(amountRaw, " ");
+  if (amountRaw) working = working.replace(String(amountRaw).toLowerCase(), " "); // "R$ 32" no texto em minúsculas
   working = stripDateWordsFromDescription(working);
   const words = working
     .replace(/[.,;!?]/g, " ")
@@ -406,7 +407,8 @@ function guessDescription(text, amountRaw) {
 // tenta montar um entry válido só com regex, sem IA nenhuma. Devolve
 // null quando nem um valor em reais dá pra achar (nesse caso não tem
 // mesmo o que recuperar, e a mensagem de "não entendi" é legítima).
-function localExpenseFallback({ text, categories, todayIso }) {
+function localExpenseFallback({ text: rawText, categories, todayIso }) {
+  const text = normalizeMoneyWords(rawText); // "gastei um real" → "gastei 1 real"
   const amount = extractAmountFromText(text);
   if (!Number.isFinite(amount) || amount <= 0) return null;
 
@@ -417,7 +419,8 @@ function localExpenseFallback({ text, categories, todayIso }) {
     text.match(/r\$\s*[\d.,]+/i) ||
     text.match(/[\d.,]+\s*(?:reais|real)\b/i) ||
     text.match(/\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?/);
-  const description = guessDescription(text, amountMatch ? amountMatch[0] : null) || (type === "receita" ? "Recebimento" : "Gasto");
+  // "compra de 1 real": "compra" é conector, mas é tudo o que descreve.
+  const description = guessDescription(text, amountMatch ? amountMatch[0] : null) || (/\bcompra\b/i.test(text) ? "Compra" : type === "receita" ? "Recebimento" : "Gasto");
 
   return { type, amount, categoryId, description, date };
 }

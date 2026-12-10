@@ -336,7 +336,7 @@ html.pn-side-collapsed .bd-user-chev { display: none; }
 :is(.bf-tx, .bd-agenda .bd-ag, .bd-res-row, .bf-row, .bf-member, .bf-arow, .bf-rrow, .bf-srow) { --pn-div-inset: 52px; }
 .bp-task { --pn-div-inset: 34px; }
 :is(.bd-list li, .bf-tx, .bd-agenda .bd-ag, .st-profile-row, .gm-steps, .pfx-theme,
-    .ap-metrics li + li, .ap-confirm-rows li + li, .bd-res-row + .bd-res-row, .bn-more, .st-nav-item + .st-nav-item) {
+    .bd-res-row + .bd-res-row, .bn-more, .st-nav-item + .st-nav-item) {
   border-top-color: transparent !important;
   background-image: var(--pn-divider);
   background-repeat: no-repeat;
@@ -353,7 +353,7 @@ html.pn-side-collapsed .bd-user-chev { display: none; }
   background-origin: border-box;
 }
 /* "Ver mais" e o primeiro item de cada lista não precisam de traço */
-.bd-ag-more { border-top-color: transparent !important; background-image: none !important; }
+
 :is(.bd-list li, .bf-tx, .bd-agenda .bd-ag):first-child { background-image: none; }
 /* Último item sem traço solto embaixo */
 :is(.bp-task, .bf-brow, .bf-row, .bf-member, .bf-arow, .bf-rrow, .bf-srow):last-child { background-image: none; }
@@ -519,90 +519,72 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
 .bn-detail[data-tab="check"] #noteDetailToolbar,
 .bn-detail[data-tab="check"] #ndLinkForm { display: none !important; }
 .bn-detail[data-tab="check"] #ndChecklistSection { display: grid !important; }
-/* Dentro da aba o título "Checklist" já está na aba: fica só o progresso */
-.bn-detail[data-tab="check"] .bn-check-head span:first-child { display: none; }
-.bn-detail[data-tab="check"] .bn-check-head span:last-child { font-size: 13px; color: var(--bd-text-2); }
 /* Checklist vazio: uma dica no lugar da lista */
 .bn-detail[data-tab="check"] .bn-check.is-empty .bn-check-items::before {
-  content: "Monte a lista desta nota: escreva um item e toque Enter para adicionar o próximo.";
+  content: "Escreva no campo acima e toque em Adicionar. Para quantidade, escreva “2 leite”.";
   display: block; padding: 18px 8px 8px; color: var(--bd-text-3); font-size: 14px; line-height: 1.5;
 }
 @media (prefers-reduced-motion: reduce) { .bn-nd-tab-ink { transition: none; } }
 
-/* Checklist dentro da nota — leve e prático
-   - fica logo abaixo do texto (a área de texto só é alta sem checklist);
-   - sem caixa pesada: cabeçalho "Checklist" + contador + barra fina;
-   - linhas de 44px fáceis de tocar, caixinha redonda que desenha o check;
-   - concluídos descem para o fim (com movimento) sob "Concluídos";
-   - "+ Adicionar item" com cara de item: Enter adiciona e segue digitando. */
-.bn-detail .bn-check { gap: 6px; margin-top: 2px; padding: 0; border: 0; background: none; }
-.bn-detail .bn-check-head { align-items: baseline; justify-content: flex-start; gap: 10px; padding: 0 4px; font-size: 14px; font-weight: 700; }
-.bn-detail .bn-check-head span:last-child { font-size: 12.5px; font-weight: 650; color: var(--bd-text-3); font-variant-numeric: tabular-nums; }
-.bn-detail .bn-check.is-complete .bn-check-head span:last-child { color: var(--bd-green); }
-.bn-detail .bn-check-track { height: 4px; margin: 2px 4px 4px; background: color-mix(in srgb, var(--bd-text) 9%, transparent); }
-.bn-detail .bn-check-track span { background: linear-gradient(90deg, var(--bd-primary-2), var(--bd-cyan)); transition: width .55s cubic-bezier(.22, 1, .36, 1); }
-.bn-detail .bn-check.is-complete .bn-check-track span { background: linear-gradient(90deg, #1fbf7a, #3be0a0); }
-.bn-detail .bn-check-items { display: flex !important; flex-direction: column; gap: 0; }
-.bn-detail .bn-check-row {
-  grid-template-columns: 40px minmax(0, 1fr) 36px !important; align-items: center !important;
-  min-height: 44px; border-radius: 12px; transition: background .2s, opacity .3s;
-}
+/* Checklist da nota (direção B): campo + Adicionar no topo; grupos "Falta
+   pegar"/"No carrinho" (ou "A fazer"/"Concluídos"); marcado = verde claro;
+   em lista de compras, − n + por item. */
+.bn-detail .bn-check { gap: 10px; margin-top: 2px; padding: 0; border: 0; background: none; }
+.bn-detail .bn-check-items { display: flex !important; flex-direction: column; gap: 2px; }
+.bn-detail .bn-check-row { grid-template-columns: 40px minmax(0, 1fr) auto auto !important; align-items: center !important; min-height: 46px; border-radius: 12px; transition: background .25s; }
 .bn-detail .bn-check-row > * { margin-top: 0 !important; }
-.bn-detail .bn-check-row:hover { background: color-mix(in srgb, var(--bd-text) 4%, transparent); }
-.bn-detail .bn-check-toggle { width: 40px; height: 44px; }
+@media (hover: hover) and (pointer: fine) { .bn-detail .bn-check-row:not(.is-done):hover { background: color-mix(in srgb, var(--bd-text) 4%, transparent); } }
+.bn-detail .bn-check-toggle { width: 40px; height: 46px; }
 .bn-detail .bn-check-text { min-height: 40px !important; padding-top: 10px !important; padding-bottom: 10px !important; font-size: 15px; }
-.bn-detail .bn-check-row.is-done { opacity: .6; }
-.bn-detail .bn-check-row.is-done .bn-check-text { text-decoration-thickness: 1.5px; }
-/* Concluídos vão para o fim; o primeiro deles ganha o rótulo */
+.bn-detail .bn-check-group { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; padding: 6px 6px 2px; font-size: 11.5px; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; color: var(--bd-text-3); }
+.bn-detail .bn-check-group--done { order: 1; margin-top: 10px; }
+.bn-detail .bn-check-items:not(:has(.pn-sunk)) .bn-check-group--done,
+.bn-detail .bn-check-items:not(:has(.bn-check-row:not(.pn-sunk))) [data-check-group="todo"],
+.bn-detail .bn-check.is-empty .bn-check-group { display: none; }
+.bn-detail .bn-check-clear { min-height: 30px; padding: 0 4px; border: 0; border-radius: 8px; background: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--bd-primary-ink); }
 .bn-detail .bn-check-row.pn-sunk { order: 1; }
-.bn-detail .bn-check-row.pn-sunk:not(.pn-sunk ~ .pn-sunk)::before {
-  content: "Concluídos"; grid-column: 1 / -1; padding: 10px 4px 2px;
-  font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--bd-text-3);
-}
-/* Caixinha redonda */
-.bn-detail .bn-check-box {
-  width: 22px; height: 22px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--bd-text-3) 85%, transparent);
-  transition: background .25s, border-color .25s, transform .3s cubic-bezier(.34, 1.5, .5, 1);
-}
-@media (hover: hover) and (pointer: fine) { .bn-detail .bn-check-toggle:hover .bn-check-box { border-color: var(--bd-primary-2); } }
+.bn-detail .bn-check-row.is-done { background: color-mix(in srgb, var(--bd-green) 8%, transparent); }
+.bn-detail .bn-check-row.is-done .bn-check-text:not(:focus) { background: transparent !important; }
+.bn-detail .bn-check-row.is-done .bn-check-text { color: var(--bd-text-3) !important; text-decoration: line-through; text-decoration-thickness: 1.5px; text-decoration-color: color-mix(in srgb, var(--bd-text-3) 70%, transparent); }
+.bn-detail .bn-check-box { width: 24px; height: 24px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--bd-text-3) 85%, transparent); transition: background .25s, border-color .25s, transform .3s cubic-bezier(.34, 1.5, .5, 1); }
+@media (hover: hover) and (pointer: fine) { .bn-detail .bn-check-toggle:hover .bn-check-box { border-color: var(--bd-green); } }
 .bn-detail .bn-check-toggle:active .bn-check-box { transform: scale(.88); }
-.bn-detail .bn-check-row.is-done .bn-check-box { background: var(--bd-primary); border-color: var(--bd-primary); }
+.bn-detail .bn-check-row.is-done .bn-check-box { background: color-mix(in srgb, var(--bd-green) 16%, transparent); border-color: var(--bd-green); color: var(--bd-green); }
 .bn-detail .bn-check-row.is-done .bn-check-box .i { stroke-dasharray: 22; animation: pnCheckDraw .4s cubic-bezier(.65, 0, .35, 1) .05s backwards; }
 @keyframes pnCheckDraw { from { stroke-dashoffset: 22; } to { stroke-dashoffset: 0; } }
-/* × discreto: aparece ao passar o mouse/focar; no toque fica suave */
+.bn-detail .bn-check-qty, .bn-detail .bn-check-qtytag { display: none; }
+.bn-detail .bn-check.is-shop .bn-check-row:not(.is-done) .bn-check-qty { display: inline-flex; align-items: center; height: 34px; margin-right: 2px; padding: 0 2px; border: 1px solid var(--bd-line-strong); border-radius: 99px; }
+.bn-detail .bn-check-qty button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--bd-text-2); cursor: pointer; }
+.bn-detail .bn-check-qty .i { width: 14px; height: 14px; stroke-width: 2.4; }
+.bn-detail .bn-check-qty button:disabled { opacity: .35; cursor: default; }
+.bn-detail .bn-check-qty button:not(:disabled):active { background: color-mix(in srgb, var(--bd-text) 10%, transparent); }
+.bn-detail .bn-check-qty output { min-width: 22px; text-align: center; font-size: 14.5px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.bn-detail .bn-check-row.is-done .bn-check-qtytag:not(.is-one) { display: inline; padding-right: 4px; font-size: 13.5px; font-weight: 650; color: var(--bd-text-3); }
 .bn-detail .bn-check-del { width: 36px; height: 36px; opacity: .45; }
 @media (hover: hover) and (pointer: fine) {
   .bn-detail .bn-check-del { opacity: 0; }
   .bn-detail .bn-check-row:hover .bn-check-del, .bn-detail .bn-check-row:focus-within .bn-check-del { opacity: 1; }
 }
-/* "+ Adicionar item": linha com cara de item, o + alinhado às caixinhas */
-.bn-detail .bn-check-add {
-  display: grid !important; grid-template-columns: 40px minmax(0, 1fr); align-items: center;
-  min-height: 44px; margin-top: 2px; padding: 0; border: 0; border-radius: 12px; background: none; box-shadow: none;
-  transition: background .2s;
-}
-.bn-detail .bn-check-add:focus-within { background: color-mix(in srgb, var(--bd-primary) 7%, transparent); }
-.bn-detail .bn-check-add .bd-icon-btn {
-  order: -1; justify-self: center; width: 26px; height: 26px; border-radius: 50%; padding: 0;
-  background: color-mix(in srgb, var(--bd-primary) 16%, transparent) !important; color: var(--bd-primary-ink);
-  transition: transform .3s cubic-bezier(.34, 1.5, .5, 1), background .2s;
-}
-.bn-detail .bn-check-add .bd-icon-btn .i { width: 15px; height: 15px; stroke-width: 2.4; }
-.bn-detail .bn-check-add:focus-within .bd-icon-btn { background: var(--bd-primary) !important; color: #fff; transform: rotate(90deg); }
-.bn-detail .bn-check-add input {
-  height: 44px; padding: 0 8px; border: 0 !important; background: transparent !important; box-shadow: none !important;
-  color: var(--bd-text); font: inherit; font-size: 15px;
-}
+.bn-detail .bn-check-add { display: flex; align-items: center; gap: 6px; min-height: 52px; padding: 5px 5px 5px 14px; border: 1.5px solid color-mix(in srgb, var(--bd-primary) 38%, var(--bd-line)); border-radius: 16px; background: color-mix(in srgb, var(--bd-primary) 6%, var(--bd-card)); transition: border-color .2s; }
+.bn-detail .bn-check-add:focus-within { border-color: var(--bd-primary); }
+.bn-detail .bn-check-add input { flex: 1; min-width: 0; height: 40px; padding: 0; border: 0; outline: 0; background: none; color: var(--bd-text); font: inherit; font-size: 16px; }
 .bn-detail .bn-check-add input::placeholder { color: var(--bd-text-3); }
-.bn-detail .bn-check-add input:focus { outline: 0; }
+.bn-detail .bn-check-addbtn { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--bd-primary); color: #fff; font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; transition: transform .15s; }
+.bn-detail .bn-check-addbtn .i { width: 16px; height: 16px; stroke-width: 2.6; }
+.bn-detail .bn-check-addbtn:active { transform: scale(.96); }
+.bn-detail :is(.bn-check-addbtn, .bn-check-clear, .bn-check-qty button):focus-visible { outline: 0; box-shadow: var(--bd-focus); }
+@media (max-width: 360px) { .bn-detail .bn-check-addbtn span { display: none; } .bn-detail .bn-check-addbtn { padding: 0 12px; } }
 
 /* "Concluir": o botão afunda e volta, o check se desenha */
-.pn-done-pop { animation: pnDonePop .62s cubic-bezier(.34, 1.5, .5, 1); }
+/* Botão largo (Concluir ocupa a linha): afunda pouco e volta SEM passar do
+   tamanho — antes ia a 92% e esticava a 105%, um balanço de ~15px nas
+   pontas que parecia a nota "se ajustando". */
+.pn-done-pop { animation: pnDonePop .42s cubic-bezier(.22, 1, .36, 1); }
 .pn-done-pop .i { stroke-dasharray: 22; animation: pnCheckDraw .45s cubic-bezier(.65, 0, .35, 1) .08s backwards; }
 @keyframes pnDonePop {
   0% { transform: scale(1); }
-  25% { transform: scale(.92); }
-  60% { transform: scale(1.05); box-shadow: 0 0 0 6px color-mix(in srgb, var(--bd-primary) 18%, transparent), 0 14px 30px -12px var(--bd-primary); }
+  30% { transform: scale(.975); }
+  60% { transform: scale(1); box-shadow: 0 0 0 6px color-mix(in srgb, var(--bd-primary) 18%, transparent), 0 14px 30px -12px var(--bd-primary); }
   100% { transform: scale(1); }
 }
 .pn-burst { position: fixed; z-index: 9999; width: 0; height: 0; pointer-events: none; }
@@ -789,7 +771,17 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
   }
   @keyframes pnToolsUp { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
   .bn-detail.is-writing .bn-detail-foot, .bn-detail-wrap.pn-kb-open .bn-detail-foot { display: none !important; }
-  .bn-detail.is-writing .bn-detail-scroll { padding-bottom: 72px !important; }
+  /* Folga no fim do texto: a última linha sobe acima da pílula (escrevendo)
+     e, lendo, sobra um espaço livre embaixo — tocar nele leva o cursor ao
+     fim (web-motion.js), como no Notas do iPhone. */
+  .bn-detail .bn-detail-scroll { padding-bottom: 28vh !important; }
+  .bn-detail.is-writing .bn-detail-scroll { padding-bottom: 132px !important; }
+  /* Escrevendo no texto com o teclado aberto: a linha de detalhes e as abas
+     saem do caminho e o texto ganha a altura delas. */
+  .bn-detail-wrap.pn-kb-open .bn-detail.is-writing:not([data-tab="check"]) :is(.bn-nd-chips, .bn-nd-tabs) { display: none !important; }
+  .bn-detail-wrap.pn-kb-open .bn-detail.is-writing:not([data-tab="check"]) .bn-nd-hero { padding-bottom: 6px; }
+  /* O texto que sobe some num degradê curto sob o título (sem corte seco). */
+  .bn-detail.is-writing .bn-detail-scroll { -webkit-mask-image: linear-gradient(transparent, #000 14px); mask-image: linear-gradient(transparent, #000 14px); }
   /* Título com respiro abaixo do botão voltar (antes ficava a 4px). */
   .bn-detail .bn-nd-hero { padding-top: 16px !important; }
 }
@@ -853,6 +845,9 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
 .bn-detail.is-new .bn-detail-title::placeholder { color: var(--bd-text-3); opacity: 1; }
 .bn-detail .bn-nd-status[data-state="new"] > i { background: var(--bd-primary-2) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--bd-primary-2) 22%, transparent) !important; }
 .bn-detail .bn-nd-status[data-state="new"] { color: var(--bd-primary-ink) !important; }
+/* Erro ao salvar: ponto e texto em vermelho ("Salvar" tenta de novo) */
+.bn-detail .bn-nd-status[data-state="error"] > i { background: var(--bd-red) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--bd-red) 22%, transparent) !important; }
+.bn-detail .bn-nd-status[data-state="error"] { color: var(--bd-red) !important; }
 
 /* ==========================================================================
    FLUIDEZ — nada roda para sempre fora da placa de vídeo
@@ -1232,3 +1227,35 @@ html.pn-plans-open, html.pn-plans-open body { overflow: hidden; }
    curto que a tela e não desenha fixos abaixo disso. Página >= tela evita;
    min() não muda nada quando a medida já está certa. */
 :root.is-standalone { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
+
+/* confirmAction */
+.pn-confirm { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 20px; background: rgba(8,10,24,.5); animation: pnCfIn .16s ease-out; }
+.pn-confirm-card { width: min(100%, 360px); padding: 22px 20px 18px; border-radius: 20px; background: var(--bd-card); border: 1px solid var(--bd-line); box-shadow: var(--bd-shadow-pop); color: var(--bd-text); text-align: center; animation: pnCfUp .22s cubic-bezier(.2,.9,.3,1); }
+.pn-confirm-ico { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--bd-primary-soft); color: var(--bd-primary); }
+.pn-confirm-ico.is-danger { background: var(--bd-red-soft); color: var(--bd-red); }
+.pn-confirm h2 { margin: 12px 0 0; font-size: 17px; font-weight: 750; line-height: 1.3; overflow-wrap: anywhere; }
+.pn-confirm p { margin: 6px 0 0; font-size: 14px; line-height: 1.45; color: var(--bd-text-2); }
+.pn-confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+.pn-confirm-btn { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--bd-line); background: var(--bd-card-2); color: var(--bd-text); font: inherit; font-size: 15px; font-weight: 650; cursor: pointer; }
+.pn-confirm-btn.is-ok { border-color: transparent; background: var(--bd-primary); color: #fff; }
+.pn-confirm-btn.is-danger { background: var(--bd-red); }
+.pn-confirm-btn:focus-visible { outline: 0; box-shadow: var(--bd-focus); }
+.pn-confirm.is-leaving { opacity: 0; transition: opacity .15s ease; }
+@media (max-width: 760px) { .pn-confirm { place-items: end center; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); } }
+@keyframes pnCfIn { from { opacity: 0; } }
+@keyframes pnCfUp { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .pn-confirm, .pn-confirm-card { animation: none; } }
+/* comprovante */
+.pn-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip-path: inset(50%); pointer-events: none; }
+.bf-receipt-status { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; padding: 9px 10px; border-radius: 12px; font-size: 13px; line-height: 1.35; background: var(--bd-primary-soft); color: var(--bd-text); }
+.bf-receipt-status[hidden] { display: none; }
+.bf-receipt-status[data-state="success"] { background: var(--bd-green-soft); }
+.bf-receipt-status[data-state="error"] { background: var(--bd-red-soft); }
+.bf-rs-ico { flex: none; display: grid; color: var(--bd-primary); }
+[data-state="success"] > .bf-rs-ico { color: var(--bd-green); }
+[data-state="error"] > .bf-rs-ico { color: var(--bd-red); }
+[data-state="loading"] > .bf-rs-ico .i { animation: pnSpin .9s linear infinite; }
+@keyframes pnSpin { to { transform: rotate(360deg); } }
+.bf-rs-retry { flex: none; min-height: 32px; padding: 0 10px; border-radius: 9px; border: 1px solid currentColor; background: none; color: var(--bd-red); font: inherit; font-weight: 650; cursor: pointer; }
+.bf-media.is-done { border-color: var(--bd-green); color: var(--bd-green); }
+.bf-media.is-error { border-color: var(--bd-red); }

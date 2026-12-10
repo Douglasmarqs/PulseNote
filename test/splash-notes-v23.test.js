@@ -19,7 +19,7 @@ test("abertura: Pulsinho animado já no HTML (antes de qualquer CSS externo)", (
   // Movimento reduzido: abertura suave (fade/escala), não desligada.
   assert.match(html, /prefers-reduced-motion: reduce\) \{\s*#appLoadingOverlay \.pulsinho-orbit/);
   assert.match(html, /@keyframes pnSplashSoftIn/);
-  assert.match(app, /const minShow = reduceMotion \? 900 : 1250;/);
+  assert.match(app, /const minShow = reduceMotion \? 700 : 950;/);
   assert.match(app, /overlay\.classList\.add\("is-leaving"\)/);
 });
 

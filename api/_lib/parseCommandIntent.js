@@ -49,6 +49,7 @@
 // ============================================================
 
 const { fetchGeminiJson, GEMINI_MODEL } = require("./geminiFetch");
+const { normalizeMoneyWords } = require("./moneyWords");
 const {
   localExpenseFallback,
   extractAmountFromText,
@@ -455,7 +456,8 @@ async function parseTextIntent({ text, categories, today, lastFinanceEntry, aiEn
     return { ok: false, status: 400, error: "invalid_text" };
   }
   const todayIso = /^\d{4}-\d{2}-\d{2}$/.test(today) ? today : new Date().toISOString().slice(0, 10);
-  const rawMessage = text.trim().slice(0, 400);
+  // "gastei um real hoje" → "gastei 1 real hoje" (só números colados à moeda).
+  const rawMessage = normalizeMoneyWords(text.trim()).slice(0, 400);
   const deterministic = parseDeterministicIntent(rawMessage, todayIso, categories);
   if (deterministic) return deterministic;
 

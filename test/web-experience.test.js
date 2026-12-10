@@ -55,7 +55,6 @@ test("divisórias entre itens são traços suaves, não linhas retas de ponta a 
   for (const row of [".bf-tx", ".bd-agenda .bd-ag", ".bp-task", ".bf-row", ".bd-res-row"]) assert.ok(css.includes(row), row);
   assert.match(css, /border-top-color: transparent !important;\s*background-image: var\(--pn-divider\)/);
   assert.match(css, /border-bottom-color: transparent !important;\s*background-image: var\(--pn-divider\)/);
-  assert.match(css, /\.bd-ag-more \{ border-top-color: transparent !important; background-image: none !important; \}/);
 });
 
 test("movimento ao passar o mouse, trocar de aba e rolar", () => {
@@ -228,12 +227,12 @@ test("checklist leve e prático", () => {
   const html = read("src/index.html");
   // checklist tem campo próprio (aba): a área de texto não é mais encurtada
   assert.doesNotMatch(css, /\.bn-detail-scroll:has\(#ndChecklistSection/);
-  // concluídos descem para o fim sob "Concluídos"
-  assert.match(css, /\.bn-check-row\.pn-sunk \{ order: 1; \}/);
-  assert.match(css, /content: "Concluídos"/);
+  // concluídos descem para o fim, sob o grupo "No carrinho"/"Concluídos"
+  // (direção B, 10/12: rótulo é um elemento com o botão Limpar)
+  assert.match(css, /\.bn-detail \.bn-check-row\.pn-sunk \{ order: 1; \}/);
+  assert.match(css, /\.bn-detail \.bn-check-group--done \{ order: 1;/);
   assert.match(js, /flip\(\(\) => row\.classList\.add\("pn-sunk"\)\)/);
-  assert.match(html, /<span>Checklist<\/span><span id="ndChecklistProgress">/);
-  assert.match(html, /placeholder="Adicionar item"/);
+  assert.match(html, /placeholder="Adicionar item…"/);
 });
 
 test("nota: Anotação e Checklist em abas separadas", () => {

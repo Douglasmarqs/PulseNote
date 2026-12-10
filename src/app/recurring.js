@@ -3,11 +3,12 @@
 // que o index.html usa (?v=84) — assim o navegador reaproveita a mesma
 // instância do módulo. test/app-modules.test.js garante isso.
 import {
-  activeWorkspaceId, assertMonthNotClosed, bdIcon, canEditFinanceWorkspace, escapeHtml,
+  activeWorkspaceId, assertMonthNotClosed, bdIcon, canEditFinanceWorkspace, confirmAction, escapeHtml,
   finActiveMonth, finLogActivity, finMonthLabel, formatCurrency, formatDate, getAllCategories,
   isMonthClosed, renderFinRecurrents, renderFinances, renderRecurringSuggestions,
   requireFinanceWorkspaceEdit, saveState, showToast, state, todayIso,
-} from "../app.js?v=99";
+} from "../app.js?v=100";
+import { pnFlagFields } from "../form-validation.js?v=1";
 
 // ============================================================
 // LANÇAMENTOS RECORRENTES
@@ -88,8 +89,8 @@ function openRecurrentActionMenu(anchorBtn, id) {
   });
   menu.querySelector('[data-action="delete"]').addEventListener("click", (e) => {
     e.stopPropagation();
-    deleteRecurrent(id);
     closeRecurrentActionMenu();
+    deleteRecurrent(id);
   });
 
   activeRecurMenuEl = menu;
@@ -121,9 +122,15 @@ function toggleSkipRecurrentMonth(id, monthKey) {
   renderFinRecurrents();
 }
 
-function deleteRecurrent(id) {
+async function deleteRecurrent(id) {
   const rec = (state.finRecurrents || []).find((r) => r.id === id);
   if (!rec || !requireFinanceWorkspaceEdit(rec.workspaceId || "personal")) return;
+  const ok = await confirmAction({
+    title: `Excluir a recorrência “${rec.description}”?`,
+    message: "Ela deixa de ser lançada nos próximos meses. Lançamentos já feitos continuam salvos.",
+    confirmLabel: "Excluir",
+  });
+  if (!ok) return;
   state.finRecurrents = (state.finRecurrents || []).filter((r) => r.id !== id);
   saveState();
   renderFinRecurrents();
@@ -185,10 +192,11 @@ function bindFinRecurModal() {
     const catId  = catSel.value;
     const day    = parseInt(document.querySelector("#recurDay").value, 10);
 
-    if (!desc || !amount || amount <= 0 || !day || day < 1 || day > 31) {
-      showToast("Preencha todos os campos corretamente.");
-      return;
-    }
+    if (pnFlagFields([
+      [document.querySelector("#recurDesc"), desc ? "" : "Descreva a recorrência (ex.: Netflix, Aluguel)."],
+      [document.querySelector("#recurAmount"), amount > 0 ? "" : "Informe um valor maior que zero."],
+      [document.querySelector("#recurDay"), day >= 1 && day <= 31 ? "" : "Use um dia entre 1 e 31."],
+    ])) return;
     if (!state.finRecurrents) state.finRecurrents = [];
     state.finRecurrents.push({ id: crypto.randomUUID(), description: desc, amount, type, categoryId: catId, day, workspaceId: activeWorkspaceId, skippedMonths: [], createdAt: todayIso });
     finLogActivity("recurring", `Recorrência criada: ${desc} (todo dia ${day})`);

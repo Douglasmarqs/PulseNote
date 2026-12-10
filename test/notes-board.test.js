@@ -13,7 +13,7 @@ test("tela de Notas mantém todos os campos usados pelo app", () => {
     "noteCategory", "noteFolder", "noteTags", "noteGoal", "noteAttachments", "noteObservations", "noteColor", "noteTextColor", "resetNoteForm",
     "noteEditingBanner", "cancelEditNote", "noteSaveBtnLabel", "noteFilter", "noteFolders", "notesList",
     "noteDetailModal", "closeNoteDetail", "ndTitle", "ndMeta", "ndBody", "ndFavBtn", "ndDeleteBtn", "ndMoreFieldsBtn", "ndConvertTaskBtn", "ndSaveBtn",
-    "noteDetailToolbar", "ndChecklistSection", "ndChecklistItems", "ndChecklistProgress", "ndChecklistProgressBar", "ndChecklistSummary"]) {
+    "noteDetailToolbar", "ndChecklistSection", "ndChecklistItems", "ndChecklistAddForm", "ndChecklistAddInput", "ndChecklistSummary"]) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
   for (const cmd of ["bold", "italic", "underline", "ul", "ol", "link", "more", "highlight", "clear", "checklist"]) {

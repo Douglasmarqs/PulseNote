@@ -57,7 +57,11 @@
 
 const crypto = require("node:crypto");
 const { AsyncLocalStorage } = require("node:async_hooks");
-const { getFirebaseAdmin } = require("./_lib/firebaseAdmin");
+const { FieldValue, getFirebaseAdmin } = require("./_lib/firebaseAdmin");
+const {
+  parseWorkspaceCommand, listMemberSpaces, chooseWorkspaceForTarget, resolveWorkspace,
+  inWorkspace, workspaceFinances, stateForWorkspace, workspaceLine, withSpaceData, isFinanceAction,
+} = require("./_lib/workspaceMode");
 const { createAiQuota, aiQuotaNotice } = require("./_lib/aiQuota");
 const { rememberRequestOidc } = require("./_lib/aiGatewayFetch");
 const { parseTransactionImage, parseNoteImage, transcribeAudio } = require("./_lib/parseTransactionAI");
@@ -74,6 +78,7 @@ const { geminiAllowedForPersonalText } = require("./_lib/geminiFetch");
 const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, learnedCategoryId } = require("./_lib/financeCategories");
 const { converse, detectSmallTalk, buildSmallTalkReply, greetingLine, firstName, brazilNow } = require("./_lib/pulsinhoBrain");
 const { applyActionToState, serializeAction } = require("./_lib/pulsinhoActions");
+const { mentionsPriority, parsePriorityReply, twinWithOtherPriority, priorityLabel } = require("./_lib/taskPriority");
 const messageContext = new AsyncLocalStorage();
 
 function logStage(stage, startedAt, messageId) {
@@ -380,6 +385,32 @@ async function withUserData(fb, uid, mutator, operationName = "") {
   return result;
 }
 
+// ── Modo financeiro (Pessoal, Casal, Família, Empresa, compartilhado) ──
+// O WhatsApp segue o modo escolhido no app (state.preferredWorkspace):
+// lança, consulta e responde nele. Resolvido uma vez por mensagem em
+// getUserCategoriesAndContext().
+function currentWorkspace() {
+  return messageContext.getStore()?.workspace || { id: "personal", label: "Pessoal", shared: false };
+}
+function currentFinances(state) {
+  return workspaceFinances(state, currentWorkspace());
+}
+// Escreve finanças no modo em uso. Pessoal/Casal/Família/Empresa ficam no
+// documento da pessoa (com workspaceId); espaço compartilhado grava no
+// documento do espaço. O mutator recebe (dados, { inWs, workspace }).
+async function withFinanceData(fb, uid, mutator, operationName = "") {
+  const workspace = currentWorkspace();
+  if (!workspace.shared) {
+    return withUserData(fb, uid, (state) => mutator(state, { inWs: (item) => inWorkspace(item, workspace.id), workspace }), operationName);
+  }
+  const inboundId = messageContext.getStore()?.messageId;
+  const operationId = inboundId && operationName
+    ? crypto.createHash("sha256").update(`${uid}:${inboundId}:${operationName}`).digest("hex")
+    : null;
+  const appliedRef = operationId ? fb.firestore().collection("whatsappAppliedOperations").doc(operationId) : null;
+  return withSpaceData(fb.firestore(), uid, workspace, (data) => mutator(data, { inWs: () => true, workspace }), { appliedRef, FieldValue });
+}
+
 async function getAppliedOperation(fb, uid, messageId, operationName) {
   if (!messageId) return null;
   const id = crypto.createHash("sha256").update(`${uid}:${messageId}:${operationName}`).digest("hex");
@@ -516,15 +547,114 @@ async function getUserCategoriesAndContext(fb, uid) {
   ].map((c) => ({ id: c.id, type: "receita", label: c.label }));
 
   const categories = [...despesa, ...receita];
-  const finances = Array.isArray(state.finances) ? state.finances : [];
+  let workspace = { id: "personal", label: "Pessoal", shared: false };
+  try {
+    workspace = await resolveWorkspace(fb.firestore(), uid, state);
+  } catch (error) {
+    console.warn("whatsapp_workspace_resolve_failed", { code: error?.code || error?.name || "error" });
+  }
+  const store = messageContext.getStore();
+  if (store) store.workspace = workspace;
+  const finances = workspaceFinances(state, workspace);
   const lastFinanceEntry = finances.find((f) => f.source === "whatsapp") || null;
   const pendingClarification = state.whatsappPendingClarification || null;
   const pendingFinanceEdit = state.whatsappPendingFinanceEdit || null;
   const pendingMediaEntry = state.whatsappPendingMediaEntry || null;
   const pendingDelete = state.whatsappPendingDelete || null;
   const pendingAssistantAction = state.whatsappPendingAssistantAction || null;
+  const pendingTaskPriority = state.whatsappPendingTaskPriority || null;
+  const pendingTaskTwin = state.whatsappPendingTaskTwin || null;
 
-  return { categories, lastFinanceEntry, pendingClarification, pendingFinanceEdit, pendingMediaEntry, pendingDelete, pendingAssistantAction };
+  return { categories, lastFinanceEntry, pendingClarification, pendingFinanceEdit, pendingMediaEntry, pendingDelete, pendingAssistantAction, pendingTaskPriority, pendingTaskTwin };
+}
+
+// ── Prioridade de tarefas criadas pelo WhatsApp ─────────────────
+// Sem prioridade na mensagem: a tarefa entra como Média e o Pulsinho
+// pergunta (botões Baixa/Alta/Urgente ou resposta digitada). Depois, se
+// houver a mesma tarefa pendente com outra prioridade, pergunta se mantém
+// as duas ou exclui a outra — nada é apagado sem essa escolha.
+async function askTaskPriorityOnWhatsApp(fb, uid, phone, task, leadText) {
+  await withUserData(fb, uid, (state) => {
+    state.whatsappPendingTaskPriority = { taskId: task.id, createdAt: new Date().toISOString() };
+    state.whatsappPendingTaskTwin = null;
+    return true;
+  }, "pending_task_priority");
+  await sendWhatsAppButtons(phone, `${leadText ? `${leadText}\n\n` : ""}❓ *Qual a prioridade?* Se não responder, fica *Média*.`, [
+    { id: `tp:${task.id}:Baixa`, title: "Baixa" },
+    { id: `tp:${task.id}:Alta`, title: "Alta" },
+    { id: `tp:${task.id}:Urgente`, title: "Urgente" },
+  ], "Ou responda: baixa, média, alta ou urgente.");
+}
+
+async function askTaskTwinOnWhatsApp(fb, uid, phone, task, twin, leadText) {
+  await withUserData(fb, uid, (state) => {
+    state.whatsappPendingTaskTwin = { taskId: task.id, twinId: twin.id, createdAt: new Date().toISOString() };
+    return true;
+  }, "pending_task_twin");
+  await sendWhatsAppButtons(phone, `${leadText ? `${leadText}\n\n` : ""}⚠️ Você já tem “${twin.title}” com prioridade *${priorityLabel(twin.priority)}*. A nova ficou *${priorityLabel(task.priority)}*.\nQuer manter as duas ou excluir a outra?`, [
+    { id: `tt:keep:${task.id}`, title: "Manter as duas" },
+    { id: `tt:del:${task.id}:${twin.id}`, title: "Excluir a outra" },
+  ], "Nada é apagado sem a sua escolha.");
+}
+
+// Depois de criar uma tarefa: pergunta a prioridade ou, se a mensagem já
+// dizia, confere se há a mesma tarefa com outra prioridade.
+async function followUpCreatedTask(fb, uid, phone, task, rawText, leadText) {
+  if (!task?.id) return false;
+  if (!mentionsPriority(rawText)) {
+    await askTaskPriorityOnWhatsApp(fb, uid, phone, task, leadText);
+    return true;
+  }
+  const state = await loadUserState(fb, uid);
+  const twin = twinWithOtherPriority(state.tasks, task);
+  if (!twin) return false;
+  await askTaskTwinOnWhatsApp(fb, uid, phone, task, twin, leadText);
+  return true;
+}
+
+async function setTaskPriorityFromWhatsApp(fb, uid, phone, taskId, priority) {
+  const result = await withUserData(fb, uid, (state) => {
+    state.whatsappPendingTaskPriority = null;
+    const tasks = Array.isArray(state.tasks) ? state.tasks : [];
+    const index = tasks.findIndex((task) => task?.id === taskId);
+    if (index < 0) return { missing: true };
+    tasks[index] = { ...tasks[index], priority };
+    return { task: tasks[index], twin: twinWithOtherPriority(tasks, tasks[index]) };
+  }, `set_task_priority_${priority}`);
+  if (!result || result.missing) {
+    await sendWhatsAppMessage(phone, "Não encontrei mais essa tarefa — talvez tenha sido apagada no app.");
+    return;
+  }
+  const lead = `✅ Prioridade *${priorityLabel(priority)}* em “${result.task.title}”.`;
+  if (result.twin) await askTaskTwinOnWhatsApp(fb, uid, phone, result.task, result.twin, lead);
+  else await sendWhatsAppMessage(phone, lead);
+}
+
+async function resolveTaskTwinFromWhatsApp(fb, uid, phone, choice, taskId, twinId) {
+  const result = await withUserData(fb, uid, (state) => {
+    const pending = state.whatsappPendingTaskTwin;
+    state.whatsappPendingTaskTwin = null;
+    if (choice !== "delete") return { kept: true };
+    const tasks = Array.isArray(state.tasks) ? state.tasks : [];
+    const targetId = twinId || pending?.twinId;
+    const index = tasks.findIndex((task) => task?.id === targetId);
+    if (index < 0) return { missing: true };
+    const [removed] = tasks.splice(index, 1);
+    const kept = tasks.find((task) => task?.id === (taskId || pending?.taskId));
+    return { removed, kept: kept || null };
+  }, `task_twin_${choice}`);
+  if (result?.kept === true) await sendWhatsAppMessage(phone, "👍 Mantive as duas, cada uma com a sua prioridade.");
+  else if (result?.removed) await sendWhatsAppMessage(phone, `🗑️ Excluí a outra “${result.removed.title}” (prioridade ${priorityLabel(result.removed.priority)}).${result.kept ? ` Ficou só a de prioridade *${priorityLabel(result.kept.priority)}*.` : ""}`);
+  else await sendWhatsAppMessage(phone, "Essa tarefa já não existe mais. Nada foi apagado.");
+}
+
+// Botões tp:<tarefa>:<prioridade> e tt:keep|del:<tarefa>[:<outra>].
+async function handleTaskPriorityButton(fb, uid, phone, replyId) {
+  const prio = /^tp:([\w-]{1,80}):(Baixa|Media|Alta|Urgente)$/.exec(replyId);
+  if (prio) { await setTaskPriorityFromWhatsApp(fb, uid, phone, prio[1], prio[2]); return true; }
+  const twin = /^tt:(keep|del):([\w-]{1,80})(?::([\w-]{1,80}))?$/.exec(replyId);
+  if (twin) { await resolveTaskTwinFromWhatsApp(fb, uid, phone, twin[1] === "del" ? "delete" : "keep", twin[2], twin[3] || ""); return true; }
+  return false;
 }
 
 // 10 minutos pra responder "qual categoria" antes da pergunta expirar
@@ -574,9 +704,20 @@ async function clearPendingAssistantAction(fb, uid) {
 // revalidado aqui — se o item sumiu pelo app, nada acontece com ele.
 async function applyPendingAssistantActions(fb, uid, pending) {
   if (!pendingIsFresh(pending)) return null;
-  return withUserData(fb, uid, (state) => {
+  const actions = Array.isArray(pending.actions) ? pending.actions.slice(0, 6) : [];
+  // Espaço compartilhado: exclusões/correções de lançamentos valem lá.
+  const toSpace = currentWorkspace().shared ? actions.filter(isFinanceAction) : [];
+  const spaceDone = toSpace.length ? await withFinanceData(fb, uid, (data) => {
     const done = [];
-    for (const action of Array.isArray(pending.actions) ? pending.actions.slice(0, 6) : []) {
+    for (const action of toSpace) {
+      const result = applyActionToState(data, action);
+      if (result.ok) done.push({ type: action.type, title: action.targetTitle || action.record?.title || action.record?.description || "", summary: action.summary });
+    }
+    return done.length ? done : undefined;
+  }, "apply_assistant_actions_space") : null;
+  return withUserData(fb, uid, (state) => {
+    const done = Array.isArray(spaceDone) ? [...spaceDone] : [];
+    for (const action of actions.filter((item) => !toSpace.includes(item))) {
       const result = applyActionToState(state, action);
       if (result.ok) done.push({ type: action.type, title: action.targetTitle || action.record?.title || action.record?.description || "", summary: action.summary });
     }
@@ -615,7 +756,7 @@ async function applyPendingAssistantAction(fb, uid, pending) {
       if (!amount) return undefined;
       const type = payload.type === "receita" ? "receita" : "despesa";
       state.finances = Array.isArray(state.finances) ? state.finances : [];
-      state.finances.unshift({ id, type, amount, category: String(payload.category || (type === "receita" ? "outros_receita" : "outros")).slice(0, 60), description: title, date: isoDate(payload.date), accountId: "", workspaceId: "personal", source: "whatsapp", createdAt: new Date().toISOString() });
+      state.finances.unshift({ id, type, amount, category: String(payload.category || (type === "receita" ? "outros_receita" : "outros")).slice(0, 60), description: title, date: isoDate(payload.date), accountId: "", workspaceId: currentWorkspace().shared ? "personal" : currentWorkspace().id, source: "whatsapp", createdAt: new Date().toISOString() });
     } else {
       return undefined;
     }
@@ -697,7 +838,7 @@ function matchClarificationReply(text, options, categories) {
 // `rawMessage`: o texto exatamente como a pessoa mandou (ou um marcador
 // pra lançamentos por foto) — guardado pra auditoria, nunca reescrito.
 async function appendFinanceEntry(fb, uid, entry, rawMessage) {
-  return withUserData(fb, uid, (state) => {
+  return withFinanceData(fb, uid, (state, { inWs, workspace }) => {
     const finances = Array.isArray(state.finances) ? state.finances : (state.finances = []);
     // Como a pessoa já categorizou essa descrição antes vale mais que o
     // palpite — exceto quando ela acabou de escolher a categoria (1, 2, 3…).
@@ -716,13 +857,14 @@ async function appendFinanceEntry(fb, uid, entry, rawMessage) {
       date: entry.date,
       whatsappRawMessage: rawMessage || "",
       paymentMethod: paymentMethodForEntry(entry, rawMessage),
+      ...(workspace.id !== "personal" ? { workspaceId: workspace.id } : {}),
     };
     finances.unshift(record);
-    const categoryGoal = (state.finGoals || []).find((goal) => goal.categoryId === entry.categoryId && Number(goal.limit) > 0);
+    const categoryGoal = (state.finGoals || []).find((goal) => inWs(goal) && goal.categoryId === entry.categoryId && Number(goal.limit) > 0);
     if (entry.type === "despesa" && categoryGoal) {
       const month = String(entry.date || "").slice(0, 7);
       const spent = finances
-        .filter((item) => item.type === "despesa" && item.category === entry.categoryId && String(item.date || "").startsWith(month))
+        .filter((item) => inWs(item) && item.type === "despesa" && item.category === entry.categoryId && String(item.date || "").startsWith(month))
         .reduce((sum, item) => sum + Number(item.amount || 0), 0);
       record.budgetUsagePercent = Math.round((spent / Number(categoryGoal.limit)) * 10000) / 100;
     }
@@ -860,6 +1002,8 @@ function formatWhatsAppFinanceConfirmation(record, entry, categories) {
     `📅 Data: ${formatDateBr(record?.date || entry.date, { includeYear: true })}`,
     `⚙️ ID: #${reference}`,
     paymentMethod ? `💳 Pagamento: ${paymentMethod}` : "",
+    workspaceLine(currentWorkspace()),
+    currentWorkspace().notice ? `ℹ️ ${currentWorkspace().notice}` : "",
   ].filter(Boolean).join("\n") + budgetLine;
 }
 
@@ -971,7 +1115,7 @@ async function findLastWhatsAppEntry(fb, uid, target) {
   if (!target || target.underspecified || ![0, 1].includes(target.offset)
     || ![null, "receita", "despesa"].includes(target.type)) return null;
   const state = await loadUserState(fb, uid);
-  const finances = Array.isArray(state.finances) ? state.finances : [];
+  const finances = currentFinances(state);
   const matching = finances.filter((entry) => entry?.source === "whatsapp" && /^wa_/.test(String(entry.id || "")) && (!target.type || entry.type === target.type));
   return matching[target.offset] || null;
 }
@@ -980,10 +1124,10 @@ async function deleteLastWhatsAppEntry(fb, uid, target) {
   if (!target || target.underspecified || ![0, 1].includes(target.offset)
     || ![null, "receita", "despesa"].includes(target.type)) return undefined;
   const { offset, type } = target;
-  return withUserData(fb, uid, (state) => {
+  return withFinanceData(fb, uid, (state, { inWs }) => {
     const finances = Array.isArray(state.finances) ? state.finances : [];
     const matchingIndexes = finances.flatMap((entry, index) =>
-      entry.source === "whatsapp" && (!type || entry.type === type) ? [index] : []);
+      inWs(entry) && entry.source === "whatsapp" && (!type || entry.type === type) ? [index] : []);
     const idx = matchingIndexes[offset] ?? -1;
     if (idx === -1) return undefined;
     const deletedEntry = finances[idx];
@@ -995,9 +1139,9 @@ async function deleteLastWhatsAppEntry(fb, uid, target) {
 // Corrige o ÚLTIMO lançamento feito pelo WhatsApp com só os campos que
 // vieram na intenção "finance_edit_last" (o resto fica como estava).
 async function editLastWhatsAppEntry(fb, uid, patch) {
-  return withUserData(fb, uid, (state) => {
+  return withFinanceData(fb, uid, (state, { inWs }) => {
     const finances = Array.isArray(state.finances) ? state.finances : [];
-    const idx = finances.findIndex((f) => f.source === "whatsapp");
+    const idx = finances.findIndex((f) => inWs(f) && f.source === "whatsapp");
     if (idx === -1) return undefined;
     const current = finances[idx];
     const updated = {
@@ -1014,12 +1158,36 @@ async function editLastWhatsAppEntry(fb, uid, patch) {
 }
 
 async function getWhatsAppEntryById(fb, uid, recordId) {
+  const shared = currentWorkspace().shared ? currentFinances({}) : [];
+  const fromSpace = shared.find((item) => item.id === recordId && item.source === "whatsapp");
+  if (fromSpace) return fromSpace;
   const snap = await fb.firestore().collection("userData").doc(uid).get();
   const finances = snap.exists && Array.isArray(snap.data()?.data?.finances) ? snap.data().data.finances : [];
   return finances.find((item) => item.id === recordId && item.source === "whatsapp") || null;
 }
 
 async function editWhatsAppEntryById(fb, uid, recordId, patch) {
+  // Lançamento de espaço compartilhado: edita lá e limpa a pendência no
+  // documento da pessoa (o documento do espaço só guarda finanças).
+  if (currentWorkspace().shared) {
+    const updated = await withFinanceData(fb, uid, (data) => {
+      const finances = Array.isArray(data.finances) ? data.finances : [];
+      const idx = finances.findIndex((item) => item.id === recordId && item.source === "whatsapp");
+      if (idx < 0) return undefined;
+      finances[idx] = {
+        ...finances[idx],
+        amount: patch.amount ?? finances[idx].amount,
+        description: patch.description || finances[idx].description,
+        category: patch.categoryId || finances[idx].category,
+        date: patch.date || finances[idx].date,
+      };
+      return finances[idx];
+    }, "edit_finance_by_id_space");
+    if (updated) {
+      await clearPendingFinanceEdit(fb, uid);
+      return updated;
+    }
+  }
   return withUserData(fb, uid, (state) => {
     const finances = Array.isArray(state.finances) ? state.finances : [];
     const idx = finances.findIndex((item) => item.id === recordId && item.source === "whatsapp");
@@ -1038,6 +1206,16 @@ async function editWhatsAppEntryById(fb, uid, recordId, patch) {
 }
 
 async function deleteWhatsAppEntryById(fb, uid, recordId) {
+  if (currentWorkspace().shared) {
+    const removed = await withFinanceData(fb, uid, (data) => {
+      const finances = Array.isArray(data.finances) ? data.finances : [];
+      const idx = finances.findIndex((item) => item.id === recordId && item.source === "whatsapp");
+      if (idx < 0) return undefined;
+      const [item] = finances.splice(idx, 1);
+      return item;
+    }, "delete_finance_by_id_space");
+    if (removed) return removed;
+  }
   return withUserData(fb, uid, (state) => {
     const finances = Array.isArray(state.finances) ? state.finances : [];
     const idx = finances.findIndex((item) => item.id === recordId && item.source === "whatsapp");
@@ -1090,7 +1268,10 @@ function parseFinanceReferenceCommand(normalizedText) {
 
 async function findWhatsAppEntryIdByReference(fb, uid, reference) {
   const snap = await fb.firestore().collection("userData").doc(uid).get();
-  const finances = snap.exists && Array.isArray(snap.data()?.data?.finances) ? snap.data().data.finances : [];
+  const finances = [
+    ...(currentWorkspace().shared ? currentFinances({}) : []),
+    ...(snap.exists && Array.isArray(snap.data()?.data?.finances) ? snap.data().data.finances : []),
+  ];
   const matches = finances.filter((item) => item.source === "whatsapp" &&
     typeof item.id === "string" && item.id.endsWith(reference));
   return matches.length === 1 ? matches[0].id : null;
@@ -1102,7 +1283,7 @@ async function findWhatsAppEntryIdByReference(fb, uid, reference) {
 async function searchFinanceEntries(fb, uid, { query, month, year }, categories) {
   const doc = await fb.firestore().collection("userData").doc(uid).get();
   const state = doc.exists ? doc.data().data || {} : {};
-  const finances = Array.isArray(state.finances) ? state.finances : [];
+  const finances = currentFinances(state);
   const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const q = norm(query);
 
@@ -1122,7 +1303,7 @@ async function searchFinanceEntries(fb, uid, { query, month, year }, categories)
 async function buildBalanceSummary(fb, uid, todayIso) {
   const doc = await fb.firestore().collection("userData").doc(uid).get();
   const state = doc.exists ? doc.data().data || {} : {};
-  const finances = Array.isArray(state.finances) ? state.finances : [];
+  const finances = currentFinances(state);
   const monthPrefix = todayIso.slice(0, 7); // "2026-07"
 
   let income = 0;
@@ -1146,7 +1327,7 @@ async function buildBalanceSummary(fb, uid, todayIso) {
 async function buildMonthlyReport(fb, uid, month, year) {
   const doc = await fb.firestore().collection("userData").doc(uid).get();
   const state = doc.exists ? doc.data().data || {} : {};
-  const finances = Array.isArray(state.finances) ? state.finances : [];
+  const finances = currentFinances(state);
   const monthPrefix = `${year}-${String(month).padStart(2, "0")}`;
 
   const entries = finances.filter((f) => typeof f.date === "string" && f.date.startsWith(monthPrefix));
@@ -1280,7 +1461,7 @@ async function buildAgendaMessage(fb, uid, filter, todayIso) {
 // Boleto lido por foto/PDF e ainda não pago vira conta agendada (mesmo
 // formato do "Agendar conta" do app), no espaço pessoal.
 async function scheduleBillFromWhatsApp(fb, uid, entry, dueDate) {
-  return withUserData(fb, uid, (state) => {
+  return withFinanceData(fb, uid, (state, { workspace }) => {
     const scheduled = Array.isArray(state.scheduledFinances) ? state.scheduledFinances : (state.scheduledFinances = []);
     const item = {
       id: crypto.randomUUID(),
@@ -1290,7 +1471,7 @@ async function scheduleBillFromWhatsApp(fb, uid, entry, dueDate) {
       type: "despesa",
       categoryId: entry.categoryId || "contas",
       status: "scheduled",
-      workspaceId: "personal",
+      workspaceId: workspace.id,
       source: "whatsapp",
       createdAt: new Date().toISOString(),
     };
@@ -1627,10 +1808,12 @@ async function sendBrainFiles({ fb, uid, phone, files, categories, pdfReportsEna
 
 async function handleBrainMessage({ fb, uid, phone, rawText, history, categories, lastFinanceEntry, fromAudio, pdfReportsEnabled = false }) {
   const store = messageContext.getStore();
-  const state = await loadUserState(fb, uid);
+  const workspace = currentWorkspace();
+  const state = stateForWorkspace(await loadUserState(fb, uid), workspace);
   const quota = createAiQuota({ db: fb.firestore(), uid, actor: store?.userActor || {} });
   const brain = await timeStage("pulsinho_brain", store?.messageId, () => converse({
     state, message: rawText, history, name: store?.userName || "", channel: "whatsapp", categories,
+    workspaceId: workspace.id, workspaceName: workspace.label,
     providerPreference: state.aiProviderPreference, fromAudio, lastFinanceEntry, allowSmallTalk: false,
     paymentMethodFor: () => inferPaymentMethod(rawText), quota,
   }));
@@ -1662,15 +1845,21 @@ async function handleBrainMessage({ fb, uid, phone, rawText, history, categories
 
   let applied = [];
   if (autos.length) {
-    const result = await withUserData(fb, uid, (s) => {
+    // Espaço compartilhado: lançamentos vão para o documento do espaço;
+    // tarefas, notas e agenda continuam no da pessoa.
+    const toSpace = workspace.shared ? autos.filter(isFinanceAction) : [];
+    const toUser = autos.filter((action) => !toSpace.includes(action));
+    const applyAll = (list) => (s) => {
       const out = [];
-      for (const action of autos) {
+      for (const action of list) {
         const outcome = applyActionToState(s, action);
         if (outcome.ok) out.push({ type: action.type, summary: action.summary, record: outcome.record || null });
       }
       return out.length ? out : undefined;
-    }, "pulsinho_actions");
-    applied = Array.isArray(result) ? result : [];
+    };
+    const fromSpace = toSpace.length ? await withFinanceData(fb, uid, applyAll(toSpace), "pulsinho_actions_space") : null;
+    const fromUser = toUser.length ? await withUserData(fb, uid, applyAll(toUser), "pulsinho_actions") : null;
+    applied = [...(Array.isArray(fromSpace) ? fromSpace : []), ...(Array.isArray(fromUser) ? fromUser : [])];
   }
   if (confirms.length) {
     await savePendingAssistantAction(fb, uid, { version: 2, actions: confirms.map(serializeAction), summary: confirms.map((a) => a.summary).join("\n") });
@@ -1682,6 +1871,16 @@ async function handleBrainMessage({ fb, uid, phone, rawText, history, categories
   if (missed > 0) parts.push("⚠️ Uma das ações não pôde ser aplicada porque o item já não existe mais.");
   if (quotaNotice) parts.push(quotaNotice);
   const text = parts.filter(Boolean).join("\n\n");
+
+  // Uma tarefa criada agora: pergunta a prioridade (ou a repetida).
+  const createdTask = !confirms.length && applied.length === 1 && applied[0].type === "add_task" ? applied[0].record : null;
+  if (createdTask) {
+    const asked = await followUpCreatedTask(fb, uid, phone, createdTask, rawText, text);
+    if (asked) {
+      if (brain.files?.length) await sendBrainFiles({ fb, uid, phone, files: brain.files, categories, pdfReportsEnabled });
+      return true;
+    }
+  }
 
   if (confirms.length) {
     const body = `${text ? `${text}\n\n` : ""}🔐 *Confirma?*\n${confirms.map((a) => a.summary).join("\n")}`;
@@ -1734,6 +1933,29 @@ async function handlePulsinhoConfirmation(fb, uid, phone, decision, pending, { f
   }
 }
 
+// "modo casal", "modo pessoal", "qual modo?": mostra ou troca o modo usado
+// pelo WhatsApp (o mesmo seletor de Finanças do app).
+async function handleWorkspaceCommand(fb, uid, phone, command) {
+  const current = currentWorkspace();
+  if (command.kind === "show") {
+    await sendWhatsAppMessage(phone, `📂 Agora estou lançando e consultando em *${current.label}*.\nPara trocar, mande *modo pessoal*, *modo casal*, *modo família* ou *modo empresa*. É o mesmo modo que você escolhe em Finanças no app.`);
+    return;
+  }
+  let spaces = [];
+  try {
+    spaces = await listMemberSpaces(fb.firestore(), uid);
+  } catch (error) {
+    console.warn("whatsapp_spaces_list_failed", { code: error?.code || error?.name || "error" });
+  }
+  const chosen = chooseWorkspaceForTarget(command.target, spaces);
+  await withUserData(fb, uid, (state) => {
+    state.preferredWorkspace = chosen.id;
+    return chosen.id;
+  }, "set_workspace");
+  const emoji = { personal: "👤", couple: "💑", family: "🏠", business: "💼" }[command.target] || "📂";
+  await sendWhatsAppMessage(phone, `${emoji} Pronto! Agora o que você lançar por aqui vai para *${chosen.label}*, e as perguntas de gastos e saldo também olham esse espaço.\nPara voltar: *modo pessoal*.`);
+}
+
 const { OFFICIAL_APP_URL } = require("./_lib/billing");
 const PRIVACY_URL = `${String(process.env.APP_BASE_URL || process.env.PUBLIC_APP_URL || OFFICIAL_APP_URL).trim().replace(/\/$/, "")}/privacy`;
 
@@ -1749,6 +1971,7 @@ Pode falar comigo do seu jeito, como numa conversa normal — não precisa decor
 "errei, foi 60" — corrijo o lançamento
 "quanto gastei com uber esse mês?" · "como estão minhas finanças?"
 "posso comprar um tênis de 300?" — simulo com suas contas previstas
+"modo casal" · "modo família" · "modo empresa" · "modo pessoal" — escolho onde lanço (o mesmo modo do app)
 "manda o PDF do mês passado" — relatório em arquivo
 📷 foto de cupom, comprovante ou boleto — leio o valor
 
@@ -2057,7 +2280,7 @@ module.exports = async (req, res) => {
     const mediaRecognitionEnabled = canUse("mediaRecognition");
     const pdfReportsEnabled = canUse("pdfReports");
 
-    const { categories, lastFinanceEntry, pendingClarification, pendingFinanceEdit, pendingMediaEntry, pendingDelete, pendingAssistantAction } =
+    const { categories, lastFinanceEntry, pendingClarification, pendingFinanceEdit, pendingMediaEntry, pendingDelete, pendingAssistantAction, pendingTaskPriority, pendingTaskTwin } =
       await timeStage("load_user_context", message.id, () => getUserCategoriesAndContext(fb, uid));
     const today = getTodayInBrazil();
 
@@ -2103,6 +2326,7 @@ module.exports = async (req, res) => {
         }
         return respondOk();
       }
+      if (await handleTaskPriorityButton(fb, uid, fromPhone, replyId)) return respondOk();
       if (await handleAutopilotButton(fb, uid, fromPhone, replyId)) return respondOk();
       if (await handleFinanceButton(fb, uid, fromPhone, replyId, categories)) return respondOk();
       if (await handleMediaButton(fb, uid, fromPhone, replyId, pendingMediaEntry, categories, today)) return respondOk();
@@ -2119,6 +2343,36 @@ module.exports = async (req, res) => {
         const decision = confirmationReply(norm);
         if (decision) {
           await handlePulsinhoConfirmation(fb, uid, fromPhone, decision, pendingAssistantAction, { fromAudio: message.wasAudio });
+          return respondOk();
+        }
+      }
+
+      // "modo casal" / "qual modo?" — troca ou mostra o modo financeiro.
+      const workspaceCommand = parseWorkspaceCommand(rawText);
+      if (workspaceCommand) {
+        await handleWorkspaceCommand(fb, uid, fromPhone, workspaceCommand);
+        return respondOk();
+      }
+
+      // Resposta digitada à pergunta da prioridade ("alta", "urgente"…).
+      if (pendingTaskPriority?.taskId && pendingIsFresh(pendingTaskPriority)) {
+        const priority = parsePriorityReply(rawText);
+        if (priority) {
+          await setTaskPriorityFromWhatsApp(fb, uid, fromPhone, pendingTaskPriority.taskId, priority);
+          return respondOk();
+        }
+      }
+      // "manter as duas" / "excluir a outra" digitado (excluir só por texto,
+      // nunca por áudio).
+      if (pendingTaskTwin?.taskId && pendingIsFresh(pendingTaskTwin)) {
+        const keep = /^(?:1|manter(?: as duas| ambas)?|mantem(?: as duas)?|as duas|deixa as duas)$/.test(norm);
+        const drop = /^(?:2|excluir(?: a outra)?|exclui(?: a outra)?|apaga(?:r)?(?: a outra)?|remove(?:r)?(?: a outra)?)$/.test(norm);
+        if (keep || drop) {
+          if (drop && message.wasAudio) {
+            await sendWhatsAppMessage(fromPhone, "Por segurança, toque em *Excluir a outra* ou digite *excluir*. Não apaguei nada a partir do áudio.");
+            return respondOk();
+          }
+          await resolveTaskTwinFromWhatsApp(fb, uid, fromPhone, drop ? "delete" : "keep", pendingTaskTwin.taskId, pendingTaskTwin.twinId);
           return respondOk();
         }
       }
@@ -2384,10 +2638,8 @@ module.exports = async (req, res) => {
         const { action } = result.task;
         if (action === "create") {
           const task = await createTaskFromWhatsApp(fb, uid, result.task, today, rawText);
-          await sendWhatsAppMessage(
-            fromPhone,
-            `✅ 📋 Tarefa criada: "${task.title}"${task.dueDate ? ` — vence em ${formatDateBr(task.dueDate)}` : ""}${task.dueTime ? ` às ${task.dueTime} (lembrete ${task.reminder === 0 ? "na hora" : `${task.reminder} min antes`})` : ""}${task.priority === "Alta" ? " 🔴 prioridade alta" : ""}.${!task.dueDate ? " Defina a data no Planner para receber um lembrete." : !task.dueTime ? " Defina um horário no Planner para receber um aviso com antecedência." : ""}`
-          );
+          const created = `✅ 📋 Tarefa criada: "${task.title}"${task.dueDate ? ` — vence em ${formatDateBr(task.dueDate)}` : ""}${task.dueTime ? ` às ${task.dueTime} (lembrete ${task.reminder === 0 ? "na hora" : `${task.reminder} min antes`})` : ""}${task.priority === "Alta" ? " 🔴 prioridade alta" : ""}.${!task.dueDate ? " Defina a data no Planner para receber um lembrete." : !task.dueTime ? " Defina um horário no Planner para receber um aviso com antecedência." : ""}`;
+          if (!(await followUpCreatedTask(fb, uid, fromPhone, task, rawText, created))) await sendWhatsAppMessage(fromPhone, created);
         } else if (action === "complete") {
           const task = await completeTaskByQuery(fb, uid, result.task.query, today);
           await sendWhatsAppMessage(

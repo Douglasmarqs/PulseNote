@@ -138,8 +138,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 .view { padding: 10px clamp(20px, 3vw, 46px) 48px; }
 .pulse-kicker { margin: 0; color: var(--accent); font-size: .68rem; font-weight: 850; letter-spacing: .1em; text-transform: uppercase; }
-.pulse-safe-spend-action { justify-self: start; padding: 0; border: 0; color: inherit; background: transparent; font: inherit; font-size: .72rem; font-weight: 800; cursor: pointer; }
-.pulse-safe-spend-action:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+
 
 .pulse-forecast-visual { position: relative; min-width: 0; }
 .pulse-timeline-item { position: relative; display: grid; grid-template-columns: 48px 11px minmax(0, 1fr); gap: 10px; min-width: 0; padding: 12px 0; }

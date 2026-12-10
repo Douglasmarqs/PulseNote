@@ -250,7 +250,7 @@ function quickCommandActions(text, { state, now, workspaceId }) {
   return actions.filter((action) => action.risk === "auto");
 }
 
-async function askPulsinho({ state, question, workspaceId, providerPreference, history, name = "", channel = "app", now = brazilNow(), callModel, skipBrain = false, webSearch, quota = null, aiLimit = null }) {
+async function askPulsinho({ state, question, workspaceId, workspaceName = "", providerPreference, history, name = "", channel = "app", now = brazilNow(), callModel, skipBrain = false, webSearch, quota = null, aiLimit = null }) {
   const cleanQuestion = String(question || "").trim().slice(0, 1600);
   if (cleanQuestion.length < 1) return { ok: false, status: 400, error: "invalid_question" };
   const safeState = state || {};
@@ -259,7 +259,7 @@ async function askPulsinho({ state, question, workspaceId, providerPreference, h
   const forecast = buildFinanceForecast(safeState, { workspaceId, purchaseAmount });
   const brainOptions = {
     state: safeState, history: safeHistory, name, channel, categories: buildCategoryList(safeState), providerPreference,
-    workspaceId: workspaceId || "personal", now, allowSmallTalk: false,
+    workspaceId: workspaceId || "personal", workspaceName, now, allowSmallTalk: false,
     ...(callModel ? { callModel } : {}), ...(webSearch ? { webSearch } : {}), ...(quota ? { quota } : {}),
   };
 
@@ -300,8 +300,25 @@ async function askPulsinho({ state, question, workspaceId, providerPreference, h
     };
   }
 
-  // IA primeiro para todo o resto — inclusive consultas como "saldo" ou
-  // "minhas tarefas". As respostas prontas só entram se a IA falhar.
+  // Modo rápido: lançamento inequívoco do app ("gastei 32 no ifood",
+  // "paguei 10 reais no mercado" — valor + categoria explícita) vira ação na
+  // hora, sem esperar a IA (economiza segundos e a cota do dia). Tarefas e
+  // compromissos seguem com a IA, que escreve títulos melhores; frases
+  // compostas e correções também.
+  if (channel === "app" && !skipBrain) {
+    const quick = quickCommandActions(cleanQuestion, { state: safeState, now, workspaceId });
+    if (quick.length && quick.every((action) => action.type === "add_transaction")) {
+      return {
+        ok: true, kind: "answer", forecast, provider: "pulse-engine", navigationTarget: null, fast: true,
+        reply: `Pronto! ✅\n${quick.map((action) => action.summary).join("\n")}`,
+        followUps: [],
+        actions: quick.map(serializeAction),
+      };
+    }
+  }
+
+  // IA para todo o resto — inclusive consultas como "saldo" ou "minhas
+  // tarefas". As respostas prontas só entram se a IA falhar.
   const brain = skipBrain ? { ok: false } : await converse({ ...brainOptions, message: cleanQuestion });
   if (brain.ok) {
     const actions = brain.actions.map(serializeAction);

@@ -1337,7 +1337,6 @@ input[type="time"] {
 /* ---------- Note editor (versão simplificada) ---------- */
 
 textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms ease; }
-
 /* Aparência continua disponível, porém recolhida em "Mais detalhes".
    O editor principal fica focado no conteúdo e não em duas paletas. */
 
@@ -1345,7 +1344,7 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
    no final do formulário (depois de todos os campos), ocupando a largura
    toda, em vez de ficar isolado ao lado do título antes de qualquer campo
    preenchido (posição antiga, confusa e inconsistente com Notas/Tarefas). */
-.event-save-btn { width: 100%; justify-content: center; height: 46px; font-size: 0.95rem; }
+
 .form-actions .ghost-button { flex: 0 0 auto; width: auto; padding: 10px 18px; }
 
 /* Note filters */
@@ -1450,11 +1449,6 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
   transition: width 280ms ease;
 }
 
-.task-board {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
-}
 
 .task-column {
   background: var(--surface2);
@@ -1468,24 +1462,13 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
 }
 
 .task-column.drag-over { border-color: var(--accent); background: var(--accent-soft); }
-
 /* Abas de status (só visíveis no mobile) */
-.task-status-tabs { display: none; }
 
-@media (max-width: 720px) {
-  /* Virou um "grid" 2x2 em vez de uma fileira com scroll horizontal —
+
+@media (max-width: 720px) {/* Virou um "grid" 2x2 em vez de uma fileira com scroll horizontal —
      assim as 4 abas ficam sempre 100% visíveis, sem cortar texto nem
      depender do usuário descobrir que pode arrastar pro lado. */
-  .task-status-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 6px;
-    padding: 6px;
-    margin-bottom: 14px;
-    background: var(--surface2);
-    border-radius: 16px;
-    border: 1.5px solid var(--line);
-  }
+  
 
   .status-tab {
     padding: 10px 6px;
@@ -1516,10 +1499,9 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
   .status-tab.active[data-status-tab="Cancelada"] {
     background: var(--red); color: #fff; box-shadow: 0 3px 10px color-mix(in srgb, var(--red) 35%, transparent);
   }
-
-  /* Com as abas ativas, o board vira 1 coluna e mostra só a coluna
+/* Com as abas ativas, o board vira 1 coluna e mostra só a coluna
      correspondente à aba selecionada — sem precisar rolar tudo */
-  .task-board { grid-template-columns: 1fr; }
+  
   .task-column { display: none; }
   .task-column.tab-active { display: flex; }
 }
@@ -1587,14 +1569,9 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
 .calendar-day.today.has-event::after { background: rgba(255,255,255,0.7); }
 
 .event-row { flex-wrap: wrap; }
-
 /* ---------- GOALS VIEW ---------- */
 
-.goal-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 14px;
-}
+
 
 .achievement {
   background: var(--surface);
@@ -1694,7 +1671,7 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
   .overview-grid { grid-template-columns: repeat(3, 1fr); }
   .dashboard-layout { grid-template-columns: 1fr; }
   .dashboard-side { grid-template-columns: repeat(2, 1fr); }
-  .task-board { grid-template-columns: repeat(2, 1fr); }
+
 
   .daily-hero { grid-template-columns: 1fr; }
 }
@@ -1803,8 +1780,7 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
   .panel-header { margin-bottom: 8px; gap: 8px; }
   .panel-header h2 { font-size: 0.9rem; }
   .icon-button { width: 30px; height: 30px; border-radius: 9px; font-size: 0.82rem; }
-
-  /* Mobile notes */
+/* Mobile notes */
 
   /* Mobile tasks — cartão de "adicionar tarefa rápida". Todos os campos
      (texto, prioridade, data) e a barra de progresso ficam com a MESMA
@@ -1815,15 +1791,14 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
      pra navegador) e ganha uma setinha customizada, igual ao resto do
      app — assim o texto fica realmente centralizado em vez de sobrar
      espaço reservado pra seta do lado direito. */
-  .task-board { grid-template-columns: 1fr; }
-
-  /* Barra de progresso das tarefas: centralizada, mesma largura do
+  
+/* Barra de progresso das tarefas: centralizada, mesma largura do
      cartão de cima em vez de encostar nas bordas de um jeito diferente. */
 
   /* Mobile calendar */
 
   /* Mobile goals */
-  .goal-grid { grid-template-columns: 1fr; }
+  
 
   /* Toast above nav */
   .toast { bottom: calc(var(--nav-height) + 12px); right: 16px; left: 16px; justify-content: center; }
@@ -3072,9 +3047,8 @@ mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border
 
 /* ---------- Metas: card expansível com marcos ---------- */
 .planner-goal-chip-top { cursor: pointer; }
-
 /* ---------- Linhas: micro polimento + feedback de toque ---------- */
-.is-done-text { text-decoration: line-through; opacity: 0.5; }
+
 .mini-button:active,
 .icon-button:active { transform: scale(0.93); }
 .mini-button,

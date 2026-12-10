@@ -427,11 +427,8 @@
 .bn-check-row { grid-template-columns: 36px minmax(0, 1fr) auto !important; gap: 2px !important; }
 .bn-check-toggle { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: none; cursor: pointer; }
 .bn-check-toggle:focus-visible { outline: 0; box-shadow: var(--bd-focus); }
-.bn-check-row.is-done .bn-check-box { background: var(--bd-primary); border-color: var(--bd-primary); }
 .bn-check-text { width: 100%; min-width: 0; height: 36px; padding: 0 8px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--bd-text); font: inherit; font-size: 14px; transition: color .2s ease; }
 .bn-check-text:focus { outline: 0; border-color: var(--bd-line-strong); background: var(--bd-card); }
-.bn-check-row.is-done .bn-check-text { color: var(--bd-text-2); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--bd-text-2) 55%, transparent); }
-.bn-check.is-empty .bn-check-head, .bn-check.is-empty .bn-check-track { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .bn-card.is-flash, .bn-clb-row, .bn-folder-new { animation: none; }
 }
@@ -477,8 +474,8 @@
 .bd-cats { --bd-donut-glow: var(--bd-primary); }
 .bd-donut-track { stroke: color-mix(in srgb, var(--bd-text-3) 10%, transparent); }
 .bd-donut-inner { fill: none; stroke: color-mix(in srgb, var(--bd-text-3) 18%, transparent); stroke-width: 1; stroke-dasharray: 1.5 4; }
-.bd-donut-halo { transition: opacity .3s ease; opacity: .6; }
-.bd-cats-viz.has-active .bd-donut-halo { opacity: 1; }
+
+
 .bd-donut-seg-g { cursor: pointer; outline: 0; transform-box: view-box; transform-origin: center; transition: transform .28s cubic-bezier(.2,.9,.3,1.2), opacity .2s ease; }
 .bd-donut-hit { fill: none; stroke: transparent; stroke-width: 44px; pointer-events: stroke; }
 .bd-donut-seg { fill: none; stroke: var(--seg); stroke-linecap: butt; pointer-events: none; transition: stroke-width .25s ease, filter .25s ease; }
@@ -506,7 +503,7 @@
 .bd-donut-center strong { font-size: 17px; }
 .bd-dc-ico { display: grid; place-items: center; width: 26px; height: 26px; margin-bottom: 2px; border-radius: 8px; color: var(--seg); background: color-mix(in srgb, var(--seg) 16%, transparent); }
 .bd-dc-ico .i { width: 14px; height: 14px; }
-.bd-donut-center .bd-dc-pct { padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; color: var(--seg); background: color-mix(in srgb, var(--seg) 14%, transparent); }
+
 /* Legenda: linhas tocáveis, a escolhida fica marcada pela cor da categoria. */
 .bd-cat-row { cursor: pointer; -webkit-tap-highlight-color: transparent; position: relative; }
 .bd-cat-row[aria-pressed="true"] { background: color-mix(in srgb, var(--seg) 14%, transparent); box-shadow: inset 3px 0 0 var(--seg); }

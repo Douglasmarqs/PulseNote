@@ -10,7 +10,6 @@ const { FieldValue, getFirebaseAdmin } = require("../api/_lib/firebaseAdmin");
 
 const migratedRoutes = [
   "api/_lib/admin.js",
-  "api/autopilot.js",
   "api/parse-transaction.js",
   "api/send-reminders.js",
   "api/whatsapp-unlink.js",

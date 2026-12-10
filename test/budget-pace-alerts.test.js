@@ -169,7 +169,7 @@ test("Configurações › Notificações tem as chaves de cada aviso", () => {
   assert.match(html, /<div class="st-block st-prefs">[\s\S]*?O que avisar[\s\S]*?<div class="st-pref-list" id="stNotifPrefs"><\/div>/);
   assert.match(app, /\{ key: "budgetPace", parent: "spending", icon: "trend-up", label: "Ritmo do orçamento"/);
   assert.match(app, /function renderNotifPrefs\(\)/);
-  assert.match(app, /renderNotifPrefs\(\);\n  if \(typeof renderAutopilotAiPreference/);
+  assert.match(app, /renderNotifPrefs\(\);\n  renderSettingsQuick\(\);\n  if \(typeof renderAutopilotAiPreference/);
   assert.match(app, /bindNotifPrefs\(\);/);
   // Toque no push de orçamento abre a categoria em Controle.
   assert.match(app, /if \(String\(itemId\)\.startsWith\("budget:"\)\) \{/);

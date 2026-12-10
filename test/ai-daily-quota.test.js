@@ -96,7 +96,14 @@ test("app: cota esgotada responde explicando e comando claro ainda vira ação",
   assert.equal(expense.actions.length, 1);
   assert.equal(expense.actions[0].type, "add_transaction");
   assert.equal(expense.actions[0].record.amount, 30);
-  assert.match(expense.reply, /modo rápido/);
+  // Lançamento claro vai pelo modo rápido antes da IA: nem gasta cota.
+  assert.equal(expense.provider, "pulse-engine");
+  assert.equal(expense.fast, true);
+
+  // Tarefa clara com a cota esgotada: modo rápido avisando do limite.
+  const task = await askPulsinho({ state: {}, question: "me lembra de pagar a luz amanhã às 9h", channel: "app", callModel, quota: quota() });
+  assert.equal(task.actions[0]?.type, "add_task");
+  assert.match(task.reply, /modo rápido/);
 });
 
 test("avisos: últimas conversas do dia", () => {

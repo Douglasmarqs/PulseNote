@@ -924,6 +924,68 @@
       });
       window.visualViewport?.addEventListener("resize", syncKeyboard);
       window.visualViewport?.addEventListener("scroll", syncKeyboard);
+
+      // ── Cursor sempre à vista (como o Notas do iPhone) ──────────
+      // A pílula de formatação flutua sobre o fim do texto: escrevendo nas
+      // últimas linhas visíveis, a linha do cursor ficava atrás dela. Agora,
+      // a cada letra, Enter, seta ou toque, o texto rola o necessário para
+      // a linha do cursor ficar com folga (~1 linha e meia) acima da pílula
+      // — ou acima do fim da tela, sem pílula. Também vale no computador.
+      const ndScroll = ndDetail.querySelector(".bn-detail-scroll");
+      const caretRect = () => {
+        const sel = window.getSelection?.();
+        if (!sel || !sel.rangeCount) return null;
+        const range = sel.getRangeAt(0);
+        if (!ndBody.contains(range.endContainer)) return null;
+        const end = range.cloneRange();
+        end.collapse(false);
+        const rects = end.getClientRects();
+        if (rects.length) return rects[rects.length - 1];
+        // Linha vazia (só <br>): mede o próprio bloco.
+        const node = end.endContainer.nodeType === 1 ? end.endContainer : end.endContainer.parentElement;
+        const block = node?.childNodes?.[end.endOffset]?.getBoundingClientRect ? node.childNodes[end.endOffset] : node;
+        const rect = block?.getBoundingClientRect?.();
+        if (!rect) return null;
+        const line = parseFloat(getComputedStyle(ndBody).lineHeight) || 26;
+        return { top: rect.top, bottom: Math.min(rect.bottom, rect.top + line) };
+      };
+      let caretFrame = 0;
+      const keepCaretVisible = () => {
+        caretFrame = 0;
+        if (!ndScroll || ndWrap.hidden || doc.activeElement !== ndBody) return;
+        const caret = caretRect();
+        if (!caret) return;
+        const box = ndScroll.getBoundingClientRect();
+        const line = parseFloat(getComputedStyle(ndBody).lineHeight) || 26;
+        const bar = doc.getElementById("noteDetailToolbar");
+        const barRect = bar && getComputedStyle(bar).position === "absolute" && getComputedStyle(bar).visibility !== "hidden" ? bar.getBoundingClientRect() : null;
+        const floor = Math.min(box.bottom, barRect && barRect.height ? barRect.top : box.bottom) - line * 0.6;
+        const ceiling = box.top + 8;
+        if (caret.bottom > floor) ndScroll.scrollTop += Math.ceil(caret.bottom - floor);
+        else if (caret.top < ceiling) ndScroll.scrollTop -= Math.ceil(ceiling - caret.top);
+      };
+      const queueCaret = () => { if (!caretFrame) caretFrame = requestAnimationFrame(keepCaretVisible); };
+      ["input", "keyup", "focus", "pointerup"].forEach((type) => ndBody.addEventListener(type, queueCaret));
+      doc.addEventListener("selectionchange", () => { if (doc.activeElement === ndBody) queueCaret(); });
+      // Teclado abrindo/fechando ou a pílula aparecendo: confere de novo.
+      window.visualViewport?.addEventListener("resize", () => setTimeout(queueCaret, 60));
+      new MutationObserver(queueCaret).observe(ndWrap, { attributes: true, attributeFilter: ["class"] });
+
+      // Toque no espaço livre abaixo do texto: o cursor vai para o fim
+      // (como no iPhone), pronto para continuar escrevendo.
+      ndScroll?.addEventListener("click", (event) => {
+        if (event.target !== ndScroll || ndDetail.dataset.tab === "check") return;
+        const bodyRect = ndBody.getBoundingClientRect();
+        if (event.clientY < bodyRect.bottom) return;
+        ndBody.focus({ preventScroll: true });
+        const range = doc.createRange();
+        range.selectNodeContents(ndBody);
+        range.collapse(false);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        queueCaret();
+      });
     }
 
     // ── Checklist da nota: concluídos descem para o fim ─────────

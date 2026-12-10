@@ -769,8 +769,8 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 .bb-chip.is-muted { background: color-mix(in srgb, var(--bd-text) 7%, transparent); color: var(--bd-text-3); }
 
 .bb-empty { display: grid; justify-items: center; gap: 8px; padding: 22px 16px 18px; text-align: center; }
-.bb-empty-art { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 4px; border-radius: 18px; background: color-mix(in srgb, var(--bd-primary) 13%, transparent); color: var(--bd-primary-ink, var(--bd-primary)); }
-.bb-empty-art .i { width: 26px; height: 26px; }
+
+
 .bb-empty strong { font-size: 16px; font-weight: 750; letter-spacing: -.01em; }
 .bb-empty > span:not(.bb-empty-art) { max-width: 360px; font-size: 13.5px; line-height: 1.45; color: var(--bd-text-2); }
 .bb-empty .primary-button { margin-top: 8px; }
@@ -1148,11 +1148,10 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 .bf-plan-test { display: grid; gap: 6px; }
 .bf-plan-test[hidden] { display: none; }
 .bf-plan-test > label { font-size: 12.5px; font-weight: 650; color: var(--bd-text-2); }
-.bf-plan-test-ctrl { display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 5px 0 13px; border: 1px solid var(--bd-line-strong); border-radius: 12px; background: var(--bd-input); transition: border-color .2s ease, box-shadow .2s ease; }
+.bf-plan-test-ctrl { display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 8px 0 13px; border: 1px solid var(--bd-line-strong); border-radius: 12px; background: var(--bd-input); transition: border-color .2s ease, box-shadow .2s ease; }
 .bf-plan-test-ctrl:focus-within { border-color: var(--bd-primary); box-shadow: var(--bd-focus); }
 .bf-plan-test-ctrl > span { font-size: 13px; color: var(--bd-text-2); }
 #financesView .bf-plan-test-ctrl input { flex: 1; min-width: 0; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; outline: 0; color: var(--bd-text); font: inherit; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.bf-plan-test-ctrl button[type="submit"] { flex: none; height: 34px; padding: 0 13px; border: 0; border-radius: 9px; background: linear-gradient(135deg, #5b4ff5, #4d40f9); color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
 .bf-plan-test-x { display: grid; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--bd-text-3); cursor: pointer; }
 .bf-plan-test-x[hidden] { display: none; }
 .bf-plan-test-x .i { width: 14px; height: 14px; }

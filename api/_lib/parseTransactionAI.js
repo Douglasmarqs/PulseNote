@@ -18,6 +18,7 @@
 const { fetchGeminiJson, geminiAllowedForPersonalText, GEMINI_MODEL } = require("./geminiFetch");
 const { fetchGatewayJson, gatewayCredential, gatewayModels } = require("./aiGatewayFetch");
 const { guessSpecificCategoryId } = require("./localTextFallback");
+const { normalizeMoneyWords } = require("./moneyWords");
 
 function buildSystemPrompt({ todayIso, categoryList, mediaMode = false }) {
   return `Você extrai dados de um lançamento financeiro a partir do que o usuário mandou (uma frase em português, OU a foto/PDF de um cupom fiscal, boleto ou comprovante).
@@ -136,10 +137,12 @@ function finishEntry(parsed, { categories, todayIso, sourceText, mediaMode = fal
 
 // categories: [{id, type, label}], today: "YYYY-MM-DD", text: string livre
 // Retorna { ok: true, entry } ou { ok: false, status, error }
-async function parseTransactionText({ text, categories, today }) {
-  if (!text || typeof text !== "string" || !text.trim() || text.length > 200) {
+async function parseTransactionText({ text: rawText, categories, today }) {
+  if (!rawText || typeof rawText !== "string" || !rawText.trim() || rawText.length > 200) {
     return { ok: false, status: 400, error: "invalid_text" };
   }
+  // Valor por extenso vira algarismo ("gastei um real hoje" → "1 real").
+  const text = normalizeMoneyWords(rawText);
   if (!Array.isArray(categories) || categories.length === 0) {
     return { ok: false, status: 400, error: "invalid_categories" };
   }

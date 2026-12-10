@@ -62,7 +62,7 @@
       #appLoadingOverlay .pulsinho-orbit i:nth-child(1) { top: 10px; left: 50%; background: #8b7bff; }
       #appLoadingOverlay .pulsinho-orbit i:nth-child(2) { bottom: 22px; left: 14px; width: 5px; height: 5px; background: #22c3a6; animation-delay: 1.5s; }
       #appLoadingOverlay .pulsinho-orbit i:nth-child(3) { bottom: 30px; right: 10px; width: 6px; height: 6px; background: #ff8fb8; animation-delay: 2.1s; }
-      #appLoadingOverlay .pulsinho-hop { animation: pnSplashEnter .7s cubic-bezier(.3,1.5,.5,1) both; }
+      #appLoadingOverlay .pulsinho-hop { animation: pnSplashEnter .55s cubic-bezier(.3,1.5,.5,1) both; }
       #appLoadingOverlay .pulsinho { position: relative; width: 96px; height: 96px; display: flex; align-items: center; justify-content: center; border-radius: 58% 42% 53% 47% / 55% 48% 52% 45%; background: linear-gradient(155deg, #7c6cff, #c07dff); box-shadow: 0 16px 36px -10px rgba(124,108,255,.6), inset 0 2px 0 rgba(255,255,255,.22); animation: pnSplashBob 2.6s ease-in-out .9s infinite, pnSplashMorph 6s ease-in-out infinite; }
       #appLoadingOverlay .pulsinho::after { content: ""; position: absolute; top: 14px; left: 20px; width: 22px; height: 12px; border-radius: 50%; background: rgba(255,255,255,.28); filter: blur(1px); transform: rotate(-22deg); }
       #appLoadingOverlay .pulsinho__face { width: 66px; }
@@ -74,7 +74,7 @@
       #appLoadingOverlay .pulsinho__pulse path { fill: none; stroke: rgba(255,255,255,.95); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 100 100; stroke-dashoffset: 0; animation: pnSplashBeat 2.2s ease-in-out .5s infinite; }
       #appLoadingOverlay .app-loading-word { font-size: 22px; font-weight: 800; letter-spacing: -.01em; color: inherit; }
       /* Nome surgindo letra a letra; batimento desenhado no lugar da barra. */
-      #appLoadingOverlay .app-loading-word span { display: inline-block; animation: pnSplashLetter .4s cubic-bezier(.22,1,.36,1) calc(.3s + var(--i) * .035s) both; }
+      #appLoadingOverlay .app-loading-word span { display: inline-block; animation: pnSplashLetter .34s cubic-bezier(.22,1,.36,1) calc(.22s + var(--i) * .03s) both; }
       #appLoadingOverlay .app-loading-track { display: none; }
       #appLoadingOverlay .app-loading-beat { width: 132px; height: 24px; overflow: visible; margin-top: -6px; }
       #appLoadingOverlay .app-loading-beat path { fill: none; stroke: url(#pnSplashGrad); stroke: #7c6cff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 22 100; stroke-dashoffset: 22; opacity: .9; animation: pnSplashTrace 1.6s cubic-bezier(.45,0,.25,1) .7s infinite; }
@@ -88,7 +88,7 @@
       #appLoadingOverlay { isolation: isolate; }
       .app-loading-land { position: fixed; z-index: 9999; width: 40px; height: 40px; border-radius: 50%; pointer-events: none; border: 2px solid rgba(124,108,255,.8); box-shadow: 0 0 18px rgba(34,211,238,.45); }
       #appLoadingOverlay .app-loading-track { animation: pnSplashRise .6s ease-out .6s both; }
-      #appLoadingOverlay.is-leaving .pulsinho-hop { animation: pnSplashLeave .45s cubic-bezier(.4,0,.6,1) both; }
+      #appLoadingOverlay.is-leaving .pulsinho-hop { animation: pnSplashLeave .36s cubic-bezier(.4,0,.6,1) both; }
       #appLoadingOverlay.is-leaving .app-loading-word, #appLoadingOverlay.is-leaving .app-loading-track { opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; }
       #appLoadingOverlay .app-loading-track { width: 120px; height: 3px; border-radius: 3px; background: rgba(18,22,51,.1); overflow: hidden; }
       #appLoadingOverlay .app-loading-track span { display: block; width: 40%; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #6d5dfc, #22c3a6); animation: pnSplashSlide 1.1s ease-in-out infinite; }
@@ -155,32 +155,32 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="PulseNote" />
 
-    <link rel="stylesheet" href="/src/styles.css?v=41" />
-    <link rel="stylesheet" href="/src/auth.css?v=38" />
+    <link rel="stylesheet" href="/src/styles.css?v=42" />
+    <link rel="stylesheet" href="/src/auth.css?v=39" />
     <!-- Camada responsiva final: concentra os ajustes mobile do app em um
          único arquivo, carregado depois da base para evitar regras dispersas
          competindo entre si. -->
     <link rel="stylesheet" href="/src/mobile.css?v=38" />
-    <link rel="stylesheet" href="/src/premium.css?v=42" />
+    <link rel="stylesheet" href="/src/premium.css?v=43" />
     <!-- Sistema visual definitivo. Carrega por ultimo para unificar as
          camadas historicas sem alterar a logica ou os dados do produto. -->
     <link rel="stylesheet" href="/src/product-system.css?v=6" />
     <!-- Camada de experiência: uma linguagem única para todas as áreas. -->
     <link rel="stylesheet" href="/src/experience.css?v=7" />
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
-    <link rel="stylesheet" href="/src/boards.css?v=35" />
+    <link rel="stylesheet" href="/src/boards.css?v=36" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
-    <link rel="stylesheet" href="/src/refine.css?v=7" />
+    <link rel="stylesheet" href="/src/refine.css?v=8" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
-    <link rel="stylesheet" href="/src/finance-v2.css?v=15" />
+    <link rel="stylesheet" href="/src/finance-v2.css?v=16" />
     <!-- Perfil v3 -->
-    <link rel="stylesheet" href="/src/profile-v3.css?v=5" />
+    <link rel="stylesheet" href="/src/profile-v3.css?v=6" />
     <!-- Experiência no navegador: profundidade, barra lateral viva, movimento -->
     <link rel="stylesheet" href="/src/plan-cards.css?v=2" />
     <link rel="stylesheet" href="/src/planner-v2.css?v=7" />
     <!-- Estilo Vidro: superfícies de destaque e valores em partes -->
     <link rel="stylesheet" href="/src/glass.css?v=1" />
-    <link rel="stylesheet" href="/src/web.css?v=32" />
+    <link rel="stylesheet" href="/src/web.css?v=33" />
   </head>
   <body class="bd">
     <!-- Tela de abertura já no HTML: aparece na primeira pintura, antes de
@@ -345,14 +345,14 @@
         </a>
 
         <nav class="bd-nav" aria-label="Navegação principal">
-          <button type="button" class="bd-nav-item active" data-nav data-view="dashboard"><svg class="i"><use href="#i-home"/></svg><span>Início</span></button>
-          <button type="button" class="bd-nav-item" data-nav data-view="planner"><svg class="i"><use href="#i-calendar"/></svg><span>Planner</span></button>
-          <button type="button" class="bd-nav-item" data-nav data-view="notes"><svg class="i"><use href="#i-note"/></svg><span>Notas</span></button>
-          <button type="button" class="bd-nav-item" data-nav data-view="finances"><svg class="i"><use href="#i-bars"/></svg><span>Finanças</span></button>
+          <button type="button" class="bd-nav-item active" data-nav data-view="dashboard" aria-label="Início" title="Início" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Início</span></button>
+          <button type="button" class="bd-nav-item" data-nav data-view="planner" aria-label="Planner" title="Planner"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg><span>Planner</span></button>
+          <button type="button" class="bd-nav-item" data-nav data-view="notes" aria-label="Notas" title="Notas"><svg class="i" aria-hidden="true"><use href="#i-note"/></svg><span>Notas</span></button>
+          <button type="button" class="bd-nav-item" data-nav data-view="finances" aria-label="Finanças" title="Finanças"><svg class="i" aria-hidden="true"><use href="#i-bars"/></svg><span>Finanças</span></button>
         </nav>
 
-        <button type="button" class="bd-side-pulsinho" data-view-shortcut="dashboard" data-focus-chat aria-label="Abrir conversa com o Pulsinho">
-          <svg class="i"><use href="#i-sparkle"/></svg>
+        <button type="button" class="bd-side-pulsinho" data-view-shortcut="dashboard" data-focus-chat aria-label="Abrir conversa com o Pulsinho" title="Abrir conversa com o Pulsinho">
+          <svg class="i" aria-hidden="true"><use href="#i-sparkle"/></svg>
           <strong>Pulsinho</strong>
           <span>Seu copiloto de produtividade e finanças.</span>
           <svg class="bd-side-wave" viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true">
@@ -363,11 +363,11 @@
         </button>
 
         <div class="bd-side-foot">
-          <button type="button" class="bd-nav-item bd-nav-item--settings" data-nav data-view="settings"><svg class="i"><use href="#i-gear"/></svg><span>Configurações</span></button>
+          <button type="button" class="bd-nav-item bd-nav-item--settings" data-nav data-view="settings" aria-label="Configurações" title="Configurações"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg><span>Configurações</span></button>
           <button type="button" class="bd-user-chip" data-view-shortcut="settings" aria-label="Abrir conta e configurações">
             <span class="bd-avatar" id="bdUserAvatar" aria-hidden="true">U</span>
             <span class="bd-user-meta"><strong id="bdUserName">Usuário</strong><small id="bdUserPlan">Plano Pro</small></span>
-            <svg class="i bd-user-chev"><use href="#i-chev-down"/></svg>
+            <svg class="i bd-user-chev" aria-hidden="true"><use href="#i-chev-down"/></svg>
           </button>
           <span id="streakCount" class="sr-only">0 dias</span>
         </div>
@@ -554,14 +554,13 @@
                 <div id="pulseCommandResponse" class="bd-chat-body" role="log" aria-live="polite"></div>
                 <button type="button" class="bd-chat-jump" id="bdChatJump" hidden aria-label="Ir para a mensagem mais recente"><svg class="i"><use href="#i-chev-down"/></svg></button>
               </div>
-              <div class="sg-steps" id="bdChatSteps" aria-label="Próximos passos" hidden></div>
               <div class="bd-chat-suggest" id="bdChatSuggest" role="group" aria-label="Sugestões para começar" hidden>
                 <button type="button" data-chat-suggest="Gastei 30 no mercado"><svg class="i" aria-hidden="true"><use href="#i-cart"/></svg>Gastei 30 no mercado</button>
                 <button type="button" data-chat-suggest="O que tenho para hoje?"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg>O que tenho para hoje?</button>
                 <button type="button" data-chat-suggest="Me lembra de pagar a luz amanhã às 9h"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg>Lembrete amanhã às 9h</button>
                 <button type="button" data-chat-suggest="Como estão meus gastos este mês?"><svg class="i" aria-hidden="true"><use href="#i-bars"/></svg>Meus gastos do mês</button>
               </div>
-              <form id="pulseCommandForm" class="bd-chat-form">
+              <form id="pulseCommandForm" class="bd-chat-form" data-pn-validate="off">
                 <div class="bd-composer">
                   <input id="pulseCommandInput" type="text" maxlength="1600" autocomplete="off" enterkeyhint="send" placeholder="Fale com o Pulsinho…" aria-label="Fale com o Pulsinho" />
                   <button type="submit" class="bd-send" aria-label="Enviar"><svg class="i"><use href="#i-send"/></svg></button>
@@ -767,24 +766,6 @@
           </div>
         </section>
 
-        <!-- Confirmação das sugestões inteligentes: folha inferior no
-             celular/tablet, cartão centralizado no computador. -->
-        <div id="autopilotConfirmModal" class="ap-confirm" hidden>
-          <div class="ap-confirm-card" role="dialog" aria-modal="true" aria-labelledby="autopilotConfirmTitle" aria-describedby="autopilotConfirmDescription">
-            <div class="ap-confirm-head">
-              <span class="ap-confirm-ico"><svg class="i"><use href="#i-clipboard-list"/></svg></span>
-              <div><strong id="autopilotConfirmTitle">Confirmar ação?</strong><small id="apConfirmSub"></small></div>
-              <button type="button" id="autopilotConfirmClose" class="ap-x" aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button>
-            </div>
-            <p id="autopilotConfirmDescription"></p>
-            <ul class="ap-confirm-rows" id="apConfirmRows"></ul>
-            <div class="ap-confirm-actions">
-              <button type="button" id="autopilotConfirmCancel" class="ap-btn ap-btn--ghost">Cancelar</button>
-              <button type="button" id="autopilotConfirmApply" class="ap-btn ap-btn--primary"><svg class="i"><use href="#i-check"/></svg><span>Aprovar</span></button>
-            </div>
-          </div>
-        </div>
-
         <div id="pulseForecastDetailModal" class="modal-backdrop" hidden>
           <div class="modal-card pulse-forecast-detail" role="dialog" aria-modal="true" aria-labelledby="pulseForecastDetailTitle" aria-describedby="pulseForecastDetailDescription">
             <div class="modal-header">
@@ -832,7 +813,7 @@
               </div>
 
               <form id="plannerQuickAddForm" data-type="task" style="display:grid;gap:12px">
-                <input id="pqaTitle" required placeholder="Título" />
+                <input id="pqaTitle" required placeholder="Título" aria-label="Título" data-pn-msg="Dê um título antes de salvar." />
 
                 <div id="pqaTaskFields" class="pqa-icon-rows">
                   <label class="pqa-icon-row">
@@ -942,7 +923,6 @@
               </div>
               <button class="bd-btn bd-btn--primary bp-new" type="button" id="plannerNewTaskBtn"><svg class="i"><use href="#i-plus"/></svg><span>Nova tarefa</span></button>
             </div>
-            <div class="sg-slot" data-smart-slot="planner" aria-live="polite" hidden></div>
 
             <!-- ===== LISTA ===== -->
             <div class="planner-subview active" data-planner-subview="list">
@@ -1128,7 +1108,7 @@
                 <header class="bn-lib-head">
                   <span class="bn-head-ico"><svg class="i"><use href="#i-layers"/></svg></span>
                   <h3>Minha biblioteca</h3>
-                  <button type="button" class="bd-btn bd-btn--primary bn-new-note" id="notesNewNote"><svg class="i"><use href="#i-plus"/></svg><span>Nova nota</span></button>
+                  <button type="button" class="bd-btn bd-btn--primary bn-new-note" id="notesNewNote" aria-label="Nova nota" title="Nova nota"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>Nova nota</span></button>
                 </header>
                 <div class="bn-chips-row">
                   <div id="noteFolders" class="bn-chips" role="group" aria-label="Pastas"></div>
@@ -1140,7 +1120,6 @@
                   </select>
                 </div>
                 <div id="noteFoldersWrap" hidden></div>
-                <div class="sg-slot" data-smart-slot="notes" aria-live="polite" hidden></div>
                 <div id="notesList" class="bn-cards"></div>
               </section>
 
@@ -1215,14 +1194,12 @@
                   <div class="bn-detail-scroll">
                     <div id="ndBody" class="bn-detail-body" contenteditable="true" data-placeholder="Escreva livremente aqui..."></div>
                     <section id="ndChecklistSection" class="bn-check" hidden aria-label="Checklist da nota">
-                      <div class="bn-check-head"><span>Checklist</span><span id="ndChecklistProgress"></span></div>
                       <p id="ndChecklistSummary" class="sr-only"></p>
-                      <div class="bn-check-track" aria-hidden="true"><span id="ndChecklistProgressBar"></span></div>
-                      <div id="ndChecklistItems" class="bn-check-items"></div>
                       <form class="bn-check-add" id="ndChecklistAddForm">
-                        <input id="ndChecklistAddInput" type="text" maxlength="120" placeholder="Adicionar item" enterkeyhint="enter" autocomplete="off" aria-label="Novo item da checklist" />
-                        <button type="submit" class="bd-icon-btn" aria-label="Adicionar item"><svg class="i"><use href="#i-plus"/></svg></button>
+                        <input id="ndChecklistAddInput" type="text" maxlength="120" placeholder="Adicionar item…" enterkeyhint="enter" autocomplete="off" aria-label="Novo item da checklist" />
+                        <button type="submit" class="bn-check-addbtn"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>Adicionar</span></button>
                       </form>
+                      <div id="ndChecklistItems" class="bn-check-items"></div>
                     </section>
                   </div>
 
@@ -1332,7 +1309,7 @@
                     <input id="expenseId" type="hidden" value="" />
                     <input id="expenseType" type="hidden" value="despesa" />
                     <label class="bf-field"><span>Valor <i>*</i></span>
-                      <span class="bf-input bf-amount"><b>R$</b><input id="expenseAmount" type="text" inputmode="decimal" placeholder="0,00" required /></span>
+                      <span class="bf-input bf-amount"><b>R$</b><input id="expenseAmount" type="text" inputmode="decimal" placeholder="0,00" required data-pn-money data-pn-msg="Informe o valor do lançamento." /></span>
                     </label>
                     <label class="bf-field"><span>Data <i>*</i></span>
                       <span class="bf-input bf-date"><svg class="i"><use href="#i-calendar"/></svg><span class="bf-date-label" id="expenseDateLabel" aria-hidden="true">Hoje</span><input id="expenseDate" type="date" class="fin-date-input" aria-label="Data do lançamento" /></span>
@@ -1356,10 +1333,12 @@
                     </label>
                     <div id="expenseImpact" class="bf-impact bf-wide" aria-live="polite" hidden></div>
                     <div class="bf-form-foot bf-wide">
-                      <button type="button" class="bd-btn bf-media" id="finReceiptBtn"><svg class="i"><use href="#i-image"/></svg><span>Foto / PDF do comprovante</span></button>
+                      <button type="button" class="bd-btn bf-media" id="finReceiptBtn" aria-describedby="finReceiptStatus"><svg class="i" aria-hidden="true"><use href="#i-image"/></svg><span>Foto / PDF do comprovante</span></button>
                       <button type="submit" class="bd-btn bd-btn--primary bf-submit"><svg class="i"><use href="#i-check"/></svg><span id="finSubmitLabel">Registrar</span></button>
                     </div>
-                    <input type="file" id="finReceiptInput" accept="image/*,application/pdf" hidden />
+                    <p class="bf-receipt-status bf-wide" id="finReceiptStatus" role="status" aria-live="polite" hidden></p>
+                    <!-- Fora da tela, mas não display:none: o Safari do iPhone só abre o seletor de um campo de arquivo "de verdade". -->
+                    <input type="file" id="finReceiptInput" class="pn-file-input" accept="image/*,application/pdf" tabindex="-1" aria-hidden="true" />
                     <button type="button" id="cancelEditExpense" hidden style="width:100%;height:36px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface2);color:var(--text2);cursor:pointer;font-weight:600;font-family:inherit;margin-top:6px">Cancelar edição</button>
                   </form>
                 </section>
@@ -1446,11 +1425,10 @@
                         <label for="finPlanTestAmount">Testar uma compra</label>
                         <div class="bf-plan-test-ctrl">
                           <span aria-hidden="true">R$</span>
-                          <input id="finPlanTestAmount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-describedby="finPlanTestResult" />
+                          <input id="finPlanTestAmount" name="amount" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0,00" aria-describedby="finPlanTestResult" />
                           <button type="button" id="finPlanTestClear" class="bf-plan-test-x" aria-label="Limpar valor" hidden><svg class="i"><use href="#i-x"/></svg></button>
-                          <button type="submit">Ver se cabe</button>
                         </div>
-                        <p id="finPlanTestResult" class="bf-plan-test-out" role="status" aria-live="polite">A barra mostra na hora quanto a compra ocupa do que está livre.</p>
+                        <p id="finPlanTestResult" class="bf-plan-test-out" role="status" aria-live="polite">Digite o valor: a resposta e a barra aparecem na hora.</p>
                       </form>
                       <div class="bf-plan-ai" id="finPlanAi"></div>
                     </div>
@@ -1485,7 +1463,6 @@
                       <h3 id="finSubsTitle">Assinaturas <span class="bd-info bf-hide-m" title="Cobranças que se repetem todo mês ou todo ano, encontradas nos seus lançamentos e recorrências. Confirme para prever as próximas ou ignore o que não for assinatura."><svg class="i"><use href="#i-info"/></svg></span></h3>
                       <span class="bs-count" id="finSubsCount" hidden></span>
                     </header>
-                    <div class="sg-slot" data-smart-slot="finances" aria-live="polite" hidden></div>
                     <div id="finSubsList" class="bs-wrap"></div>
                   </section>
                 </div>
@@ -1655,7 +1632,7 @@
                   <div id="profileNextAchievement" class="pfx-next"></div>
                   <button type="button" class="pfx-more" id="profileAchToggle" aria-expanded="false" aria-controls="profileAchAll"><span>Ver todas as conquistas</span><svg class="i"><use href="#i-chev-down"/></svg></button>
                   <div class="pfx-ach-all" id="profileAchAll" hidden>
-                    <div class="pf-seg pfx-seg" role="tablist" aria-label="Filtrar conquistas">
+                    <div class="pfx-seg" role="tablist" aria-label="Filtrar conquistas">
                       <button type="button" class="is-active" data-pf-filter="all" role="tab" aria-selected="true">Todas</button>
                       <button type="button" data-pf-filter="unlocked" role="tab" aria-selected="false">Ganhas</button>
                       <button type="button" data-pf-filter="locked" role="tab" aria-selected="false">A conquistar</button>
@@ -1677,8 +1654,38 @@
         <!-- ===== SETTINGS VIEW ===== -->
         <section id="settingsView" class="view">
           <div class="st">
+            <!-- Ative o essencial: WhatsApp, avisos e leitura das notas à vista,
+                 sem precisar entrar em Integrações/Notificações. -->
+            <section class="bd-card st-quick" id="stQuick" aria-labelledby="stQuickTitle">
+              <header class="st-quick-head">
+                <div><h3 id="stQuickTitle">Ative o essencial</h3><p id="stQuickSub">Receba lembretes e fale com o Pulsinho de onde estiver.</p></div>
+                <span class="st-quick-count" id="stQuickCount" aria-live="polite">0 de 4</span>
+              </header>
+              <div class="st-quick-list">
+                <div class="st-quick-row" data-quick="wa">
+                  <span class="st-quick-ico is-wa"><svg class="i"><use href="#i-whatsapp"/></svg></span>
+                  <span class="st-quick-copy"><strong>WhatsApp</strong><small id="stQuickWaSub">Anote gastos e tarefas por mensagem</small></span>
+                  <button type="button" class="st-quick-btn" id="stQuickWaBtn">Conectar</button>
+                </div>
+                <div class="st-quick-row" data-quick="push">
+                  <span class="st-quick-ico"><svg class="i"><use href="#i-bell"/></svg></span>
+                  <span class="st-quick-copy"><strong id="stQuickPushLabel">Notificações neste aparelho</strong><small id="stQuickPushSub">Lembretes de tarefas e agenda</small></span>
+                  <button type="button" class="st-switch" id="stQuickPush" role="switch" aria-checked="false" aria-labelledby="stQuickPushLabel"><i></i></button>
+                </div>
+                <div class="st-quick-row" data-quick="wa-remind">
+                  <span class="st-quick-ico is-wa"><svg class="i"><use href="#i-calendar"/></svg></span>
+                  <span class="st-quick-copy"><strong id="stQuickWaRemindLabel">Lembretes pelo WhatsApp</strong><small id="stQuickWaRemindSub">Tarefas, agenda e orçamento</small></span>
+                  <button type="button" class="st-switch" id="stQuickWaRemind" role="switch" aria-checked="false" aria-labelledby="stQuickWaRemindLabel"><i></i></button>
+                </div>
+                <div class="st-quick-row" data-quick="notes">
+                  <span class="st-quick-ico is-ai"><svg class="i"><use href="#i-sparkle"/></svg></span>
+                  <span class="st-quick-copy"><strong id="stQuickNotesLabel">Pulsinho lê suas notas</strong><small id="stQuickNotesSub">Responde com base no que você anotou</small></span>
+                  <button type="button" class="st-switch" id="stQuickNotes" role="switch" aria-checked="true" aria-labelledby="stQuickNotesLabel"><i></i></button>
+                </div>
+              </div>
+            </section>
             <nav class="bd-card st-nav" aria-label="Seções das configurações">
-              <button type="button" class="st-nav-item active" data-st="conta"><span class="st-nav-ico"><svg class="i"><use href="#i-user"/></svg></span><span class="st-nav-copy"><strong>Conta</strong><small>Perfil, e-mail e organização</small></span><svg class="i st-nav-chev"><use href="#i-chev-right"/></svg></button>
+              <button type="button" class="st-nav-item active" data-st="conta" aria-current="true"><span class="st-nav-ico"><svg class="i"><use href="#i-user"/></svg></span><span class="st-nav-copy"><strong>Conta</strong><small>Perfil, e-mail e organização</small></span><svg class="i st-nav-chev"><use href="#i-chev-right"/></svg></button>
               <button type="button" class="st-nav-item" data-st="aparencia"><span class="st-nav-ico"><svg class="i"><use href="#i-sun"/></svg></span><span class="st-nav-copy"><strong>Aparência</strong><small>Tema e modo de exibição</small></span><svg class="i st-nav-chev"><use href="#i-chev-right"/></svg></button>
               <button type="button" class="st-nav-item" data-st="plano"><span class="st-nav-ico"><svg class="i"><use href="#i-card"/></svg></span><span class="st-nav-copy"><strong>Plano e cobrança</strong><small>Seu plano e forma de pagamento</small></span><svg class="i st-nav-chev"><use href="#i-chev-right"/></svg></button>
               <button type="button" class="st-nav-item" data-st="integracoes"><span class="st-nav-ico"><svg class="i"><use href="#i-link"/></svg></span><span class="st-nav-copy"><strong>Integrações</strong><small>WhatsApp e lembretes</small></span><svg class="i st-nav-chev"><use href="#i-chev-right"/></svg></button>
@@ -1689,7 +1696,7 @@
 
             <div class="st-main">
               <div class="st-grid">
-                <article class="bd-card st-card st-profile">
+                <article class="bd-card st-card st-profile" data-st-spy="conta">
                   <header class="st-card-head"><h3>Perfil e conta</h3></header>
                   <div class="st-profile-row">
                     <button type="button" class="st-avatar" id="stAvatar" data-st-go="conta" aria-label="Editar perfil">U</button>
@@ -1708,7 +1715,7 @@
                   <div class="st-ach-body" id="stAchievement"></div>
                 </article>
 
-                <section class="bd-card st-card st-appearance" id="stAparencia" data-st-sec="aparencia" aria-labelledby="stAparenciaTitle">
+                <section class="bd-card st-card st-appearance" id="stAparencia" data-st-sec="aparencia" data-st-spy="aparencia" aria-labelledby="stAparenciaTitle">
                   <header class="st-card-head"><span class="st-head-ico"><svg class="i"><use href="#i-sun"/></svg></span><div><h3 id="stAparenciaTitle">Aparência</h3><p>Escolha o tema do PulseNote.</p></div></header>
                   <div class="theme-toggle st-themes" id="themeToggle" role="radiogroup" aria-label="Tema do aplicativo">
                 <button type="button" class="theme-toggle-btn" data-theme-choice="light" role="radio">
@@ -1730,7 +1737,7 @@
               </div>
                 </section>
 
-                <article class="bd-card st-card st-plan">
+                <article class="bd-card st-card st-plan" data-st-spy="plano">
                   <header class="st-card-head"><span class="st-head-ico"><svg class="i"><use href="#i-card"/></svg></span><div><h3>Plano e cobrança</h3></div></header>
                   <div class="st-plan-box">
                     <div><strong><span id="stPlanName">Seu plano</span> <span class="st-chip" id="stPlanStatus">…</span></strong><small id="stPlanDesc">Consultando sua assinatura…</small></div>
@@ -1738,7 +1745,7 @@
                   </div>
                 </article>
 
-                <section class="bd-card st-card st-ai" id="stInteligencia" data-st-sec="inteligencia" aria-labelledby="stAiTitle">
+                <section class="bd-card st-card st-ai" id="stInteligencia" data-st-sec="inteligencia" data-st-spy="inteligencia" aria-labelledby="stAiTitle">
                   <header class="st-card-head"><span class="st-head-ico"><svg class="i"><use href="#i-sparkle"/></svg></span><div><h3 id="stAiTitle">Inteligência</h3><p>Escolha seu modelo de IA preferido.</p></div></header>
                   <div class="st-ai-opts" role="radiogroup" aria-label="Modelo de IA do Pulsinho">
                     <button type="button" class="st-ai-opt" role="radio" data-ai-pref="auto"><span class="st-ai-logo is-auto"><svg class="i"><use href="#i-sparkle"/></svg></span><span class="st-ai-name">Automático<em> (recomendado)</em></span><i></i></button>
@@ -1758,7 +1765,7 @@
                   <p class="st-note">A IA recebe só o necessário dos seus dados para responder. Exclusões sempre pedem sua confirmação. <a href="/privacy" target="_blank" rel="noopener">Como cuidamos dos seus dados</a></p>
                 </section>
 
-                <article class="bd-card st-card st-int">
+                <article class="bd-card st-card st-int" data-st-spy="integracoes">
                   <header class="st-card-head"><span class="st-head-ico"><svg class="i"><use href="#i-link"/></svg></span><div><h3>Integrações</h3></div></header>
                   <div class="st-row">
                     <span class="st-row-ico is-wa"><svg class="i"><use href="#i-whatsapp"/></svg></span>
@@ -1768,7 +1775,7 @@
                   </div>
                 </article>
 
-                <article class="bd-card st-card st-notif">
+                <article class="bd-card st-card st-notif" data-st-spy="notificacoes">
                   <header class="st-card-head"><span class="st-head-ico"><svg class="i"><use href="#i-bell"/></svg></span><div><h3>Notificações (push)</h3></div></header>
                   <div class="st-row">
                     <span class="st-row-ico"><svg class="i"><use href="#i-card"/></svg></span>
@@ -1778,7 +1785,7 @@
                   </div>
                 </article>
 
-                <article class="bd-card st-card st-security">
+                <article class="bd-card st-card st-security" data-st-spy="seguranca">
                   <div class="st-sec-title"><span class="st-head-ico"><svg class="i"><use href="#i-shield"/></svg></span><div><h3>Segurança e dados</h3><p>Proteja sua conta e mantenha seus dados seguros.</p></div></div>
                   <div class="st-sec-actions">
                     <span class="st-sync"><svg class="i"><use href="#i-check-circle"/></svg><span><strong>Sincronização na nuvem</strong><small>Tudo salvo automaticamente</small></span></span>
@@ -1968,23 +1975,23 @@
 
     <!-- ========== BOTTOM NAV (mobile) ========== -->
     <nav class="bd-tabbar" aria-label="Navegação mobile">
-      <button class="bd-tab active" data-bnav data-view="dashboard">
-        <span class="bd-tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5L12 4l8 7.5"/><path d="M6.5 10v8.5a1 1 0 001 1H10v-6h4v6h2.5a1 1 0 001-1V10"/></svg></span>
+      <button type="button" class="bd-tab active" data-bnav data-view="dashboard" aria-label="Início" title="Início" aria-current="page">
+        <span class="bd-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5L12 4l8 7.5"/><path d="M6.5 10v8.5a1 1 0 001 1H10v-6h4v6h2.5a1 1 0 001-1V10"/></svg></span>
         <span>Início</span>
       </button>
-      <button class="bd-tab" data-bnav data-view="planner">
-        <span class="bd-tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M8.5 14l2 2 4-4"/></svg></span>
+      <button type="button" class="bd-tab" data-bnav data-view="planner" aria-label="Planner" title="Planner">
+        <span class="bd-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M8.5 14l2 2 4-4"/></svg></span>
         <span>Planner</span>
       </button>
-      <button class="bd-tab-fab" id="bottomNavFab" onclick="openPlannerQuickAdd()" title="Adicionar tarefa ou compromisso" aria-label="Adicionar">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+      <button type="button" class="bd-tab-fab" id="bottomNavFab" onclick="openPlannerQuickAdd()" title="Adicionar tarefa ou compromisso" aria-label="Adicionar tarefa ou compromisso">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
       </button>
-      <button class="bd-tab" data-bnav data-view="notes">
-        <span class="bd-tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h8"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></span>
+      <button type="button" class="bd-tab" data-bnav data-view="notes" aria-label="Notas" title="Notas">
+        <span class="bd-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h8"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></span>
         <span>Notas</span>
       </button>
-      <button class="bd-tab" data-bnav data-view="finances">
-        <span class="bd-tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 012-2h11a2 2 0 012 2"/><rect x="3" y="8" width="18" height="11" rx="2"/><path d="M16.3 13.2h1.7"/></svg></span>
+      <button type="button" class="bd-tab" data-bnav data-view="finances" aria-label="Finanças" title="Finanças">
+        <span class="bd-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 012-2h11a2 2 0 012 2"/><rect x="3" y="8" width="18" height="11" rx="2"/><path d="M16.3 13.2h1.7"/></svg></span>
         <span>Finanças</span>
       </button>
     </nav>
@@ -2056,7 +2063,7 @@
           <input type="hidden" id="savingsId" />
           <label class="field"><span class="field-label">Nome da meta</span><input id="savingsName" class="field-input" maxlength="50" placeholder="Ex.: Viagem de férias" required /></label>
           <div class="bf-modal-grid">
-            <label class="field"><span class="field-label">Valor da meta</span><input id="savingsTarget" class="field-input" inputmode="decimal" placeholder="0,00" required /></label>
+            <label class="field"><span class="field-label">Valor da meta</span><input id="savingsTarget" class="field-input" inputmode="decimal" placeholder="0,00" required data-pn-money /></label>
             <label class="field"><span class="field-label">Já guardado</span><input id="savingsSaved" class="field-input" inputmode="decimal" placeholder="0,00" /></label>
           </div>
           <fieldset class="bf-icon-pick" id="savingsIconPick">
@@ -2091,7 +2098,7 @@
         <form id="finRuleForm" class="modal-body bf-modal-form">
           <input type="hidden" id="ruleId" />
           <p class="bf-modal-help">Quando um lançamento tiver o texto abaixo na descrição, o PulseNote já preenche o tipo e a categoria — no formulário, na leitura por IA, foto ou áudio.</p>
-          <label class="field"><span class="field-label">Se a descrição contiver</span><input id="ruleMatch" class="field-input" maxlength="40" placeholder="Ex.: Uber, Salário, Netflix" required /></label>
+          <label class="field"><span class="field-label">Se a descrição contiver</span><input id="ruleMatch" class="field-input" maxlength="40" placeholder="Ex.: Uber, Salário, Netflix" required data-pn-msg="Informe o texto que a descrição deve conter." /></label>
           <div class="bf-modal-grid">
             <label class="field"><span class="field-label">Classificar como</span><select id="ruleType" class="field-input"><option value="despesa">Despesa</option><option value="receita">Receita</option></select></label>
             <label class="field"><span class="field-label">Categoria</span><select id="ruleCategory" class="field-input"></select></label>
@@ -2115,7 +2122,7 @@
         <form id="finSchedForm" class="modal-body bf-modal-form">
           <label class="field"><span class="field-label">Descrição</span><input id="schedDesc" class="field-input" maxlength="80" placeholder="Ex.: Condomínio, IPVA, Matrícula" required /></label>
           <div class="bf-modal-grid">
-            <label class="field"><span class="field-label">Valor</span><input id="schedAmount" class="field-input" inputmode="decimal" placeholder="0,00" required /></label>
+            <label class="field"><span class="field-label">Valor</span><input id="schedAmount" class="field-input" inputmode="decimal" placeholder="0,00" required data-pn-money /></label>
             <label class="field"><span class="field-label">Vencimento</span><input id="schedDate" class="field-input" type="date" required /></label>
           </div>
           <div class="bf-modal-grid">
@@ -2172,7 +2179,7 @@
         <form id="finCardPurchaseForm" class="modal-body fin-card-purchase-form">
           <input id="finCardPurchaseCardId" type="hidden" />
           <label class="field"><span class="field-label">Descrição</span><input id="finCardPurchaseDescription" class="field-input" maxlength="80" placeholder="Ex.: Notebook" required /></label>
-          <label class="field"><span class="field-label">Valor total</span><input id="finCardPurchaseAmount" class="field-input" inputmode="decimal" placeholder="0,00" required /></label>
+          <label class="field"><span class="field-label">Valor total</span><input id="finCardPurchaseAmount" class="field-input" inputmode="decimal" placeholder="0,00" required data-pn-money /></label>
           <div class="fin-card-purchase-grid">
             <label class="field"><span class="field-label">Data da compra</span><input id="finCardPurchaseDate" class="field-input" type="date" required /></label>
             <label class="field"><span class="field-label">Parcelas</span><input id="finCardPurchaseInstallments" class="field-input" type="number" min="1" max="48" value="1" required /></label>
@@ -2189,8 +2196,8 @@
     <script src="/src/monthly-insights.js?v=1"></script>
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=36" defer></script>
-    <script src="/src/web-motion.js?v=31" defer></script>
-    <script type="module" src="/src/app.js?v=99"></script>
+    <script src="/src/web-motion.js?v=32" defer></script>
+    <script type="module" src="/src/app.js?v=100"></script>
     <script type="module" src="/src/push-notifications.js?v=35"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>
