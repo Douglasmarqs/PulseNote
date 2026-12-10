@@ -26,6 +26,7 @@ function appFinanceParser(categories, todayIso) {
     incomeCategories: categories.filter((c) => c.type === "receita"),
     findCategory: (id) => categories.find((c) => c.id === id) || { label: "Outros" },
     toLocalIso: (date) => date.toISOString().slice(0, 10),
+    normalizeMoneyWords: require("../api/_lib/moneyWords").normalizeMoneyWords,
   };
   vm.runInNewContext(`${source.slice(start, closingBrace + 2)}\nglobalThis.parseForTest = parseFinanceText;`, context);
   return context.parseForTest;

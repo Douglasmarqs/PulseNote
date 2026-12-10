@@ -14,7 +14,7 @@ export const PLAN_FEATURE_LABELS = {
   reminders: "Lembretes inteligentes",
   whatsappReminders: "Lembretes no WhatsApp",
   pushNotifications: "Notificações no aparelho",
-  autopilot: "Sugestões inteligentes no app e no WhatsApp",
+  autopilot: "Sugestões inteligentes pelo WhatsApp",
   pdfReports: "Relatórios em PDF",
 };
 const FEATURE_ORDER = ["whatsapp", "aiParsing", "mediaRecognition", "reminders", "whatsappReminders", "pushNotifications", "autopilot", "pdfReports"];
@@ -164,6 +164,6 @@ export const DEMO_PLANS = [
     features: { whatsapp: true, aiParsing: true, mediaRecognition: true, reminders: true, whatsappReminders: true, pushNotifications: true, pdfReports: true }, aiDailyLimit: 200, checkoutAvailable: true, checkoutAvailableYear: true },
   { id: "familia", name: "Família", tagline: "Finanças da casa, juntas", priceCents: 4990, yearlyPriceCents: 47900, yearlySavingsPct: 20, billingInterval: "month",
     accent: "green", order: 30,
-    benefits: ["Tudo do Pro", "Espaços financeiros compartilhados", "IA sem limite", "Sugestões inteligentes no app e no WhatsApp", "Suporte prioritário"],
+    benefits: ["Tudo do Pro", "Espaços financeiros compartilhados", "IA sem limite", PLAN_FEATURE_LABELS.autopilot, "Suporte prioritário"],
     features: { whatsapp: true, aiParsing: true, mediaRecognition: true, reminders: true, whatsappReminders: true, pushNotifications: true, autopilot: true, pdfReports: true }, aiDailyLimit: 0, checkoutAvailable: true, checkoutAvailableYear: true },
 ];

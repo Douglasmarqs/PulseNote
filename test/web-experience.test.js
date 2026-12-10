@@ -55,7 +55,6 @@ test("divisórias entre itens são traços suaves, não linhas retas de ponta a 
   for (const row of [".bf-tx", ".bd-agenda .bd-ag", ".bp-task", ".bf-row", ".bd-res-row"]) assert.ok(css.includes(row), row);
   assert.match(css, /border-top-color: transparent !important;\s*background-image: var\(--pn-divider\)/);
   assert.match(css, /border-bottom-color: transparent !important;\s*background-image: var\(--pn-divider\)/);
-  assert.match(css, /\.bd-ag-more \{ border-top-color: transparent !important; background-image: none !important; \}/);
 });
 
 test("movimento ao passar o mouse, trocar de aba e rolar", () => {

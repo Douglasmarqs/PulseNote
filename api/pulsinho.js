@@ -63,8 +63,13 @@ module.exports = async (req, res) => {
     // mesmo quando o espaço financeiro ativo é compartilhado; nesse caso
     // as finanças do espaço substituem as pessoais na análise.
     const db = firebase.firestore();
-    const personal = await loadFinanceState(db, decoded.uid, "personal");
-    const finance = workspaceId && !PRIVATE_WORKSPACES.has(workspaceId) ? await loadFinanceState(db, decoded.uid, workspaceId) : personal;
+    // Pessoal e espaço compartilhado leem em paralelo (antes, um após o outro).
+    const sharedSpace = workspaceId && !PRIVATE_WORKSPACES.has(workspaceId);
+    const [personal, sharedFinance] = await Promise.all([
+      loadFinanceState(db, decoded.uid, "personal"),
+      sharedSpace ? loadFinanceState(db, decoded.uid, workspaceId) : null,
+    ]);
+    const finance = sharedFinance || personal;
     const state = finance.shared ? { ...personal.state, ...finance.state } : personal.state;
     const quota = createAiQuota({ db, uid: decoded.uid, actor: { email: decoded.email || "", emailVerified: decoded.email_verified === true } });
     const result = await askPulsinho({

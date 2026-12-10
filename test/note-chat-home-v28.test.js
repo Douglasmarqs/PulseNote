@@ -9,10 +9,9 @@ const app = appSource();
 const css = read("src/boards.css");
 const html = read("src/index.html");
 
-test("nota aberta: excluir sem confirm() e com desfazer", () => {
+test("nota aberta: excluir pede confirmação na janela do app (sem confirm() nativo)", () => {
   assert.doesNotMatch(app, /confirm\("Excluir essa anotação\?/);
-  assert.match(app, /function deleteNoteWithUndo\(id\)/);
-  assert.match(app, /closeNoteDetailThen\(\(\) => deleteNoteWithUndo\(id\)\)/);
+  assert.match(app, /if \(!\(await confirmDelete\("a nota", [^\n]*\)\)\) return;\n    closeNoteDetailThen\(\(\) => deleteNoteForGood\(id\)\);/);
 });
 
 test("nota aberta: Virar tarefa espera o histórico antes de trocar de tela", () => {

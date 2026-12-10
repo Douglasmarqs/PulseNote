@@ -122,7 +122,7 @@ test("Notas: como no iPhone — nada grava durante a edição; salva ao sair ou 
   const status = fn("setNdStatus");
   assert.match(status, /if \(el\.dataset\.state === state\) return;/, "não repinta a cada tecla");
   // "Nova nota" é o estado de uma nota recém-criada, ainda sem texto.
-  assert.match(app, /const ND_STATUS_LABELS = \{ new: "Nova nota", editing: "Não salvo", saving: "Salvando…", saved: "Salvo", local: "Salvo no aparelho" \}/);
+  assert.match(app, /const ND_STATUS_LABELS = \{ new: "Nova nota", editing: "Não salvo", saving: "Salvando…", saved: "Salvo", local: "Salvo no aparelho", error: "Erro ao salvar" \}/);
   // Sem timer de salvamento automático: digitar/formatar só marca "Não salvo".
   assert.doesNotMatch(app, /scheduleNdAutosave|commitNdAutosave|ndFirstPendingAt/);
   const bind = fn("bindNoteDetail");

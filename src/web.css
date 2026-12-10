@@ -336,7 +336,7 @@ html.pn-side-collapsed .bd-user-chev { display: none; }
 :is(.bf-tx, .bd-agenda .bd-ag, .bd-res-row, .bf-row, .bf-member, .bf-arow, .bf-rrow, .bf-srow) { --pn-div-inset: 52px; }
 .bp-task { --pn-div-inset: 34px; }
 :is(.bd-list li, .bf-tx, .bd-agenda .bd-ag, .st-profile-row, .gm-steps, .pfx-theme,
-    .ap-metrics li + li, .ap-confirm-rows li + li, .bd-res-row + .bd-res-row, .bn-more, .st-nav-item + .st-nav-item) {
+    .bd-res-row + .bd-res-row, .bn-more, .st-nav-item + .st-nav-item) {
   border-top-color: transparent !important;
   background-image: var(--pn-divider);
   background-repeat: no-repeat;
@@ -353,7 +353,7 @@ html.pn-side-collapsed .bd-user-chev { display: none; }
   background-origin: border-box;
 }
 /* "Ver mais" e o primeiro item de cada lista não precisam de traço */
-.bd-ag-more { border-top-color: transparent !important; background-image: none !important; }
+
 :is(.bd-list li, .bf-tx, .bd-agenda .bd-ag):first-child { background-image: none; }
 /* Último item sem traço solto embaixo */
 :is(.bp-task, .bf-brow, .bf-row, .bf-member, .bf-arow, .bf-rrow, .bf-srow):last-child { background-image: none; }
@@ -853,6 +853,9 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
 .bn-detail.is-new .bn-detail-title::placeholder { color: var(--bd-text-3); opacity: 1; }
 .bn-detail .bn-nd-status[data-state="new"] > i { background: var(--bd-primary-2) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--bd-primary-2) 22%, transparent) !important; }
 .bn-detail .bn-nd-status[data-state="new"] { color: var(--bd-primary-ink) !important; }
+/* Erro ao salvar: ponto e texto em vermelho ("Salvar" tenta de novo) */
+.bn-detail .bn-nd-status[data-state="error"] > i { background: var(--bd-red) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--bd-red) 22%, transparent) !important; }
+.bn-detail .bn-nd-status[data-state="error"] { color: var(--bd-red) !important; }
 
 /* ==========================================================================
    FLUIDEZ — nada roda para sempre fora da placa de vídeo
@@ -1232,3 +1235,35 @@ html.pn-plans-open, html.pn-plans-open body { overflow: hidden; }
    curto que a tela e não desenha fixos abaixo disso. Página >= tela evita;
    min() não muda nada quando a medida já está certa. */
 :root.is-standalone { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
+
+/* confirmAction */
+.pn-confirm { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 20px; background: rgba(8,10,24,.5); animation: pnCfIn .16s ease-out; }
+.pn-confirm-card { width: min(100%, 360px); padding: 22px 20px 18px; border-radius: 20px; background: var(--bd-card); border: 1px solid var(--bd-line); box-shadow: var(--bd-shadow-pop); color: var(--bd-text); text-align: center; animation: pnCfUp .22s cubic-bezier(.2,.9,.3,1); }
+.pn-confirm-ico { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--bd-primary-soft); color: var(--bd-primary); }
+.pn-confirm-ico.is-danger { background: var(--bd-red-soft); color: var(--bd-red); }
+.pn-confirm h2 { margin: 12px 0 0; font-size: 17px; font-weight: 750; line-height: 1.3; overflow-wrap: anywhere; }
+.pn-confirm p { margin: 6px 0 0; font-size: 14px; line-height: 1.45; color: var(--bd-text-2); }
+.pn-confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+.pn-confirm-btn { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--bd-line); background: var(--bd-card-2); color: var(--bd-text); font: inherit; font-size: 15px; font-weight: 650; cursor: pointer; }
+.pn-confirm-btn.is-ok { border-color: transparent; background: var(--bd-primary); color: #fff; }
+.pn-confirm-btn.is-danger { background: var(--bd-red); }
+.pn-confirm-btn:focus-visible { outline: 0; box-shadow: var(--bd-focus); }
+.pn-confirm.is-leaving { opacity: 0; transition: opacity .15s ease; }
+@media (max-width: 760px) { .pn-confirm { place-items: end center; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); } }
+@keyframes pnCfIn { from { opacity: 0; } }
+@keyframes pnCfUp { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .pn-confirm, .pn-confirm-card { animation: none; } }
+/* comprovante */
+.pn-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip-path: inset(50%); pointer-events: none; }
+.bf-receipt-status { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; padding: 9px 10px; border-radius: 12px; font-size: 13px; line-height: 1.35; background: var(--bd-primary-soft); color: var(--bd-text); }
+.bf-receipt-status[hidden] { display: none; }
+.bf-receipt-status[data-state="success"] { background: var(--bd-green-soft); }
+.bf-receipt-status[data-state="error"] { background: var(--bd-red-soft); }
+.bf-rs-ico { flex: none; display: grid; color: var(--bd-primary); }
+[data-state="success"] > .bf-rs-ico { color: var(--bd-green); }
+[data-state="error"] > .bf-rs-ico { color: var(--bd-red); }
+[data-state="loading"] > .bf-rs-ico .i { animation: pnSpin .9s linear infinite; }
+@keyframes pnSpin { to { transform: rotate(360deg); } }
+.bf-rs-retry { flex: none; min-height: 32px; padding: 0 10px; border-radius: 9px; border: 1px solid currentColor; background: none; color: var(--bd-red); font: inherit; font-weight: 650; cursor: pointer; }
+.bf-media.is-done { border-color: var(--bd-green); color: var(--bd-green); }
+.bf-media.is-error { border-color: var(--bd-red); }

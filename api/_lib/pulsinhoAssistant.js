@@ -300,8 +300,25 @@ async function askPulsinho({ state, question, workspaceId, providerPreference, h
     };
   }
 
-  // IA primeiro para todo o resto — inclusive consultas como "saldo" ou
-  // "minhas tarefas". As respostas prontas só entram se a IA falhar.
+  // Modo rápido: lançamento inequívoco do app ("gastei 32 no ifood",
+  // "paguei 10 reais no mercado" — valor + categoria explícita) vira ação na
+  // hora, sem esperar a IA (economiza segundos e a cota do dia). Tarefas e
+  // compromissos seguem com a IA, que escreve títulos melhores; frases
+  // compostas e correções também.
+  if (channel === "app" && !skipBrain) {
+    const quick = quickCommandActions(cleanQuestion, { state: safeState, now, workspaceId });
+    if (quick.length && quick.every((action) => action.type === "add_transaction")) {
+      return {
+        ok: true, kind: "answer", forecast, provider: "pulse-engine", navigationTarget: null, fast: true,
+        reply: `Pronto! ✅\n${quick.map((action) => action.summary).join("\n")}`,
+        followUps: [],
+        actions: quick.map(serializeAction),
+      };
+    }
+  }
+
+  // IA para todo o resto — inclusive consultas como "saldo" ou "minhas
+  // tarefas". As respostas prontas só entram se a IA falhar.
   const brain = skipBrain ? { ok: false } : await converse({ ...brainOptions, message: cleanQuestion });
   if (brain.ok) {
     const actions = brain.actions.map(serializeAction);

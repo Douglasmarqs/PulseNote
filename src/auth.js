@@ -1,6 +1,7 @@
 // auth.js — Autenticação PulseNote via Firebase
 
 import { auth, googleProvider, sendVerificationEmail } from "./firebase-init.js";
+import { installFormValidation } from "./form-validation.js?v=1";
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -13,6 +14,9 @@ import {
   getRedirectResult,
   signOut,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+// Campos vazios/e-mail inválido: mensagem fixa sob o campo (não o balão do navegador).
+installFormValidation();
 
 // Marca este navegador como "já usado antes" — assim, na próxima visita à
 // tela de login, mostramos "Bem-vindo de volta" em vez da mensagem de

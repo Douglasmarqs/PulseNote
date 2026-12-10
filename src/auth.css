@@ -171,9 +171,7 @@ body.auth-page {
   border-top-color: #fff;
   animation: authSpin 700ms linear infinite;
 }
-@keyframes authSpin { to { transform: rotate(360deg); } }
-
-/* ── Login com Google ── */
+@keyframes authSpin { to { transform: rotate(360deg); } }/* ── Login com Google ── */
 
 /* ── Links ── */
 
@@ -181,20 +179,8 @@ body.auth-page {
 
 /* ── Features strip ── */
 
-.feature-pill {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(16, 20, 44, 0.6);
-  border: 1.5px solid rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(10px);
-  border-radius: 999px;
-  padding: 7px 14px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: #b8c0e8;
-}
-.feature-pill svg { flex-shrink: 0; color: #a496ff; }
+
+
 
 /* ── Profile dropdown in app ──
    ATENÇÃO: esta seção (até o fim de .dropdown-item) é usada pelo app
@@ -288,7 +274,6 @@ body.auth-page {
 
 /* ── Responsive ── */
 @media (max-width: 480px) {
-  .feature-pill { font-size: 0.74rem; padding: 6px 11px; }
 }
 
 /* ---- Botão fixo de instalação do PWA (tela de login) ---- */
@@ -510,8 +495,8 @@ body.auth-page {
 .field-input::placeholder { color: color-mix(in srgb, var(--auth-muted) 72%, transparent); }
 .toggle-pw { color: var(--auth-muted); }
 .toggle-pw:hover { color: var(--auth-accent); }
-.feature-pill { background: color-mix(in srgb, var(--auth-surface) 82%, transparent); border-color: color-mix(in srgb, var(--auth-line) 80%, transparent); color: var(--auth-text-soft); }
-.feature-pill svg { color: var(--auth-accent); }
+
+
 .pulsinho { background: linear-gradient(155deg, var(--auth-accent), color-mix(in srgb, var(--auth-accent) 55%, #af52de)); box-shadow: 0 12px 30px color-mix(in srgb, var(--auth-accent) 30%, transparent); }
 
 @media (max-width: 480px) {

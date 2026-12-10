@@ -70,6 +70,7 @@ function authHarness(search, options = {}) {
     sendPasswordResetEmail: async () => {},
     sendEmailVerification: async () => {},
     updateProfile: async () => {},
+    installFormValidation() {},
   }, { filename: "src/auth.js" });
   return { auth, calls, element, googleButton, navigations, onAuthChange };
 }
