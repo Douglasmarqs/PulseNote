@@ -29,16 +29,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=101";
+} from "./app/profile.js?v=102";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=101";
+} from "./app/xlsx-export.js?v=102";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=101";
-import { normalizeMoneyWords } from "./app/money-words.js?v=101";
+} from "./app/recurring.js?v=102";
+import { normalizeMoneyWords } from "./app/money-words.js?v=102";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -3304,7 +3304,7 @@ function renderPulsinhoConversation({ loading = false, error = "" } = {}) {
   root.classList.toggle("is-loading", loading);
   const hour = new Date().getHours();
   const hello = greetingForHour(hour);
-  const introText = `${hello}, ${bdFirstName()}! Sou o Pulsinho. Pode falar comigo do seu jeito: registro gastos, crio tarefas e lembretes, marco compromissos, anoto ideias — ou a gente só conversa.`;
+  const introText = `${hello}, ${bdFirstName()}! Sou o Pulsinho. Pode falar comigo do seu jeito: registro gastos, crio tarefas e lembretes, marco compromissos, anoto ideias, monto checklists (“lista de mercado: leite, pão”) — ou a gente só conversa.`;
   // Primeira vez que o painel aparece: o Pulsinho acena, "digita" e a
   // saudação surge palavra por palavra. Depois disso, fica estática.
   if (pulsinhoIntroState === "pending" && pulsinhoConversation.length) pulsinhoIntroState = "done";
@@ -3490,7 +3490,17 @@ function pulsinhoTeaserCalls() {
   calls.push(spentToday
     ? { text: "Quer saber como estão seus gastos do mês até agora?", actions: [{ label: "Gastos do mês", send: "Como estão meus gastos este mês?" }, logSpend] }
     : { text: "Gastou algo hoje? Me conta do seu jeito que eu anoto.", actions: [logSpend, { label: "Gastos do mês", send: "Como estão meus gastos este mês?" }] });
-  calls.push({ text: "Me peça um lembrete, uma tarefa ou um resumo do mês — é só falar.", actions: [{ label: "Criar lembrete", prefill: "Me lembra de " }, todayAsk] });
+  // Checklist com itens pendentes: o Pulsinho lembra e marca por você.
+  const openList = (state.notes || []).find((note) => Array.isArray(note?.checklist) && note.checklist.some((item) => !noteChecklistItemDone(item)));
+  if (openList) {
+    const left = openList.checklist.filter((item) => !noteChecklistItemDone(item)).length;
+    const name = String(openList.title || "sua lista").slice(0, 40);
+    calls.push({
+      text: `A lista “${name}” ainda tem ${left === 1 ? "1 item" : `${left} itens`}. Me diga o que já pegou que eu marco.`,
+      actions: [{ label: "O que falta?", send: `O que falta na lista ${name}?` }, { label: "Nova lista", prefill: "Lista de mercado: " }],
+    });
+  }
+  calls.push({ text: "Me peça um lembrete, uma tarefa, uma lista de compras ou um resumo do mês — é só falar.", actions: [{ label: "Criar lembrete", prefill: "Me lembra de " }, { label: "Nova lista", prefill: "Lista de mercado: " }] });
   calls[0] = { ...calls[0], text: `${hello} ${calls[0].text}` };
   return calls;
 }
@@ -4139,6 +4149,7 @@ const PULSINHO_COLLECTIONS = {
   add_transaction: "finances", add_task: "tasks", add_event: "events", add_note: "notes", add_goal: "goals",
   update_goal: "goals", complete_task: "tasks", edit_transaction: "finances",
   delete_transaction: "finances", delete_task: "tasks", delete_note: "notes", delete_event: "events",
+  add_checklist: "notes", append_checklist_items: "notes", check_checklist_items: "notes", remove_checklist_items: "notes",
 };
 
 // Aplica uma ação já validada pelo servidor. Criações chegam com o

@@ -22,6 +22,7 @@ const { findBestMatches } = require("./parseCommandIntent");
 const { guessSpecificCategoryId } = require("./localTextFallback");
 const { learnedCategoryId } = require("./financeCategories");
 const { mentionsPriority, twinWithOtherPriority, priorityLabel } = require("./taskPriority");
+const { CHECKLIST_TYPES, normalizeChecklistAction } = require("./checklistActions");
 
 // Categorias amplas que podem ser refinadas pelo que está escrito na
 // descrição (ex.: "alimentação" + "Mercado" → Mercado).
@@ -39,6 +40,7 @@ const ACTION_TYPES = [
   "add_transaction", "add_task", "add_event", "add_note", "add_goal",
   "update_goal", "complete_task", "edit_transaction",
   "delete_transaction", "delete_task", "delete_note", "delete_event",
+  ...CHECKLIST_TYPES,
 ];
 const DESTRUCTIVE_TYPES = new Set(["delete_transaction", "delete_task", "delete_note", "delete_event"]);
 const MAX_ACTIONS = 6;
@@ -200,6 +202,12 @@ function normalizeAction(raw, ctx) {
   const origin = channel === "whatsapp"
     ? { source: "whatsapp", whatsappRawMessage: cleanText(ctx.rawMessage, 400) }
     : { source: "pulsinho" };
+
+  if (CHECKLIST_TYPES.includes(type)) {
+    return normalizeChecklistAction(type, raw, {
+      state, today, makeId, origin, fromAudio: Boolean(ctx.fromAudio), resolveTarget, cleanText,
+    });
+  }
 
   if (DESTRUCTIVE_TYPES.has(type) && ctx.fromAudio) {
     return { ok: false, ask: "Por segurança, exclusões precisam ser digitadas. Não apaguei nada a partir do áudio." };
@@ -440,6 +448,7 @@ const COLLECTION = {
   add_transaction: "finances", add_task: "tasks", add_event: "events", add_note: "notes", add_goal: "goals",
   update_goal: "goals", complete_task: "tasks", edit_transaction: "finances",
   delete_transaction: "finances", delete_task: "tasks", delete_note: "notes", delete_event: "events",
+  add_checklist: "notes", append_checklist_items: "notes", check_checklist_items: "notes", remove_checklist_items: "notes",
 };
 
 function applyActionToState(state, action) {
