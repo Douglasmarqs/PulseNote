@@ -51,7 +51,10 @@ function brazilNow(date = new Date()) {
 }
 
 function firstName(name) {
-  const first = String(name || "").trim().split(/\s+/)[0] || "";
+  // Apelido (api/_lib/nickname.js) vem marcado e é usado inteiro.
+  const raw = String(name || "").trim();
+  if (raw.startsWith("\u2063")) return raw.slice(1).trim().slice(0, 40);
+  const first = raw.split(/\s+/)[0] || "";
   return /^(usuario|usuário|user)$/i.test(first) ? "" : first.slice(0, 40);
 }
 

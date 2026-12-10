@@ -135,7 +135,7 @@
     </style>
 
     <!-- PWA: instalação e ícone na tela inicial -->
-    <link rel="manifest" href="manifest.json?v=20261204" />
+    <link rel="manifest" href="manifest.json?v=20261210" />
     <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png" />
     <link rel="shortcut icon" href="favicon.ico" />
@@ -168,7 +168,7 @@
     <!-- Camada de experiência: uma linguagem única para todas as áreas. -->
     <link rel="stylesheet" href="/src/experience.css?v=7" />
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
-    <link rel="stylesheet" href="/src/boards.css?v=36" />
+    <link rel="stylesheet" href="/src/boards.css?v=37" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
     <link rel="stylesheet" href="/src/refine.css?v=8" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
@@ -1816,6 +1816,8 @@
               </div>
                   <form id="settingsNameForm" class="settings-form st-form">
                     <label>Nome<input id="settingsNameInput" maxlength="60" required autocomplete="name" /></label>
+                    <label><span>Apelido <span class="st-optional">(opcional)</span></span><input id="settingsNicknameInput" maxlength="24" autocomplete="nickname" placeholder="Como o Pulsinho te chama" aria-describedby="settingsNicknameHint" /></label>
+                    <p id="settingsNicknameHint" class="st-hint">Usado na saudação do Início, no Pulsinho e no WhatsApp. Pelo WhatsApp: “me chama de …”.</p>
                     <label>E-mail<input id="stEmailInput" type="email" readonly disabled /></label>
                     <div class="st-org"><span class="st-field-label">Organização</span><div class="st-org-box"><strong>PulseNote</strong><span id="stOrgRole">Conta pessoal</span></div></div>
                     <div class="form-actions"><button type="submit" class="primary-button st-save"><span>Salvar alterações</span></button></div>
@@ -2197,7 +2199,7 @@
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=36" defer></script>
     <script src="/src/web-motion.js?v=32" defer></script>
-    <script type="module" src="/src/app.js?v=100"></script>
+    <script type="module" src="/src/app.js?v=101"></script>
     <script type="module" src="/src/push-notifications.js?v=35"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>

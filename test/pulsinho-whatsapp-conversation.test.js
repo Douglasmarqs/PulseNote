@@ -261,20 +261,27 @@ test("sem IA, 'apaga a tarefa' também pede confirmação e aceita 'sim'", async
   }
 });
 
-test("boas-vindas da vinculação: curta, com exemplos prontos e link de privacidade", () => {
+test("boas-vindas da vinculação: curta, com exemplos prontos, modo em uso, privacidade e pergunta do apelido", () => {
   const { buildWelcomeMessages, HELP_MESSAGE } = require("../api/whatsapp-webhook")._test;
-  const messages = buildWelcomeMessages("Douglas Marques");
+  const { messages, nicknameQuestion } = buildWelcomeMessages("Douglas Marques", { workspaceLabel: "Casal" });
   assert.equal(messages.length, 2, "duas mensagens, sem a lista inteira de comandos logo de cara");
   const [hello, closing] = messages;
   assert.match(hello, /^Oi, Douglas! 💜/);
-  assert.match(hello, /WhatsApp conectado/);
+  assert.match(hello, /WhatsApp está conectado/);
   for (const example of ["gastei 32 no almoço", "me lembra de", "tarefa:", "o que tenho amanhã"]) assert.ok(hello.includes(example), example);
   assert.match(hello, /áudio/);
   assert.match(hello, /foto/);
   assert.ok(hello.length < 700, "cabe numa tela de celular");
   assert.ok(!messages.includes(HELP_MESSAGE), "a lista completa fica no comando ajuda");
+  assert.match(closing, /Estou lançando em \*Casal\*/);
+  assert.match(closing, /modo casal/);
   assert.match(closing, /\*ajuda\*/);
   assert.match(closing, /confirmação/);
   assert.match(closing, /\/privacy$/);
-  assert.match(buildWelcomeMessages("")[0], /^Oi! 💜/);
+  assert.match(nicknameQuestion, /como você prefere que eu te chame/);
+  assert.match(nicknameQuestion, /seguir te chamando de Douglas/);
+  assert.match(buildWelcomeMessages("").messages[0], /^Oi! 💜/);
+  const again = buildWelcomeMessages("Douglas Marques", { nickname: "doug" });
+  assert.match(again.messages[0], /^Oi, Doug! 💜/, "apelido já salvo é usado");
+  assert.equal(again.nicknameQuestion, "", "não pergunta de novo");
 });
