@@ -179,6 +179,7 @@ test("acessibilidade: todo botão tem nome acessível (texto, aria-label ou titl
         .replace(/<svg[\s\S]*?<\/svg>/g, "")
         .replace(/\$\{(?:bdIcon|icon)\([^}]*\)\}/g, "")
         .replace(/<[^>]+>/g, "")
+        .replace(/[<>]/g, "")
         .trim();
       const line = source.slice(0, match.index).split("\n").length;
       assert.ok(text || /aria-label(?:ledby)?=/.test(attrs) || /\btitle=/.test(attrs), `${file}:${line} botão sem nome`);
