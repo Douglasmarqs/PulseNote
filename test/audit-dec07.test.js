@@ -177,12 +177,18 @@ test("acessibilidade: todo botão tem nome acessível (texto, aria-label ou titl
       if (inner.length > 600) continue;
       const text = inner
         .replace(/<svg[\s\S]*?<\/svg>/g, "")
-        .replace(/\$\{(?:bdIcon|icon)\([^}]*\)\}/g, "")
-        .replace(/<[^>]+>/g, "")
-        .replace(/[<>]/g, "")
-        .trim();
+        .replace(/\$\{(?:bdIcon|icon)\([^}]*\)\}/g, "");
+      // Texto visível: tudo o que fica fora de <...> (sem regex de tags).
+      let visible = "";
+      let depth = 0;
+      for (const ch of text) {
+        if (ch === "<") depth += 1;
+        else if (ch === ">" && depth) depth -= 1;
+        else if (!depth) visible += ch;
+      }
+      visible = visible.trim();
       const line = source.slice(0, match.index).split("\n").length;
-      assert.ok(text || /aria-label(?:ledby)?=/.test(attrs) || /\btitle=/.test(attrs), `${file}:${line} botão sem nome`);
+      assert.ok(visible || /aria-label(?:ledby)?=/.test(attrs) || /\btitle=/.test(attrs), `${file}:${line} botão sem nome`);
     }
   }
 });
