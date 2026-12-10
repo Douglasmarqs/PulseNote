@@ -1377,7 +1377,70 @@ function renderSettingsBoard() {
   if (notesSwitch) notesSwitch.setAttribute("aria-checked", String(state?.aiReadNotes !== false));
 
   renderNotifPrefs();
+  renderSettingsQuick();
   if (typeof renderAutopilotAiPreference === "function") renderAutopilotAiPreference();
+}
+
+// "Ative o essencial" (topo de Configurações): as quatro chaves que mais
+// fazem diferença, sem precisar abrir Integrações/Notificações. Cada uma
+// usa a mesma ação da chave completa lá dentro (ficam sempre iguais).
+function renderSettingsQuick() {
+  const root = document.getElementById("stQuick");
+  if (!root) return;
+  const linked = Boolean(state?.whatsappLinkedPhone);
+  const pushOn = Boolean(document.getElementById("appReminderOptIn")?.checked);
+  const waRemind = linked && Boolean(state?.whatsappReminderOptIn);
+  const notesOn = state?.aiReadNotes !== false;
+  const setText = (id, text) => { const el = document.getElementById(id); if (el && el.textContent !== text) el.textContent = text; };
+  const waBtn = document.getElementById("stQuickWaBtn");
+  if (waBtn) {
+    waBtn.textContent = linked ? "Gerenciar" : "Conectar";
+    waBtn.classList.toggle("is-primary", !linked);
+    waBtn.setAttribute("aria-label", linked ? "Gerenciar o WhatsApp conectado" : "Conectar o WhatsApp");
+  }
+  setText("stQuickWaSub", linked ? `Conectado • +${state.whatsappLinkedPhone}` : "Anote gastos e tarefas por mensagem");
+  document.getElementById("stQuickWaSub")?.classList.toggle("is-on", linked);
+  document.getElementById("stQuickPush")?.setAttribute("aria-checked", String(pushOn));
+  setText("stQuickPushSub", pushOn ? "Ativas — lembretes de tarefas e agenda" : "Lembretes de tarefas e agenda");
+  const remind = document.getElementById("stQuickWaRemind");
+  if (remind) {
+    remind.setAttribute("aria-checked", String(waRemind));
+    remind.classList.toggle("is-locked", !linked);
+  }
+  setText("stQuickWaRemindSub", linked ? (waRemind ? "Ativos — tarefas, agenda e orçamento" : "Tarefas, agenda e orçamento") : "Conecte o WhatsApp para ativar");
+  document.getElementById("stQuickNotes")?.setAttribute("aria-checked", String(notesOn));
+  setText("stQuickNotesSub", notesOn ? "Responde com base no que você anotou" : "Desligado — o Pulsinho vê só os títulos");
+  const on = [linked, pushOn, waRemind, notesOn].filter(Boolean).length;
+  setText("stQuickCount", `${on} de 4`);
+  root.classList.toggle("is-complete", on === 4);
+  setText("stQuickSub", on === 4 ? "Tudo ligado. Você pode desligar qualquer item aqui." : "Receba lembretes e fale com o Pulsinho de onde estiver.");
+}
+
+function bindSettingsQuick() {
+  const root = document.getElementById("stQuick");
+  if (!root || root.dataset.bound) return;
+  root.dataset.bound = "1";
+  root.addEventListener("click", (event) => {
+    if (event.target.closest("#stQuickWaBtn")) {
+      if (state.whatsappLinkedPhone) openSettingsSection("integracoes");
+      else { startWhatsappLink(); setTimeout(renderSettingsBoard, 400); }
+      return;
+    }
+    if (event.target.closest("#stQuickPush")) { document.getElementById("stPushSwitch")?.click(); return; }
+    if (event.target.closest("#stQuickNotes")) { document.getElementById("stAiNotesSwitch")?.click(); return; }
+    if (event.target.closest("#stQuickWaRemind")) {
+      if (!state.whatsappLinkedPhone) {
+        showToast("Conecte o WhatsApp primeiro — depois é só ligar os lembretes.");
+        startWhatsappLink();
+        return;
+      }
+      const box = document.getElementById("whatsappReminderOptIn");
+      if (!box) return;
+      box.checked = !box.checked;
+      box.dispatchEvent(new Event("change", { bubbles: true }));
+      renderSettingsQuick();
+    }
+  });
 }
 
 // "O que avisar" (Configurações › Notificações): liga/desliga cada tipo
@@ -1599,6 +1662,7 @@ function bindSettingsBoard() {
   });
   document.getElementById("appReminderOptIn")?.addEventListener("change", () => setTimeout(renderSettingsBoard, 0));
   bindNotifPrefs();
+  bindSettingsQuick();
   window.matchMedia("(max-width: 760px)").addEventListener?.("change", () => { if (stOpenKey) closeSettingsDrawer(); if (stIsMobile()) stSetActiveNav(""); else { stSetActiveNav("conta"); stQueueNavSync(); } });
   if (stIsMobile()) stSetActiveNav("");
 }
@@ -3027,6 +3091,16 @@ function bindPremiumDashboard() {
       undoPulsinhoAction(undo.dataset.pulsinhoUndo);
       return;
     }
+    const prio = event.target.closest("[data-pulsinho-prio]");
+    if (prio) {
+      setPulsinhoTaskPriority(prio.dataset.task, prio.dataset.pulsinhoPrio);
+      return;
+    }
+    const twin = event.target.closest("[data-pulsinho-twin]");
+    if (twin) {
+      resolvePulsinhoTaskTwin(twin.dataset.task, twin.dataset.pulsinhoTwin);
+      return;
+    }
     if (event.target.closest("[data-pulsinho-action-confirm]")) {
       if (pendingPulsinhoActions.length) confirmPulsinhoActions();
       else confirmPulsinhoAction();
@@ -3236,7 +3310,7 @@ function renderPulsinhoConversation({ loading = false, error = "" } = {}) {
       ? `<div class="bd-msg-actions">${message.actions.map((item) => `<div class="bd-msg-action${item.undone ? " is-undone" : ""}"><span>${escapeHtml(toastCleanText(item.summary) || item.summary)}</span>${item.undone ? "<em>Desfeito</em>" : item.undoKey ? `<button type="button" data-pulsinho-undo="${escapeHtml(item.undoKey)}">Desfazer</button>` : ""}</div>`).join("")}</div>`
       : "";
     const text = side === "ai" ? pulsinhoCleanReply(message.content) : message.content;
-    return `<div class="${classes}">${escapeHtml(text)}${actionsHtml}${followUpHtml}</div>`;
+    return `<div class="${classes}">${escapeHtml(text)}${actionsHtml}${pulsinhoTaskAskHtml(message.taskAsk)}${followUpHtml}</div>`;
   }).join("");
   pulsinhoRenderedCount = pulsinhoConversation.length;
   const multi = pendingPulsinhoActions.length
@@ -4090,10 +4164,101 @@ function applyPulsinhoActions(actions) {
   return applied;
 }
 
+// ── Prioridade das tarefas criadas pelo Pulsinho ──────────────────
+// Tarefa/lembrete sem prioridade na frase: entra como Média e a resposta
+// traz os botões Baixa · Média · Alta · Urgente. Depois de escolher (ou se
+// a frase já dizia), se existir a MESMA tarefa pendente com outra
+// prioridade, ele pergunta: manter as duas ou excluir a outra.
+const PN_PRIORITIES = [["Baixa", "Baixa"], ["Media", "Média"], ["Alta", "Alta"], ["Urgente", "Urgente"]];
+const pnPriorityLabel = (key) => (PN_PRIORITIES.find(([k]) => k === key) || PN_PRIORITIES[1])[1];
+function pnTaskTitleKey(title) {
+  return String(title || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+}
+function pnTaskTwin(task) {
+  const key = pnTaskTitleKey(task?.title);
+  if (!key) return null;
+  return (state.tasks || []).find((item) => item.id !== task.id && item.status !== "Concluida" && item.status !== "Cancelada"
+    && pnTaskTitleKey(item.title) === key && (item.priority || "Media") !== (task.priority || "Media")) || null;
+}
+function pulsinhoTaskAskFor(actions) {
+  for (const action of actions) {
+    if (action?.type !== "add_task" || !action.record?.id) continue;
+    const task = (state.tasks || []).find((item) => item.id === action.record.id);
+    if (!task) continue;
+    if (action.askPriority) return { taskId: task.id, step: "priority" };
+    const twin = pnTaskTwin(task);
+    if (twin) return { taskId: task.id, step: "twin", twinId: twin.id };
+  }
+  return null;
+}
+function pulsinhoTaskAskHtml(ask) {
+  if (!ask) return "";
+  const task = (state.tasks || []).find((item) => item.id === ask.taskId);
+  if (!task) return "";
+  const id = escapeHtml(task.id);
+  if (ask.step === "priority") {
+    return `<div class="bd-task-ask" role="group" aria-label="Prioridade de “${escapeHtml(task.title)}”">
+      <span class="bd-task-ask-q">Qual a prioridade?</span>
+      <div class="bd-task-ask-opts">${PN_PRIORITIES.map(([key, label]) => `<button type="button" class="bd-prio-chip is-${key.toLowerCase()}${(task.priority || "Media") === key ? " is-current" : ""}" data-pulsinho-prio="${key}" data-task="${id}" aria-pressed="${(task.priority || "Media") === key}"><i aria-hidden="true"></i>${label}</button>`).join("")}</div>
+    </div>`;
+  }
+  if (ask.step === "twin") {
+    const twin = (state.tasks || []).find((item) => item.id === ask.twinId);
+    if (!twin) return "";
+    return `<div class="bd-task-ask is-twin" role="group" aria-label="Tarefa repetida">
+      <span class="bd-task-ask-q">Você já tem “${escapeHtml(twin.title)}” com prioridade <b>${pnPriorityLabel(twin.priority)}</b>. Esta ficou <b>${pnPriorityLabel(task.priority)}</b>. O que prefere?</span>
+      <div class="bd-task-ask-opts">
+        <button type="button" class="bd-btn" data-pulsinho-twin="keep" data-task="${id}">Manter as duas</button>
+        <button type="button" class="bd-btn bd-btn--danger" data-pulsinho-twin="delete" data-task="${id}">Excluir a outra (${pnPriorityLabel(twin.priority)})</button>
+      </div>
+    </div>`;
+  }
+  return ask.done ? `<div class="bd-task-ask is-done">${bdIcon("check")}<span>${escapeHtml(ask.done)}</span></div>` : "";
+}
+function pulsinhoAskMessage(taskId) {
+  return [...pulsinhoConversation].reverse().find((message) => message.taskAsk?.taskId === taskId);
+}
+function setPulsinhoTaskPriority(taskId, priority) {
+  const message = pulsinhoAskMessage(taskId);
+  const task = (state.tasks || []).find((item) => item.id === taskId);
+  if (!message || !task || !PN_PRIORITIES.some(([key]) => key === priority)) return;
+  task.priority = priority;
+  const twin = pnTaskTwin(task);
+  message.taskAsk = twin
+    ? { taskId, step: "twin", twinId: twin.id }
+    : { taskId, step: "done", done: `Prioridade ${pnPriorityLabel(priority)} em “${task.title}”.` };
+  saveState();
+  renderAll();
+  renderPulsinhoConversation();
+}
+function resolvePulsinhoTaskTwin(taskId, choice) {
+  const message = pulsinhoAskMessage(taskId);
+  const task = (state.tasks || []).find((item) => item.id === taskId);
+  if (!message || !task || message.taskAsk?.step !== "twin") return;
+  const twinId = message.taskAsk.twinId;
+  if (choice === "delete") {
+    // A escolha explícita é a confirmação; ainda dá para desfazer.
+    const index = state.tasks.findIndex((item) => item.id === twinId);
+    if (index < 0) { message.taskAsk = { taskId, step: "done", done: "A outra tarefa já não existe mais." }; renderPulsinhoConversation(); return; }
+    const [removed] = state.tasks.splice(index, 1);
+    message.taskAsk = { taskId, step: "done", done: `Excluí a outra “${removed.title}” (${pnPriorityLabel(removed.priority)}). Ficou só a ${pnPriorityLabel(task.priority)}.` };
+    saveState();
+    renderAll();
+    showToast("Tarefa repetida excluída.", {
+      actionLabel: "Desfazer",
+      onAction: () => { state.tasks.splice(Math.min(index, state.tasks.length), 0, removed); saveState(); renderAll(); },
+    });
+  } else {
+    message.taskAsk = { taskId, step: "done", done: "Mantive as duas, cada uma com a sua prioridade." };
+  }
+  renderPulsinhoConversation();
+}
+
 function handlePulsinhoPayload(payload) {
   const actions = Array.isArray(payload?.actions) ? payload.actions : [];
   const needsConfirm = (action) => action.risk !== "auto" || action.lowConfidence;
-  const applied = applyPulsinhoActions(actions.filter((action) => !needsConfirm(action)));
+  const autos = actions.filter((action) => !needsConfirm(action));
+  const applied = applyPulsinhoActions(autos);
   pendingPulsinhoActions = actions.filter(needsConfirm);
   pulsinhoConversation.push({
     role: "assistant",
@@ -4101,6 +4266,7 @@ function handlePulsinhoPayload(payload) {
     followUps: Array.isArray(payload?.followUps) ? payload.followUps : [],
     provider: payload?.provider || "",
     actions: applied,
+    taskAsk: applied.length ? pulsinhoTaskAskFor(autos) : null,
   });
   // Versões antigas do servidor devolvem só uma proposta única.
   pendingPulsinhoAction = !actions.length && payload?.proposedAction?.requiresConfirmation ? payload.proposedAction : null;
@@ -10640,11 +10806,19 @@ function unlockBackgroundScroll() {
 // Em página curta (que não rola), rolar para a "mesma posição" não faz
 // nada — por isso a página ganha 2px de altura por um instante, rola 1px
 // e volta, o que obriga o Safari a reposicionar a barra inferior.
+// Vários gatilhos chegam juntos ao fechar uma tela (fechar a nota destrava a
+// rolagem E esconde a moldura): eles viram UM reparo só. Antes rodavam
+// quatro, e cada um mexia a página 1px — a lista "se ajustava" depois do
+// Concluir.
+let viewportRepairBusy = false;
 function repairViewportAfterOverlay() {
   // Nota aberta ou conversa do Pulsinho em tela cheia: elas cobrem a tela e
   // se ajustam sozinhas. Rolar a página de trás agora fazia a parte de baixo
   // da nota tremer depois do ✓ do teclado; o reparo roda quando elas fecham.
   if (document.documentElement.classList.contains("pn-scroll-locked")) return;
+  if (viewportRepairBusy) return;
+  viewportRepairBusy = true;
+  setTimeout(() => { viewportRepairBusy = false; }, 420);
   const fix = () => {
     if (document.documentElement.classList.contains("pn-scroll-locked")) return;
     const root = document.documentElement;
@@ -10925,11 +11099,66 @@ function setNdTab(tab, { focus = false, animate = true } = {}) {
   }
 }
 
+// Onde a pessoa parou em cada nota (neste aparelho): posição da rolagem e
+// do cursor. Ao reabrir, a nota volta para esse ponto — não para o topo —
+// e, ao tocar no texto de novo sem escolher lugar, o cursor volta para lá.
+const ND_POS_KEY = "pn-nd-pos";
+let ndPosRestoreCaret = null;
+function ndReadPositions() {
+  try { return JSON.parse(localStorage.getItem(ND_POS_KEY) || "{}") || {}; } catch { return {}; }
+}
+function ndCaretOffset(body) {
+  const sel = window.getSelection?.();
+  if (!sel || !sel.rangeCount || !body.contains(sel.getRangeAt(0).endContainer)) return null;
+  const range = document.createRange();
+  range.selectNodeContents(body);
+  range.setEnd(sel.getRangeAt(0).endContainer, sel.getRangeAt(0).endOffset);
+  return range.toString().length;
+}
+function ndRememberPosition(noteId) {
+  const body = document.querySelector("#ndBody");
+  const scroller = document.querySelector("#noteDetailModal .bn-detail-scroll");
+  if (!noteId || !body || !scroller) return;
+  const all = ndReadPositions();
+  const previous = all[noteId] || {};
+  const caret = ndCaretOffset(body);
+  all[noteId] = { t: Math.round(scroller.scrollTop), c: caret ?? previous.c ?? null, at: Date.now() };
+  const ids = Object.keys(all).sort((a, b) => (all[b].at || 0) - (all[a].at || 0));
+  ids.slice(40).forEach((id) => delete all[id]);
+  try { localStorage.setItem(ND_POS_KEY, JSON.stringify(all)); } catch { /* sem espaço/privado: só não lembra */ }
+}
+function ndRestorePosition(noteId) {
+  const saved = ndReadPositions()[noteId];
+  const scroller = document.querySelector("#noteDetailModal .bn-detail-scroll");
+  ndPosRestoreCaret = saved && Number.isFinite(saved.c) ? { id: noteId, offset: saved.c } : null;
+  if (!scroller) return;
+  scroller.scrollTop = 0;
+  if (!saved?.t) return;
+  requestAnimationFrame(() => { if (ndCurrentNoteId === noteId) scroller.scrollTop = Math.min(saved.t, scroller.scrollHeight - scroller.clientHeight); });
+}
+// Põe o cursor no ponto guardado (offset de texto dentro do corpo).
+function ndPlaceCaretAt(body, offset) {
+  const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  let left = offset;
+  let node = walker.nextNode();
+  const range = document.createRange();
+  while (node) {
+    if (left <= node.length) { range.setStart(node, left); break; }
+    left -= node.length;
+    node = walker.nextNode();
+  }
+  if (!node) { range.selectNodeContents(body); range.collapse(false); } else range.collapse(true);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
 function openNoteDetail(id) {
   const note = state.notes.find((item) => item.id === id);
   if (!note) return;
   if (ndCurrentNoteId && ndCurrentNoteId !== id) {
     const savedId = ndCurrentNoteId;
+    ndRememberPosition(savedId);
     const flushed = flushNoteDetailSave();
     const draftResult = finalizeNoteDraft(savedId);
     // A nota anterior foi salva agora: atualiza o cartão dela na lista.
@@ -10976,6 +11205,7 @@ function openNoteDetail(id) {
   const wasHidden = modal.hidden;
   modal.hidden = false;
   modal.classList.remove("is-leaving");
+  ndRestorePosition(id);
   const emptyPanel = document.querySelector("#noteDetailEmpty");
   if (emptyPanel) emptyPanel.hidden = true;
   document.querySelectorAll("#notesList .bn-card").forEach((card) => card.classList.toggle("is-selected", notesPanelMode() && card.dataset.noteId === id));
@@ -11098,6 +11328,7 @@ function closeNoteDetailUI() {
     modal.hidden = true;
   }
   unlockBackgroundScroll();
+  ndRememberPosition(ndCurrentNoteId);
   ndCurrentNoteId = null;
   const emptyPanel = document.querySelector("#noteDetailEmpty");
   if (emptyPanel) emptyPanel.hidden = false;
@@ -11513,9 +11744,17 @@ function bindNoteDetail() {
     saveNdSelection();
     updateNdToolbarState();
   });
-  body.addEventListener("pointerdown", () => { if (notePending?.editor === body) notePending = null; });
+  let ndBodyPointerAt = 0;
+  body.addEventListener("pointerdown", () => { ndBodyPointerAt = Date.now(); if (notePending?.editor === body) notePending = null; });
   body.addEventListener("focus", () => {
     if (ndSavedRange && !body.contains(ndSavedRange.commonAncestorContainer)) ndSavedRange = null;
+    // Voltou para a nota pelo teclado (sem tocar num ponto do texto): o
+    // cursor reaparece onde a pessoa parou da última vez.
+    const resume = ndPosRestoreCaret;
+    ndPosRestoreCaret = null;
+    if (resume && resume.id === ndCurrentNoteId && Date.now() - ndBodyPointerAt > 600) {
+      ndPlaceCaretAt(body, resume.offset);
+    }
     updateNdToolbarState();
   });
   body.addEventListener("blur", () => setTimeout(() => {
@@ -15786,7 +16025,7 @@ function finPlanUpdateTest(plan = finPlanData()) {
   if (!out) return;
   out.classList.remove("is-ok", "is-bad");
   if (!amount) {
-    out.textContent = "A barra mostra na hora quanto a compra ocupa do que está livre.";
+    out.textContent = "Digite o valor: a resposta e a barra aparecem na hora.";
     return;
   }
   const free = Math.max(0, plan.free);
@@ -15831,9 +16070,10 @@ function bindFinPlan() {
   const input = card.querySelector("#finPlanTestAmount");
   let frame = 0;
   input?.addEventListener("input", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => finPlanUpdateTest()); });
+  // O resultado sai enquanto se digita: não há botão "Ver se cabe". Enter
+  // (ou "OK" do teclado do celular) só fecha o teclado.
   card.querySelector("#finPlanTest")?.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (flagFields([[input, finPlanTestAmount(finPlanData()) ? "" : "Digite o valor da compra."]])) return;
     finPlanUpdateTest();
     input?.blur();
   });

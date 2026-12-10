@@ -597,12 +597,15 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
 .bn-detail .bn-check-add input:focus { outline: 0; }
 
 /* "Concluir": o botão afunda e volta, o check se desenha */
-.pn-done-pop { animation: pnDonePop .62s cubic-bezier(.34, 1.5, .5, 1); }
+/* Botão largo (Concluir ocupa a linha): afunda pouco e volta SEM passar do
+   tamanho — antes ia a 92% e esticava a 105%, um balanço de ~15px nas
+   pontas que parecia a nota "se ajustando". */
+.pn-done-pop { animation: pnDonePop .42s cubic-bezier(.22, 1, .36, 1); }
 .pn-done-pop .i { stroke-dasharray: 22; animation: pnCheckDraw .45s cubic-bezier(.65, 0, .35, 1) .08s backwards; }
 @keyframes pnDonePop {
   0% { transform: scale(1); }
-  25% { transform: scale(.92); }
-  60% { transform: scale(1.05); box-shadow: 0 0 0 6px color-mix(in srgb, var(--bd-primary) 18%, transparent), 0 14px 30px -12px var(--bd-primary); }
+  30% { transform: scale(.975); }
+  60% { transform: scale(1); box-shadow: 0 0 0 6px color-mix(in srgb, var(--bd-primary) 18%, transparent), 0 14px 30px -12px var(--bd-primary); }
   100% { transform: scale(1); }
 }
 .pn-burst { position: fixed; z-index: 9999; width: 0; height: 0; pointer-events: none; }
@@ -789,7 +792,17 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
   }
   @keyframes pnToolsUp { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
   .bn-detail.is-writing .bn-detail-foot, .bn-detail-wrap.pn-kb-open .bn-detail-foot { display: none !important; }
-  .bn-detail.is-writing .bn-detail-scroll { padding-bottom: 72px !important; }
+  /* Folga no fim do texto: a última linha sobe acima da pílula (escrevendo)
+     e, lendo, sobra um espaço livre embaixo — tocar nele leva o cursor ao
+     fim (web-motion.js), como no Notas do iPhone. */
+  .bn-detail .bn-detail-scroll { padding-bottom: 28vh !important; }
+  .bn-detail.is-writing .bn-detail-scroll { padding-bottom: 132px !important; }
+  /* Escrevendo no texto com o teclado aberto: a linha de detalhes e as abas
+     saem do caminho e o texto ganha a altura delas. */
+  .bn-detail-wrap.pn-kb-open .bn-detail.is-writing:not([data-tab="check"]) :is(.bn-nd-chips, .bn-nd-tabs) { display: none !important; }
+  .bn-detail-wrap.pn-kb-open .bn-detail.is-writing:not([data-tab="check"]) .bn-nd-hero { padding-bottom: 6px; }
+  /* O texto que sobe some num degradê curto sob o título (sem corte seco). */
+  .bn-detail.is-writing .bn-detail-scroll { -webkit-mask-image: linear-gradient(transparent, #000 14px); mask-image: linear-gradient(transparent, #000 14px); }
   /* Título com respiro abaixo do botão voltar (antes ficava a 4px). */
   .bn-detail .bn-nd-hero { padding-top: 16px !important; }
 }

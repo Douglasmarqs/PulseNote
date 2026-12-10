@@ -131,7 +131,7 @@ test("Notas: como no iPhone — nada grava durante a edição; salva ao sair ou 
   // Salva ao sair: fechar, trocar de nota e antes de a página sumir.
   assert.match(fn("closeNoteDetail"), /flushNoteDetailSave\(\)/);
   // Trocar de nota salva a anterior (e finaliza se ela era uma nota nova).
-  assert.match(fn("openNoteDetail"), /if \(ndCurrentNoteId && ndCurrentNoteId !== id\) \{\s*const savedId = ndCurrentNoteId;\s*const flushed = flushNoteDetailSave\(\);\s*const draftResult = finalizeNoteDraft\(savedId\);/);
+  assert.match(fn("openNoteDetail"), /if \(ndCurrentNoteId && ndCurrentNoteId !== id\) \{\s*const savedId = ndCurrentNoteId;\s*ndRememberPosition\(savedId\);\s*const flushed = flushNoteDetailSave\(\);\s*const draftResult = finalizeNoteDraft\(savedId\);/);
   assert.match(app, /window\.addEventListener\("pagehide", flushOpenNoteOnLeave\);/);
   assert.match(app, /document\.addEventListener\("visibilitychange", \(\) => \{ if \(document\.hidden\) flushOpenNoteOnLeave\(\); \}\);/);
   // Checklist editado sem mudar o texto também é salvo.

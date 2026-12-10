@@ -1427,11 +1427,10 @@
                         <label for="finPlanTestAmount">Testar uma compra</label>
                         <div class="bf-plan-test-ctrl">
                           <span aria-hidden="true">R$</span>
-                          <input id="finPlanTestAmount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-describedby="finPlanTestResult" />
+                          <input id="finPlanTestAmount" name="amount" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0,00" aria-describedby="finPlanTestResult" />
                           <button type="button" id="finPlanTestClear" class="bf-plan-test-x" aria-label="Limpar valor" hidden><svg class="i"><use href="#i-x"/></svg></button>
-                          <button type="submit">Ver se cabe</button>
                         </div>
-                        <p id="finPlanTestResult" class="bf-plan-test-out" role="status" aria-live="polite">A barra mostra na hora quanto a compra ocupa do que está livre.</p>
+                        <p id="finPlanTestResult" class="bf-plan-test-out" role="status" aria-live="polite">Digite o valor: a resposta e a barra aparecem na hora.</p>
                       </form>
                       <div class="bf-plan-ai" id="finPlanAi"></div>
                     </div>
@@ -1635,7 +1634,7 @@
                   <div id="profileNextAchievement" class="pfx-next"></div>
                   <button type="button" class="pfx-more" id="profileAchToggle" aria-expanded="false" aria-controls="profileAchAll"><span>Ver todas as conquistas</span><svg class="i"><use href="#i-chev-down"/></svg></button>
                   <div class="pfx-ach-all" id="profileAchAll" hidden>
-                    <div class="pf-seg pfx-seg" role="tablist" aria-label="Filtrar conquistas">
+                    <div class="pfx-seg" role="tablist" aria-label="Filtrar conquistas">
                       <button type="button" class="is-active" data-pf-filter="all" role="tab" aria-selected="true">Todas</button>
                       <button type="button" data-pf-filter="unlocked" role="tab" aria-selected="false">Ganhas</button>
                       <button type="button" data-pf-filter="locked" role="tab" aria-selected="false">A conquistar</button>
@@ -1657,6 +1656,36 @@
         <!-- ===== SETTINGS VIEW ===== -->
         <section id="settingsView" class="view">
           <div class="st">
+            <!-- Ative o essencial: WhatsApp, avisos e leitura das notas à vista,
+                 sem precisar entrar em Integrações/Notificações. -->
+            <section class="bd-card st-quick" id="stQuick" aria-labelledby="stQuickTitle">
+              <header class="st-quick-head">
+                <div><h3 id="stQuickTitle">Ative o essencial</h3><p id="stQuickSub">Receba lembretes e fale com o Pulsinho de onde estiver.</p></div>
+                <span class="st-quick-count" id="stQuickCount" aria-live="polite">0 de 4</span>
+              </header>
+              <div class="st-quick-list">
+                <div class="st-quick-row" data-quick="wa">
+                  <span class="st-quick-ico is-wa"><svg class="i"><use href="#i-whatsapp"/></svg></span>
+                  <span class="st-quick-copy"><strong>WhatsApp</strong><small id="stQuickWaSub">Anote gastos e tarefas por mensagem</small></span>
+                  <button type="button" class="st-quick-btn" id="stQuickWaBtn">Conectar</button>
+                </div>
+                <div class="st-quick-row" data-quick="push">
+                  <span class="st-quick-ico"><svg class="i"><use href="#i-bell"/></svg></span>
+                  <span class="st-quick-copy"><strong id="stQuickPushLabel">Notificações neste aparelho</strong><small id="stQuickPushSub">Lembretes de tarefas e agenda</small></span>
+                  <button type="button" class="st-switch" id="stQuickPush" role="switch" aria-checked="false" aria-labelledby="stQuickPushLabel"><i></i></button>
+                </div>
+                <div class="st-quick-row" data-quick="wa-remind">
+                  <span class="st-quick-ico is-wa"><svg class="i"><use href="#i-calendar"/></svg></span>
+                  <span class="st-quick-copy"><strong id="stQuickWaRemindLabel">Lembretes pelo WhatsApp</strong><small id="stQuickWaRemindSub">Tarefas, agenda e orçamento</small></span>
+                  <button type="button" class="st-switch" id="stQuickWaRemind" role="switch" aria-checked="false" aria-labelledby="stQuickWaRemindLabel"><i></i></button>
+                </div>
+                <div class="st-quick-row" data-quick="notes">
+                  <span class="st-quick-ico is-ai"><svg class="i"><use href="#i-sparkle"/></svg></span>
+                  <span class="st-quick-copy"><strong id="stQuickNotesLabel">Pulsinho lê suas notas</strong><small id="stQuickNotesSub">Responde com base no que você anotou</small></span>
+                  <button type="button" class="st-switch" id="stQuickNotes" role="switch" aria-checked="true" aria-labelledby="stQuickNotesLabel"><i></i></button>
+                </div>
+              </div>
+            </section>
             <nav class="bd-card st-nav" aria-label="Seções das configurações">
               <button type="button" class="st-nav-item active" data-st="conta" aria-current="true"><span class="st-nav-ico"><svg class="i"><use href="#i-user"/></svg></span><span class="st-nav-copy"><strong>Conta</strong><small>Perfil, e-mail e organização</small></span><svg class="i st-nav-chev"><use href="#i-chev-right"/></svg></button>
               <button type="button" class="st-nav-item" data-st="aparencia"><span class="st-nav-ico"><svg class="i"><use href="#i-sun"/></svg></span><span class="st-nav-copy"><strong>Aparência</strong><small>Tema e modo de exibição</small></span><svg class="i st-nav-chev"><use href="#i-chev-right"/></svg></button>
@@ -2169,7 +2198,7 @@
     <script src="/src/monthly-insights.js?v=1"></script>
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=36" defer></script>
-    <script src="/src/web-motion.js?v=31" defer></script>
+    <script src="/src/web-motion.js?v=32" defer></script>
     <script type="module" src="/src/app.js?v=100"></script>
     <script type="module" src="/src/push-notifications.js?v=35"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
