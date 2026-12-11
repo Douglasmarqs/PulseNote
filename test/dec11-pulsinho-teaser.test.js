@@ -83,8 +83,8 @@ test("conversa: sugestão 'O que você sabe fazer?' e hábitos na apresentação
 
 test("versões de cache do balão novo", () => {
   assert.match(html, /\/src\/app\.js\?v=110/);
-  assert.match(html, /\/src\/refine\.css\?v=13/);
-  assert.match(read("src/sw.js"), /const CACHE_NAME = "pulsenote-v122";/);
+  assert.match(html, /\/src\/refine\.css\?v=14/);
+  assert.match(read("src/sw.js"), /const CACHE_NAME = "pulsenote-v123";/);
   for (const file of ["src/app/profile.js", "src/app/recurring.js", "src/app/xlsx-export.js"]) assert.match(read(file), /app\.js\?v=110/);
 });
 
