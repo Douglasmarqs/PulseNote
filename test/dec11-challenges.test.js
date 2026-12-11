@@ -9,7 +9,8 @@ const { appSource } = require("./helpers/app-source");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 const app = appSource();
-const css = read("src/refine.css");
+const css = read("src/planner-v2.css");
+const html = read("src/index.html");
 const ch = require("../api/_lib/challenges");
 const { buildBrainContext } = require("../api/_lib/pulsinhoBrain");
 
@@ -138,21 +139,100 @@ test("Pulsinho recebe os desafios com os números da tela (Limite da categoria v
   assert.match(read("api/_lib/pulsinhoBrain.js"), /DESAFIOS do mês[^\n]*Planner → Desafios/);
 });
 
-test("app: cartão Desafios no lugar do Foco, janela de criar e Limite compartilhado", () => {
-  assert.match(app, /import \{ challengeProgress, challengeHistoryAverage, normalizeChallenge \} from "\.\/challenges\.js";/);
+test("app: aba Desafios no Planner, janela de criar e Limite compartilhado", () => {
+  assert.match(app, /import \{ challengeProgress, challengeHistoryAverage, normalizeChallenge, monthInfo \} from "\.\/challenges\.js\?v=104";/);
   assert.match(app, /if \(!Array\.isArray\(parsed\.challenges\)\) parsed\.challenges = \[\];/);
-  assert.doesNotMatch(app, /plannerFocusGoal|GOAL_IDEAS|plannerFocusAdvanceTimer/);
-  assert.match(app, /function openChallengeSheet\(/);
-  assert.match(app, /function saveChallenge\(/);
-  assert.match(app, /function deleteChallenge\(/);
+  assert.doesNotMatch(app, /plannerFocusGoal|GOAL_IDEAS|plannerFocusAdvanceTimer|renderPlannerFocus/);
+  // aba própria (5ª) e o cartão grande saiu da Lista
+  assert.match(html, /data-planner-tab="challenges"><svg class="i"><use href="#i-trophy"\/><\/svg><span>Desafios<\/span>/);
+  assert.match(html, /data-planner-subview="challenges">\s*<section id="plannerChallenges"/);
+  assert.doesNotMatch(html, /id="plannerFocus"|bp-focus/);
+  assert.match(app, /if \(plannerActiveTab === "challenges"\) renderPlannerChallenges\(\);/);
+  assert.match(app, /if \(plannerFocus === "goals"\) setPlannerTab\("challenges"\);/);
+  for (const name of ["openChallengeSheet", "saveChallenge", "deleteChallenge", "renderChallengesTabBadge", "dzCardHtml"]) assert.match(app, new RegExp(`function ${name}\\(`));
   // gasto com categoria grava também o Limite (uma fonte só)
-  const save = app.slice(app.indexOf("function saveChallenge("), app.indexOf("function deleteChallenge("));
+  const save = app.slice(app.indexOf("function saveChallenge("), app.indexOf("async function deleteChallenge("));
   assert.match(save, /finGoals/);
+  // caixinha: a contagem começa no valor que já estava guardado
+  assert.match(app, /draft\.baseline = Number\(goal\?\.saved\) \|\| 0;/);
+  // "1.200" é mil e duzentos
+  assert.match(app, /\/\^\\d\{1,3\}\(\\\.\\d\{3\}\)\+\$\/\.test/);
   // metas antigas continuam acessíveis
   assert.match(app, /Metas com etapas/);
-  assert.match(app, /data-dz-action/);
-  // estilos: barra com marcador do ritmo, bolinhas da semana, cores por estado
-  for (const rule of [".dz-row", ".dz-bar > em", ".dz-week i.is-done", ".dz-row.is-over .dz-pill", ".dz-row.is-warn .dz-pill", ".dz-template", ".dz-pick-item"]) {
-    assert.ok(css.includes(rule), `refine.css tem ${rule}`);
+  // os 5 modelos da proposta, nessa ordem
+  const templates = app.slice(app.indexOf("const DZ_TEMPLATES = ["), app.indexOf("const DZ_STATUS_LABEL"));
+  assert.deepEqual([...templates.matchAll(/kind: "(\w+)"/g)].map((m) => m[1]), ["spend", "save", "nospend", "tasks", "bills"]);
+  // estilos: barra com marcador do ritmo, semana, pílulas por estado, segmentado do espaço
+  for (const rule of [".dzc-bar > em", ".dzc-week i.is-done", ".dzc-pill.is-warn", ".dzc-pill.is-over", ".dzc-person i", ".dz-pick-item.is-selected", ".dz-seg button[aria-checked=\"true\"]", ".modal-backdrop .dz-amount input:focus"]) {
+    assert.ok(css.includes(rule), `planner-v2.css tem ${rule}`);
   }
+  // valores em frases não ganham o "R$/centavos" miúdo
+  assert.match(app, /<span class="dzc-hint" data-money>/);
+});
+
+test("guardar na caixinha: conta a partir da linha de base, por dia e por semana", () => {
+  const goals = [{ id: "s1", name: "Reserva", target: 5000, saved: 1350 }];
+  const c = ch.normalizeChallenge({ id: "x", kind: "save", target: 500, savingsId: "s1", baseline: 1000, deadline: "2026-12-31", createdAt: "2026-12-01" });
+  assert.deepEqual([c.savingsId, c.baseline, c.deadline], ["s1", 1000, "2026-12-31"]);
+  const p = ch.challengeProgress(c, { savingsGoals: goals }, TODAY);
+  assert.equal(p.value, 350);
+  assert.equal(p.remaining, 150);
+  assert.equal(p.daysLeft, 21);
+  assert.equal(p.perDay, 7.14);
+  assert.equal(p.perWeek, 50);
+  assert.equal(p.status, "ok");
+  assert.equal(p.savingsName, "Reserva");
+  assert.equal(ch.challengeProgress(c, { savingsGoals: [{ ...goals[0], saved: 1600 }] }, TODAY).status, "done");
+  assert.equal(ch.challengeProgress(c, { savingsGoals: [] }, TODAY).status, "lost", "caixinha excluída");
+  const ended = ch.challengeProgress(c, { savingsGoals: goals }, "2027-01-02");
+  assert.equal(ended.status, "over");
+  assert.equal(ended.ended, true);
+  // sem caixinha continua sendo a sobra do mês (desafios antigos)
+  assert.equal(ch.normalizeChallenge({ kind: "save", target: 200 }).savingsId, undefined);
+});
+
+test("contas em dia: paga até o vencimento conta; atrasada derruba; sequência de meses", () => {
+  const data = {
+    finances: [{ type: "despesa", amount: 200, date: "2026-12-05", scheduledId: "b1" }, { type: "despesa", amount: 90, date: "2026-11-09", scheduledId: "n1" }],
+    scheduledFinances: [
+      { id: "b1", description: "Luz", type: "despesa", date: "2026-12-05", status: "paid", paidAt: "2026-12-06T01:00:00Z" },
+      { id: "b2", description: "Net", type: "despesa", date: "2026-12-10", status: "paid", paidAt: "2026-12-09T12:00:00Z" },
+      { id: "b3", description: "Aluguel", type: "despesa", date: "2026-12-20", status: "scheduled" },
+      { id: "b4", description: "Seguro", type: "despesa", date: "2026-12-15", status: "cancelled" },
+      { id: "r1", description: "Salário", type: "receita", date: "2026-12-05", status: "scheduled" },
+      { id: "n1", description: "Luz", type: "despesa", date: "2026-11-10", status: "paid" },
+    ],
+  };
+  const c = ch.normalizeChallenge({ id: "y", kind: "bills", createdAt: "2026-10-01" });
+  assert.equal(c.target, 0, "contas não pedem alvo");
+  const p = ch.challengeProgress(c, data, TODAY);
+  assert.deepEqual([p.value, p.total, p.late, p.status], [2, 3, 0, "ok"], "data do lançamento (fuso local) vale mais que paidAt em UTC");
+  assert.equal(p.next.description, "Aluguel");
+  assert.equal(p.streak, 1, "novembro: a única conta foi paga antes");
+  const late = ch.challengeProgress(c, data, "2026-12-21");
+  assert.deepEqual([late.late, late.status, late.lateNames[0]], [1, "over", "Aluguel"]);
+});
+
+test("casal: soma por pessoa só com lançamentos que dizem quem lançou", () => {
+  const entries = [
+    { ...spend("2026-12-02", 260, "mercado", "casa"), addedBy: "u1" },
+    { ...spend("2026-12-03", 310, "mercado", "casa"), addedBy: "u2" },
+    { ...spend("2026-12-04", 160, "mercado", "casa"), addedBy: "u1" },
+    spend("2026-12-05", 50, "mercado", "casa"),
+  ];
+  const p = ch.challengeProgress({ kind: "spend", categoryId: "mercado", target: 1200, workspaceId: "casa" }, { finances: entries }, TODAY);
+  assert.equal(p.value, 780);
+  assert.deepEqual(p.byMember, [{ uid: "u1", value: 420 }, { uid: "u2", value: 310 }]);
+  assert.deepEqual(ch.challengeProgress({ kind: "spend", target: 100 }, { finances: entries }, TODAY).byMember, [], "Pessoal não divide");
+  // quem lança num espaço compartilhado fica registrado (app e WhatsApp)
+  assert.match(app, /function addedByStamp\(workspaceId\) \{\n  return workspaceId && workspaceId !== "personal" && currentUser\?\.uid \? \{ addedBy: currentUser\.uid \} : \{\};/);
+  assert.equal((app.match(/\.\.\.addedByStamp\(activeWorkspaceId\)/g) || []).length, 2);
+  assert.match(read("api/whatsapp-webhook.js"), /workspaceId: workspace\.id, addedBy: uid \}/);
+});
+
+test("Plano de gastos: 'Quanto entra por mês' com uma borda só no foco", () => {
+  const fin = read("src/finance-v2.css");
+  // o anel de foco é do contorno (.bb-b-money); o campo de dentro não ganha outro
+  assert.match(fin, /\.bb-b-money:focus-within \{ border-color: var\(--bd-primary\); box-shadow: 0 0 0 3px var\(--bd-focus\); \}/);
+  assert.match(fin, /\.bb-b-money input,\n\.bb-b-money input:focus \{[^}]*border: 0 !important;[^}]*box-shadow: none !important;[^}]*background: transparent !important;/);
 });

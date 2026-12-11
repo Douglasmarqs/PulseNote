@@ -21,6 +21,9 @@ function notificationCategory(key) {
   if (value.startsWith("finance")) return "spending";
   if (value.startsWith("budget")) return "budgetPace";
   if (value.startsWith("monthlyReport")) return "monthlyReport";
+  // Desafios: fechamento da semana (tarefas) e resumo do mês (relatório).
+  if (value === "challengeWeek") return "tasks";
+  if (value === "challengeMonth") return "monthlyReport";
   return null;
 }
 

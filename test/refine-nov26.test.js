@@ -108,7 +108,7 @@ test("Pulsinho: balão com altura fixa (falas empilhadas), digitando e barrinhas
 test("Planner: sem botão flutuante, Desafios do mês, mês com agenda do dia", () => {
   assert.doesNotMatch(html, /id="plannerFab"/);
   assert.doesNotMatch(app, /#plannerFab/);
-  const focus = extractFunction("renderPlannerFocus");
+  const focus = extractFunction("renderPlannerChallenges");
   assert.match(focus, /class="dz/);
   assert.match(focus, /Desafios de \$\{/);
   assert.doesNotMatch(app, /plannerFocusWeekLabel|schedulePlannerFocusAdvance/);

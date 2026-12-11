@@ -4,7 +4,7 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
-import { challengeProgress, challengeHistoryAverage, normalizeChallenge } from "./challenges.js";
+import { challengeProgress, challengeHistoryAverage, normalizeChallenge, monthInfo } from "./challenges.js?v=104";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
@@ -30,16 +30,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=103";
+} from "./app/profile.js?v=104";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=103";
+} from "./app/xlsx-export.js?v=104";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=103";
-import { normalizeMoneyWords } from "./app/money-words.js?v=103";
+} from "./app/recurring.js?v=104";
+import { normalizeMoneyWords } from "./app/money-words.js?v=104";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -742,7 +742,7 @@ let activeView = "dashboard";
 let calendarMode = "month";
 let draggedTaskId = null;
 // ── Planner (NOVO, hub unificado) ──────────────────────────────
-let plannerActiveTab = "list"; // "list" | "day" | "week" | "month"
+let plannerActiveTab = "list"; // "list" | "day" | "week" | "month" | "challenges"
 let plannerDayDate = todayIso;
 let plannerWeekAnchor = todayIso; // qualquer data dentro da semana ativa
 let plannerMonthAnchor = todayIso; // qualquer data dentro do mês ativo
@@ -2824,9 +2824,11 @@ function createDesignPreviewState(mode = "1") {
     ],
     // Desafios do mês (Planner) — o de alimentação usa o Limite acima
     challenges: [
-      { id: "preview-dz-food", kind: "spend", categoryId: "alimentacao", target: 1000, workspaceId: "personal" },
-      { id: "preview-dz-save", kind: "save", target: 1500, workspaceId: "personal" },
-      { id: "preview-dz-tasks", kind: "tasks", target: 4, workspaceId: "personal" },
+      { id: "preview-dz-food", kind: "spend", categoryId: "alimentacao", target: 1000, workspaceId: "personal", createdAt: dayOf(prevPrevKey, 1) },
+      { id: "preview-dz-save", kind: "save", target: 500, savingsId: "preview-save-emergency", baseline: 11650, deadline: dayOf(monthKey, new Date(Number(monthKey.slice(0, 4)), Number(monthKey.slice(5, 7)), 0).getDate()), workspaceId: "personal", createdAt: dayOf(monthKey, 1) },
+      { id: "preview-dz-tasks", kind: "tasks", target: 5, workspaceId: "personal", createdAt: dayOf(prevPrevKey, 1) },
+      { id: "preview-dz-casal", kind: "spend", categoryId: "mercado", target: 1200, workspaceId: "preview-space-casal", createdAt: dayOf(prevKey, 1) },
+      { id: "preview-dz-bills", kind: "bills", target: 0, workspaceId: "personal", createdAt: dayOf(prevPrevKey, 1) },
     ],
     savingsGoals: [
       { id: "preview-save-trip", name: "Viagem de férias", target: 6000, saved: 3200, icon: "plane", workspaceId: "personal" },
@@ -2874,6 +2876,34 @@ function createDesignPreviewState(mode = "1") {
       payload: { title: "Revisar assinaturas e avaliar cancelamentos", date: offsetDate(2), reminder: "Às 10:00" },
       requiresConfirmation: true,
     };
+  }
+  // Desafios: mercado do casal (quem lançou), contas pagas em dia e
+  // tarefas concluídas nesta semana — como no quadro da proposta.
+  const casal = "preview-space-casal";
+  preview.finances.push(
+    { id: "preview-casal-1", type: "despesa", amount: 260, category: "mercado", description: "Mercado do mês", date: dateForDay(Math.max(1, day - 6)), workspaceId: casal, addedBy: "local-design-preview" },
+    { id: "preview-casal-2", type: "despesa", amount: 160, category: "mercado", description: "Hortifruti", date: dateForDay(Math.max(1, day - 2)), workspaceId: casal, addedBy: "local-design-preview" },
+    { id: "preview-casal-3", type: "despesa", amount: 310, category: "mercado", description: "Atacadão", date: dateForDay(Math.max(1, day - 4)), workspaceId: casal, addedBy: "preview-ana" },
+    { id: "preview-bill-paid-1", type: "despesa", amount: 189.9, category: "contas", description: "Luz", date: dateForDay(Math.max(1, day - 5)), workspaceId: "personal", scheduledId: "preview-sched-luz" },
+    { id: "preview-bill-paid-2", type: "despesa", amount: 119.9, category: "contas", description: "Internet", date: dateForDay(Math.max(1, day - 3)), workspaceId: "personal", scheduledId: "preview-sched-net" },
+    ...[prevKey, prevPrevKey].map((key, i) => ({ id: `preview-bill-old-${i}`, type: "despesa", amount: 189.9, category: "contas", description: "Luz", date: dayOf(key, 8), workspaceId: "personal", scheduledId: `preview-sched-old-${i}` })),
+  );
+  preview.scheduledFinances.push(
+    { id: "preview-sched-luz", description: "Luz", amount: 189.9, type: "despesa", categoryId: "contas", date: dateForDay(Math.max(1, day - 4)), status: "paid", workspaceId: "personal" },
+    { id: "preview-sched-net", description: "Internet", amount: 119.9, type: "despesa", categoryId: "contas", date: dateForDay(Math.max(1, day - 1)), status: "paid", workspaceId: "personal" },
+    { id: "preview-sched-agua", description: "Água", amount: 96.4, type: "despesa", categoryId: "contas", date: dateForDay(Math.min(28, day + 6)), status: "scheduled", workspaceId: "personal" },
+    ...[prevKey, prevPrevKey].map((key, i) => ({ id: `preview-sched-old-${i}`, description: "Luz", amount: 189.9, type: "despesa", categoryId: "contas", date: dayOf(key, 10), status: "paid", workspaceId: "personal" })),
+  );
+  const monday = new Date(`${todayIso}T12:00:00`);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const doneDays = [0, 1, 3].map((offset) => { const d = new Date(monday); d.setDate(d.getDate() + offset); return toLocalIso(d); }).filter((iso) => iso <= todayIso);
+  doneDays.forEach((iso, i) => preview.tasks.push({ ...createTask(["Treino de pernas", "Pagar o IPVA", "Organizar a mesa"][i], "Concluida", "Media", iso, iso), id: `preview-task-week-${i}` }));
+  for (let w = 1; w <= 3; w += 1) {
+    for (let k = 0; k < 5; k += 1) {
+      const d = new Date(monday); d.setDate(d.getDate() - 7 * w + k);
+      const iso = toLocalIso(d);
+      preview.tasks.push({ ...createTask(`Tarefa da semana ${w}.${k + 1}`, "Concluida", "Baixa", iso, iso), id: `preview-task-past-${w}-${k}` });
+    }
   }
   if (mode !== "worst") return preview;
   preview.tasks.unshift({
@@ -2961,6 +2991,12 @@ function setReminderChoice(selectSelector, customSelector, wrapSelector, value) 
   document.querySelector(wrapSelector).hidden = preset;
 }
 
+// Nos espaços compartilhados (Casal/Família/Empresa) o lançamento guarda o
+// uid de quem lançou — é o que permite os desafios mostrarem "Você · Ana".
+function addedByStamp(workspaceId) {
+  return workspaceId && workspaceId !== "personal" && currentUser?.uid ? { addedBy: currentUser.uid } : {};
+}
+
 function createTask(title, status = "Pendente", priority = "Media", dueDate = todayIso, completedAt = "", dueTime = "", reminder = 15) {
   return {
     id: crypto.randomUUID(),
@@ -3021,9 +3057,9 @@ function bindNavigation() {
       if (plannerFocus === "tasks") setPlannerTab("list");
       // "Seus compromissos de hoje" → a lente Dia, já em hoje (é o mesmo recorte).
       if (plannerFocus === "agenda") { plannerDayDate = todayIso; setPlannerTab("day"); }
-      const target = plannerFocus === "goals"
-        ? document.querySelector(".planner-goals-panel")
-        : document.querySelector("#plannerView");
+      // "Metas" do Início → a aba Desafios.
+      if (plannerFocus === "goals") setPlannerTab("challenges");
+      const target = document.querySelector("#plannerView");
       requestAnimationFrame(() => target?.scrollIntoView({ behavior: "smooth", block: "start" }));
     });
   });
@@ -4356,7 +4392,7 @@ function confirmPulsinhoAction() {
     if (!amount) { showToast("Não foi possível confirmar: informe um valor válido."); return; }
     const type = payload.type === "receita" ? "receita" : "despesa";
     const category = String(payload.category || (type === "receita" ? "outros_receita" : "outros")).slice(0, 60);
-    state.finances.unshift({ id: crypto.randomUUID(), type, amount, category, description: title, date: validPulsinhoDate(payload.date), accountId: "", workspaceId: activeWorkspaceId });
+    state.finances.unshift({ id: crypto.randomUUID(), type, amount, category, description: title, date: validPulsinhoDate(payload.date), accountId: "", workspaceId: activeWorkspaceId, ...addedByStamp(activeWorkspaceId) });
   } else if (action.type === "navigate") {
     const target = ["dashboard", "finances", "planner", "notes", "settings"].includes(payload.target) ? payload.target : "dashboard";
     setView(target);
@@ -6084,7 +6120,8 @@ function refreshTimeSensitiveViews() {
   applyViewHeading(activeView); // saudação acompanha a hora
   if (activeView === "dashboard") renderBoardsToday();
   if (activeView === "planner") {
-    renderPlannerFocus();
+    if (plannerActiveTab === "challenges") renderPlannerChallenges();
+    else renderChallengesTabBadge();
     if (plannerActiveTab === "list") renderPlannerAgenda();
   }
 }
@@ -8325,20 +8362,28 @@ function setGoalStep(goalId, step) {
   if (next >= stats.total && !stats.complete) celebrateGoal(goalId);
 }
 
-// ── Desafios do mês (substituem o "Foco da semana") ─────────────────
-// O progresso anda sozinho com o que a pessoa já registra: lançamentos e
-// tarefas concluídas (cálculo em src/challenges.js, o mesmo do servidor).
-// "Gastar até…" usa o MESMO limite de Finanças › Controle (um só número).
-// As metas antigas (com etapas, progresso manual) continuam no painel
-// "Metas", acessível pelo cartão.
+// ── Desafios (aba própria do Planner) ───────────────────────────────
+// O progresso anda sozinho com o que a pessoa já registra: lançamentos,
+// caixinhas, contas a pagar e tarefas concluídas (cálculo em
+// src/challenges.js, o mesmo do servidor). "Gastar menos com…" usa o MESMO
+// limite de Finanças › Controle (um só número). As metas antigas (com
+// etapas, progresso manual) continuam no painel "Metas com etapas".
 const DZ_TEMPLATES = [
-  { kind: "spend", icon: "wallet", label: "Gastar menos com…", hint: "Limite no mês para uma categoria ou para tudo" },
-  { kind: "save", icon: "piggy", label: "Fechar o mês com sobra", hint: "Receitas menos despesas do mês" },
-  { kind: "nospend", icon: "flag", label: "Dias sem gastar com…", hint: "Ex.: 20 dias sem delivery no mês" },
-  { kind: "tasks", icon: "task-check", label: "Tarefas por semana", hint: "Quantas tarefas concluir de segunda a domingo" },
+  { kind: "spend", icon: "wallet", tone: "amber", label: "Gastar menos com…", hint: "Limite por categoria (delivery, Uber, compras)" },
+  { kind: "save", icon: "piggy", tone: "pink", label: "Guardar dinheiro", hint: "Valor e data · lê a caixinha escolhida" },
+  { kind: "nospend", icon: "flag", tone: "red", label: "Dias sem gastar com…", hint: "Ex.: 20 dias sem delivery no mês" },
+  { kind: "tasks", icon: "task-check", tone: "green", label: "Tarefas por semana", hint: "Conta as tarefas que você concluir" },
+  { kind: "bills", icon: "receipt", tone: "blue", label: "Contas em dia", hint: "Nenhuma conta paga depois do vencimento" },
 ];
-const DZ_STATUS_LABEL = { ok: "No ritmo", warn: "Atenção", over: "Passou", done: "Cumprido" };
+const DZ_STATUS_LABEL = { ok: "No ritmo", warn: "Atenção", over: "Passou", done: "Cumprido", lost: "Sem caixinha" };
 const DZ_WEEK_LETTERS = ["S", "T", "Q", "Q", "S", "S", "D"];
+const DZ_WEEKDAY_NAMES = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
+const DZ_SPACES = [
+  { id: "personal", label: "Pessoal" },
+  { id: "couple", label: "Casal" },
+  { id: "family", label: "Família" },
+  { id: "business", label: "Empresa" },
+];
 
 // Limite de Finanças (finGoals) do mesmo espaço + categoria, se houver.
 function dzLinkedLimit(ch) {
@@ -8357,60 +8402,114 @@ function dzList() {
   return (state.challenges || []).map(dzChallenge).filter(Boolean);
 }
 
+function dzData() {
+  return { finances: state.finances || [], tasks: state.tasks || [], savingsGoals: state.savingsGoals || [], scheduledFinances: state.scheduledFinances || [] };
+}
+
 function dzProgress(ch) {
-  return challengeProgress(ch, { finances: state.finances || [], tasks: state.tasks || [] }, todayIso);
+  return challengeProgress(ch, dzData(), todayIso);
 }
 
 function dzCatName(categoryId) {
   return categoryId ? finCatName(categoryId) : "";
 }
 
+function dzMoney(value) {
+  return formatCurrency(value).replace(/,00$/, "");
+}
+
+function dzShortDate(iso) {
+  return iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "";
+}
+
+// Tipo do espaço (os compartilhados também são Casal/Família/Empresa).
+function dzSpaceKind(workspaceId) {
+  const shared = sharedFinanceSpace(workspaceId);
+  if (shared) return ["couple", "family", "business"].includes(shared.type) ? shared.type : "shared";
+  return workspaceId || "personal";
+}
+
+function dzSpaceName(workspaceId) {
+  const kind = dzSpaceKind(workspaceId);
+  if (kind === "shared") return sharedFinanceSpace(workspaceId)?.name || "Compartilhado";
+  return DZ_SPACES.find((s) => s.id === kind)?.label || "Pessoal";
+}
+
+function dzSavings(ch) {
+  return ch.savingsId ? (state.savingsGoals || []).find((g) => g.id === ch.savingsId) || null : null;
+}
+
 function dzTitle(ch) {
-  const money = formatCurrency(ch.target).replace(/,00$/, "");
-  if (ch.kind === "spend") return ch.categoryId ? `${dzCatName(ch.categoryId)} até ${money}` : `Gastos do mês até ${money}`;
-  if (ch.kind === "save") return `Sobrar ${money} no mês`;
+  const money = dzMoney(ch.target);
+  if (ch.kind === "spend") {
+    const owner = { couple: "do casal", family: "da família", business: "da empresa" }[dzSpaceKind(ch.workspaceId)];
+    if (owner && ch.categoryId) return `${dzCatName(ch.categoryId)} ${owner} até ${money}`;
+    return ch.categoryId ? `${dzCatName(ch.categoryId)} até ${money}` : `Gastos do mês até ${money}`;
+  }
+  if (ch.kind === "save") return ch.savingsId ? `Guardar ${money} até ${dzShortDate(ch.deadline || dzMonthEnd())}` : `Sobrar ${money} no mês`;
   if (ch.kind === "nospend") return `${ch.target} dias sem ${ch.categoryId ? dzCatName(ch.categoryId).toLowerCase() : "gastar"}`;
-  return `${ch.target} tarefa${ch.target === 1 ? "" : "s"} por semana`;
+  if (ch.kind === "bills") return "Pagar todas as contas em dia";
+  return `Concluir ${ch.target} tarefa${ch.target === 1 ? "" : "s"} por semana`;
 }
 
 function dzSource(ch) {
-  const ws = (ch.workspaceId || "personal") !== "personal" ? ` · ${workspaceLabel(ch.workspaceId)}` : "";
-  if (ch.kind === "spend") return `Automático · ${ch.categoryId ? `categoria ${dzCatName(ch.categoryId)}` : "todas as despesas"}${ws}`;
-  if (ch.kind === "save") return `Automático · receitas − despesas${ws}`;
-  if (ch.kind === "nospend") return `Automático · ${ch.categoryId ? `gastos com ${dzCatName(ch.categoryId)}` : "todos os gastos"}${ws}`;
-  return "Automático · tarefas concluídas";
+  const ws = ch.workspaceId || "personal";
+  const space = ws !== "personal" ? `modo ${dzSpaceName(ws)} · ` : "";
+  if (ch.kind === "spend") return `${space}${ch.categoryId ? (space ? dzCatName(ch.categoryId) : `categoria ${dzCatName(ch.categoryId)}`) : "todas as despesas"}`;
+  if (ch.kind === "save") return ch.savingsId ? `caixinha ${dzSavings(ch)?.name || "excluída"}` : `${space}receitas − despesas`;
+  if (ch.kind === "nospend") return `${space}${ch.categoryId ? `gastos com ${dzCatName(ch.categoryId)}` : "todos os gastos"}`;
+  if (ch.kind === "bills") return `${space}contas a pagar`;
+  return "tarefas concluídas";
+}
+
+function dzTemplate(kind) {
+  return DZ_TEMPLATES.find((t) => t.kind === kind) || DZ_TEMPLATES[0];
 }
 
 function dzIcon(ch) {
-  if (ch.kind === "spend") return (ch.categoryId && finCategoryIconName(ch.categoryId)) || "wallet";
-  return DZ_TEMPLATES.find((t) => t.kind === ch.kind)?.icon || "target";
+  if (ch.kind === "spend" && ch.categoryId) return finCategoryIconAny(ch.categoryId);
+  if (ch.kind === "save" && dzSavings(ch)?.icon) return dzSavings(ch).icon;
+  return dzTemplate(ch.kind).icon;
 }
 
-function dzStreakText(ch, p) {
+function dzStreakHtml(ch, p) {
   if (!p.streak) return "";
-  const unit = ch.kind === "tasks" ? (p.streak === 1 ? "semana" : "semanas") : (p.streak === 1 ? "mês" : "meses");
-  return ` · 🔥 ${p.streak} ${unit} seguid${ch.kind === "tasks" ? "a" : "o"}${p.streak === 1 ? "" : "s"}`;
+  const weekly = ch.kind === "tasks";
+  const unit = weekly ? (p.streak === 1 ? "semana seguida" : "semanas seguidas") : (p.streak === 1 ? "mês seguido" : "meses seguidos");
+  return ` · <span class="dzc-streak">${bdIcon("flame")}${p.streak} ${unit}</span>`;
 }
 
-// Conta hoje (o mesmo número usado no "até R$ X por dia").
-function dzDaysLeftText(p) {
-  const left = p.daysLeft;
-  return left <= 1 ? "último dia do mês" : `restam ${left} dias`;
+function dzDaysLeftText(daysLeft) {
+  return daysLeft <= 1 ? "último dia" : `faltam ${daysLeft} dias`;
 }
 
-function dzNumbers(ch, p) {
-  if (ch.kind === "spend") return `<b>${escapeHtml(formatCurrency(p.value))}</b> de ${escapeHtml(formatCurrency(p.target))} · ${dzDaysLeftText(p)}`;
-  if (ch.kind === "save") return `<b>${escapeHtml(p.value < 0 ? `−${formatCurrency(Math.abs(p.value))}` : formatCurrency(p.value))}</b> de ${escapeHtml(formatCurrency(p.target))} · ${dzDaysLeftText(p)}`;
-  if (ch.kind === "nospend") return `<b>${p.value}</b> de ${p.target} dias · ${dzDaysLeftText(p)}`;
-  return `<b>${p.value}</b>/${p.target} esta semana`;
+// Linha de números (esquerda: valor; direita: prazo ou %). Tarefas e
+// contas não têm: a semana e a frase já dizem tudo.
+function dzNumbersHtml(ch, p) {
+  if (ch.kind === "tasks" || ch.kind === "bills") return "";
+  let left;
+  let right;
+  if (ch.kind === "spend") { left = `<b>${escapeHtml(dzMoney(p.value))}</b> de ${escapeHtml(dzMoney(p.target))}`; right = dzDaysLeftText(p.daysLeft); }
+  else if (ch.kind === "save" && ch.savingsId) { left = `<b>${escapeHtml(dzMoney(p.value))}</b> de ${escapeHtml(dzMoney(p.target))}`; right = `${Math.min(100, Math.round(p.pct * 100))}%`; }
+  else if (ch.kind === "save") { left = `<b>${escapeHtml(p.value < 0 ? `−${dzMoney(Math.abs(p.value))}` : dzMoney(p.value))}</b> de ${escapeHtml(dzMoney(p.target))}`; right = dzDaysLeftText(p.daysLeft); }
+  else { left = `<b>${p.value}</b> de ${p.target} dias`; right = dzDaysLeftText(p.daysLeft); }
+  return `<span class="dzc-nums"><span>${left}</span><span>${escapeHtml(right)}</span></span>`;
 }
 
 function dzHint(ch, p) {
   const cat = ch.categoryId ? dzCatName(ch.categoryId).toLowerCase() : "";
   if (ch.kind === "spend") {
     if (p.status === "over") return `Passou ${formatCurrency(p.value - p.target)} do limite este mês.`;
-    if (p.status === "warn") return `No ritmo atual o mês fecha em ~${formatCurrency(p.projected)}. Para caber: até ${formatCurrency(p.perDay)} por dia.`;
+    if (p.status === "warn") return `No ritmo atual você fecha o mês em ~${dzMoney(Math.round(p.projected))}. Para caber: até ${formatCurrency(p.perDay)} por dia.`;
     return `Sobram ${formatCurrency(p.remaining)} · até ${formatCurrency(p.perDay)} por dia.`;
+  }
+  if (ch.kind === "save" && ch.savingsId) {
+    if (p.status === "lost") return "A caixinha deste desafio foi excluída. Toque para escolher outra.";
+    if (p.status === "done") return `Alvo batido: ${formatCurrency(p.value)} guardados!`;
+    if (p.ended) return `Prazo encerrado em ${dzShortDate(p.deadline)} com ${formatCurrency(p.value)} guardados.`;
+    return p.daysLeft > 7
+      ? `Faltam ${formatCurrency(p.remaining)} · guarde ${formatCurrency(p.perDay)} por dia ou ${dzMoney(p.perWeek)} por semana`
+      : `Faltam ${formatCurrency(p.remaining)} · guarde ${formatCurrency(p.perDay)} por dia até ${dzShortDate(p.deadline)}`;
   }
   if (ch.kind === "save") {
     if (p.status === "done") return "Alvo batido! É só manter até o fim do mês.";
@@ -8418,67 +8517,118 @@ function dzHint(ch, p) {
     return `Faltam ${formatCurrency(p.remaining)} para o alvo.`;
   }
   if (ch.kind === "nospend") {
-    if (p.status === "done") return "Desafio cumprido este mês! 🎉";
+    if (p.status === "done") return "Desafio cumprido este mês!";
     if (p.status === "over") return "Este mês não dá mais — no mês que vem começa de novo.";
     const slack = p.slack === 1 ? "1 dia" : `${p.slack} dias`;
     return `Ainda dá para ter gasto${cat ? ` com ${cat}` : ""} em ${slack} até o fim do mês.${p.spentToday ? " Hoje já teve." : ""}`;
   }
-  if (p.status === "done") return "Semana fechada! 🎉";
-  return `Falta${p.remaining === 1 ? "" : "m"} ${p.remaining} até domingo.`;
+  if (ch.kind === "bills") {
+    if (!p.total) return "Nenhuma conta a pagar agendada neste mês. Agende em Finanças › Contas a pagar.";
+    if (p.late) return `${p.lateNames.slice(0, 2).join(" e ")}${p.late > 2 ? ` e mais ${p.late - 2}` : ""} ${p.late === 1 ? "passou" : "passaram"} do vencimento.`;
+    if (p.status === "done") return `${p.value} de ${p.total} pagas antes do vencimento`;
+    return `${p.value} de ${p.total} pagas em dia${p.next ? ` · próxima: ${p.next.description} em ${dzShortDate(p.next.due)}` : ""}`;
+  }
+  const weekday = DZ_WEEKDAY_NAMES[p.week.findIndex((d) => d.iso === todayIso)] || "";
+  if (p.status === "done") return "Semana fechada!";
+  return `Hoje é ${weekday} · falta${p.remaining === 1 ? "" : "m"} ${p.remaining} até domingo`;
 }
 
-function dzRowHtml(ch) {
+function dzPill(ch, p) {
+  if (ch.kind === "tasks") return { text: `${p.value}/${p.target}`, tone: p.status };
+  if (ch.kind === "bills") {
+    if (!p.total) return { text: "Sem contas", tone: "idle" };
+    if (p.late) return { text: "Atrasou", tone: "over" };
+    if (p.streak) return { text: BD_MONTHS_LONG[(Number(todayIso.slice(5, 7)) + 10) % 12], tone: "trophy" };
+    return { text: p.status === "done" ? "Tudo pago" : "Em dia", tone: p.status === "done" ? "done" : "ok" };
+  }
+  if (ch.kind === "save" && p.ended && p.status === "over") return { text: "Encerrado", tone: "idle" };
+  if (ch.kind === "nospend" && p.status === "over") return { text: "Não deu", tone: "over" };
+  if (p.status === "done") return { text: "Cumprido", tone: "trophy" };
+  return { text: DZ_STATUS_LABEL[p.status] || "No ritmo", tone: p.status };
+}
+
+// "Você R$ 420 · Ana R$ 310" nos espaços compartilhados.
+function dzPeopleHtml(ch, p) {
+  if (!p.byMember?.length) return "";
+  const space = sharedFinanceSpace(ch.workspaceId);
+  const people = p.byMember.slice(0, 4).map((m, index) => {
+    const member = space?.members?.find((x) => x.uid === m.uid);
+    const me = m.uid === currentUser?.uid;
+    const name = me ? "Você" : String(member?.name || member?.email || "Alguém").split(/\s+/)[0];
+    const initial = (me ? currentUser?.displayName || "V" : name).trim().charAt(0).toUpperCase() || "?";
+    return `<span class="dzc-person"><i class="tone-${index % 2 ? "pink" : "violet"}" aria-hidden="true">${escapeHtml(initial)}</i>${escapeHtml(name)} <b>${escapeHtml(dzMoney(m.value))}</b></span>`;
+  });
+  return `<span class="dzc-people">${people.join("")}</span>`;
+}
+
+function dzCardHtml(ch) {
   const p = dzProgress(ch);
+  const pill = dzPill(ch, p);
+  const tone = dzTemplate(ch.kind).tone;
   const pct = Math.max(0, Math.min(100, Math.round(p.pct * 100)));
-  const statusLabel = ch.kind === "nospend" && p.status === "over" ? "Não deu" : DZ_STATUS_LABEL[p.status];
-  const meter = ch.kind === "tasks"
-    ? `<span class="dz-week" aria-hidden="true">${p.week.map((d, i) => `<i class="${d.done ? "is-done" : ""}${d.iso === todayIso ? " is-today" : ""}${d.future ? " is-future" : ""}">${DZ_WEEK_LETTERS[i]}</i>`).join("")}</span>`
-    : `<span class="dz-bar" aria-hidden="true"><i style="width:${pct}%"></i><em style="left:${Math.round(p.pace * 100)}%"></em></span>`;
-  return `<li><button type="button" class="dz-row is-${p.status}" data-dz-action="open" data-dz-id="${escapeHtml(ch.id)}" aria-label="${escapeHtml(`${dzTitle(ch)} — ${statusLabel}`)}">
-    <span class="dz-ico" aria-hidden="true">${bdIcon(dzIcon(ch))}</span>
-    <span class="dz-copy"><strong>${escapeHtml(dzTitle(ch))}</strong><small>${escapeHtml(dzSource(ch))}</small></span>
-    <span class="dz-pill">${escapeHtml(statusLabel)}</span>
-    <span class="dz-nums">${dzNumbers(ch, p)}</span>
+  let meter = "";
+  if (ch.kind === "tasks") {
+    meter = `<span class="dzc-week" aria-hidden="true">${p.week.map((d, i) => `<i class="${d.done ? "is-done" : ""}${d.iso === todayIso ? " is-today" : ""}${d.future ? " is-future" : ""}">${DZ_WEEK_LETTERS[i]}</i>`).join("")}</span>`;
+  } else if (ch.kind !== "bills" && p.status !== "lost") {
+    const showPace = !(ch.kind === "save" && p.ended) && p.status !== "done";
+    meter = `<span class="dzc-bar" aria-hidden="true"><i style="width:${pct}%"></i>${showPace ? `<em style="left:${Math.round(Math.min(1, p.pace) * 100)}%"></em>` : ""}</span>`;
+  }
+  const hint = escapeHtml(dzHint(ch, p)) + dzStreakHtml(ch, p);
+  return `<li><button type="button" class="dzc is-${p.status} tone-${tone}" data-dz-action="open" data-dz-id="${escapeHtml(ch.id)}" aria-label="${escapeHtml(`${dzTitle(ch)} — ${pill.text}. ${dzHint(ch, p)}`)}">
+    <span class="dzc-ico" aria-hidden="true">${bdIcon(dzIcon(ch))}</span>
+    <span class="dzc-copy"><strong>${escapeHtml(dzTitle(ch))}</strong><small data-money><b>Automático</b> · ${escapeHtml(dzSource(ch))}</small></span>
+    <span class="dzc-pill is-${pill.tone}">${pill.tone === "trophy" ? bdIcon("trophy") : ""}${escapeHtml(pill.text)}</span>
     ${meter}
-    <span class="dz-hint">${escapeHtml(dzHint(ch, p) + dzStreakText(ch, p))}</span>
+    ${dzNumbersHtml(ch, p)}
+    <span class="dzc-hint" data-money>${hint}</span>
+    ${ch.kind === "spend" ? dzPeopleHtml(ch, p) : ""}
   </button></li>`;
 }
 
-function renderPlannerFocus() {
-  const root = document.querySelector("#plannerFocus");
+function dzNeedsAttention() {
+  return dzList().some((ch) => {
+    const status = dzProgress(ch).status;
+    return status === "warn" || status === "over" || status === "lost";
+  });
+}
+
+// Bolinha âmbar na aba quando algum desafio pede atenção.
+function renderChallengesTabBadge() {
+  const tab = document.querySelector('#plannerView .planner-tabs [data-planner-tab="challenges"]');
+  if (!tab) return;
+  const on = dzNeedsAttention();
+  tab.classList.toggle("has-alert", on);
+  tab.setAttribute("aria-label", on ? "Desafios (algum pede atenção)" : "Desafios");
+}
+
+function renderPlannerChallenges() {
+  renderChallengesTabBadge();
+  const root = document.querySelector("#plannerChallenges");
   if (!root) return;
-  root.setAttribute("aria-label", "Desafios do mês");
   const month = BD_MONTHS_LONG[Number(todayIso.slice(5, 7)) - 1].toLowerCase();
   const list = dzList();
   const goals = (state.goals || []).length;
-  const metasLink = goals ? `<button type="button" class="dz-link" data-dz-action="metas">Metas com etapas (${goals})</button>` : "";
+  const metas = `<button type="button" class="dz-link" data-dz-action="metas">${bdIcon("list-num")}<span>Metas com etapas${goals ? ` (${goals})` : ""}</span>${bdIcon("chev-right")}</button>`;
   if (!list.length) {
     root.innerHTML = `<div class="dz dz--empty">
-      <div class="dz-head"><span class="dz-kicker">${bdIcon("target")}Desafios de ${escapeHtml(month)}</span>${metasLink}</div>
-      <div class="dz-intro"><h3>Desafios que andam sozinhos</h3><p>Escolha um: o progresso é calculado com o que você já registra.</p></div>
-      <div class="dz-templates" role="group" aria-label="Escolher um desafio">${DZ_TEMPLATES.map((t) => `<button type="button" class="dz-template" data-dz-action="template" data-kind="${t.kind}"><span class="dz-ico" aria-hidden="true">${bdIcon(t.icon)}</span><span>${escapeHtml(t.label)}</span></button>`).join("")}</div>
+      <header class="dz-head"><div><h2>Desafios de ${escapeHtml(month)}</h2><p>Nada de marcar progresso todo dia: cada desafio lê o que você já registra.</p></div></header>
+      <ul class="dz-picklist" role="list">${DZ_TEMPLATES.map((t) => `<li><button type="button" class="dz-pick-item tone-${t.tone}" data-dz-action="template" data-kind="${t.kind}"><span class="dzc-ico" aria-hidden="true">${bdIcon(t.icon)}</span><span><strong>${escapeHtml(t.label)}</strong><small>${escapeHtml(t.hint)}</small></span>${bdIcon("plus")}</button></li>`).join("")}</ul>
+      <footer class="dz-foot">${metas}</footer>
     </div>`;
     return;
   }
+  const active = list.length;
   root.innerHTML = `<div class="dz">
-    <div class="dz-head">
-      <span class="dz-kicker">${bdIcon("target")}Desafios de ${escapeHtml(month)}</span>
-      <div class="dz-tools"><button type="button" class="dz-new" data-dz-action="new">${bdIcon("plus")}<span>Novo</span></button></div>
-    </div>
-    <ul class="dz-list">${list.map(dzRowHtml).join("")}</ul>
-    ${goals ? `<div class="dz-foot">${metasLink}</div>` : ""}
+    <header class="dz-head">
+      <div><h2>Desafios de ${escapeHtml(month)}</h2><p>${active} ${active === 1 ? "ativo" : "ativos"} · atualizados agora</p></div>
+      <button type="button" class="dz-new" data-dz-action="new">${bdIcon("plus")}<span>Novo</span></button>
+    </header>
+    <ul class="dz-cards" role="list">${list.map(dzCardHtml).join("")}</ul>
+    <footer class="dz-foot">
+      <p class="dz-legend"><span><i class="dz-legend-pace" aria-hidden="true"></i>Linha cinza = onde você deveria estar hoje</span></p>
+      ${metas}
+    </footer>
   </div>`;
-}
-
-function dzWorkspaceOptions(selected) {
-  const options = [
-    { id: "personal", label: "Pessoal" },
-    { id: "couple", label: "Casal privado" },
-    { id: "family", label: "Família privada" },
-    { id: "business", label: "Empresa" },
-    ...sharedFinanceSpaces.map((space) => ({ id: space.id, label: `Compartilhado · ${space.name}` })),
-  ];
-  return options.map((o) => `<option value="${escapeHtml(o.id)}"${o.id === selected ? " selected" : ""}>${escapeHtml(o.label)}</option>`).join("");
 }
 
 function dzCategoryOptions(selected, { allLabel }) {
@@ -8486,56 +8636,203 @@ function dzCategoryOptions(selected, { allLabel }) {
   return `<option value="">${escapeHtml(allLabel)}</option>${cats.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === selected ? " selected" : ""}>${escapeHtml(finCatName(c.id))}</option>`).join("")}`;
 }
 
-// Janela de criar/ajustar. Sem tipo escolhido, mostra os modelos.
+function dzSpaceSegmentHtml(selected) {
+  const spaces = [...DZ_SPACES, ...sharedFinanceSpaces.map((space) => ({ id: space.id, label: space.name }))];
+  return `<div class="dz-seg" role="radiogroup" aria-label="Espaço">${spaces.map((s) => `<button type="button" role="radio" aria-checked="${s.id === selected}" data-dz-space="${escapeHtml(s.id)}">${escapeHtml(s.label)}</button>`).join("")}</div>`;
+}
+
+function dzSavingsOptions(selected, workspaceId) {
+  const goals = (state.savingsGoals || []).filter((g) => (g.workspaceId || "personal") === (workspaceId || "personal"));
+  return goals.map((g) => `<option value="${escapeHtml(g.id)}"${g.id === selected ? " selected" : ""}>${escapeHtml(g.name)}</option>`).join("");
+}
+
+function dzMonthEnd() {
+  return `${todayIso.slice(0, 7)}-${String(monthInfo(todayIso).daysInMonth).padStart(2, "0")}`;
+}
+
+// Formulário de um modelo (dentro da mesma janela, logo abaixo da lista).
+function dzFormHtml(current, existing) {
+  const k = current.kind;
+  const ws = current.workspaceId || "personal";
+  const finance = k !== "tasks";
+  const field = (label, control) => `<label class="dz-field"><span>${label}</span>${control}</label>`;
+  const amount = (name, value, placeholder, suffix, { money = true, max = "" } = {}) => `<span class="dz-amount">${money ? "<em>R$</em>" : ""}<input name="${name}" type="text" inputmode="${money ? "decimal" : "numeric"}" autocomplete="off" placeholder="${placeholder}"${max ? ` data-max="${max}"` : ""} value="${value ? escapeHtml(money ? Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) : String(value)) : ""}" aria-describedby="dzError" /><small>${suffix}</small></span>`;
+  let fields = "";
+  if (k === "spend") {
+    fields = field("Categoria", `<select name="categoryId">${dzCategoryOptions(current.categoryId, { allLabel: "Todas as despesas" })}</select>`)
+      + field("Limite", amount("target", current.target, "300", "por mês"));
+  } else if (k === "save") {
+    const options = dzSavingsOptions(current.savingsId, ws);
+    fields = options
+      ? field("Caixinha", `<select name="savingsId">${options}</select>`)
+        + `<div class="dz-two">${field("Guardar", amount("target", current.target, "500", ""))}${field("Até", `<input name="deadline" type="date" min="${todayIso}" value="${escapeHtml(current.deadline || dzMonthEnd())}" />`)}</div>`
+      : `<div class="dz-empty-note"><p>Você ainda não tem uma caixinha${ws !== "personal" ? ` em ${escapeHtml(dzSpaceName(ws))}` : ""}. Crie uma em Finanças e volte aqui — o desafio lê o que entra nela.</p><button type="button" class="bd-btn" data-dz-new-savings>${bdIcon("piggy")}<span>Criar caixinha</span></button></div>`;
+  } else if (k === "nospend") {
+    fields = field("Categoria", `<select name="categoryId">${dzCategoryOptions(current.categoryId, { allLabel: "Qualquer gasto" })}</select>`)
+      + field("Meta", amount("target", current.target, "20", "dias no mês", { money: false, max: "31" }));
+  } else if (k === "tasks") {
+    fields = field("Concluir", amount("target", current.target, "5", "tarefas por semana", { money: false, max: "100" }));
+  }
+  return `<form class="dz-form" novalidate>
+    ${fields}
+    ${finance ? `<div class="dz-field"><span>Espaço</span>${dzSpaceSegmentHtml(ws)}</div>` : ""}
+    <p class="dz-insight" aria-live="polite" hidden></p>
+    <p class="dz-error" id="dzError" role="alert" hidden></p>
+    <div class="dz-actions">
+      ${existing ? `<button type="button" class="bf-danger-btn" data-dz-delete>${bdIcon("trash")}<span>Excluir</span></button>` : ""}
+      <button type="submit" class="primary-button">${existing ? `${bdIcon("check")}<span>Salvar</span>` : "<span>Começar desafio</span>"}</button>
+    </div>
+  </form>`;
+}
+
+// Janela "Novo desafio": modelos em cima, formulário do escolhido logo
+// abaixo (3 toques: modelo → valor → Começar). Editando, só o formulário.
 function openChallengeSheet({ kind = "", id = "" } = {}) {
   document.querySelector("#dzSheet")?.remove();
-  const existing = id ? dzList().find((c) => c.id === id) : null;
-  const current = existing || (kind ? { kind, target: 0, categoryId: "", workspaceId: activeWorkspaceId || "personal" } : null);
+  const existing = id ? dzList().find((c) => c.id === id) || null : null;
+  let current = existing ? { ...existing } : null;
+  const fresh = (k) => ({ kind: k, target: 0, categoryId: "", workspaceId: activeWorkspaceId || "personal", savingsId: "", deadline: "" });
+  if (!current && kind) current = fresh(kind);
   const sheet = document.createElement("div");
   sheet.id = "dzSheet";
   sheet.className = "modal-backdrop";
-  const kindName = { spend: "Gastar menos", save: "Fechar com sobra", nospend: "Dias sem gastar", tasks: "Tarefas por semana" }[current?.kind];
-  const title = existing ? "Ajustar desafio" : kindName ? `Novo desafio · ${kindName}` : "Novo desafio";
-  let body;
-  if (!current) {
-    body = `<p class="dz-sheet-sub">Escolha um modelo. O app só pergunta o limite ou o alvo; o resto ele calcula.</p>
-      <div class="dz-pick">${DZ_TEMPLATES.map((t) => `<button type="button" class="dz-pick-item" data-dz-pick="${t.kind}"><span class="dz-ico" aria-hidden="true">${bdIcon(t.icon)}</span><span><strong>${escapeHtml(t.label)}</strong><small>${escapeHtml(t.hint)}</small></span>${bdIcon("chev-right")}</button>`).join("")}
-      <button type="button" class="dz-pick-item is-manual" data-dz-pick="manual"><span class="dz-ico" aria-hidden="true">${bdIcon("list-num")}</span><span><strong>Meta com etapas</strong><small>Progresso marcado por você (ex.: ler 2 livros)</small></span>${bdIcon("chev-right")}</button></div>`;
-  } else {
-    const k = current.kind;
-    const finance = k !== "tasks";
-    const linked = dzLinkedLimit(current);
-    const targetLabel = k === "spend" ? "Limite no mês (R$)" : k === "save" ? "Sobra no fim do mês (R$)" : k === "nospend" ? "Dias sem gastar no mês" : "Tarefas por semana";
-    const step = k === "spend" || k === "save" ? "0.01" : "1";
-    const max = k === "nospend" ? "31" : k === "tasks" ? "100" : "";
-    const example = { spend: "Ex.: 800", save: "Ex.: 500", nospend: "Ex.: 20", tasks: "Ex.: 5" }[k];
-    body = `<form class="dz-form" novalidate>
-      ${k === "spend" || k === "nospend" ? `<label class="field"><span class="field-label">Categoria</span><select class="field-input" name="categoryId">${dzCategoryOptions(current.categoryId, { allLabel: k === "spend" ? "Todas as despesas" : "Qualquer gasto" })}</select></label>` : ""}
-      <label class="field"><span class="field-label">${targetLabel}</span><input class="field-input" name="target" type="number" inputmode="${step === "1" ? "numeric" : "decimal"}" min="1"${max ? ` max="${max}"` : ""} step="${step}" placeholder="${example}" value="${current.target ? escapeHtml(String(current.target)) : ""}" aria-describedby="dzError" /></label>
-      ${finance ? `<label class="field"><span class="field-label">Espaço</span><select class="field-input" name="workspaceId">${dzWorkspaceOptions(current.workspaceId || "personal")}</select></label>` : ""}
-      <p class="dz-insight" aria-live="polite"></p>
-      ${k === "spend" ? `<p class="dz-note" data-dz-link-note>${linked ? "Usa o mesmo limite de Finanças › Controle — mudar aqui muda lá também." : ""}</p>` : ""}
-      <p class="dz-error" id="dzError" role="alert" hidden></p>
-      <div class="dz-actions">
-        ${existing ? `<button type="button" class="bf-danger-btn" data-dz-delete>${bdIcon("trash")}Excluir</button>` : ""}
-        <button type="submit" class="primary-button">${bdIcon("check")}<span>${existing ? "Salvar" : "Começar desafio"}</span></button>
-      </div>
-    </form>`;
-  }
   sheet.innerHTML = `<div class="modal-card bf-modal dz-sheet" role="dialog" aria-modal="true" aria-labelledby="dzSheetTitle">
-    <div class="modal-header"><h2 id="dzSheetTitle">${title}</h2><button type="button" class="icon-button" data-close aria-label="Fechar">${bdIcon("x")}</button></div>
-    <div class="modal-body">${body}</div></div>`;
+    <div class="modal-header"><div><h2 id="dzSheetTitle">${existing ? "Ajustar desafio" : "Novo desafio"}</h2>${existing ? `<p class="dz-sheet-sub">${escapeHtml(dzTitle(existing))}</p>` : `<p class="dz-sheet-sub">Escolha um modelo. O app só pergunta o limite ou o alvo; o resto ele calcula.</p>`}</div><button type="button" class="icon-button" data-close aria-label="Fechar">${bdIcon("x")}</button></div>
+    <div class="modal-body">
+      ${existing ? "" : `<div class="dz-picklist" role="radiogroup" aria-label="Modelo do desafio">${DZ_TEMPLATES.map((t) => `<button type="button" role="radio" class="dz-pick-item tone-${t.tone}" data-dz-pick="${t.kind}" aria-checked="false"><span class="dzc-ico" aria-hidden="true">${bdIcon(t.icon)}</span><span><strong>${escapeHtml(t.label)}</strong><small>${escapeHtml(t.hint)}</small></span></button>`).join("")}</div>
+      <button type="button" class="dz-manual" data-dz-pick="manual">Prefere marcar o progresso você mesmo? <b>Meta com etapas</b></button>`}
+      <div class="dz-form-slot"></div>
+    </div></div>`;
   document.body.appendChild(sheet);
+  const slot = sheet.querySelector(".dz-form-slot");
   const close = () => { sheet.remove(); document.removeEventListener("keydown", onKey); };
   const onKey = (event) => { if (event.key === "Escape") close(); };
   document.addEventListener("keydown", onKey);
+
+  const read = (form) => {
+    const num = (name) => {
+      const input = form.elements[name];
+      if (!input) return 0;
+      const raw = String(input.value || "").trim();
+      if (!input.closest(".dz-amount")?.querySelector("em")) return Number(raw.replace(/\D/g, "")) || 0;
+      // "1.200" (sem vírgula) é mil e duzentos, não 1,2.
+      return parseMoneyInput(/^\d{1,3}(\.\d{3})+$/.test(raw.replace(/\s/g, "")) ? raw.replace(/\./g, "") : raw) || 0;
+    };
+    const space = form.querySelector("[data-dz-space][aria-checked='true']")?.dataset.dzSpace || current.workspaceId || "personal";
+    return {
+      ...current,
+      target: current.kind === "bills" ? 0 : num("target"),
+      categoryId: form.elements.categoryId ? form.elements.categoryId.value : "",
+      workspaceId: current.kind === "tasks" ? "personal" : space,
+      savingsId: form.elements.savingsId ? form.elements.savingsId.value : "",
+      deadline: form.elements.deadline ? form.elements.deadline.value : "",
+    };
+  };
+
+  const paintInsight = (form) => {
+    const draft = read(form);
+    const insight = form.querySelector(".dz-insight");
+    const cat = draft.categoryId ? dzCatName(draft.categoryId).toLowerCase() : "";
+    const avg = challengeHistoryAverage(draft, dzData(), todayIso);
+    let html = "";
+    if (draft.kind === "spend" && avg !== null) {
+      html = avg === 0 ? `Nos últimos 3 meses não houve gasto${cat ? ` com ${escapeHtml(cat)}` : ""}.`
+        : `Seus últimos 3 meses: média de <b>${escapeHtml(dzMoney(Math.round(avg)))}</b>${cat ? ` com ${escapeHtml(cat)}` : ""}.`;
+      if (avg > 0 && draft.target > 0 && draft.target < avg) html += ` Com ${escapeHtml(dzMoney(draft.target))} você economiza <b>~${escapeHtml(dzMoney(Math.round(avg - draft.target)))}/mês</b>.`;
+      if (dzLinkedLimit(draft)) html += " É o mesmo limite de Finanças › Controle.";
+    } else if (draft.kind === "save" && draft.savingsId) {
+      const goal = (state.savingsGoals || []).find((g) => g.id === draft.savingsId);
+      const deadline = draft.deadline || dzMonthEnd();
+      const days = Math.max(1, Math.round((new Date(`${deadline}T12:00:00`) - new Date(`${todayIso}T12:00:00`)) / 86400000) + 1);
+      if (goal) html = `Na caixinha ${escapeHtml(goal.name)}: <b>${escapeHtml(dzMoney(goal.saved || 0))}</b>${Number(goal.target) > 0 ? ` de ${escapeHtml(dzMoney(goal.target))}` : ""}.`;
+      if (goal && draft.target > 0) html += ` Para guardar ${escapeHtml(dzMoney(draft.target))}: <b>${escapeHtml(formatCurrency(Math.round((draft.target / days) * 100) / 100))} por dia</b>${days > 7 ? ` ou ${escapeHtml(dzMoney(Math.round(draft.target / (days / 7))))} por semana` : ""}.`;
+    } else if (draft.kind === "nospend" && avg !== null) {
+      html = `Nos últimos meses: em média <b>${Math.round(avg)} dias</b> sem ${escapeHtml(cat || "gastar")}.`;
+    } else if (draft.kind === "tasks" && avg !== null) {
+      html = `Nas últimas 4 semanas: em média <b>${Math.round(avg)} tarefa${Math.round(avg) === 1 ? "" : "s"}</b> por semana.`;
+    } else if (draft.kind === "bills") {
+      const p = challengeProgress({ kind: "bills", workspaceId: draft.workspaceId, createdAt: todayIso }, dzData(), todayIso);
+      html = p.total
+        ? `Este mês: <b>${p.total} conta${p.total === 1 ? "" : "s"}</b> a pagar${p.next ? ` · próxima: ${escapeHtml(p.next.description)} em ${dzShortDate(p.next.due)}` : ""}.`
+        : "Ainda não há contas agendadas neste mês. Agende em Finanças › Contas a pagar — o desafio passa a contar sozinho.";
+    }
+    insight.innerHTML = html ? `${bdIcon("bars")}<span>${html}</span>` : "";
+    insight.hidden = !html;
+  };
+
+  const mountForm = () => {
+    slot.innerHTML = current ? dzFormHtml(current, existing) : "";
+    sheet.querySelectorAll("[data-dz-pick]").forEach((b) => {
+      const on = Boolean(current) && b.dataset.dzPick === current.kind;
+      b.classList.toggle("is-selected", on);
+      if (b.getAttribute("role") === "radio") b.setAttribute("aria-checked", String(on));
+    });
+    const form = slot.querySelector(".dz-form");
+    if (!form) return;
+    form.addEventListener("input", () => { form.querySelector(".dz-error").hidden = true; paintInsight(form); });
+    form.addEventListener("change", (event) => {
+      if (event.target.name === "categoryId" && current.kind === "spend") {
+        const limit = dzLinkedLimit(read(form));
+        if (limit && !form.elements.target.value) form.elements.target.value = Number(limit.limit).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+      }
+      paintInsight(form);
+    });
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const draft = read(form);
+      const error = form.querySelector(".dz-error");
+      const fail = (text, focus) => { error.textContent = text; error.hidden = false; focus?.focus(); };
+      // Um desafio igual no mesmo espaço só confunde: aponta para o que já existe.
+      const twin = dzList().find((c) => c.id !== existing?.id && c.kind === draft.kind && (draft.kind === "tasks" || c.workspaceId === draft.workspaceId)
+        && (draft.kind === "spend" || draft.kind === "nospend" ? c.categoryId === draft.categoryId : draft.kind === "save" ? c.savingsId === draft.savingsId : true));
+      if (twin) return fail(`Você já tem “${dzTitle(twin)}”. Toque nele na lista para ajustar.`);
+      if (draft.kind === "save" && !draft.savingsId) return fail("Escolha a caixinha onde o dinheiro vai entrar.");
+      if (draft.kind === "save" && draft.deadline && draft.deadline < todayIso) return fail("Escolha uma data de hoje em diante.", form.elements.deadline);
+      if (draft.kind !== "bills") {
+        const max = draft.kind === "nospend" ? 31 : draft.kind === "tasks" ? 100 : 10_000_000;
+        if (!(draft.target > 0) || draft.target > max) {
+          return fail(draft.kind === "nospend" ? "Informe de 1 a 31 dias." : draft.kind === "tasks" ? "Informe de 1 a 100 tarefas." : "Informe um valor maior que zero.", form.elements.target);
+        }
+      }
+      if (draft.kind === "save") {
+        const goal = (state.savingsGoals || []).find((g) => g.id === draft.savingsId);
+        // Trocar de caixinha (ou criar) recomeça a contagem a partir de agora.
+        if (!existing || existing.savingsId !== draft.savingsId) { draft.baseline = Number(goal?.saved) || 0; draft.createdAt = todayIso; }
+        draft.deadline = draft.deadline || dzMonthEnd();
+      }
+      close();
+      saveChallenge(draft);
+    });
+    if (!existing) requestAnimationFrame(() => form.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" }));
+    paintInsight(form);
+  };
+
   sheet.addEventListener("click", (event) => {
     if (event.target === sheet || event.target.closest("[data-close]")) return close();
     const pick = event.target.closest("[data-dz-pick]");
     if (pick) {
+      if (pick.dataset.dzPick === "manual") { close(); openPlannerQuickAdd("goal"); return; }
+      current = fresh(pick.dataset.dzPick);
+      mountForm();
+      return;
+    }
+    const space = event.target.closest("[data-dz-space]");
+    if (space) {
+      space.parentElement.querySelectorAll("[data-dz-space]").forEach((b) => b.setAttribute("aria-checked", String(b === space)));
+      const form = space.closest(".dz-form");
+      const draft = read(form);
+      // A caixinha e o limite dependem do espaço: refaz o formulário.
+      if (current.kind === "save" || current.kind === "spend") {
+        current = { ...draft, workspaceId: space.dataset.dzSpace };
+        mountForm();
+      } else paintInsight(form);
+      return;
+    }
+    if (event.target.closest("[data-dz-new-savings]")) {
       close();
-      if (pick.dataset.dzPick === "manual") openPlannerQuickAdd("goal");
-      else openChallengeSheet({ kind: pick.dataset.dzPick });
+      setActiveFinanceWorkspace(current.workspaceId || "personal");
+      setView("finances");
+      openFinSavingsModal();
       return;
     }
     if (event.target.closest("[data-dz-delete]") && existing) {
@@ -8543,66 +8840,11 @@ function openChallengeSheet({ kind = "", id = "" } = {}) {
       deleteChallenge(existing.id);
     }
   });
-  const form = sheet.querySelector(".dz-form");
-  if (!form) { requestAnimationFrame(() => sheet.querySelector("[data-dz-pick]")?.focus()); return; }
-  const read = () => ({
-    ...current,
-    target: Number(String(form.elements.target.value).replace(",", ".")) || 0,
-    categoryId: form.elements.categoryId ? form.elements.categoryId.value : "",
-    workspaceId: form.elements.workspaceId ? form.elements.workspaceId.value : "personal",
-  });
-  const insight = form.querySelector(".dz-insight");
-  const paintInsight = () => {
-    const draft = read();
-    const avg = challengeHistoryAverage(draft, { finances: state.finances || [], tasks: state.tasks || [] }, todayIso);
-    const cat = draft.categoryId ? dzCatName(draft.categoryId).toLowerCase() : "";
-    let text = "";
-    if (avg !== null) {
-      if (draft.kind === "spend" && avg === 0) {
-        text = `Nos últimos 3 meses não houve gasto${cat ? ` com ${cat}` : ""}.`;
-      } else if (draft.kind === "spend") {
-        text = `Seus últimos 3 meses: média de ${formatCurrency(avg)}${cat ? ` com ${cat}` : ""}.`;
-        if (draft.target > 0 && draft.target < avg) text += ` Com ${formatCurrency(draft.target)} você economiza ~${formatCurrency(avg - draft.target)} por mês.`;
-      } else if (draft.kind === "save") text = `Nos últimos 3 meses sobrou, em média, ${formatCurrency(avg)} por mês.`;
-      else if (draft.kind === "nospend") text = `Nos últimos meses: em média ${Math.round(avg)} dias sem ${cat || "gastar"}.`;
-      else text = `Nas últimas 4 semanas: em média ${Math.round(avg)} tarefa${Math.round(avg) === 1 ? "" : "s"} por semana.`;
-    }
-    insight.textContent = text;
-    insight.hidden = !text;
-    // Limite já existente na categoria: é o mesmo número (Finanças › Controle).
-    const note = form.querySelector("[data-dz-link-note]");
-    if (note) {
-      const limit = dzLinkedLimit(draft);
-      note.textContent = limit ? "Usa o mesmo limite de Finanças › Controle — mudar aqui muda lá também."
-        : draft.categoryId ? "O limite também passa a aparecer em Finanças › Controle." : "";
-      note.hidden = !note.textContent;
-    }
-  };
-  form.addEventListener("input", paintInsight);
-  form.addEventListener("change", (event) => {
-    // Escolheu uma categoria que já tem Limite e o alvo está vazio: usa ele.
-    if (event.target.name === "categoryId" && !form.elements.target.value) {
-      const limit = dzLinkedLimit(read());
-      if (limit) form.elements.target.value = String(Number(limit.limit));
-    }
-    paintInsight();
-  });
-  paintInsight();
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const draft = read();
-    const error = form.querySelector(".dz-error");
-    const max = draft.kind === "nospend" ? 31 : draft.kind === "tasks" ? 100 : 10_000_000;
-    if (!(draft.target > 0) || draft.target > max) {
-      error.textContent = draft.kind === "nospend" ? "Informe de 1 a 31 dias." : draft.kind === "tasks" ? "Informe de 1 a 100 tarefas." : "Informe um valor maior que zero.";
-      error.hidden = false;
-      form.elements.target.focus();
-      return;
-    }
-    close();
-    saveChallenge(draft);
-  });
-  requestAnimationFrame(() => form.querySelector("select, input")?.focus());
+  mountForm();
+  // Foco na janela (não no primeiro modelo, que pareceria já escolhido).
+  const card = sheet.querySelector(".dz-sheet");
+  card.tabIndex = -1;
+  requestAnimationFrame(() => (existing ? sheet.querySelector(".dz-form select, .dz-form input") : null)?.focus({ preventScroll: true }) ?? card.focus({ preventScroll: true }));
 }
 
 function saveChallenge(draft) {
@@ -8610,9 +8852,9 @@ function saveChallenge(draft) {
   if (!ch) return;
   state.challenges ||= [];
   const index = state.challenges.findIndex((c) => c.id === ch.id);
-  if (index >= 0) state.challenges[index] = { ...state.challenges[index], ...ch, updatedAt: new Date().toISOString() };
+  if (index >= 0) state.challenges[index] = { ...ch, updatedAt: new Date().toISOString() };
   else state.challenges.push({ ...ch, updatedAt: new Date().toISOString() });
-  // "Gastar até…" com categoria = o mesmo limite de Finanças (um número só).
+  // "Gastar menos com…" com categoria = o mesmo limite de Finanças (um número só).
   if (ch.kind === "spend" && ch.categoryId) {
     state.finGoals ||= [];
     const goal = state.finGoals.find((g) => g.categoryId === ch.categoryId && (g.workspaceId || "personal") === ch.workspaceId);
@@ -8620,19 +8862,19 @@ function saveChallenge(draft) {
     else state.finGoals.push({ id: crypto.randomUUID(), categoryId: ch.categoryId, limit: ch.target, workspaceId: ch.workspaceId });
   }
   saveState();
-  renderPlannerFocus();
-  if (typeof renderFinances === "function" && document.querySelector("#financesView.active")) renderFinances();
+  renderPlannerChallenges();
+  if (document.querySelector("#financesView.active")) renderFinances();
   showToast(index >= 0 ? "Desafio atualizado." : "Desafio criado! O progresso já está calculado.", { tone: "success" });
 }
 
 async function deleteChallenge(id) {
   const ch = dzList().find((c) => c.id === id);
   if (!ch) return;
-  const message = ch.kind === "spend" && ch.categoryId ? "O limite da categoria continua em Finanças › Controle." : "Seus lançamentos e tarefas não mudam.";
+  const message = ch.kind === "spend" && ch.categoryId ? "O limite da categoria continua em Finanças › Controle." : ch.kind === "save" ? "O dinheiro da caixinha não muda." : "Seus lançamentos e tarefas não mudam.";
   if (!(await confirmDelete("o desafio", dzTitle(ch), message))) return;
   state.challenges = (state.challenges || []).filter((c) => c.id !== id);
   saveState();
-  renderPlannerFocus();
+  renderPlannerChallenges();
   showToast("Desafio excluído.");
 }
 
@@ -8640,11 +8882,12 @@ function openChallengeActions(id) {
   const ch = dzList().find((c) => c.id === id);
   if (!ch) return;
   const p = dzProgress(ch);
-  const actions = [
-    { label: ch.kind === "spend" ? "Ajustar limite" : ch.kind === "tasks" || ch.kind === "nospend" ? "Ajustar número" : "Ajustar alvo", icon: "pencil", run: () => openChallengeSheet({ id }) },
-  ];
-  if (ch.kind === "tasks") actions.push({ label: "Ver tarefas", icon: "task-check", run: () => document.querySelector("#plannerListBody")?.scrollIntoView({ behavior: "smooth", block: "start" }) });
-  else actions.push({ label: "Ver lançamentos do mês", icon: "wallet", run: () => { setActiveFinanceWorkspace?.(ch.workspaceId || "personal"); setView("finances"); } });
+  if (ch.kind === "save" && p.status === "lost") { openChallengeSheet({ id }); return; }
+  const adjust = { spend: "Ajustar limite", save: "Ajustar valor ou data", nospend: "Ajustar dias", tasks: "Ajustar número", bills: "Ajustar espaço" }[ch.kind];
+  const actions = [{ label: adjust, icon: "pencil", run: () => openChallengeSheet({ id }) }];
+  if (ch.kind === "tasks") actions.push({ label: "Ver tarefas", icon: "task-check", run: () => setPlannerTab("list") });
+  else if (ch.kind === "save") actions.push({ label: "Abrir caixinha", icon: "piggy", run: () => { setActiveFinanceWorkspace(ch.workspaceId || "personal"); setView("finances"); openFinSavingsModal(ch.savingsId); } });
+  else actions.push({ label: ch.kind === "bills" ? "Ver contas a pagar" : "Ver lançamentos do mês", icon: "wallet", run: () => { setActiveFinanceWorkspace(ch.workspaceId || "personal"); setView("finances"); } });
   actions.push({ label: "Excluir desafio", icon: "trash", danger: true, run: () => deleteChallenge(id) });
   finActionSheet({ title: dzTitle(ch), sub: dzHint(ch, p), actions });
 }
@@ -9098,7 +9341,8 @@ function renderPlannerAgenda() {
 
 function renderPlanner() {
   renderPlannerGoalsStrip();
-  if (plannerActiveTab === "list") {
+  if (plannerActiveTab === "challenges") renderPlannerChallenges();
+  else if (plannerActiveTab === "list") {
     renderPlannerList();
     renderPlannerAgenda();
   } else if (plannerActiveTab === "day") renderPlannerDay();
@@ -9234,8 +9478,8 @@ function bindPlannerNav() {
     renderPlannerList();
   });
 
-  // Desafios do mês: criar, abrir ações e ir às metas com etapas
-  document.querySelector("#plannerFocus")?.addEventListener("click", (event) => {
+  // Desafios: criar, abrir ações e ir às metas com etapas
+  document.querySelector("#plannerChallenges")?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-dz-action]");
     if (!button) return;
     const action = button.dataset.dzAction;
@@ -9329,7 +9573,7 @@ function togglePlannerGoalExpand(id, event) {
 }
 
 function renderPlannerGoalsStrip() {
-  renderPlannerFocus();
+  renderChallengesTabBadge();
   const root = document.querySelector("#plannerGoalsStrip");
   if (!root) return;
   const goals = state.goals;
@@ -13770,6 +14014,7 @@ function saveExpense(event) {
       date: valueOf("#expenseDate") || todayIso,
       accountId: valueOf("#expenseAccount") || "",
       workspaceId: activeWorkspaceId,
+      ...addedByStamp(activeWorkspaceId),
     };
     state.finances.unshift(entry);
     const rule = finPendingRuleId ? (state.finRules || []).find((item) => item.id === finPendingRuleId) : null;

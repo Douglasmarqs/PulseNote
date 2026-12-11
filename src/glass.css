@@ -8,7 +8,7 @@
       manda; "R$" e centavos ficam menores e discretos. */
 
 /* ---------- 1. Superfícies em vidro ---------- */
-.bd-shell .bd-card:is(.bd-kpi, .bf-kpi, .bp-focus),
+.bd-shell .bd-card:is(.bd-kpi, .bf-kpi),
 .bd-shell .bf-plan-wrap > .bf-plan-hero,
 .bd-shell .bf-budget-list .bb-hero,
 .bd-shell .bf-rep .bf-rep-sum {
@@ -22,7 +22,7 @@
 }
 /* Tom de cada bloco: verde quando é entrada/saldo/bom, vermelho quando é
    saída ou passou do limite, âmbar para atenção. */
-.bd-shell .bd-card:is(.bd-kpi--balance, .bd-kpi--income, .bf-kpi--in, .bf-kpi--bal, .bp-focus),
+.bd-shell .bd-card:is(.bd-kpi--balance, .bd-kpi--income, .bf-kpi--in, .bf-kpi--bal),
 .bd-shell .bf-plan-wrap > .bf-plan-hero.is-good { --pn-tone: var(--bd-green); }
 .bd-shell .bd-card:is(.bd-kpi--spend, .bf-kpi--out),
 .bd-shell .bd-card.bf-kpi.is-negative,

@@ -49,6 +49,7 @@ const { FieldValue, getFirebaseAdmin } = require("./_lib/firebaseAdmin");
 const { isNotificationEnabled } = require("./_lib/notificationPrefs");
 const { buildBudgetAlerts, mergeBudgetAlerts, categoryName } = require("./_lib/budgetPace");
 const { buildMonthlyReport, reportPlainText, shiftMonth } = require("../src/monthly-insights.js");
+const { buildChallengeWeekNotification, buildChallengeMonthNotification } = require("./_lib/challengeMessages");
 const crypto = require("node:crypto");
 const { Receiver } = require("@upstash/qstash");
 const { getRuntimeConfig } = require("./_lib/adminConfig");
@@ -97,7 +98,7 @@ const COOLDOWN_HOURS = {
 };
 
 function cooldownHoursFor(key) {
-  if (key.startsWith("task_") || key.startsWith("goalDue_") || key.startsWith("budget") || key === "monthlyReport") return 0;
+  if (key.startsWith("task_") || key.startsWith("goalDue_") || key.startsWith("budget") || key === "monthlyReport" || key.startsWith("challenge")) return 0;
   if (key.startsWith("event_")) return COOLDOWN_HOURS.event;
   if (key.startsWith("goal_")) return COOLDOWN_HOURS.goalAlmost;
   return COOLDOWN_HOURS[key] ?? 24;
@@ -373,6 +374,12 @@ function buildNotifications(state, todayIso, now, timeZone = DEFAULT_TIME_ZONE) 
   // (se a pessoa estiver sem sinal no dia 1, ainda chega depois).
   const monthlyReport = buildMonthlyReportNotification(state, todayIso);
   if (monthlyReport) results.push(monthlyReport);
+
+  // Desafios: fechamento da semana (domingo à noite) e resumo do mês.
+  const challengeWeek = buildChallengeWeekNotification(state, todayIso, partsInTimeZone(now, timeZone).hour);
+  if (challengeWeek) results.push(challengeWeek);
+  const challengeMonth = buildChallengeMonthNotification(state, todayIso);
+  if (challengeMonth) results.push(challengeMonth);
 
   return results.filter((item) => isNotificationEnabled(state.notificationPrefs, item.key));
 }

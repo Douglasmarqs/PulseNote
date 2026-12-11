@@ -649,7 +649,6 @@ body.bdo-open { overflow: hidden; }
 .bp-count { display: inline-grid; place-items: center; height: 22px; padding: 0 9px; border-radius: 8px; background: var(--bd-card-2); border: 1px solid var(--bd-line); font-size: 11.5px; font-weight: 600; color: var(--bd-text-2); }
 
 /* Foco da semana */
-.bp-focus { padding: 16px 20px 14px; border-color: var(--bd-green-line); background: var(--bd-kpi-green); }
 
 /* Grupos e tarefas */
 .bp-task-groups { display: grid; gap: 8px; min-height: 0; overflow-y: auto; margin: 0 -4px; padding: 0 4px; scrollbar-width: thin; }
@@ -784,7 +783,6 @@ body.bdo-open { overflow: hidden; }
   .bp-tabs button { padding: 0 4px; gap: 5px; font-size: 13px; }
   .bp-grid { display: flex; flex-direction: column; gap: 12px; }
   .bp-main { display: contents; }
-  .bp-focus { order: 1; padding: 14px; }
   .bp-tasks { order: 2; max-height: none; padding: 14px; }
   .bp-agenda { order: 3; padding: 14px; gap: 10px; }
   .bp-agenda-head h3 { font-size: 0; }
@@ -2718,7 +2716,6 @@ html.pn-scroll-locked body { overflow: clip; }
 @keyframes pfPop { 0% { transform: scale(.85); } 60% { transform: scale(1.06); } 100% { transform: none; } }
 
 /* Cartão "Foco da semana" */
-.bp-focus { padding: 0 !important; overflow: hidden; }
 .pf { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ring main actions" "steps steps steps" "foot foot foot"; align-items: center; column-gap: 16px; row-gap: 14px; padding: 18px;
   background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--bd-primary) 16%, transparent) 0%, transparent 55%), radial-gradient(90% 120% at 100% 100%, color-mix(in srgb, var(--bd-cyan, #22c3e6) 10%, transparent) 0%, transparent 60%); }
 .pf.is-complete { background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--bd-green) 18%, transparent) 0%, transparent 60%); }
@@ -2967,15 +2964,15 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
 
 /* ---------- v27: abas do Planner (Lista · Dia · Semana · Mês) ---------- */
 #plannerView .bp-tabs.planner-tabs {
-  --tab-gap: 4px; position: relative; isolation: isolate; display: inline-grid !important; grid-template-columns: repeat(4, 112px) !important;
-  gap: var(--tab-gap) !important; width: auto; min-width: 0; padding: 5px !important; overflow: visible !important;
+  --tab-gap: 4px; position: relative; isolation: isolate; display: inline-grid !important; grid-template-columns: repeat(5, minmax(0, 108px)) !important;
+  gap: var(--tab-gap) !important; width: auto; min-width: 0; flex: 0 1 auto; padding: 5px !important; overflow: visible !important;
   border: 1px solid var(--bd-line-strong) !important; border-radius: 18px !important;
   background: linear-gradient(180deg, color-mix(in srgb, var(--bd-card-2) 85%, transparent), color-mix(in srgb, var(--bd-card) 90%, transparent)) !important;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 12px 28px -22px rgba(0,0,0,.8) !important;
 }
 #plannerView .bp-tabs .bp-tab-ink {
   position: absolute; z-index: 0; top: 5px; bottom: 5px; left: 5px;
-  width: calc((100% - 10px - 3 * var(--tab-gap)) / 4); border-radius: 13px;
+  width: calc((100% - 10px - 4 * var(--tab-gap)) / 5); border-radius: 13px;
   background: linear-gradient(135deg, #7b6bff 0%, #5b4dff 55%, #4f7bff 100%);
   box-shadow: 0 10px 22px -10px rgba(91, 77, 255, .85), inset 0 1px 0 rgba(255,255,255,.22);
   transform: translateX(calc(var(--tab-i, 0) * (100% + var(--tab-gap))));
@@ -2997,12 +2994,9 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
 #plannerView .bp-tabs.planner-tabs button:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--bd-primary) !important; }
 :root[data-theme="light"] #plannerView .bp-tabs.planner-tabs { background: #fff !important; }
 @media (max-width: 760px) {
-  #plannerView .bp-tabs.planner-tabs { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; width: 100%; padding: 5px !important; }
-  #plannerView .bp-tabs.planner-tabs button { flex-direction: row; height: 42px !important; gap: 6px !important; padding: 0 4px !important; font-size: 13px !important; }
+  #plannerView .bp-tabs.planner-tabs { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; width: 100%; padding: 5px !important; }
+  #plannerView .bp-tabs.planner-tabs button { flex-direction: column; height: 50px !important; gap: 3px !important; padding: 0 2px !important; font-size: 11.5px !important; }
   #plannerView .bp-tabs.planner-tabs button .i { width: 16px !important; height: 16px !important; }
-}
-@media (max-width: 360px) {
-  #plannerView .bp-tabs.planner-tabs button { flex-direction: column; height: 50px !important; gap: 3px !important; font-size: 11.5px !important; }
 }
 @media (prefers-reduced-motion: reduce) { #plannerView .bp-tabs .bp-tab-ink { transition: none; } }
 
