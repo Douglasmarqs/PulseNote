@@ -4,6 +4,7 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
+import { challengeProgress, challengeHistoryAverage, normalizeChallenge } from "./challenges.js";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
@@ -2623,6 +2624,7 @@ function normalizeState(parsed) {
   if (!parsed.creditCards) parsed.creditCards = [];
   if (!parsed.scheduledFinances) parsed.scheduledFinances = [];
   if (!Array.isArray(parsed.savingsGoals)) parsed.savingsGoals = [];
+  if (!Array.isArray(parsed.challenges)) parsed.challenges = [];
   if (!Array.isArray(parsed.finRules)) parsed.finRules = [];
   if (!Array.isArray(parsed.finActivity)) parsed.finActivity = [];
   if (!parsed.financialSettings || typeof parsed.financialSettings !== "object") parsed.financialSettings = { safetyReserve: 0 };
@@ -2688,6 +2690,7 @@ function loadDefaultState() {
     creditCards: [],
     scheduledFinances: [],
     savingsGoals: [],
+    challenges: [],
     finRules: [],
     finActivity: [],
     financeAccounts: [],
@@ -2818,6 +2821,12 @@ function createDesignPreviewState(mode = "1") {
       { id: "preview-goal-saude", categoryId: "saude", limit: 400, workspaceId: "personal" },
       { id: "preview-goal-assinaturas", categoryId: "assinaturas", limit: 280, workspaceId: "personal" },
       { id: "preview-goal-outros", categoryId: "outros", limit: 320, workspaceId: "personal" },
+    ],
+    // Desafios do mês (Planner) — o de alimentação usa o Limite acima
+    challenges: [
+      { id: "preview-dz-food", kind: "spend", categoryId: "alimentacao", target: 1000, workspaceId: "personal" },
+      { id: "preview-dz-save", kind: "save", target: 1500, workspaceId: "personal" },
+      { id: "preview-dz-tasks", kind: "tasks", target: 4, workspaceId: "personal" },
     ],
     savingsGoals: [
       { id: "preview-save-trip", name: "Viagem de férias", target: 6000, saved: 3200, icon: "plane", workspaceId: "personal" },
@@ -8211,9 +8220,8 @@ function emptyStateCompactHtml({ iconName = "sparkle", text, tone = "accent" }) 
 }
 
 // ── Planner (visual dos quadros) ────────────────────────────
-// Lista = foco da semana + tarefas por grupo + compromissos da semana por hora
+// Lista = desafios do mês + tarefas por grupo + compromissos da semana por hora
 // + agenda do dia. Dia / Semana / Mês continuam existindo, com o mesmo visual.
-let plannerFocusIndex = null; // null = primeira meta ainda não concluída
 const plannerCollapsedGroups = new Set();
 let plannerGroupsInitialised = false;
 let plannerEditingTaskId = null;
@@ -8241,18 +8249,6 @@ function plannerEventStyle(ev) {
   let hash = 0;
   for (const ch of String(ev.id)) hash = (hash * 31 + ch.charCodeAt(0)) % 997;
   return { tone: ["blue", "green", "purple", "amber"][hash % 4], icon: "calendar" };
-}
-
-// ── Foco da semana ──────────────────────────────────────────
-function plannerFocusGoal() {
-  const goals = state.goals || [];
-  if (!goals.length) return null;
-  let index = plannerFocusIndex;
-  if (index === null || index >= goals.length) {
-    const firstOpen = goals.findIndex((g) => !goalStats(g).complete);
-    index = firstOpen >= 0 ? firstOpen : 0;
-  }
-  return { goal: goals[index], index, total: goals.length };
 }
 
 // Progresso de uma meta. Com etapas nomeadas, elas mandam no progresso;
@@ -8327,124 +8323,328 @@ function setGoalStep(goalId, step) {
   if (next >= stats.total && !stats.complete) celebrateGoal(goalId);
 }
 
-const GOAL_IDEAS = ["Ler 2 livros", "Correr 20 km", "Guardar R$ 500", "Estudar 10 horas"];
+// ── Desafios do mês (substituem o "Foco da semana") ─────────────────
+// O progresso anda sozinho com o que a pessoa já registra: lançamentos e
+// tarefas concluídas (cálculo em src/challenges.js, o mesmo do servidor).
+// "Gastar até…" usa o MESMO limite de Finanças › Controle (um só número).
+// As metas antigas (com etapas, progresso manual) continuam no painel
+// "Metas", acessível pelo cartão.
+const DZ_TEMPLATES = [
+  { kind: "spend", icon: "wallet", label: "Gastar menos com…", hint: "Limite no mês para uma categoria ou para tudo" },
+  { kind: "save", icon: "piggy", label: "Fechar o mês com sobra", hint: "Receitas menos despesas do mês" },
+  { kind: "nospend", icon: "flag", label: "Dias sem gastar com…", hint: "Ex.: 20 dias sem delivery no mês" },
+  { kind: "tasks", icon: "task-check", label: "Tarefas por semana", hint: "Quantas tarefas concluir de segunda a domingo" },
+];
+const DZ_STATUS_LABEL = { ok: "No ritmo", warn: "Atenção", over: "Passou", done: "Cumprido" };
+const DZ_WEEK_LETTERS = ["S", "T", "Q", "Q", "S", "S", "D"];
 
-// Rótulo da semana do foco ("16–22 nov"): muda sozinho quando a semana vira.
-function plannerFocusWeekLabel() {
-  const days = getWeekDays(new Date(`${todayIso}T12:00:00`));
-  const first = new Date(`${days[0]}T12:00:00`);
-  const last = new Date(`${days[6]}T12:00:00`);
-  return first.getMonth() === last.getMonth()
-    ? `${first.getDate()}–${last.getDate()} ${BD_MONTHS[last.getMonth()]}`
-    : `${first.getDate()} ${BD_MONTHS[first.getMonth()]} – ${last.getDate()} ${BD_MONTHS[last.getMonth()]}`;
+// Limite de Finanças (finGoals) do mesmo espaço + categoria, se houver.
+function dzLinkedLimit(ch) {
+  if (ch.kind !== "spend" || !ch.categoryId) return null;
+  return (state.finGoals || []).find((g) => g.categoryId === ch.categoryId && (g.workspaceId || "personal") === (ch.workspaceId || "personal") && Number(g.limit) > 0) || null;
 }
 
-let plannerFocusExpanded = false;
-let plannerFocusPainted = { goalId: "", percent: 0 };
-let plannerFocusAdvanceTimer = 0;
+function dzChallenge(raw) {
+  const ch = normalizeChallenge(raw);
+  if (!ch) return null;
+  const linked = dzLinkedLimit(ch);
+  return linked ? { ...ch, target: Number(linked.limit) } : ch;
+}
 
-// Foco da semana — versão compacta: anel pequeno + título + trilha de
-// etapas numa linha, e um único botão para avançar. As etapas nomeadas
-// ficam recolhidas ("Ver etapas") para não empurrar a lista de tarefas.
+function dzList() {
+  return (state.challenges || []).map(dzChallenge).filter(Boolean);
+}
+
+function dzProgress(ch) {
+  return challengeProgress(ch, { finances: state.finances || [], tasks: state.tasks || [] }, todayIso);
+}
+
+function dzCatName(categoryId) {
+  return categoryId ? finCatName(categoryId) : "";
+}
+
+function dzTitle(ch) {
+  const money = formatCurrency(ch.target).replace(/,00$/, "");
+  if (ch.kind === "spend") return ch.categoryId ? `${dzCatName(ch.categoryId)} até ${money}` : `Gastos do mês até ${money}`;
+  if (ch.kind === "save") return `Sobrar ${money} no mês`;
+  if (ch.kind === "nospend") return `${ch.target} dias sem ${ch.categoryId ? dzCatName(ch.categoryId).toLowerCase() : "gastar"}`;
+  return `${ch.target} tarefa${ch.target === 1 ? "" : "s"} por semana`;
+}
+
+function dzSource(ch) {
+  const ws = (ch.workspaceId || "personal") !== "personal" ? ` · ${workspaceLabel(ch.workspaceId)}` : "";
+  if (ch.kind === "spend") return `Automático · ${ch.categoryId ? `categoria ${dzCatName(ch.categoryId)}` : "todas as despesas"}${ws}`;
+  if (ch.kind === "save") return `Automático · receitas − despesas${ws}`;
+  if (ch.kind === "nospend") return `Automático · ${ch.categoryId ? `gastos com ${dzCatName(ch.categoryId)}` : "todos os gastos"}${ws}`;
+  return "Automático · tarefas concluídas";
+}
+
+function dzIcon(ch) {
+  if (ch.kind === "spend") return (ch.categoryId && finCategoryIconName(ch.categoryId)) || "wallet";
+  return DZ_TEMPLATES.find((t) => t.kind === ch.kind)?.icon || "target";
+}
+
+function dzStreakText(ch, p) {
+  if (!p.streak) return "";
+  const unit = ch.kind === "tasks" ? (p.streak === 1 ? "semana" : "semanas") : (p.streak === 1 ? "mês" : "meses");
+  return ` · 🔥 ${p.streak} ${unit} seguid${ch.kind === "tasks" ? "a" : "o"}${p.streak === 1 ? "" : "s"}`;
+}
+
+// Conta hoje (o mesmo número usado no "até R$ X por dia").
+function dzDaysLeftText(p) {
+  const left = p.daysLeft;
+  return left <= 1 ? "último dia do mês" : `restam ${left} dias`;
+}
+
+function dzNumbers(ch, p) {
+  if (ch.kind === "spend") return `<b>${escapeHtml(formatCurrency(p.value))}</b> de ${escapeHtml(formatCurrency(p.target))} · ${dzDaysLeftText(p)}`;
+  if (ch.kind === "save") return `<b>${escapeHtml(p.value < 0 ? `−${formatCurrency(Math.abs(p.value))}` : formatCurrency(p.value))}</b> de ${escapeHtml(formatCurrency(p.target))} · ${dzDaysLeftText(p)}`;
+  if (ch.kind === "nospend") return `<b>${p.value}</b> de ${p.target} dias · ${dzDaysLeftText(p)}`;
+  return `<b>${p.value}</b>/${p.target} esta semana`;
+}
+
+function dzHint(ch, p) {
+  const cat = ch.categoryId ? dzCatName(ch.categoryId).toLowerCase() : "";
+  if (ch.kind === "spend") {
+    if (p.status === "over") return `Passou ${formatCurrency(p.value - p.target)} do limite este mês.`;
+    if (p.status === "warn") return `No ritmo atual o mês fecha em ~${formatCurrency(p.projected)}. Para caber: até ${formatCurrency(p.perDay)} por dia.`;
+    return `Sobram ${formatCurrency(p.remaining)} · até ${formatCurrency(p.perDay)} por dia.`;
+  }
+  if (ch.kind === "save") {
+    if (p.status === "done") return "Alvo batido! É só manter até o fim do mês.";
+    if (p.value < 0) return "Por enquanto os gastos do mês passaram das receitas.";
+    return `Faltam ${formatCurrency(p.remaining)} para o alvo.`;
+  }
+  if (ch.kind === "nospend") {
+    if (p.status === "done") return "Desafio cumprido este mês! 🎉";
+    if (p.status === "over") return "Este mês não dá mais — no mês que vem começa de novo.";
+    const slack = p.slack === 1 ? "1 dia" : `${p.slack} dias`;
+    return `Ainda dá para ter gasto${cat ? ` com ${cat}` : ""} em ${slack} até o fim do mês.${p.spentToday ? " Hoje já teve." : ""}`;
+  }
+  if (p.status === "done") return "Semana fechada! 🎉";
+  return `Falta${p.remaining === 1 ? "" : "m"} ${p.remaining} até domingo.`;
+}
+
+function dzRowHtml(ch) {
+  const p = dzProgress(ch);
+  const pct = Math.max(0, Math.min(100, Math.round(p.pct * 100)));
+  const statusLabel = ch.kind === "nospend" && p.status === "over" ? "Não deu" : DZ_STATUS_LABEL[p.status];
+  const meter = ch.kind === "tasks"
+    ? `<span class="dz-week" aria-hidden="true">${p.week.map((d, i) => `<i class="${d.done ? "is-done" : ""}${d.iso === todayIso ? " is-today" : ""}${d.future ? " is-future" : ""}">${DZ_WEEK_LETTERS[i]}</i>`).join("")}</span>`
+    : `<span class="dz-bar" aria-hidden="true"><i style="width:${pct}%"></i><em style="left:${Math.round(p.pace * 100)}%"></em></span>`;
+  return `<li><button type="button" class="dz-row is-${p.status}" data-dz-action="open" data-dz-id="${escapeHtml(ch.id)}" aria-label="${escapeHtml(`${dzTitle(ch)} — ${statusLabel}`)}">
+    <span class="dz-ico" aria-hidden="true">${bdIcon(dzIcon(ch))}</span>
+    <span class="dz-copy"><strong>${escapeHtml(dzTitle(ch))}</strong><small>${escapeHtml(dzSource(ch))}</small></span>
+    <span class="dz-pill">${escapeHtml(statusLabel)}</span>
+    <span class="dz-nums">${dzNumbers(ch, p)}</span>
+    ${meter}
+    <span class="dz-hint">${escapeHtml(dzHint(ch, p) + dzStreakText(ch, p))}</span>
+  </button></li>`;
+}
+
 function renderPlannerFocus() {
   const root = document.querySelector("#plannerFocus");
   if (!root) return;
-  const focus = plannerFocusGoal();
-  const week = plannerFocusWeekLabel();
-  if (!focus) {
-    plannerFocusPainted = { goalId: "", percent: 0 };
-    root.innerHTML = `<div class="wf wf--empty">
-      <span class="wf-empty-ico" aria-hidden="true">${bdIcon("target")}</span>
-      <div class="wf-main">
-        <span class="wf-kicker">Foco da semana <em>${escapeHtml(week)}</em></span>
-        <h3>Escolha uma meta para acompanhar</h3>
-      </div>
-      <button type="button" class="bd-btn bd-btn--primary wf-cta" data-focus-action="new-goal">${bdIcon("plus")}<span>Criar meta</span></button>
-      <div class="wf-ideas" role="group" aria-label="Ideias de meta">${GOAL_IDEAS.map((idea) => `<button type="button" class="wf-idea" data-focus-action="idea" data-idea="${escapeHtml(idea)}">${escapeHtml(idea)}</button>`).join("")}</div>
+  root.setAttribute("aria-label", "Desafios do mês");
+  const month = BD_MONTHS_LONG[Number(todayIso.slice(5, 7)) - 1].toLowerCase();
+  const list = dzList();
+  const goals = (state.goals || []).length;
+  const metasLink = goals ? `<button type="button" class="dz-link" data-dz-action="metas">Metas com etapas (${goals})</button>` : "";
+  if (!list.length) {
+    root.innerHTML = `<div class="dz dz--empty">
+      <div class="dz-head"><span class="dz-kicker">${bdIcon("target")}Desafios de ${escapeHtml(month)}</span>${metasLink}</div>
+      <div class="dz-intro"><h3>Desafios que andam sozinhos</h3><p>Escolha um: o progresso é calculado com o que você já registra.</p></div>
+      <div class="dz-templates" role="group" aria-label="Escolher um desafio">${DZ_TEMPLATES.map((t) => `<button type="button" class="dz-template" data-dz-action="template" data-kind="${t.kind}"><span class="dz-ico" aria-hidden="true">${bdIcon(t.icon)}</span><span>${escapeHtml(t.label)}</span></button>`).join("")}</div>
     </div>`;
     return;
   }
-  const { goal, index, total } = focus;
-  const stats = goalStats(goal);
-  const nextMs = stats.named ? stats.milestones.find((m) => !m.done) : null;
-  const status = stats.complete
-    ? "Meta concluída"
-    : `${stats.done} de ${stats.total} etapa${stats.total === 1 ? "" : "s"}${nextMs ? ` · próxima: ${nextMs.title}` : ` · falta${stats.remaining === 1 ? "" : "m"} ${stats.remaining}`}`;
-  const sameGoal = plannerFocusPainted.goalId === goal.id;
-  const fromPercent = sameGoal ? plannerFocusPainted.percent : 0;
-  const justDone = stats.complete && sameGoal && plannerFocusPainted.percent < 100;
-  const pager = total > 1
-    ? `<div class="wf-pager" role="group" aria-label="Trocar meta em foco">
-        <button type="button" data-focus-action="prev" aria-label="Meta anterior">${bdIcon("chev-left")}</button>
-        <span aria-live="polite">${index + 1}/${total}</span>
-        <button type="button" data-focus-action="next" aria-label="Próxima meta">${bdIcon("chev-right")}</button>
-      </div>`
-    : "";
-  // Trilha: cada segmento é uma etapa (tocar marca/desmarca). Mais de 14
-  // etapas sem nome viram uma barra contínua.
-  let track;
-  if (stats.named) {
-    track = `<div class="wf-track" role="group" aria-label="Etapas de ${escapeHtml(goal.title)}">${stats.milestones.map((m) => `<button type="button" class="wf-seg${m.done ? " is-done" : ""}${nextMs && m.id === nextMs.id ? " is-next" : ""}" data-focus-action="toggle-ms" data-goal-id="${goal.id}" data-ms-id="${m.id}" aria-pressed="${m.done}" aria-label="${m.done ? "Desmarcar" : "Concluir"} etapa: ${escapeHtml(m.title)}" title="${escapeHtml(m.title)}"></button>`).join("")}</div>`;
-  } else if (stats.total <= 14) {
-    track = `<div class="wf-track" role="group" aria-label="Etapas de ${escapeHtml(goal.title)}">${Array.from({ length: stats.total }, (_, i) => `<button type="button" class="wf-seg${i < stats.done ? " is-done" : ""}${i === stats.done ? " is-next" : ""}" data-focus-action="set-step" data-goal-id="${goal.id}" data-step="${i + 1}" aria-label="Etapa ${i + 1}${i < stats.done ? " (feita)" : ""}"></button>`).join("")}</div>`;
-  } else {
-    track = `<div class="wf-bar" role="img" aria-label="${stats.done} de ${stats.total} etapas"><i style="width:${stats.percent}%"></i></div>`;
-  }
-  const list = stats.named && plannerFocusExpanded
-    ? `<ol class="wf-list">${stats.milestones.map((m) => `<li><button type="button" class="wf-item${m.done ? " is-done" : ""}" data-focus-action="toggle-ms" data-goal-id="${goal.id}" data-ms-id="${m.id}" aria-pressed="${m.done}"><i aria-hidden="true">${m.done ? bdIcon("check") : ""}</i><span>${escapeHtml(m.title)}</span></button></li>`).join("")}</ol>`
-    : "";
-  root.innerHTML = `<div class="wf${stats.complete ? " is-complete" : ""}${justDone ? " is-just-done" : ""}${sameGoal ? "" : " is-fresh"}" data-goal="${goal.id}">
-    <div class="wf-head">
-      <span class="wf-kicker">${bdIcon("target")}Foco da semana <em>${escapeHtml(week)}</em></span>
-      <div class="wf-tools">
-        ${pager}
-        <button type="button" class="wf-icon" data-focus-action="manage" aria-label="Todas as metas" title="Todas as metas">${bdIcon("dots-h")}</button>
-      </div>
+  root.innerHTML = `<div class="dz">
+    <div class="dz-head">
+      <span class="dz-kicker">${bdIcon("target")}Desafios de ${escapeHtml(month)}</span>
+      <div class="dz-tools"><button type="button" class="dz-new" data-dz-action="new">${bdIcon("plus")}<span>Novo</span></button></div>
     </div>
-    <div class="wf-body">
-      <span class="wf-ring${stats.complete ? " is-complete" : ""}" role="img" aria-label="${stats.percent}% concluído">
-        <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="wf-ring-track" cx="22" cy="22" r="18"/><circle class="wf-ring-bar" cx="22" cy="22" r="18" pathLength="100" style="--p:${fromPercent}"/></svg>
-        <span class="wf-ring-label">${stats.complete ? bdIcon("check") : `<b>${stats.percent}</b><small>%</small>`}</span>
-      </span>
-      <div class="wf-main">
-        <h3 title="${escapeHtml(goal.title)}">${escapeHtml(goal.title)}</h3>
-        <p>${escapeHtml(status)}</p>
-      </div>
-    </div>
-    ${track}
-    ${list}
-    <div class="wf-foot">
-      ${stats.named ? `<button type="button" class="wf-link" data-focus-action="expand" aria-expanded="${plannerFocusExpanded}">${plannerFocusExpanded ? "Ocultar etapas" : `Ver etapas (${stats.total})`}${bdIcon("chev-down")}</button>` : "<span></span>"}
-      <div class="wf-actions">
-        <button type="button" class="wf-icon" data-focus-action="step" data-goal-id="${goal.id}" data-delta="-1" aria-label="${stats.complete ? "Desfazer última etapa" : "Voltar uma etapa"}" title="${stats.complete ? "Desfazer última etapa" : "Voltar uma etapa"}"${stats.done ? "" : " disabled"}>${bdIcon("undo")}</button>
-        ${stats.complete
-          ? `<button type="button" class="bd-btn bd-btn--primary wf-advance" data-focus-action="new-goal">${bdIcon("plus")}<span>Nova meta</span></button>`
-          : `<button type="button" class="bd-btn bd-btn--primary wf-advance" data-focus-action="step" data-goal-id="${goal.id}" data-delta="1">${bdIcon("check")}<span>Concluir etapa</span></button>`}
-      </div>
-    </div>
+    <ul class="dz-list">${list.map(dzRowHtml).join("")}</ul>
+    ${goals ? `<div class="dz-foot">${metasLink}</div>` : ""}
   </div>`;
-  plannerFocusPainted = { goalId: goal.id, percent: stats.percent };
-  // O anel anda do valor anterior até o novo (sem reiniciar do zero).
-  const bar = root.querySelector(".wf-ring-bar");
-  if (bar && fromPercent !== stats.percent) requestAnimationFrame(() => requestAnimationFrame(() => bar.style.setProperty("--p", stats.percent)));
 }
 
-// Concluiu a meta em foco e há outra em aberto: depois de comemorar, o foco
-// passa sozinho para a próxima (sem precisar sair da tela nem recarregar).
-function schedulePlannerFocusAdvance(goalId) {
-  clearTimeout(plannerFocusAdvanceTimer);
-  const goal = state.goals.find((g) => g.id === goalId);
-  if (!goal || !goalStats(goal).complete) return;
-  const nextIndex = state.goals.findIndex((g) => g.id !== goalId && !goalStats(g).complete);
-  if (nextIndex < 0) return;
-  plannerFocusAdvanceTimer = setTimeout(() => {
-    const current = plannerFocusGoal();
-    if (current?.goal?.id !== goalId || !goalStats(current.goal).complete) return;
-    plannerFocusIndex = state.goals.findIndex((g) => g.id !== goalId && !goalStats(g).complete);
-    if (plannerFocusIndex < 0) plannerFocusIndex = null;
-    plannerFocusExpanded = false;
-    renderPlannerGoalsStrip();
-  }, 3400);
+function dzWorkspaceOptions(selected) {
+  const options = [
+    { id: "personal", label: "Pessoal" },
+    { id: "couple", label: "Casal privado" },
+    { id: "family", label: "Família privada" },
+    { id: "business", label: "Empresa" },
+    ...sharedFinanceSpaces.map((space) => ({ id: space.id, label: `Compartilhado · ${space.name}` })),
+  ];
+  return options.map((o) => `<option value="${escapeHtml(o.id)}"${o.id === selected ? " selected" : ""}>${escapeHtml(o.label)}</option>`).join("");
+}
+
+function dzCategoryOptions(selected, { allLabel }) {
+  const cats = getAllCategories("despesa");
+  return `<option value="">${escapeHtml(allLabel)}</option>${cats.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === selected ? " selected" : ""}>${escapeHtml(finCatName(c.id))}</option>`).join("")}`;
+}
+
+// Janela de criar/ajustar. Sem tipo escolhido, mostra os modelos.
+function openChallengeSheet({ kind = "", id = "" } = {}) {
+  document.querySelector("#dzSheet")?.remove();
+  const existing = id ? dzList().find((c) => c.id === id) : null;
+  const current = existing || (kind ? { kind, target: 0, categoryId: "", workspaceId: activeWorkspaceId || "personal" } : null);
+  const sheet = document.createElement("div");
+  sheet.id = "dzSheet";
+  sheet.className = "modal-backdrop";
+  const kindName = { spend: "Gastar menos", save: "Fechar com sobra", nospend: "Dias sem gastar", tasks: "Tarefas por semana" }[current?.kind];
+  const title = existing ? "Ajustar desafio" : kindName ? `Novo desafio · ${kindName}` : "Novo desafio";
+  let body;
+  if (!current) {
+    body = `<p class="dz-sheet-sub">Escolha um modelo. O app só pergunta o limite ou o alvo; o resto ele calcula.</p>
+      <div class="dz-pick">${DZ_TEMPLATES.map((t) => `<button type="button" class="dz-pick-item" data-dz-pick="${t.kind}"><span class="dz-ico" aria-hidden="true">${bdIcon(t.icon)}</span><span><strong>${escapeHtml(t.label)}</strong><small>${escapeHtml(t.hint)}</small></span>${bdIcon("chev-right")}</button>`).join("")}
+      <button type="button" class="dz-pick-item is-manual" data-dz-pick="manual"><span class="dz-ico" aria-hidden="true">${bdIcon("list-num")}</span><span><strong>Meta com etapas</strong><small>Progresso marcado por você (ex.: ler 2 livros)</small></span>${bdIcon("chev-right")}</button></div>`;
+  } else {
+    const k = current.kind;
+    const finance = k !== "tasks";
+    const linked = dzLinkedLimit(current);
+    const targetLabel = k === "spend" ? "Limite no mês (R$)" : k === "save" ? "Sobra no fim do mês (R$)" : k === "nospend" ? "Dias sem gastar no mês" : "Tarefas por semana";
+    const step = k === "spend" || k === "save" ? "0.01" : "1";
+    const max = k === "nospend" ? "31" : k === "tasks" ? "100" : "";
+    const example = { spend: "Ex.: 800", save: "Ex.: 500", nospend: "Ex.: 20", tasks: "Ex.: 5" }[k];
+    body = `<form class="dz-form" novalidate>
+      ${k === "spend" || k === "nospend" ? `<label class="field"><span class="field-label">Categoria</span><select class="field-input" name="categoryId">${dzCategoryOptions(current.categoryId, { allLabel: k === "spend" ? "Todas as despesas" : "Qualquer gasto" })}</select></label>` : ""}
+      <label class="field"><span class="field-label">${targetLabel}</span><input class="field-input" name="target" type="number" inputmode="${step === "1" ? "numeric" : "decimal"}" min="1"${max ? ` max="${max}"` : ""} step="${step}" placeholder="${example}" value="${current.target ? escapeHtml(String(current.target)) : ""}" aria-describedby="dzError" /></label>
+      ${finance ? `<label class="field"><span class="field-label">Espaço</span><select class="field-input" name="workspaceId">${dzWorkspaceOptions(current.workspaceId || "personal")}</select></label>` : ""}
+      <p class="dz-insight" aria-live="polite"></p>
+      ${k === "spend" ? `<p class="dz-note" data-dz-link-note>${linked ? "Usa o mesmo limite de Finanças › Controle — mudar aqui muda lá também." : ""}</p>` : ""}
+      <p class="dz-error" id="dzError" role="alert" hidden></p>
+      <div class="dz-actions">
+        ${existing ? `<button type="button" class="bf-danger-btn" data-dz-delete>${bdIcon("trash")}Excluir</button>` : ""}
+        <button type="submit" class="primary-button">${bdIcon("check")}<span>${existing ? "Salvar" : "Começar desafio"}</span></button>
+      </div>
+    </form>`;
+  }
+  sheet.innerHTML = `<div class="modal-card bf-modal dz-sheet" role="dialog" aria-modal="true" aria-labelledby="dzSheetTitle">
+    <div class="modal-header"><h2 id="dzSheetTitle">${title}</h2><button type="button" class="icon-button" data-close aria-label="Fechar">${bdIcon("x")}</button></div>
+    <div class="modal-body">${body}</div></div>`;
+  document.body.appendChild(sheet);
+  const close = () => { sheet.remove(); document.removeEventListener("keydown", onKey); };
+  const onKey = (event) => { if (event.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  sheet.addEventListener("click", (event) => {
+    if (event.target === sheet || event.target.closest("[data-close]")) return close();
+    const pick = event.target.closest("[data-dz-pick]");
+    if (pick) {
+      close();
+      if (pick.dataset.dzPick === "manual") openPlannerQuickAdd("goal");
+      else openChallengeSheet({ kind: pick.dataset.dzPick });
+      return;
+    }
+    if (event.target.closest("[data-dz-delete]") && existing) {
+      close();
+      deleteChallenge(existing.id);
+    }
+  });
+  const form = sheet.querySelector(".dz-form");
+  if (!form) { requestAnimationFrame(() => sheet.querySelector("[data-dz-pick]")?.focus()); return; }
+  const read = () => ({
+    ...current,
+    target: Number(String(form.elements.target.value).replace(",", ".")) || 0,
+    categoryId: form.elements.categoryId ? form.elements.categoryId.value : "",
+    workspaceId: form.elements.workspaceId ? form.elements.workspaceId.value : "personal",
+  });
+  const insight = form.querySelector(".dz-insight");
+  const paintInsight = () => {
+    const draft = read();
+    const avg = challengeHistoryAverage(draft, { finances: state.finances || [], tasks: state.tasks || [] }, todayIso);
+    const cat = draft.categoryId ? dzCatName(draft.categoryId).toLowerCase() : "";
+    let text = "";
+    if (avg !== null) {
+      if (draft.kind === "spend" && avg === 0) {
+        text = `Nos últimos 3 meses não houve gasto${cat ? ` com ${cat}` : ""}.`;
+      } else if (draft.kind === "spend") {
+        text = `Seus últimos 3 meses: média de ${formatCurrency(avg)}${cat ? ` com ${cat}` : ""}.`;
+        if (draft.target > 0 && draft.target < avg) text += ` Com ${formatCurrency(draft.target)} você economiza ~${formatCurrency(avg - draft.target)} por mês.`;
+      } else if (draft.kind === "save") text = `Nos últimos 3 meses sobrou, em média, ${formatCurrency(avg)} por mês.`;
+      else if (draft.kind === "nospend") text = `Nos últimos meses: em média ${Math.round(avg)} dias sem ${cat || "gastar"}.`;
+      else text = `Nas últimas 4 semanas: em média ${Math.round(avg)} tarefa${Math.round(avg) === 1 ? "" : "s"} por semana.`;
+    }
+    insight.textContent = text;
+    insight.hidden = !text;
+    // Limite já existente na categoria: é o mesmo número (Finanças › Controle).
+    const note = form.querySelector("[data-dz-link-note]");
+    if (note) {
+      const limit = dzLinkedLimit(draft);
+      note.textContent = limit ? "Usa o mesmo limite de Finanças › Controle — mudar aqui muda lá também."
+        : draft.categoryId ? "O limite também passa a aparecer em Finanças › Controle." : "";
+      note.hidden = !note.textContent;
+    }
+  };
+  form.addEventListener("input", paintInsight);
+  form.addEventListener("change", (event) => {
+    // Escolheu uma categoria que já tem Limite e o alvo está vazio: usa ele.
+    if (event.target.name === "categoryId" && !form.elements.target.value) {
+      const limit = dzLinkedLimit(read());
+      if (limit) form.elements.target.value = String(Number(limit.limit));
+    }
+    paintInsight();
+  });
+  paintInsight();
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const draft = read();
+    const error = form.querySelector(".dz-error");
+    const max = draft.kind === "nospend" ? 31 : draft.kind === "tasks" ? 100 : 10_000_000;
+    if (!(draft.target > 0) || draft.target > max) {
+      error.textContent = draft.kind === "nospend" ? "Informe de 1 a 31 dias." : draft.kind === "tasks" ? "Informe de 1 a 100 tarefas." : "Informe um valor maior que zero.";
+      error.hidden = false;
+      form.elements.target.focus();
+      return;
+    }
+    close();
+    saveChallenge(draft);
+  });
+  requestAnimationFrame(() => form.querySelector("select, input")?.focus());
+}
+
+function saveChallenge(draft) {
+  const ch = normalizeChallenge({ ...draft, id: draft.id || crypto.randomUUID(), createdAt: draft.createdAt || todayIso });
+  if (!ch) return;
+  state.challenges ||= [];
+  const index = state.challenges.findIndex((c) => c.id === ch.id);
+  if (index >= 0) state.challenges[index] = { ...state.challenges[index], ...ch, updatedAt: new Date().toISOString() };
+  else state.challenges.push({ ...ch, updatedAt: new Date().toISOString() });
+  // "Gastar até…" com categoria = o mesmo limite de Finanças (um número só).
+  if (ch.kind === "spend" && ch.categoryId) {
+    state.finGoals ||= [];
+    const goal = state.finGoals.find((g) => g.categoryId === ch.categoryId && (g.workspaceId || "personal") === ch.workspaceId);
+    if (goal) goal.limit = ch.target;
+    else state.finGoals.push({ id: crypto.randomUUID(), categoryId: ch.categoryId, limit: ch.target, workspaceId: ch.workspaceId });
+  }
+  saveState();
+  renderPlannerFocus();
+  if (typeof renderFinances === "function" && document.querySelector("#financesView.active")) renderFinances();
+  showToast(index >= 0 ? "Desafio atualizado." : "Desafio criado! O progresso já está calculado.", { tone: "success" });
+}
+
+async function deleteChallenge(id) {
+  const ch = dzList().find((c) => c.id === id);
+  if (!ch) return;
+  const message = ch.kind === "spend" && ch.categoryId ? "O limite da categoria continua em Finanças › Controle." : "Seus lançamentos e tarefas não mudam.";
+  if (!(await confirmDelete("o desafio", dzTitle(ch), message))) return;
+  state.challenges = (state.challenges || []).filter((c) => c.id !== id);
+  saveState();
+  renderPlannerFocus();
+  showToast("Desafio excluído.");
+}
+
+function openChallengeActions(id) {
+  const ch = dzList().find((c) => c.id === id);
+  if (!ch) return;
+  const p = dzProgress(ch);
+  const actions = [
+    { label: ch.kind === "spend" ? "Ajustar limite" : ch.kind === "tasks" || ch.kind === "nospend" ? "Ajustar número" : "Ajustar alvo", icon: "pencil", run: () => openChallengeSheet({ id }) },
+  ];
+  if (ch.kind === "tasks") actions.push({ label: "Ver tarefas", icon: "task-check", run: () => document.querySelector("#plannerListBody")?.scrollIntoView({ behavior: "smooth", block: "start" }) });
+  else actions.push({ label: "Ver lançamentos do mês", icon: "wallet", run: () => { setActiveFinanceWorkspace?.(ch.workspaceId || "personal"); setView("finances"); } });
+  actions.push({ label: "Excluir desafio", icon: "trash", danger: true, run: () => deleteChallenge(id) });
+  finActionSheet({ title: dzTitle(ch), sub: dzHint(ch, p), actions });
 }
 
 // ── Tarefas por grupo ───────────────────────────────────────
@@ -9032,47 +9232,15 @@ function bindPlannerNav() {
     renderPlannerList();
   });
 
-  // Foco da semana: marcos, troca de meta e gerenciamento
+  // Desafios do mês: criar, abrir ações e ir às metas com etapas
   document.querySelector("#plannerFocus")?.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-focus-action]");
+    const button = event.target.closest("[data-dz-action]");
     if (!button) return;
-    const action = button.dataset.focusAction;
-    const count = state.goals.length;
-    // Fixa a meta exibida: sem isso, ao concluir, o foco "pula" na hora para a
-    // próxima meta aberta e a conclusão (anel + visto) nem aparece.
-    const pinFocus = ["toggle-ms", "step", "set-step"].includes(action) && plannerFocusIndex === null && button.dataset.goalId;
-    if (pinFocus) {
-      const pinned = state.goals.findIndex((g) => g.id === button.dataset.goalId);
-      if (pinned >= 0) plannerFocusIndex = pinned;
-    }
-    if (action === "toggle-ms") {
-      const before = goalStats(state.goals.find((g) => g.id === button.dataset.goalId));
-      toggleGoalMilestone(button.dataset.goalId, button.dataset.msId, event);
-      if (!before.complete && goalStats(state.goals.find((g) => g.id === button.dataset.goalId)).complete) {
-        const { goalId, msId } = button.dataset;
-        celebrateGoal(goalId, () => toggleGoalMilestone(goalId, msId));
-      }
-    }
-    else if (action === "step") stepGoal(button.dataset.goalId, Number(button.dataset.delta) || 0);
-    else if (action === "set-step") setGoalStep(button.dataset.goalId, Number(button.dataset.step) || 0);
-    else if (action === "expand") { plannerFocusExpanded = !plannerFocusExpanded; renderPlannerFocus(); }
-    else if (action === "idea") {
-      openPlannerQuickAdd("goal");
-      const title = document.querySelector("#pqaTitle");
-      if (title) title.value = button.dataset.idea || "";
-    }
-    else if (action === "manage") openPlannerGoalsModal();
-    else if (action === "new-goal") openPlannerQuickAdd("goal");
-    else if ((action === "prev" || action === "next") && count > 1) {
-      const current = plannerFocusGoal()?.index ?? 0;
-      plannerFocusIndex = (current + (action === "next" ? 1 : -1) + count) % count;
-      plannerFocusExpanded = false;
-      clearTimeout(plannerFocusAdvanceTimer);
-      renderPlannerGoalsStrip();
-    }
-    if (["toggle-ms", "step", "set-step"].includes(action) && button.dataset.goalId) schedulePlannerFocusAdvance(button.dataset.goalId);
-    // Só fica fixada se concluiu; senão volta ao automático (primeira em aberto).
-    if (pinFocus && !goalStats(state.goals.find((g) => g.id === button.dataset.goalId) || {}).complete) plannerFocusIndex = null;
+    const action = button.dataset.dzAction;
+    if (action === "open") openChallengeActions(button.dataset.dzId);
+    else if (action === "template") openChallengeSheet({ kind: button.dataset.kind });
+    else if (action === "new") openChallengeSheet();
+    else if (action === "metas") openPlannerGoalsModal();
   });
   // Painel "Metas": ações dos cartões
   document.querySelector("#plannerGoalsStrip")?.addEventListener("click", (event) => {
@@ -9095,14 +9263,9 @@ function bindPlannerNav() {
     else if (action === "expand") {
       togglePlannerGoalExpand(id, event);
       if (plannerExpandedGoals.has(id)) requestAnimationFrame(() => document.querySelector(`#plannerGoalsStrip [data-goal-id="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
-    } else if (action === "focus") {
-      plannerFocusIndex = state.goals.findIndex((g) => g.id === id);
-      renderPlannerGoalsStrip();
-      showToast("Meta colocada em foco.");
     } else if (action === "delete") {
       deleteGoal(id).then((deleted) => {
         if (!deleted) return;
-        if (plannerFocusIndex !== null && plannerFocusIndex >= state.goals.length) plannerFocusIndex = null;
         renderPlannerGoalsStrip();
       });
     }
@@ -9182,14 +9345,13 @@ function renderPlannerGoalsStrip() {
     });
     return;
   }
-  const focusId = plannerFocusGoal()?.goal?.id;
-  root.innerHTML = goals.map((goal) => goalManageCardHtml(goal, goal.id === focusId)).join("");
+  root.innerHTML = goals.map((goal) => goalManageCardHtml(goal)).join("");
 }
 
 // Cartão de meta no painel "Metas": anel, trilha de etapas, controles
 // grandes ao toque e as etapas nomeadas (expansíveis) com campo para
 // adicionar mais. Sem prompt() nativo — não funciona no PWA do iPhone.
-function goalManageCardHtml(goal, isFocus) {
+function goalManageCardHtml(goal) {
   const stats = goalStats(goal);
   const expanded = plannerExpandedGoals.has(goal.id);
   const steps = expanded
@@ -9212,7 +9374,7 @@ function goalManageCardHtml(goal, isFocus) {
       ${goalRingHtml(stats, "sm")}
       <div class="gm-main">
         <strong>${escapeHtml(goal.title)}</strong>
-        <small>${stats.complete ? "Concluída" : `${stats.done} de ${stats.total} etapa${stats.total === 1 ? "" : "s"}`}${isFocus ? ' · <b class="gm-focus-tag">em foco</b>' : ""}</small>
+        <small>${stats.complete ? "Concluída" : `${stats.done} de ${stats.total} etapa${stats.total === 1 ? "" : "s"}`}</small>
       </div>
       <button type="button" class="gm-icon gm-del" data-goal-action="delete" data-goal-id="${goal.id}" aria-label="Excluir meta ${escapeHtml(goal.title)}">${bdIcon("trash")}</button>
     </div>
@@ -9224,7 +9386,6 @@ function goalManageCardHtml(goal, isFocus) {
         <button type="button" data-goal-action="step" data-goal-id="${goal.id}" data-delta="1" aria-label="Avançar uma etapa"${stats.complete ? " disabled" : ""}>+</button>
       </div>
       <button type="button" class="gm-toggle" data-goal-action="expand" data-goal-id="${goal.id}" aria-expanded="${expanded}">${bdIcon("flag")}<span>${stats.named ? "Etapas" : "Nomear etapas"}</span>${bdIcon("chev-down")}</button>
-      ${isFocus ? "" : `<button type="button" class="gm-icon" data-goal-action="focus" data-goal-id="${goal.id}" aria-label="Colocar em foco" title="Colocar em foco">${bdIcon("target")}</button>`}
     </div>
     ${steps}
   </article>`;
@@ -12858,9 +13019,8 @@ function celebrateGoal(goalId, undo = () => stepGoal(goalId, -1)) {
   const now = Date.now();
   if (now - (goalCelebratedAt.get(goalId) || 0) < 1500) return;
   goalCelebratedAt.set(goalId, now);
-  // O anel que está à vista: o do painel "Metas" (se aberto) ou o do foco.
-  const ring = [...document.querySelectorAll(`[data-goal-id="${goalId}"] .pf-ring`)].find((el) => el.getClientRects().length)
-    || document.querySelector(`#plannerFocus .wf[data-goal="${goalId}"] .wf-ring`);
+  // O anel que está à vista no painel "Metas com etapas".
+  const ring = [...document.querySelectorAll(`[data-goal-id="${goalId}"] .pf-ring`)].find((el) => el.getClientRects().length);
   if (ring && !prefersReducedMotion()) {
     if (ring.classList.contains("pf-ring")) ring.classList.add("is-popping");
     window.setTimeout(() => plannerCheckSparks(ring, { count: 10, dist: 30 }), 320);
@@ -12868,7 +13028,7 @@ function celebrateGoal(goalId, undo = () => stepGoal(goalId, -1)) {
   showToast("Meta concluída! Medalha desbloqueada.", {
     tone: "success",
     actionLabel: "Desfazer",
-    onAction: () => { clearTimeout(plannerFocusAdvanceTimer); goalCelebratedAt.delete(goalId); undo(); },
+    onAction: () => { goalCelebratedAt.delete(goalId); undo(); },
   });
 }
 

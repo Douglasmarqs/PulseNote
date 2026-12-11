@@ -63,18 +63,12 @@ test("nota aberta redesenhada: status, etiquetas, barra completa e contagem", ()
   assert.match(css, /\.bn-tool-row > button\[aria-pressed="true"\]/);
 });
 
-test("Foco: navegação em pílula e botão de voltar etapa acessível", () => {
-  assert.match(app, /class="wf-pager" role="group"/);
-  assert.match(app, /"Voltar uma etapa"/);
-  assert.match(refine, /\.wf-pager \{/);
-});
-
-test("Foco da semana: anel, etapas tocáveis e metas com desfazer", () => {
+test("Metas com etapas: anel, etapas tocáveis e desfazer", () => {
   assert.match(app, /function goalStats\(goal\)/);
   assert.match(app, /function goalRingHtml\(stats, size = "lg"\)/);
   assert.match(app, /function stepGoal\(goalId, delta\)/);
   assert.match(app, /function syncGoalFromMilestones\(goal\)/);
-  assert.match(app, /function goalManageCardHtml\(goal, isFocus\)/);
+  assert.match(app, /function goalManageCardHtml\(goal\)/);
   assert.doesNotMatch(app, /planner-goal-progress-control/, "slider antigo removido");
   assert.match(app, /actionLabel: "Desfazer"/);
   assert.match(css, /\.pf-ring > svg \{/);

@@ -129,17 +129,14 @@ test("Metas: conclusão nova (anel + visto + faíscas), uma vez só, com Desfaze
   assert.match(app, /if \(now - \(goalCelebratedAt\.get\(goalId\) \|\| 0\) < 1500\) return;/);
   assert.match(app, /function celebrateGoal\(goalId, undo = \(\) => stepGoal\(goalId, -1\)\)/);
   assert.match(app, /showToast\("Meta concluída! Medalha desbloqueada\.", \{[^]*?actionLabel: "Desfazer",[^]*?undo\(\)/);
-  // Desfazer volta exatamente a etapa tocada; e o foco não pula ao concluir.
-  assert.equal((app.match(/celebrateGoal\((?:goalId|id), \(\) => toggleGoalMilestone\((?:goalId|id), msId\)\)/g) || []).length, 2);
-  assert.match(app, /const pinFocus = \["toggle-ms", "step", "set-step"\]\.includes\(action\) && plannerFocusIndex === null/);
+  // Desfazer volta exatamente a etapa tocada (painel "Metas com etapas";
+  // o antigo "Foco da semana" virou o cartão Desafios do mês).
+  assert.equal((app.match(/celebrateGoal\((?:goalId|id), \(\) => toggleGoalMilestone\((?:goalId|id), msId\)\)/g) || []).length, 1);
+  assert.doesNotMatch(app, /plannerFocusIndex|pinFocus/);
   // +1 numa meta não redesenha o app inteiro
   assert.match(app, /renderPlannerGoalsStrip\(\);\s*renderGoals\(\);\s*renderRestLater\(\[renderDashboard, renderProfile\]\);/);
-  // "Q": a regra do anel não pega mais o ícone do visto
-  assert.match(refine, /\.wf-ring > svg \{ position: absolute;/);
-  assert.doesNotMatch(refine, /\.wf-ring svg \{/);
-  // animação só na hora de concluir (não a cada redesenho)
-  assert.match(app, /const justDone = stats\.complete && sameGoal && plannerFocusPainted\.percent < 100;/);
-  assert.match(refine, /\.wf\.is-just-done \.wf-ring-label \.i \{ stroke-dasharray: 20; animation: wfTick/);
+  // o CSS do antigo foco (.wf) saiu junto com ele
+  assert.doesNotMatch(refine, /\.wf[-\s.{]/);
   assert.match(boards, /\.pf-ring\.is-popping \{ animation: pfPop/);
   assert.doesNotMatch(boards, /\.pf-ring\.is-complete \{ animation/);
 });
