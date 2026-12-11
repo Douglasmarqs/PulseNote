@@ -4,7 +4,7 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
-import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=106";
+import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=106";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
@@ -4157,7 +4157,7 @@ const PULSINHO_COLLECTIONS = {
   complete_task: "tasks", edit_transaction: "finances",
   delete_transaction: "finances", delete_task: "tasks", delete_note: "notes", delete_event: "events",
   add_checklist: "notes", append_checklist_items: "notes", check_checklist_items: "notes", remove_checklist_items: "notes",
-  add_habit: "habits", check_habit: "habits",
+  add_habit: "habits", check_habit: "habits", edit_habit: "habits",
 };
 
 // Aplica uma ação já validada pelo servidor. Criações chegam com o
@@ -8180,31 +8180,10 @@ function plannerEventStyle(ev) {
 // dinheiro numa caixinha, uma nota escrita ou tarefas concluídas. O cálculo
 // (sequência, semana, recorde) mora em src/habits.js, o mesmo do servidor:
 // o Pulsinho e o WhatsApp marcam e respondem com os mesmos números.
-// Cor que cada ícone sugere (a pessoa pode trocar no seletor do "+").
-const HB_ICON_TONE = {
-  dumbbell: "green", walk: "amber", bike: "orange", heart: "red", pill: "pink", tooth: "teal", droplet: "blue", apple: "red",
-  salad: "green", bed: "violet", moon: "violet", "no-smoke": "red",
-  book: "violet", lotus: "teal", bulb: "amber", graduation: "blue", pencil: "violet", note: "violet", smile: "amber",
-  sun: "amber", sunrise: "orange", globe: "blue", briefcase: "blue", chat: "teal",
-  house: "orange", broom: "teal", clock: "violet", sprout: "green", leaf: "teal", paw: "amber", car: "blue",
-  family: "orange", cart: "green", shirt: "blue", "task-check": "green", "check-circle": "green",
-  piggy: "pink", coin: "amber", wallet: "green", card: "violet", bank: "blue", "trend-up": "green", target: "red", bag: "orange", receipt: "teal", fork: "amber", coffee: "orange", gift: "pink",
-  music: "pink", camera: "blue", paint: "pink", film: "red", gamepad: "violet", plane: "blue", code: "teal",
-  laptop: "blue", smartphone: "red", star: "amber", flame: "orange", trophy: "amber",
-};
-// Nome falado (leitor de tela e dica ao passar o mouse).
-const HB_ICON_LABEL = {
-  dumbbell: "Academia", walk: "Caminhada", bike: "Bicicleta", heart: "Coração", pill: "Remédio", tooth: "Dentes", droplet: "Água",
-  apple: "Fruta", salad: "Comida saudável", bed: "Cama", moon: "Sono", "no-smoke": "Sem cigarro",
-  book: "Leitura", lotus: "Meditação", bulb: "Ideia", graduation: "Estudo", pencil: "Escrita", note: "Diário", smile: "Humor",
-  sun: "Sol", sunrise: "Manhã", globe: "Idioma", briefcase: "Trabalho", chat: "Conversa",
-  house: "Casa", broom: "Limpeza", clock: "Horário", sprout: "Plantas", leaf: "Natureza", paw: "Pet", car: "Carro",
-  family: "Família", cart: "Compras", shirt: "Roupas", "task-check": "Tarefas", "check-circle": "Feito",
-  piggy: "Cofrinho", coin: "Moeda", wallet: "Carteira", card: "Cartão", bank: "Banco", "trend-up": "Investimento", target: "Objetivo", bag: "Sacola", receipt: "Contas", fork: "Refeição", coffee: "Café", gift: "Presente",
-  music: "Música", camera: "Foto", paint: "Arte", film: "Filme", gamepad: "Jogos", plane: "Viagem", code: "Programação",
-  laptop: "Computador", smartphone: "Celular", star: "Estrela", flame: "Foguinho", trophy: "Troféu",
-};
-const HB_TONE_LABEL = { green: "Verde", blue: "Azul", violet: "Roxo", amber: "Amarelo", pink: "Rosa", teal: "Verde-água", red: "Vermelho", orange: "Laranja" };
+// Cor sugerida e nome falado de cada ícone: os mesmos do servidor (habits.js).
+const HB_ICON_TONE = HABIT_ICON_TONE;
+const HB_ICON_LABEL = HABIT_ICON_LABELS;
+const HB_TONE_LABEL = HABIT_TONE_LABELS;
 // Linha rápida da janela: o ícone escolhido primeiro, depois estes; o "+" abre todos.
 const HB_QUICK_ICONS = ["dumbbell", "droplet", "book", "lotus", "walk", "moon", "pill", "heart"];
 const HB_QUICK_COUNT = 6;

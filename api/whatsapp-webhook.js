@@ -2062,6 +2062,9 @@ Pode falar comigo do seu jeito, como numa conversa normal — não precisa decor
 🌱 *Hábitos*
 "fiz academia" · "bebi 2 copos" · "li ontem" — marco na hora
 "cria o hábito meditar seg, qua e sex às 7h" · "como estão meus hábitos?"
+"põe o ícone 📚 na leitura" · "deixa a academia azul" — escolho o ícone e a cor
+"minha meta de água agora é 10 copos" · "academia agora 4x por semana" — mudo a meta
+"quais ícones tem?" — mostro as opções
 
 📝 *Notas*
 "anota: ideia do app de receitas" — salvo exatamente como você escreveu
@@ -2108,10 +2111,13 @@ Eu sou o *Pulsinho*, seu assistente. O que você me mandar aqui entra direto no 
 ✅ tarefa: enviar o relatório sexta
 📅 o que tenho amanhã?
 ☑️ lista de mercado: 2 leite, pão e café
+🌱 cria o hábito beber 8 copos de água por dia
 💬 como estão minhas finanças?
 
 🎙️ Pode mandar *áudio* e 📷 *foto* de comprovante ou boleto que eu leio e registro.`,
     `📂 Estou lançando em *${workspaceLabel}*, o mesmo modo escolhido em Finanças no app. Para trocar, mande *modo pessoal*, *modo casal*, *modo família* ou *modo empresa*.
+
+🌱 *Hábitos:* é só me contar (*fiz academia*, *bebi 2 copos*) que eu marco. Também escolho o ícone e a meta: *põe o ícone 📚 na leitura*, *minha meta de água agora é 10 copos*.
 
 📋 *ajuda* mostra tudo o que eu faço · *saldo* mostra como está o mês.
 🔐 Nada é apagado sem a sua confirmação. Como cuido dos seus dados: ${PRIVACY_URL}`,

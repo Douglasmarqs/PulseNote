@@ -30,6 +30,101 @@ const HABIT_EMOJI = {
   flame: "🔥", trophy: "🏆",
 };
 
+// Cor que cada ícone sugere (a pessoa pode trocar) e o nome falado de
+// cada um (leitor de tela, dica e o que o Pulsinho entende no WhatsApp).
+const HABIT_ICON_TONE = {
+  dumbbell: "green", walk: "amber", bike: "orange", heart: "red", pill: "pink", tooth: "teal", droplet: "blue", apple: "red",
+  salad: "green", bed: "violet", moon: "violet", "no-smoke": "red",
+  book: "violet", lotus: "teal", bulb: "amber", graduation: "blue", pencil: "violet", note: "violet", smile: "amber",
+  sun: "amber", sunrise: "orange", globe: "blue", briefcase: "blue", chat: "teal",
+  house: "orange", broom: "teal", clock: "violet", sprout: "green", leaf: "teal", paw: "amber", car: "blue",
+  family: "orange", cart: "green", shirt: "blue", "task-check": "green", "check-circle": "green",
+  piggy: "pink", coin: "amber", wallet: "green", card: "violet", bank: "blue", "trend-up": "green", target: "red", bag: "orange",
+  receipt: "teal", fork: "amber", coffee: "orange", gift: "pink",
+  music: "pink", camera: "blue", paint: "pink", film: "red", gamepad: "violet", plane: "blue", code: "teal",
+  laptop: "blue", smartphone: "red", star: "amber", flame: "orange", trophy: "amber",
+};
+const HABIT_ICON_LABELS = {
+  dumbbell: "Academia", walk: "Caminhada", bike: "Bicicleta", heart: "Coração", pill: "Remédio", tooth: "Dentes", droplet: "Água",
+  apple: "Fruta", salad: "Comida saudável", bed: "Cama", moon: "Sono", "no-smoke": "Sem cigarro",
+  book: "Leitura", lotus: "Meditação", bulb: "Ideia", graduation: "Estudo", pencil: "Escrita", note: "Diário", smile: "Humor",
+  sun: "Sol", sunrise: "Manhã", globe: "Idioma", briefcase: "Trabalho", chat: "Conversa",
+  house: "Casa", broom: "Limpeza", clock: "Horário", sprout: "Plantas", leaf: "Natureza", paw: "Pet", car: "Carro",
+  family: "Família", cart: "Compras", shirt: "Roupas", "task-check": "Tarefas", "check-circle": "Feito",
+  piggy: "Cofrinho", coin: "Moeda", wallet: "Carteira", card: "Cartão", bank: "Banco", "trend-up": "Investimento", target: "Objetivo", bag: "Sacola",
+  receipt: "Contas", fork: "Refeição", coffee: "Café", gift: "Presente",
+  music: "Música", camera: "Foto", paint: "Arte", film: "Filme", gamepad: "Jogos", plane: "Viagem", code: "Programação",
+  laptop: "Computador", smartphone: "Celular", star: "Estrela", flame: "Foguinho", trophy: "Troféu",
+};
+const HABIT_TONE_LABELS = { green: "Verde", blue: "Azul", violet: "Roxo", amber: "Amarelo", pink: "Rosa", teal: "Verde-água", red: "Vermelho", orange: "Laranja" };
+// Outras palavras (sem acento) que apontam para cada ícone, além do nome.
+const ICON_WORDS = {
+  dumbbell: ["treino", "treinar", "musculacao", "haltere", "malhar", "crossfit"], walk: ["caminhar", "andar", "correr", "corrida", "passos"],
+  bike: ["bike", "pedalar", "ciclismo"], heart: ["amor", "cardio", "saude"], pill: ["vitamina", "comprimido", "pilula", "suplemento", "medicamento"],
+  tooth: ["dente", "fio dental", "escovar"], droplet: ["gota", "copo", "copos"], apple: ["frutas", "maca"],
+  salad: ["salada", "dieta", "legumes", "verdura", "verduras"], bed: ["arrumar a cama", "deitar"], moon: ["dormir", "lua", "noite"],
+  "no-smoke": ["cigarro", "fumar", "parar de fumar"], book: ["livro", "livros", "ler"], lotus: ["meditar", "yoga", "respirar", "respiracao", "lotus"],
+  bulb: ["lampada", "criatividade"], graduation: ["estudar", "faculdade", "curso", "aula"], pencil: ["escrever", "lapis", "caneta"],
+  note: ["nota", "anotacao", "journal"], smile: ["sorriso", "gratidao", "feliz"], sunrise: ["acordar cedo", "nascer do sol", "acordar"],
+  globe: ["ingles", "espanhol", "lingua", "mundo"], briefcase: ["emprego", "maleta", "trampo"], chat: ["ligar", "mensagem", "conversar"],
+  broom: ["limpar", "faxina", "vassoura", "arrumar a casa"], clock: ["relogio", "pontualidade"], sprout: ["planta", "regar", "jardim", "broto"],
+  leaf: ["folha"], paw: ["cachorro", "gato", "cao", "animal"], car: ["dirigir", "automovel"], family: ["filhos", "filho", "filha", "pais"],
+  cart: ["mercado", "carrinho", "supermercado"], shirt: ["roupa", "camisa", "lavar roupa"], "task-check": ["tarefa", "checklist"],
+  "check-circle": ["check", "padrao"], piggy: ["poupar", "guardar dinheiro", "economizar", "porquinho"], coin: ["dinheiro", "moedas"],
+  card: ["cartao de credito"], "trend-up": ["investir", "investimentos", "grafico"], target: ["alvo", "meta"], receipt: ["boleto", "recibo", "conta"],
+  bag: ["shopping"], fork: ["comida", "almoco", "jantar", "garfo"], coffee: ["xicara"], gift: ["presentes"],
+  music: ["violao", "piano", "cantar", "instrumento", "guitarra"], camera: ["fotografia", "camera", "fotos"], paint: ["pintura", "desenhar", "desenho", "pintar"],
+  film: ["cinema", "serie", "filmes"], gamepad: ["jogo", "videogame", "game", "games"], plane: ["viajar", "aviao"], code: ["programar", "codigo"],
+  laptop: ["notebook", "pc"], smartphone: ["telefone", "tela", "redes sociais"], star: ["estrelinha"], flame: ["fogo", "chama"], trophy: ["conquista", "vitoria", "trofeu"],
+};
+const TONE_WORDS = [
+  ["teal", ["verde agua", "turquesa", "ciano", "verde azulado"]], ["green", ["verde"]], ["blue", ["azul"]],
+  ["violet", ["roxo", "roxa", "lilas", "violeta", "roxinho"]], ["amber", ["amarelo", "amarela", "dourado", "ouro"]],
+  ["pink", ["rosa", "pink"]], ["red", ["vermelho", "vermelha"]], ["orange", ["laranja"]],
+];
+const noVariant = (text) => String(text || "").replace(/[\uFE0E\uFE0F]/g, "");
+
+// Ícone pedido em palavras ou emoji ("livro", "📚", "ícone de planta") →
+// chave do ícone, ou "" se não houver um parecido.
+function resolveHabitIcon(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  if (HABIT_ICONS.includes(raw)) return raw;
+  const bare = noVariant(raw);
+  const extraEmoji = { "📚": "book", "🎓": "graduation", "🖥": "laptop", "🏠": "house", "🧹": "broom", "📝": "note", "🏃": "walk", "🏋": "dumbbell", "🧘‍♀": "lotus", "🌿": "leaf", "☀": "sun", "🌙": "moon", "💤": "moon", "🐶": "paw", "🐱": "paw", "🎸": "music", "🎹": "music", "🖌": "paint", "📖": "book", "💰": "coin", "💵": "coin", "🚭": "no-smoke", "🦷": "tooth", "🍏": "apple", "🥦": "salad", "🧠": "bulb", "❤": "heart", "🔥": "flame" };
+  for (const [emoji, icon] of Object.entries(extraEmoji)) if (bare.includes(noVariant(emoji))) return icon;
+  for (const icon of HABIT_ICONS) if (HABIT_EMOJI[icon] && bare.includes(noVariant(HABIT_EMOJI[icon]))) return icon;
+  const text = ` ${plainText(raw).replace(/\b(icone|icones|o|a|de|do|da|um|uma|com|desenho|simbolo|emoji)\b/g, " ").replace(/\s+/g, " ").trim()} `;
+  if (!text.trim()) return "";
+  for (const icon of HABIT_ICONS) {
+    if (text.trim() === plainText(HABIT_ICON_LABELS[icon]) || text.trim() === plainText(icon)) return icon;
+  }
+  return guessHabitIcon(text);
+}
+
+// Ícone que combina com o nome do hábito ("Regar as plantas" → planta),
+// pela palavra mais longa que bater. "" se nada bater.
+function guessHabitIcon(name) {
+  const text = ` ${plainText(name)} `;
+  let best = "";
+  let bestLength = 0;
+  for (const icon of HABIT_ICONS) {
+    for (const word of [plainText(HABIT_ICON_LABELS[icon]), ...arr(ICON_WORDS[icon])]) {
+      if (word && word.length > bestLength && text.includes(` ${word} `)) { best = icon; bestLength = word.length; }
+    }
+  }
+  return best;
+}
+
+// Cor pedida em palavras ("azul", "verde-água") → tom, ou "".
+function resolveHabitTone(value) {
+  const raw = String(value || "").trim();
+  if (HABIT_TONES.includes(raw)) return raw;
+  const text = ` ${plainText(raw)} `;
+  for (const [tone, words] of TONE_WORDS) if (words.some((w) => text.includes(` ${w} `))) return tone;
+  return "";
+}
+
 // Modelos. "words" são as palavras que, numa mensagem curta, marcam o
 // hábito sem gastar IA ("fiz academia", "bebi 2 copos", "li").
 const HABIT_PRESETS = [
@@ -453,7 +548,7 @@ function habitTwin(habits, name, exceptId = "") {
 // ── check-in por mensagem curta (WhatsApp, sem IA) ─────────────
 const NUMBER_WORDS = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10 };
 const NAME_STOP = new Set("de da do das dos a o e em no na para pra por com sem min minutos minuto antes depois hora horas tomar beber fazer ir ter dia todo 10 15 20 30".split(" "));
-const BLOCK_RE = /\b(r|reais|real|conto|contos|pila|gastei|paguei|comprei|recebi|custou|lembra|lembrete|lembrar|amanha|tarefa|lista|nota|anota|quanto|quantos|como|qual|quando|vou|preciso|tenho|nao|desmarca|desmarcar|desfaz|desfazer|apaga|apagar|cria|criar|novo|nova)\b/;
+const BLOCK_RE = /\b(muda|mudar|mude|troca|trocar|troque|altera|alterar|edita|editar|define|definir|coloca|colocar|icone|cor|meta|r|reais|real|conto|contos|pila|gastei|paguei|comprei|recebi|custou|lembra|lembrete|lembrar|amanha|tarefa|lista|nota|anota|quanto|quantos|como|qual|quando|vou|preciso|tenho|nao|desmarca|desmarcar|desfaz|desfazer|apaga|apagar|cria|criar|novo|nova)\b/;
 
 function habitWords(habit) {
   const preset = HABIT_PRESETS.find((p) => p.key === habit.preset);
@@ -500,4 +595,4 @@ function matchHabitCheckin(text, habits) {
   return { habit, amount, offset };
 }
 
-module.exports = { HABIT_TONES, HABIT_ICON_GROUPS, HABIT_ICONS, HABIT_AUTO_KINDS, HABIT_LIMIT, WEEKDAY_SHORT, WEEK_ORDER, HABIT_EMOJI, HABIT_PRESETS, HABIT_AUTO_PRESETS, isIsoDay, addDays, weekdayOf, weekStartOf, plainText, normalizeSchedule, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, isScheduledOn, habitDayState, habitWeekCount, habitDoneDays, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitsWeekReport, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitEmoji, habitPreset, habitTwin, matchHabitCheckin };
+module.exports = { HABIT_TONES, HABIT_ICON_GROUPS, HABIT_ICONS, HABIT_AUTO_KINDS, HABIT_LIMIT, WEEKDAY_SHORT, WEEK_ORDER, HABIT_EMOJI, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, resolveHabitIcon, guessHabitIcon, resolveHabitTone, HABIT_PRESETS, HABIT_AUTO_PRESETS, isIsoDay, addDays, weekdayOf, weekStartOf, plainText, normalizeSchedule, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, isScheduledOn, habitDayState, habitWeekCount, habitDoneDays, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitsWeekReport, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitEmoji, habitPreset, habitTwin, matchHabitCheckin };

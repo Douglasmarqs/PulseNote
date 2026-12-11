@@ -423,7 +423,7 @@ const COLLECTION = {
   complete_task: "tasks", edit_transaction: "finances",
   delete_transaction: "finances", delete_task: "tasks", delete_note: "notes", delete_event: "events",
   add_checklist: "notes", append_checklist_items: "notes", check_checklist_items: "notes", remove_checklist_items: "notes",
-  add_habit: "habits", check_habit: "habits",
+  add_habit: "habits", check_habit: "habits", edit_habit: "habits",
 };
 
 function applyActionToState(state, action) {

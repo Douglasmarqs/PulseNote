@@ -167,7 +167,7 @@ function greetingLine(kind, name, seed) {
   return `${seededPick(["Oi", "Olá", "E aí"], seed)}${who}! ${GREETING_EMOJI.hi}`;
 }
 
-const CAPABILITIES = "Pode falar do seu jeito: eu registro gastos e receitas (“gastei 32 no almoço”), crio tarefas e lembretes (“me lembra de pagar a luz sexta às 9h”), marco compromissos, anoto ideias, monto e marco checklists (“lista de mercado: leite e pão”, “peguei o leite”), acompanho seus hábitos (“fiz academia”, “bebi 2 copos”), respondo dúvidas sobre suas finanças e sua agenda e, pelo WhatsApp, te mando relatórios e documentos em PDF na hora. E também dá pra só conversar 😉";
+const CAPABILITIES = "Pode falar do seu jeito: eu registro gastos e receitas (“gastei 32 no almoço”), crio tarefas e lembretes (“me lembra de pagar a luz sexta às 9h”), marco compromissos, anoto ideias, monto e marco checklists (“lista de mercado: leite e pão”, “peguei o leite”), acompanho seus hábitos (“fiz academia”, “bebi 2 copos”) e troco o ícone ou a meta deles, respondo dúvidas sobre suas finanças e sua agenda e, pelo WhatsApp, te mando relatórios e documentos em PDF na hora. E também dá pra só conversar 😉";
 
 function buildSmallTalkReply(small, { name, state, now, channel, seed }) {
   const n = firstName(name);
@@ -315,6 +315,7 @@ function habitsForContext(state, today) {
     return {
       id: habit.id,
       nome: habit.name,
+      icone: `${H.HABIT_EMOJI[habit.icon] || "✅"} ${H.HABIT_ICON_LABELS[habit.icon] || ""}`.trim(),
       tipo: autoText || (habit.kind === "count" ? `contar (${habit.target} ${habit.unit} por dia)` : "marcar feito"),
       quando: H.habitScheduleLabel(habit),
       ...(habit.reminder ? { lembrete: habit.reminder } : {}),
@@ -425,7 +426,9 @@ QUANDO CRIAR AÇÕES
 • METAS: o app não tem mais "metas com etapas". Meta de dinheiro ("juntar 5 mil pra viagem", "quanto falta da minha meta?") fica em Finanças → Controle → Metas financeiras: responda por financas.metasFinanceiras e, para criar uma nova, diga que é por lá (você não cria). Meta de algo que se repete ("ler mais", "treinar 3x por semana", "beber mais água") vira hábito: ofereça ou crie add_habit.
 • HÁBITOS (Planner → Hábitos; estão em "habitos" do CONTEXTO):
   – check_habit: a pessoa conta que fez um hábito que EXISTE em habitos.lista ("fiz academia", "bebi 2 copos de água", "li hoje", "meditei ontem"). query = nome do hábito (ou targetId); amount = quantidade nos hábitos de contar ("bebi 500ml" num hábito de copos = 2); date = o dia, se não for hoje; done false para "desmarca a academia". Hábitos "automático" marcam sozinhos — explique isso em vez de criar ação.
-  – add_habit: "quero criar o hábito de ler", "academia seg, qua e sex às 18h", "beber 8 copos de água por dia", "meditar 3x por semana", "ficar sem delivery". title = nome curto ("Ler 10 minutos", "Beber água"); days = dias certos ("seg","qua","sex"); timesPerWeek = vezes por semana; target + unit para hábitos de contar (8, "copos"); time = horário do lembrete só se a pessoa disser.
+  – add_habit: "quero criar o hábito de ler", "academia seg, qua e sex às 18h", "beber 8 copos de água por dia", "meditar 3x por semana", "ficar sem delivery". title = nome curto ("Ler 10 minutos", "Beber água"); days = dias certos ("seg","qua","sex"); timesPerWeek = vezes por semana; target + unit para hábitos de contar (8, "copos"); time = horário do lembrete só se a pessoa disser; icon = ícone que a pessoa pedir (emoji ou palavra: "📚", "planta") e tone = cor pedida ("azul") — sem pedido, deixe vazio que o sistema escolhe um que combine.
+  – edit_habit: mudar um hábito que EXISTE em habitos.lista: ícone ("põe o ícone 📚 na leitura", "troca o ícone da academia pra bicicleta"), cor ("deixa a academia azul"), meta ("minha meta de água agora é 10 copos", "quero ler 20 páginas por dia" num hábito existente → target 20 + unit "páginas"; target 1 volta a ser só marcar feito), dias/vezes ("academia agora 4x por semana", "só seg e qua") e lembrete (time). query = nome do hábito (ou targetId). Mande só os campos que mudam. Nunca use add_habit para mudar um hábito que já existe.
+  – Ícones disponíveis (para "quais ícones tem?"): ${H.HABIT_ICONS.map((icon) => `${H.HABIT_EMOJI[icon]} ${H.HABIT_ICON_LABELS[icon]}`).join(", ")}. Cores: verde, azul, roxo, amarelo, rosa, verde-água, vermelho, laranja. No app, dá para escolher no botão "+" da janela do hábito.
   – "como estão meus hábitos?", "quantos dias seguidos de academia?" são consultas: responda por habitos (hoje, sequencia, semana).
   – Tarefa ≠ hábito: "terminei o relatório" é complete_task; hábito é o que se repete.
 • complete_task: "terminei/concluí/já fiz X".
@@ -461,6 +464,7 @@ location: local do compromisso
 target: quantidade por dia de um hábito de contar (8 copos)
 items: lista de itens da checklist (um texto por item)
 days: dias da semana do hábito ("seg","qua","sex"); timesPerWeek: vezes por semana; unit: unidade do hábito de contar ("copos", "páginas")
+icon: ícone do hábito pedido pela pessoa (emoji ou palavra); tone: cor do hábito ("azul", "verde")
 done: true marca, false desmarca (check_checklist_items)
 all: true para "marca tudo" ou "limpa os marcados"
 value + mode "absolute": total do dia num hábito de contar ("já bebi 6 copos hoje" → value 6); mode "delta" soma (padrão)
@@ -517,6 +521,7 @@ const GEMINI_SCHEMA = {
           targetId: { type: "string" }, query: { type: "string" },
           items: { type: "array", items: { type: "string" } }, done: { type: "boolean" }, all: { type: "boolean" },
           days: { type: "array", items: { type: "string" } }, timesPerWeek: { type: "integer" }, unit: { type: "string" },
+          icon: { type: "string" }, tone: { type: "string" },
         },
         required: ["type"],
       },
