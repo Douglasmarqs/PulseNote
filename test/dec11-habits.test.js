@@ -60,9 +60,9 @@ test("Desafios saíram: módulos apagados, dados antigos preservados", () => {
 });
 
 test("modelo: normaliza, limita e mantém só o que importa", () => {
-  const h = H.normalizeHabit({ id: "a", name: "  Beber água  ", kind: "count", target: 900, unit: "", icon: "xyz", schedule: { type: "days", days: [9, 1, 1, 3] }, reminder: "25:00", log: { "2026-12-10": 3, nope: 1, "2026-12-09": 0 } });
+  const h = H.normalizeHabit({ id: "a", name: "  Beber água  ", kind: "count", target: 250000, unit: "", icon: "xyz", schedule: { type: "days", days: [9, 1, 1, 3] }, reminder: "25:00", log: { "2026-12-10": 3, nope: 1, "2026-12-09": 0 } });
   assert.equal(h.name, "Beber água");
-  assert.equal(h.target, 50, "contador vai até 50");
+  assert.equal(h.target, 100000, "contador vai até 100.000 (ml, passos)");
   assert.equal(h.unit, "vezes");
   assert.equal(h.icon, "check-circle");
   assert.deepEqual(h.schedule.days, [1, 3]);
@@ -154,10 +154,10 @@ test("Pulsinho: check_habit marca, soma e desfaz só com a operação", () => {
   assert.deepEqual(gym.action.habitOp, { date: TODAY, value: 1 });
   assert.deepEqual(serializeAction(gym.action).habitOp, { date: TODAY, value: 1 });
   const water = normalizeAction({ type: "check_habit", query: "água", amount: 2 }, ctx);
-  assert.equal(water.action.summary, "💧 Beber água: 5 de 8 copos. Faltam 3. Hoje: 1 de 3 hábitos.");
+  assert.equal(water.action.summary, "💧 Beber água: 5 de 8 copos. Faltam 3 copos. Hoje: 1 de 3 hábitos.");
   assert.deepEqual(water.action.habitOp, { date: TODAY, delta: 2 });
   const full = { ...state, habits: state.habits.map((h) => (h.id === "water" ? { ...h, log: { [TODAY]: 8 } } : h)) };
-  assert.match(normalizeAction({ type: "check_habit", query: "água", amount: 2 }, { ...ctx, state: full }).action.summary, /^💧 Beber água: 10 copos — passou da meta de 8! 👏/, "não comemora de novo");
+  assert.match(normalizeAction({ type: "check_habit", query: "água", amount: 2 }, { ...ctx, state: full }).action.summary, /^💧 Beber água: 10 copos — passou da meta de 8 copos! 👏/, "não comemora de novo");
   assert.match(normalizeAction({ type: "check_habit", query: "delivery" }, ctx).ask, /marca sozinho/);
   assert.match(normalizeAction({ type: "check_habit", query: "yoga" }, ctx).ask, /Não achei o hábito “yoga”/);
   assert.match(normalizeAction({ type: "check_habit", query: "academia", date: H.addDays(TODAY, -1) }, ctx).ask, /já estava feito ontem/);
@@ -204,7 +204,7 @@ test("Pulsinho: contexto, regras e capacidades falam de hábitos", () => {
   ] };
   const ctx = buildBrainContext(state, { now: { today: TODAY, weekday: "sexta-feira", time: "10:00" }, workspaceId: "personal" });
   assert.equal(ctx.desafiosDoMes, undefined);
-  assert.deepEqual(ctx.habitos.lista[0], { id: "gym", nome: "Academia", icone: "🏋️ Academia", tipo: "marcar feito", quando: "todo dia", lembrete: "18:30", hoje: "falta", sequencia: "3 dias", semana: "3 de 7 dias" });
+  assert.deepEqual(ctx.habitos.lista[0], { id: "gym", nome: "Academia", icone: "🏋️ Academia", tipo: "marcar feito", quando: "todo dia", lembretes: "18:30", hoje: "falta", sequencia: "3 dias", semana: "3 de 7 dias" });
   assert.match(ctx.habitos.lista[1].tipo, /^automático/);
   assert.equal(ctx.habitos.hoje, "1 de 2 feitos");
   const prompt = buildSystemPrompt({ name: "Ana", now: { today: TODAY, weekday: "sexta-feira", time: "10:00" }, channel: "whatsapp", context: ctx, categories: [] });
@@ -218,10 +218,11 @@ test("Pulsinho: contexto, regras e capacidades falam de hábitos", () => {
 
 test("WhatsApp: check-in sem IA antes do Pulsinho, ajuda com hábitos", () => {
   const webhook = read("api/whatsapp-webhook.js");
-  const fast = webhook.indexOf("const habitReply = await tryHabitCheckin(fb, uid, rawText, today);");
+  const fast = webhook.indexOf("if (await tryHabitWhatsApp(fb, uid, fromPhone, rawText)) return respondOk();");
   assert.ok(fast > 0 && fast < webhook.indexOf("const quickIntent = parseDeterministicIntent(rawText, today, categories);"), "antes da IA");
-  assert.match(webhook, /async function tryHabitCheckin\(fb, uid, rawText, today\) \{[^]*?matchHabitCheckin\(text, habits\)[^]*?withUserData\(fb, uid, \(data\) => \{[^]*?applyHabitOp\(list\[index\], plan\.op\)[^]*?"habit_checkin"\);/);
-  assert.match(webhook, /🌱 \*Hábitos\*\n"fiz academia" · "bebi 2 copos" · "li ontem" — marco na hora/);
+  assert.match(webhook, /async function tryHabitWhatsApp\(fb, uid, phone, rawText\) \{[^]*?matchHabitCheckin\(text, habits\)[^]*?commitHabitChange\([^]*?"habit_checkin"\)/);
+  assert.match(webhook, /async function commitHabitChange[^]*?withUserData\(fb, uid, \(data\) => \{[^]*?applyHabitOp\(next, op\)/);
+  assert.match(webhook, /🌱 \*Hábitos\*\n"hábitos" — mostro o dia e você marca pela lista\n"fiz academia" · "bebi 500 ml" · "li ontem" — marco na hora/);
   // quem lança num espaço compartilhado fica registrado (app e WhatsApp)
   assert.match(webhook, /workspaceId: workspace\.id, addedBy: uid \}/);
   assert.match(app, /function addedByStamp\(workspaceId\) \{\n  return workspaceId && workspaceId !== "personal" && currentUser\?\.uid \? \{ addedBy: currentUser\.uid \} : \{\};/);
@@ -241,7 +242,7 @@ test("lembretes: na hora escolhida, o que falta às 21h e o domingo", () => {
   assert.deepEqual(at(19, 31), ["habitsWeek"], "lembrete vale por 1 hora");
   assert.deepEqual(at(21, 5), ["habit_read", "habitsEvening", "habitsWeek"]);
   const evening = buildHabitNotifications(state, sunday, { hour: 21, minute: 5 }).find((n) => n.key === "habitsEvening");
-  assert.equal(evening.plain, "ainda dá tempo hoje: Academia e Beber água (3 de 8). Pra marcar, me mande “fiz academia” que eu marco.", "Ler tem lembrete às 21h: não repete");
+  assert.equal(evening.plain, "ainda dá tempo hoje: Academia e Beber água (3 de 8 copos). Pra marcar, me mande “fiz academia” que eu marco.", "Ler tem lembrete às 21h: não repete");
   assert.doesNotMatch(evening.plain, /\n/);
   // já marcado: sem lembrete
   const done = { habits: [habit({ id: "gym", reminder: "18:30", log: { [sunday]: 1 } })] };
@@ -269,10 +270,12 @@ test("app: aba Hábitos, tela, detalhe e janela de criar", () => {
   assert.doesNotMatch(html, /data-planner-tab="challenges"/);
   const render = extractFunction("renderPlannerHabits");
   assert.match(render, /Pequenos hábitos/);
-  assert.match(render, /Para hoje <span>esta semana<\/span>/);
-  assert.match(render, /Outros dias/);
+  assert.match(render, /isToday \? "Para hoje" : "Neste dia"/);
+  assert.match(render, /due\.length \? "Outros" : "Seus hábitos"/);
+  // atualiza por cima (sem trocar a tela inteira: nada treme ao marcar)
+  assert.match(render, /hbPatch\(root, html\)/);
   assert.match(extractFunction("hbTapCheck"), /actionLabel: "Desfazer"/);
-  assert.match(extractFunction("hbTapCheck"), /celebrate\("Tudo feito hoje! 🎉"\)/);
+  assert.match(extractFunction("hbTapCheck"), /showToast\("Tudo feito hoje! 🎉"/);
   assert.match(extractFunction("hbDetailBodyHtml"), /Últimas 5 semanas/);
   assert.match(extractFunction("hbDetailBodyHtml"), /Toque num dia para corrigir\./);
   const sheet = extractFunction("openHabitSheet");
@@ -284,12 +287,12 @@ test("app: aba Hábitos, tela, detalhe e janela de criar", () => {
   // remédio e sono já vêm com lembrete
   assert.equal(H.habitPreset("meds").reminder, "08:00");
   assert.equal(H.habitPreset("sleep").reminder, "22:30");
-  assert.match(app, /reminder: p\.reminder \|\| "",/);
+  assert.match(app, /reminders: p\.reminder \? \[p\.reminder\] : \[\],/);
 });
 
 test("CSS dos hábitos: fora do orçamento, acessível e sem resto dos desafios", () => {
   assert.doesNotMatch(css, /\.dz[-\s.{]|has-alert/);
-  for (const rule of [/\.hb-ring/, /\.hb-check\.is-on/, /\.hb-check--count/, /\.hb-cal-grid/, /\.hb-cal-title/, /\.hb-rem input\[type="time"\] \{ grid-column: 2 \/ -1;/]) assert.match(css, rule);
+  for (const rule of [/\.hb-ring/, /\.hb-check\.is-on/, /\.hb-check--count/, /\.hb-cal-grid/, /\.hb-cal-title/, /\.hb-rem-item input\[type="time"\]/, /\.hb-strip/, /\.hb-bar i/, /\.hb-amt-big/]) assert.match(css, rule);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(css, /\.hb-label \{ display: flex; align-items: center; justify-content: flex-start;/);
 });

@@ -2,7 +2,8 @@
 
 // Avisos dos Hábitos (push e WhatsApp), montados em send-reminders.js.
 // O cálculo é o mesmo da tela (./habits, espelho de src/habits.js).
-//   • buildHabitReminders     → na hora que a pessoa escolheu, se ainda não marcou
+//   • buildHabitReminders     → em cada horário escolhido (até 3), se ainda não marcou
+//   • pendingHabitReminders   → lembretes que já tocaram e aceitam "feito"/"500"/"pular"
 //   • buildHabitsEvening      → 21h: o que ainda falta hoje (um aviso só)
 //   • buildHabitsWeek         → domingo a partir das 18h: como foi a semana
 // "plain" entra no modelo do WhatsApp: uma linha só, continuando a frase.
@@ -31,7 +32,10 @@ const PRESET_PHRASE = {
   study: "estudei", sleep: "dormi cedo", floss: "passei fio dental",
 };
 function checkinPhrase(habit) {
-  if (habit.kind === "count") return habit.preset === "water" ? "bebi 2 copos" : `${H.plainText(habit.name)} 1`;
+  if (habit.kind === "count") {
+    if (habit.preset === "water" || /copo|ml|litro/.test(H.plainText(habit.unit))) return `bebi ${H.formatHabitAmount(H.habitQuickAmounts(habit)[1] || habit.step, habit.unit)}`;
+    return `${H.plainText(habit.name)} ${habit.step}`;
+  }
   return PRESET_PHRASE[habit.preset] || `fiz ${H.plainText(habit.name)}`;
 }
 function checkinHint(habit) {
@@ -43,7 +47,28 @@ function minutesOf(hhmm) {
   return h * 60 + m;
 }
 
-// local: { hour, minute } no fuso da pessoa.
+// Lembretes de hoje que já tocaram e ainda valem para uma resposta curta
+// ("feito", "500", "pular"): até 8 h depois do horário, hábito ainda em
+// aberto. O mais recente primeiro.
+const REPLY_WINDOW_MIN = 8 * 60;
+function pendingHabitReminders(state, todayIso, local) {
+  const habits = H.normalizeHabits(state?.habits);
+  if (!habits.length) return [];
+  const index = H.habitIndex(state || {});
+  const today = H.habitsToday(habits, todayIso, index);
+  const now = local.hour * 60 + local.minute;
+  const list = [];
+  for (const item of today.items) {
+    const habit = item.habit;
+    if (habit.auto || !item.due || item.done || item.state !== "open") continue;
+    const rang = habit.reminders.filter((t) => minutesOf(t) <= now && now - minutesOf(t) < REPLY_WINDOW_MIN);
+    if (rang.length) list.push({ habit, value: item.value, time: rang[rang.length - 1] });
+  }
+  return list.sort((a, b) => b.time.localeCompare(a.time));
+}
+
+// local: { hour, minute } no fuso da pessoa. Cada horário (até 3) é um
+// aviso próprio, que só sai se o hábito ainda não foi feito.
 function buildHabitReminders(state, todayIso, local) {
   const habits = H.normalizeHabits(state?.habits);
   if (!habits.length) return [];
@@ -53,19 +78,20 @@ function buildHabitReminders(state, todayIso, local) {
   const results = [];
   for (const item of today.items) {
     const habit = item.habit;
-    if (!habit.reminder || habit.auto || !item.due || item.done || item.state !== "open") continue;
-    const diff = now - minutesOf(habit.reminder);
-    if (diff < 0 || diff >= 60) continue;
-    const progress = habit.kind === "count" ? ` (${item.value} de ${habit.target} ${habit.unit} até agora)` : "";
+    if (!habit.reminders.length || habit.auto || !item.due || item.done || item.state !== "open") continue;
+    const time = habit.reminders.find((t) => { const diff = now - minutesOf(t); return diff >= 0 && diff < 60; });
+    if (!time) continue;
+    const text = H.habitReminderText(habit, item.value);
     results.push({
       key: `habit_${habit.id}`,
-      occurrence: todayIso,
-      title: `${H.habitEmoji(habit)} ${habit.name}`,
-      body: habit.kind === "count" ? `${item.value} de ${habit.target} ${habit.unit} até agora. Toque para somar.` : "Hora do seu hábito. Quando fizer, toque para marcar.",
-      plain: `hora de "${habit.name}"${progress}. Quando fizer, ${checkinHint(habit)}.`,
+      occurrence: habit.reminders.length > 1 ? `${todayIso}T${time}` : todayIso,
+      title: text.title,
+      body: text.body,
+      plain: text.plain,
       tag: `habit-${habit.id}`,
       view: "planner",
       itemId: `habit:${habit.id}`,
+      habit: { id: habit.id, kind: habit.kind, step: habit.step, unit: habit.unit, date: todayIso },
     });
   }
   return results;
@@ -78,9 +104,9 @@ function buildHabitsEvening(state, todayIso, local) {
   const index = H.habitIndex(state || {});
   const today = H.habitsToday(habits, todayIso, index);
   const open = today.items.filter((item) => item.due && !item.done && item.state === "open"
-    && !(item.habit.reminder && item.habit.reminder >= LATE_REMINDER));
+    && !item.habit.reminders.some((t) => t >= LATE_REMINDER));
   if (!open.length) return null;
-  const label = (item) => (item.habit.kind === "count" ? `${item.habit.name} (${item.value} de ${item.habit.target})` : item.habit.name);
+  const label = (item) => (item.habit.kind === "count" ? `${item.habit.name} (${item.value.toLocaleString("pt-BR")} de ${H.formatHabitAmount(item.habit.target, item.habit.unit)})` : item.habit.name);
   const names = joinNames(open.slice(0, 4).map(label)) + (open.length > 4 ? ` e mais ${open.length - 4}` : "");
   const done = today.done;
   return {
@@ -137,4 +163,4 @@ function buildHabitNotifications(state, todayIso, local) {
   return results;
 }
 
-module.exports = { buildHabitNotifications, buildHabitReminders, buildHabitsEvening, buildHabitsWeek, checkinPhrase };
+module.exports = { buildHabitNotifications, buildHabitReminders, buildHabitsEvening, buildHabitsWeek, checkinPhrase, pendingHabitReminders };

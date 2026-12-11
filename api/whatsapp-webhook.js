@@ -69,8 +69,10 @@ const { parseTextIntent, parseDeterministicIntent, findBestMatch, findBestMatche
 const { buildPdfReportBuffer, buildTextPdfBuffer } = require("./_lib/buildPdfReport");
 const { getRuntimeConfig, assertFeatureEnabled } = require("./_lib/adminConfig");
 const { getUserEntitlements } = require("./_lib/admin");
-const { normalizeHabits, matchHabitCheckin, addDays: habitAddDays } = require("./_lib/habits");
-const { planHabitCheck, applyHabitOp } = require("./_lib/habitActions");
+const { normalizeHabits, matchHabitCheckin, matchHabitSkip, habitDayValue, formatHabitAmount, addDays: habitAddDays } = require("./_lib/habits");
+const { planHabitCheck, planHabitSkip, applyHabitOp } = require("./_lib/habitActions");
+const { pendingHabitReminders } = require("./_lib/habitMessages");
+const { userClock, isHabitsCommand, parseReminderReply, parseHabitButton, resultButtons, habitsSummary } = require("./_lib/habitWhatsApp");
 const { listAutopilotSuggestions, executeAutopilotSuggestion } = require("./_lib/autopilotService");
 const { findSuggestion, formatSuggestionsForWhatsApp } = require("./_lib/autopilot");
 const { checkAutopilotAccess } = require("./_lib/autopilotAccess");
@@ -281,6 +283,29 @@ async function sendWhatsAppButtons(to, rawBody, buttons, footer = "") {
   if (footer) interactive.footer = { text: footer.slice(0, 60) };
   const sent = await sendWhatsAppPayload(to, { type: "interactive", interactive });
   if (!sent) return sendWhatsAppMessage(to, buttonFallbackText(body, buttons));
+  return true;
+}
+
+// Lista interativa (até 10 linhas): "Marcar hábito" → escolhe a linha.
+// Se a Meta recusar, o texto sai sozinho (ele já diz como marcar).
+async function sendWhatsAppList(to, rawBody, buttonText, sectionTitle, rows, fallbackBody = rawBody) {
+  if (!rows.length) return sendWhatsAppMessage(to, fallbackBody);
+  const body = decorateOutgoing(rawBody);
+  const long = body.length > 1024;
+  if (long) await sendWhatsAppMessage(to, body);
+  const interactive = {
+    type: "list",
+    body: { text: long ? "Escolha um hábito para marcar 👇" : body },
+    action: {
+      button: buttonText.slice(0, 20),
+      sections: [{
+        title: sectionTitle.slice(0, 24),
+        rows: rows.slice(0, 10).map(({ id, title, description }) => ({ id, title: title.slice(0, 24), ...(description ? { description: description.slice(0, 72) } : {}) })),
+      }],
+    },
+  };
+  const sent = await sendWhatsAppPayload(to, { type: "interactive", interactive });
+  if (!sent && !long) return sendWhatsAppMessage(to, fallbackBody);
   return true;
 }
 
@@ -1703,34 +1728,153 @@ function confirmationReply(norm) {
   return null;
 }
 
-// Check-in rápido de hábito ("fiz academia", "bebi 2 copos", "li ontem").
-// Devolve o texto da resposta, ou "" quando a mensagem não é um check-in.
-async function tryHabitCheckin(fb, uid, rawText, today) {
-  const text = String(rawText || "").trim();
-  if (!text || text.length > 80 || text.endsWith("?")) return "";
-  const state = await loadUserState(fb, uid);
-  const habits = normalizeHabits(state?.habits);
-  if (!habits.length) return "";
-  const match = matchHabitCheckin(text, habits);
-  if (!match) return "";
-  const date = habitAddDays(today, match.offset || 0);
-  let reply = "";
+// ── Hábitos pelo WhatsApp, sem IA (rápido e sem gastar o limite) ──
+// "hábitos" → resumo + lista · resposta ao lembrete ("feito", "500",
+// "pular") · "pula a academia hoje" · check-in ("fiz academia", "bebi
+// 500 ml"). Toda mudança volta com botões: Desfazer · +250 ml · Meus hábitos.
+
+function habitWhen(date, today) {
+  if (date === today) return " hoje";
+  if (date === habitAddDays(today, -1)) return " ontem";
+  const [, m, d] = date.split("-");
+  return ` em ${d}/${m}`;
+}
+
+// Uma mudança num hábito, dentro da transação (idempotente por mensagem).
+// plan(habit, data) → { changed, op | [op…], text, date } ou null.
+// O resultado guardado é enxuto: dá para refazer os botões num reenvio.
+async function commitHabitChange(fb, uid, habitId, plan, opName) {
+  let result = null;
   const saved = await withUserData(fb, uid, (data) => {
+    result = null;
     const list = Array.isArray(data.habits) ? data.habits : [];
-    const index = list.findIndex((item) => item?.id === match.habit.id);
+    const index = list.findIndex((item) => item?.id === habitId);
     if (index < 0) return undefined;
     const habit = normalizeHabits([list[index]])[0];
     if (!habit || habit.auto) return undefined;
-    const plan = planHabitCheck(habit, data, { date, today, done: true, amount: match.amount });
-    reply = plan.text;
-    if (!plan.changed) return undefined;
-    const next = applyHabitOp(list[index], plan.op);
-    if (!next) return undefined;
+    const p = plan(habit, data);
+    if (!p) return undefined;
+    result = {
+      text: p.text, changed: Boolean(p.changed), date: p.date,
+      habit: { id: habit.id, kind: habit.kind, step: habit.step, unit: habit.unit, name: habit.name },
+      prev: { value: habitDayValue(habit, p.date, null).value, skip: Boolean(habit.skips?.[p.date]) },
+    };
+    if (!p.changed) return undefined;
+    let next = list[index];
+    for (const op of [].concat(p.op)) {
+      next = applyHabitOp(next, op);
+      if (!next) return undefined;
+    }
     list[index] = next;
     data.habits = list;
-    return { reply: plan.text };
-  }, "habit_checkin");
-  return saved?.reply || reply;
+    return result;
+  }, opName);
+  return saved || result;
+}
+
+async function sendHabitResult(phone, result, { undo = true } = {}) {
+  if (!result?.text) return false;
+  if (!result.changed) {
+    await sendWhatsAppMessage(phone, result.text);
+    return true;
+  }
+  const buttons = resultButtons(result.habit, result.date, result.prev).filter((b) => undo || !b.id.startsWith("hb:set:"));
+  await sendWhatsAppButtons(phone, result.text, buttons);
+  return true;
+}
+
+function checkPlan(date, today, { amount, done = true } = {}) {
+  return (habit, data) => ({ ...planHabitCheck(habit, data, { date, today, done, amount }), date });
+}
+function skipPlan(date, today) {
+  return (habit, data) => ({ ...planHabitSkip(habit, data, { date, today, skip: true }), date });
+}
+
+async function sendHabitsSummary(fb, uid, phone, state) {
+  const data = state || await loadUserState(fb, uid);
+  const { today } = userClock(data.timeZone);
+  const summary = habitsSummary(data, today);
+  // Sem a lista (Meta recusou), o texto não fala em "tocar".
+  const plain = summary.text.replace("Toque em *Marcar hábito* 👇 ou me conte do seu jeito", "Me conte do seu jeito");
+  await sendWhatsAppList(phone, summary.text, "Marcar hábito", "Para hoje", summary.rows, plain);
+}
+
+// Texto livre. Devolve true se respondeu.
+async function tryHabitWhatsApp(fb, uid, phone, rawText) {
+  const text = String(rawText || "").trim();
+  if (!text || text.length > 80) return false;
+  if (isHabitsCommand(text)) {
+    await sendHabitsSummary(fb, uid, phone);
+    return true;
+  }
+  if (text.endsWith("?")) return false;
+  const state = await loadUserState(fb, uid);
+  const habits = normalizeHabits(state?.habits);
+  if (!habits.length) return false;
+  const clock = userClock(state.timeZone);
+  const today = clock.today;
+
+  // Resposta curta logo depois de um lembrete.
+  const reply = parseReminderReply(text, pendingHabitReminders(state, today, clock), clock.hour * 60 + clock.minute);
+  if (reply) {
+    const plan = reply.kind === "skip" ? skipPlan(today, today) : checkPlan(today, today, { amount: reply.amount });
+    return sendHabitResult(phone, await commitHabitChange(fb, uid, reply.habit.id, plan, "habit_reminder_reply"));
+  }
+  // "pula a academia hoje", "hoje não vou na academia".
+  const skip = matchHabitSkip(text, habits);
+  if (skip && !skip.habit.auto) {
+    const date = habitAddDays(today, skip.offset || 0);
+    return sendHabitResult(phone, await commitHabitChange(fb, uid, skip.habit.id, skipPlan(date, today), "habit_skip"));
+  }
+  // "fiz academia", "bebi 500 ml", "li ontem".
+  const match = matchHabitCheckin(text, habits);
+  if (match && !match.habit.auto) {
+    const date = habitAddDays(today, match.offset || 0);
+    return sendHabitResult(phone, await commitHabitChange(fb, uid, match.habit.id, checkPlan(date, today, { amount: match.amount }), "habit_checkin"));
+  }
+  return false;
+}
+
+// Botões e lista: hb:list · hb:do:<id> · hb:add:<id>:<dia> · hb:set:… (desfazer)
+async function handleHabitButton(fb, uid, phone, replyId) {
+  const parsed = parseHabitButton(replyId);
+  if (!parsed) return false;
+  const state = await loadUserState(fb, uid);
+  if (parsed.action === "list") {
+    await sendHabitsSummary(fb, uid, phone, state);
+    return true;
+  }
+  const { today } = userClock(state.timeZone);
+  const habit = normalizeHabits(state?.habits).find((h) => h.id === parsed.id);
+  if (!habit || habit.auto) {
+    await sendWhatsAppMessage(phone, "Esse hábito não existe mais (pode ter sido apagado no app). Mande *hábitos* para ver a lista de hoje.");
+    return true;
+  }
+  const date = parsed.date || today;
+  if (date > today || date < habitAddDays(today, -7)) {
+    await sendWhatsAppMessage(phone, "Esse botão é de um dia muito antigo — por aqui dá para mexer só nos últimos 7 dias. Mande *hábitos* para ver hoje.");
+    return true;
+  }
+  if (parsed.action === "do" || parsed.action === "add") {
+    return sendHabitResult(phone, await commitHabitChange(fb, uid, habit.id, checkPlan(date, today), `habit_button_${parsed.action}`));
+  }
+  // Desfazer: volta o dia ao valor (e ao "pulado") de antes.
+  const result = await commitHabitChange(fb, uid, habit.id, (current) => {
+    const now = habitDayValue(current, date, null).value;
+    const nowSkip = Boolean(current.skips?.[date]);
+    const when = habitWhen(date, today);
+    if (now === parsed.value && nowSkip === parsed.skip) {
+      return { changed: false, date, text: `${current.name}: já está como antes${when} 👍` };
+    }
+    const ops = [];
+    if (now !== parsed.value) ops.push({ date, value: parsed.value });
+    if (nowSkip !== parsed.skip) ops.push({ date, skip: parsed.skip });
+    const state = parsed.skip ? "pulado" : current.kind === "count"
+      ? `${formatHabitAmount(parsed.value, current.unit)} de ${formatHabitAmount(current.target, current.unit)}`
+      : parsed.value > 0 ? "feito" : "não marcado";
+    return { changed: true, op: ops, date, text: `↩️ Desfeito. ${current.name}${when}: ${state}.` };
+  }, "habit_button_undo");
+  return sendHabitResult(phone, result, { undo: false });
 }
 
 async function loadUserState(fb, uid) {
@@ -2060,8 +2204,11 @@ Pode falar comigo do seu jeito, como numa conversa normal — não precisa decor
 "marca dentista quinta às 14h" · "o que tenho essa semana?"
 
 🌱 *Hábitos*
-"fiz academia" · "bebi 2 copos" · "li ontem" — marco na hora
-"cria o hábito meditar seg, qua e sex às 7h" · "como estão meus hábitos?"
+"hábitos" — mostro o dia e você marca pela lista
+"fiz academia" · "bebi 500 ml" · "li ontem" — marco na hora
+Lembrete tocou? Responda "feito", a quantidade ("350 ml") ou "pular"
+"pula a academia hoje" — o dia não conta como falta
+"cria o hábito meditar seg, qua e sex às 7h" · "me lembra de beber água às 10, 14 e 18"
 "põe o ícone 📚 na leitura" · "deixa a academia azul" — escolho o ícone e a cor
 "minha meta de água agora é 10 copos" · "academia agora 4x por semana" — mudo a meta
 "quais ícones tem?" — mostro as opções
@@ -2117,7 +2264,7 @@ Eu sou o *Pulsinho*, seu assistente. O que você me mandar aqui entra direto no 
 🎙️ Pode mandar *áudio* e 📷 *foto* de comprovante ou boleto que eu leio e registro.`,
     `📂 Estou lançando em *${workspaceLabel}*, o mesmo modo escolhido em Finanças no app. Para trocar, mande *modo pessoal*, *modo casal*, *modo família* ou *modo empresa*.
 
-🌱 *Hábitos:* é só me contar (*fiz academia*, *bebi 2 copos*) que eu marco. Também escolho o ícone e a meta: *põe o ícone 📚 na leitura*, *minha meta de água agora é 10 copos*.
+🌱 *Hábitos:* é só me contar (*fiz academia*, *bebi 500 ml*) que eu marco — ou mande *hábitos* e marque pela lista. Quando o lembrete tocar, responda *feito*. Também escolho o ícone e a meta: *põe o ícone 📚 na leitura*, *minha meta de água agora é 10 copos*.
 
 📋 *ajuda* mostra tudo o que eu faço · *saldo* mostra como está o mês.
 🔐 Nada é apagado sem a sua confirmação. Como cuido dos seus dados: ${PRIVACY_URL}`,
@@ -2433,6 +2580,7 @@ module.exports = async (req, res) => {
       if (await handleAutopilotButton(fb, uid, fromPhone, replyId)) return respondOk();
       if (await handleFinanceButton(fb, uid, fromPhone, replyId, categories)) return respondOk();
       if (await handleMediaButton(fb, uid, fromPhone, replyId, pendingMediaEntry, categories, today)) return respondOk();
+      if (await handleHabitButton(fb, uid, fromPhone, replyId)) return respondOk();
       await sendWhatsAppMessage(fromPhone, "Não reconheci esse botão. Mande *ajuda* para ver o que posso fazer.");
       return respondOk();
     }
@@ -2629,14 +2777,11 @@ module.exports = async (req, res) => {
         return respondOk();
       }
 
-      // Hábitos: "fiz academia", "bebi 2 copos" marcam na hora, sem IA e
+      // Hábitos: "hábitos", "feito" (resposta ao lembrete), "pula a
+      // academia hoje", "fiz academia", "bebi 500 ml" — na hora, sem IA e
       // sem gastar mensagens do limite. Só frases curtas que batem com um
       // hábito da pessoa; o resto segue para o Pulsinho.
-      const habitReply = await tryHabitCheckin(fb, uid, rawText, today);
-      if (habitReply) {
-        await sendWhatsAppMessage(fromPhone, habitReply);
-        return respondOk();
-      }
+      if (await tryHabitWhatsApp(fb, uid, fromPhone, rawText)) return respondOk();
 
       // IA primeiro: com a IA disponível, todo pedido (inclusive comandos
       // claros como "minhas tarefas" ou "saldo") é respondido pelo Pulsinho
@@ -2976,4 +3121,5 @@ module.exports._test = {
   financeDeletionTarget, deleteLastWhatsAppEntry,
   normalizeMetaDeliveryStatus, shouldApplyProviderStatus, recordMetaDeliveryStatuses,
   buildWelcomeMessages, HELP_MESSAGE,
+  tryHabitWhatsApp, handleHabitButton, sendWhatsAppList,
 };

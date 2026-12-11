@@ -40,7 +40,7 @@
 // v50: editor de nota novo, Pulsinho encaixado acima do teclado, botões do foco e app sem zoom.
 // v51: modo conversa do Pulsinho, abas do Planner e ilustrações de Planner/Finanças.
 // v53: Pulsinho em balão, Planner e Notas reformulados, tema automático sem mistura.
-const CACHE_NAME = "pulsenote-v124";
+const CACHE_NAME = "pulsenote-v125";
 
 // ── Firebase Cloud Messaging (push em segundo plano) ──────────────
 // Isso é o que permite uma notificação aparecer mesmo com o PulseNote
@@ -88,7 +88,9 @@ try {
       badge: "icons/pulsinho-notification-icon.png",
       tag: data.tag || "pulsenote-push",
       vibrate: [120, 60, 120],
-      data: { view: data.view || "dashboard", itemId: data.itemId || null },
+      data: { view: data.view || "dashboard", itemId: data.itemId || null, habitId: data.habitId || null, habitDate: data.habitDate || null },
+      // Lembrete de hábito: marca dali mesmo, sem procurar a tela.
+      ...(data.habitId ? { actions: [{ action: "hb-done", title: data.actionTitle || "Feito ✓" }, { action: "hb-open", title: "Abrir" }] } : {}),
     });
   });
 } catch (err) {
@@ -226,7 +228,12 @@ self.addEventListener("notificationclick", (event) => {
   // equivalente, mas é o caminho de ARQUIVO interno, não uma rota pública —
   // em produção isso resultava na tela branca de erro "404: NOT_FOUND" toda
   // vez que o usuário tocava em qualquer notificação.
-  const targetUrl = "/app?action=open-" + targetView + itemParam;
+  const habitId = event.notification.data?.habitId || null;
+  const habitDate = event.notification.data?.habitDate || "";
+  const habitDone = event.action === "hb-done" && habitId;
+  const targetUrl = habitDone
+    ? "/app?action=habit-done&item=" + encodeURIComponent("habit:" + habitId) + "&date=" + encodeURIComponent(habitDate)
+    : "/app?action=open-" + targetView + itemParam;
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientsArr) => {
@@ -237,7 +244,7 @@ self.addEventListener("notificationclick", (event) => {
       const existing = clientsArr.find((c) => c.url.includes("/app") || c.url.includes("index.html"));
       if (existing) {
         existing.focus();
-        existing.postMessage({ type: "open-view", view: targetView, itemId });
+        existing.postMessage(habitDone ? { type: "habit-done", habitId, date: habitDate } : { type: "open-view", view: targetView, itemId });
         return;
       }
       // Senão, abre uma aba nova já na view desejada (e no item, se houver)

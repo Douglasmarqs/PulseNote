@@ -4,7 +4,7 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
-import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=111";
+import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, applyHabitSkip, isIsoDay, HABIT_UNITS, HABIT_COUNT_MAX, HABIT_REMINDER_LIMIT, habitQuickAmounts, habitUnitPreset, formatHabitAmount, habitReminderText, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=112";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
@@ -30,16 +30,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=111";
+} from "./app/profile.js?v=112";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=111";
+} from "./app/xlsx-export.js?v=112";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=111";
-import { normalizeMoneyWords } from "./app/money-words.js?v=111";
+} from "./app/recurring.js?v=112";
+import { normalizeMoneyWords } from "./app/money-words.js?v=112";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -2886,9 +2886,9 @@ function createDesignPreviewState(mode = "1") {
   if (emergency) emergency.deposits = [0, 1, 2, 4, 5, 6, 8, 9].map((n) => ({ d: back(n), a: 10 }));
   preview.habits = [
     { id: "preview-hb-gym", preset: "gym", name: "Academia", icon: "dumbbell", tone: "green", kind: "check", schedule: { type: "days", days: [1, 3, 5] }, reminder: "18:30", createdAt: back(34), order: 1,
-      log: logOf((n, wd) => ([1, 3, 5].includes(wd) && n !== 23 ? 1 : 0)) },
-    { id: "preview-hb-water", preset: "water", name: "Beber água", icon: "droplet", tone: "blue", kind: "count", target: 8, unit: "copos", createdAt: back(30), order: 2,
-      log: logOf((n) => (n === 0 ? 5 : n % 6 === 0 ? 6 : 8)) },
+      log: logOf((n, wd) => ([1, 3, 5].includes(wd) && n !== 23 && n !== 9 ? 1 : 0)), skips: { [back(9)]: 1 } },
+    { id: "preview-hb-water", preset: "water", name: "Beber água", icon: "droplet", tone: "blue", kind: "count", target: 2000, unit: "ml", step: 250, reminders: ["10:00", "14:00", "18:00"], createdAt: back(30), order: 2,
+      log: logOf((n) => (n === 0 ? 1250 : n % 6 === 0 ? 1500 : n % 4 === 0 ? 2250 : n % 5 === 0 ? 1750 : 2000)) },
     { id: "preview-hb-read", preset: "read", name: "Ler 10 minutos", icon: "book", tone: "violet", kind: "check", reminder: "21:00", createdAt: back(20), order: 3,
       log: logOf((n) => (n > 0 && n % 5 !== 0 ? 1 : 0)) },
     { id: "preview-hb-nodelivery", preset: "nodelivery", name: "Sem delivery", icon: "fork", tone: "amber", auto: "nospend", categoryId: "alimentacao", createdAt: back(20), order: 4 },
@@ -4494,7 +4494,9 @@ function applyPulsinhoAction(action) {
   if (action.type === "check_habit") {
     const habit = normalizeHabit(list[index]);
     if (!habit || habit.auto || !action.habitOp?.date) return null;
-    list[index] = { ...list[index], log: applyHabitCheck(habit, action.habitOp), updatedAt: new Date().toISOString() };
+    list[index] = typeof action.habitOp.skip === "boolean"
+      ? { ...list[index], skips: applyHabitSkip(habit, action.habitOp), updatedAt: new Date().toISOString() }
+      : { ...list[index], log: applyHabitCheck(habit, action.habitOp), updatedAt: new Date().toISOString() };
   } else list[index] = { ...list[index], ...(action.patch || {}) };
   return {
     summary: action.summary,
@@ -8492,8 +8494,7 @@ const HB_QUICK_ICONS = ["dumbbell", "droplet", "book", "lotus", "walk", "moon", 
 const HB_QUICK_COUNT = 6;
 const HB_WEEK_LETTERS = ["S", "T", "Q", "Q", "S", "S", "D"];
 const HB_WEEKDAY_LONG = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
-const HB_STATE_LABEL = { done: "feito", sofar: "sem gasto até agora", extra: "feito (dia extra)", missed: "não feito", open: "em aberto", rest: "livre", off: "folga", future: "", before: "" };
-let hbRingShown = null; // valor do anel na última pintura (para animar a mudança)
+const HB_STATE_LABEL = { done: "feito", sofar: "sem gasto até agora", extra: "feito (dia extra)", missed: "não feito", open: "em aberto", rest: "livre", off: "folga", skip: "pulado", future: "", before: "" };
 
 function hbList() {
   return normalizeHabits(state.habits);
@@ -8531,26 +8532,99 @@ function hbNames(list) {
   return `${names.slice(0, 2).join(", ")} e mais ${list.length - 2}`;
 }
 
-// Linha de apoio do hábito: o que vale hoje, em poucas palavras.
-function hbSubtitle(h, item, x) {
+// Dia escolhido na faixa dos 7 dias ("" = hoje) e o "Desfazer" do último
+// toque (toques seguidos no mesmo hábito voltam ao valor de antes do 1º).
+let hbDay = "";
+let hbUndo = null;
+let hbDetailRepaint = null; // repinta o detalhe aberto depois de uma mudança vinda de fora
+const HB_DAY_SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
+function hbActiveDay() {
+  return hbDay && hbDay < todayIso && hbDay >= habitAddDays(todayIso, -6) ? hbDay : todayIso;
+}
+function hbNum(value) {
+  return Math.round(Number(value) || 0).toLocaleString("pt-BR");
+}
+function hbDayLabel(iso, { long = false } = {}) {
+  const weekday = HB_WEEKDAY_LONG[weekdayOf(iso)];
+  if (iso === todayIso) return long ? `Hoje, ${weekday}` : "hoje";
+  if (iso === habitAddDays(todayIso, -1)) return long ? `Ontem, ${weekday}` : "ontem";
+  const date = `${Number(iso.slice(8, 10))} ${BD_MONTHS[Number(iso.slice(5, 7)) - 1]}`;
+  return long ? `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${date}` : `${HB_DAY_SHORT[weekdayOf(iso)]}, ${date}`;
+}
+function hbReminderLabel(h, { next = false } = {}) {
+  if (!h.reminders.length) return "";
+  if (!next) return `${bdIcon("bell")}${h.reminders.join(" · ")}`;
+  // Na linha, só o próximo horário de hoje (ou o primeiro, se já passaram).
+  const now = new Date();
+  const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  return `${bdIcon("bell")}${h.reminders.find((t) => t > hhmm) || h.reminders[0]}`;
+}
+
+// Atualiza um pedaço da tela sem trocar os elementos que não mudaram: o
+// botão tocado continua o mesmo (foco, animação), as barras e o anel
+// deslizam do valor antigo para o novo e a rolagem não pula.
+function hbMorph(cur, next) {
+  if (cur.nodeType !== 1) {
+    if (cur.nodeValue !== next.nodeValue) cur.nodeValue = next.nodeValue;
+    return;
+  }
+  for (const { name } of [...cur.attributes]) if (!next.hasAttribute(name)) cur.removeAttribute(name);
+  for (const { name, value } of [...next.attributes]) if (cur.getAttribute(name) !== value) cur.setAttribute(name, value);
+  if (cur.tagName === "INPUT" || cur.tagName === "SELECT" || cur.tagName === "TEXTAREA") {
+    const value = next.tagName === "SELECT" ? next.value : next.getAttribute("value") ?? "";
+    if (document.activeElement !== cur && cur.type !== "checkbox" && cur.type !== "radio" && cur.value !== value) cur.value = value;
+    return;
+  }
+  hbMorphChildren(cur, next);
+}
+function hbMorphChildren(cur, next) {
+  const keyOf = (node) => (node.nodeType === 1 ? node.getAttribute("data-hb-key") || node.getAttribute("data-hb-row") : null);
+  const wanted = [...next.childNodes];
+  const keyed = new Map();
+  for (const node of cur.childNodes) { const key = keyOf(node); if (key) keyed.set(key, node); }
+  wanted.forEach((node, index) => {
+    const key = keyOf(node);
+    const at = cur.childNodes[index] || null;
+    let match = key ? keyed.get(key) : null;
+    if (!match && !key && at && !keyOf(at) && at.nodeType === node.nodeType && (at.nodeType !== 1 || at.tagName === node.tagName)) match = at;
+    if (match) {
+      if (key) keyed.delete(key);
+      if (match !== at) cur.insertBefore(match, at);
+      hbMorph(match, node);
+    } else cur.insertBefore(node, at);
+  });
+  while (cur.childNodes.length > wanted.length) cur.lastChild.remove();
+}
+function hbPatch(root, html) {
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html.trim();
+  hbMorphChildren(root, tpl.content);
+}
+
+// Linha de apoio do hábito: o que vale no dia, em poucas palavras.
+function hbSubtitle(h, item, x, day) {
   if (h.paused) return "pausado";
-  const value = habitDayValue(h, todayIso, x);
+  const value = habitDayValue(h, day, x);
+  const isToday = day === todayIso;
+  const dayWord = isToday ? "hoje" : "no dia";
   if (h.auto) {
     const auto = `<span class="hb-auto-tag">${bdIcon("bolt")}Automático</span>`;
     let text = "";
-    if (h.auto === "nospend") text = value.value ? `${escapeHtml(hbMoney(value.spent))} em ${escapeHtml(finCatName(h.categoryId).toLowerCase())} hoje` : `nenhum gasto em ${escapeHtml(finCatName(h.categoryId).toLowerCase())} hoje`;
-    else if (h.auto === "save") text = value.value ? `${escapeHtml(hbMoney(value.value))} guardados hoje` : h.target ? `guarde ${escapeHtml(hbMoney(h.target))} numa caixinha` : "guarde algo numa caixinha";
-    else if (h.auto === "journal") text = value.value ? "nota escrita hoje" : "escreva uma nota hoje";
-    else if (h.auto === "tasks") text = `${Math.min(value.value, h.target)} de ${hbPlural(h.target, "tarefa", "tarefas")} hoje`;
+    if (h.auto === "nospend") text = value.value ? `${escapeHtml(hbMoney(value.spent))} em ${escapeHtml(finCatName(h.categoryId).toLowerCase())} ${dayWord}` : `nenhum gasto em ${escapeHtml(finCatName(h.categoryId).toLowerCase())} ${dayWord}`;
+    else if (h.auto === "save") text = value.value ? `${escapeHtml(hbMoney(value.value))} guardados ${dayWord}` : h.target ? `guarde ${escapeHtml(hbMoney(h.target))} numa caixinha` : "guarde algo numa caixinha";
+    else if (h.auto === "journal") text = value.value ? `nota escrita ${dayWord}` : isToday ? "escreva uma nota hoje" : "sem nota no dia";
+    else if (h.auto === "tasks") text = `${Math.min(value.value, h.target)} de ${hbPlural(h.target, "tarefa", "tarefas")} ${dayWord}`;
     return `${auto} · ${text}`;
   }
   const when = habitScheduleLabel(h);
-  if (item.state === "off") return `folga hoje · ${escapeHtml(when)}`;
+  if (item.state === "skip") return `${bdIcon("skip")}dia pulado · não conta como falta`;
+  if (item.state === "off") return `folga ${dayWord} · ${escapeHtml(when)}`;
   const parts = [];
+  if (h.kind === "count") parts.push(`<b class="hb-amt">${hbNum(value.value)}</b> de ${escapeHtml(formatHabitAmount(h.target, h.unit))}`);
   if (h.schedule.type === "weekly") parts.push(`${Math.min(item.weekDone, h.schedule.times)} de ${h.schedule.times} na semana`);
-  else if (h.kind === "count") parts.push(`${h.target} ${escapeHtml(h.unit)} por dia`);
-  else parts.push(escapeHtml(when));
-  if (h.reminder) parts.push(`${bdIcon("bell")}${h.reminder}`);
+  else if (h.kind !== "count") parts.push(escapeHtml(when));
+  if (isToday && h.reminders.length && !item.done) parts.push(hbReminderLabel(h, { next: true }));
   return parts.join(" · ");
 }
 
@@ -8567,37 +8641,40 @@ function hbStreakHtml(h, x) {
   return `<span class="hb-streak" aria-label="${s.count} ${unit}">${bdIcon("flame")}${s.count}</span>`;
 }
 
-function hbCheckHtml(h, item) {
+function hbCheckHtml(h, item, x, day) {
   const label = escapeHtml(h.name);
+  const when = day === todayIso ? "hoje" : hbDayLabel(day);
   if (h.paused) return `<span class="hb-check is-paused" aria-hidden="true">${bdIcon("pause")}</span>`;
   if (h.auto) {
     const on = item.done;
-    return `<button type="button" class="hb-check hb-check--auto${on ? " is-on" : ""}${item.state === "sofar" ? " is-sofar" : ""}${item.state === "missed" ? " is-missed" : ""}" data-hb-auto="${escapeHtml(h.id)}" aria-label="${label}: ${on ? (item.state === "sofar" ? "sem gasto até agora" : "feito hoje") : item.state === "missed" ? "não deu hoje" : "ainda não"} (marca sozinho)">${bdIcon(item.state === "missed" ? "x" : "check")}</button>`;
+    return `<button type="button" class="hb-check hb-check--auto${on ? " is-on" : ""}${item.state === "sofar" ? " is-sofar" : ""}${item.state === "missed" ? " is-missed" : ""}" data-hb-auto="${escapeHtml(h.id)}" aria-label="${label}: ${on ? (item.state === "sofar" ? "sem gasto até agora" : `feito ${when}`) : item.state === "missed" ? "não deu" : "ainda não"} (marca sozinho)">${bdIcon(item.state === "missed" ? "x" : "check")}</button>`;
   }
   if (h.kind === "count") {
-    const value = Number(h.log[todayIso]) || 0;
+    const value = habitDayValue(h, day, x).value;
+    const full = value >= h.target;
     const pct = Math.min(1, value / h.target);
-    return `<button type="button" class="hb-check hb-check--count${value >= h.target ? " is-on" : ""}" data-hb-check="${escapeHtml(h.id)}" style="--p:${pct.toFixed(3)}" aria-label="${label}: ${value} de ${h.target} ${escapeHtml(h.unit)}. Somar 1">${value >= h.target ? bdIcon("check") : `<b>${value}</b><em>/${h.target}</em>`}<span class="hb-plus" aria-hidden="true">${bdIcon("plus")}</span></button>`;
+    const step = formatHabitAmount(h.step, h.unit);
+    return `<button type="button" class="hb-check hb-check--count${full ? " is-on" : ""}" data-hb-check="${escapeHtml(h.id)}" style="--p:${pct.toFixed(3)}" aria-label="${label}: ${escapeHtml(`${hbNum(value)} de ${formatHabitAmount(h.target, h.unit)}`)} ${when}. Toque soma ${escapeHtml(step)}; segure para outra quantidade" title="Toque: +${escapeHtml(step)} · Segure: outra quantidade">${full ? bdIcon("check") : ""}<span class="hb-add${h.step >= 1000 ? " is-long" : ""}">+${hbNum(h.step)}</span></button>`;
   }
   const on = item.done;
-  return `<button type="button" class="hb-check${on ? " is-on" : ""}" data-hb-check="${escapeHtml(h.id)}" aria-pressed="${on}" aria-label="${on ? "Desmarcar" : "Marcar"} ${label} hoje">${bdIcon("check")}</button>`;
+  return `<button type="button" class="hb-check${on ? " is-on" : ""}${item.state === "skip" ? " is-skip" : ""}" data-hb-check="${escapeHtml(h.id)}" aria-pressed="${on}" aria-label="${on ? "Desmarcar" : "Marcar"} ${label} ${escapeHtml(when)}">${bdIcon(item.state === "skip" && !on ? "skip" : "check")}</button>`;
 }
 
-function hbCalRange(start) {
-  const end = habitAddDays(start, 34);
-  const fmt = (iso) => `${Number(iso.slice(8, 10))} ${BD_MONTHS[Number(iso.slice(5, 7)) - 1]}`;
-  return `${fmt(start)} – ${fmt(end)}`;
+function hbBarHtml(h, value) {
+  const pct = Math.min(1, value / h.target);
+  return `<span class="hb-bar${value >= h.target ? " is-full" : ""}" aria-hidden="true"><i style="--p:${pct.toFixed(3)}"></i></span>`;
 }
 
-function hbRowHtml(h, item, x) {
-  const cls = [`tone-${h.tone}`, item.done ? "is-done" : "", item.state === "off" ? "is-off" : "", h.paused ? "is-paused" : "", h.auto ? "is-auto" : ""].filter(Boolean).join(" ");
+function hbRowHtml(h, item, x, day) {
+  const count = h.kind === "count" && !h.auto;
+  const cls = [`tone-${h.tone}`, item.done ? "is-done" : "", item.state === "off" ? "is-off" : "", item.state === "skip" ? "is-skip" : "", h.paused ? "is-paused" : "", h.auto ? "is-auto" : "", count ? "is-count" : ""].filter(Boolean).join(" ");
+  const value = count ? habitDayValue(h, day, x).value : 0;
   return `<li class="hb-row ${cls}" data-hb-row="${escapeHtml(h.id)}">
     <button type="button" class="hb-main" data-hb-open="${escapeHtml(h.id)}" aria-label="${escapeHtml(h.name)}: ver detalhes">
       <span class="hb-ico" aria-hidden="true">${bdIcon(h.icon)}</span>
-      <span class="hb-copy"><strong>${escapeHtml(h.name)}</strong><small>${hbSubtitle(h, item, x)}</small>
-        ${h.paused ? "" : `<span class="hb-meta">${hbWeekHtml(h, x)}${hbStreakHtml(h, x)}</span>`}</span>
+      <span class="hb-copy"><strong>${escapeHtml(h.name)}</strong><small>${hbSubtitle(h, item, x, day)}</small>${count && !h.paused && item.state !== "skip" && item.state !== "off" ? hbBarHtml(h, value) : ""}${h.paused ? "" : `<span class="hb-meta">${hbWeekHtml(h, x)}${hbStreakHtml(h, x)}</span>`}</span>
     </button>
-    ${hbCheckHtml(h, item)}
+    ${hbCheckHtml(h, item, x, day)}
   </li>`;
 }
 
@@ -8605,15 +8682,33 @@ function hbRingHtml(done, due) {
   const r = 27;
   const c = 2 * Math.PI * r;
   const target = due ? done / due : 0;
-  const from = hbRingShown === null ? target : hbRingShown;
-  hbRingShown = target;
-  return `<span class="hb-ring${due && done === due ? " is-full" : ""}" role="img" aria-label="${due ? `${done} de ${due} hábitos de hoje feitos` : "Sem hábitos para hoje"}">
-    <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="bg" cx="32" cy="32" r="${r}"/><circle class="fg" cx="32" cy="32" r="${r}" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - from)).toFixed(2)}" data-to="${(c * (1 - target)).toFixed(2)}"/></svg>
+  return `<span class="hb-ring${due && done === due ? " is-full" : ""}" role="img" aria-label="${due ? `${done} de ${due} hábitos feitos` : "Sem hábitos para este dia"}">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="bg" cx="32" cy="32" r="${r}"/><circle class="fg" cx="32" cy="32" r="${r}" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - target)).toFixed(2)}"/></svg>
     <b>${due ? `${done}<i>/${due}</i>` : bdIcon("sun")}</b>
   </span>`;
 }
 
-function hbTopText(sum, compare, list) {
+// Faixa dos últimos 7 dias: cada dia com o seu anel; tocar num dia que
+// passou deixa corrigir o que ficou sem marcar.
+function hbStripHtml(list, x, day) {
+  const cells = [];
+  for (let i = 6; i >= 0; i -= 1) {
+    const iso = habitAddDays(todayIso, -i);
+    const sum = habitsToday(list, iso, x);
+    const pct = sum.due ? sum.done / sum.due : 0;
+    const full = sum.due && sum.done === sum.due;
+    const label = `${hbDayLabel(iso, { long: true })}: ${sum.due ? `${sum.done} de ${sum.due} feitos` : "nada previsto"}`;
+    cells.push(`<button type="button" class="hb-sd${iso === day ? " is-sel" : ""}${iso === todayIso ? " is-today" : ""}${full ? " is-full" : ""}${sum.due ? "" : " is-empty"}" data-hb-day-pick="${iso}" aria-pressed="${iso === day}" aria-label="${escapeHtml(label)}"><small>${iso === todayIso ? "hoje" : HB_DAY_SHORT[weekdayOf(iso)]}</small><span class="hb-sd-ring" style="--p:${pct.toFixed(3)}"><b>${full ? bdIcon("check") : Number(iso.slice(8, 10))}</b></span></button>`);
+  }
+  return `<div class="hb-strip" role="group" aria-label="Escolher o dia" data-hb-key="strip">${cells.join("")}</div>`;
+}
+
+function hbTopText(sum, compare, list, day) {
+  if (day !== todayIso) {
+    if (!sum.due) return "Nada combinado para este dia.";
+    if (sum.done === sum.due) return "Tudo feito neste dia 🎉";
+    return `${sum.done} de ${sum.due} feitos. Esqueceu de marcar algo? Toque para corrigir.`;
+  }
   if (!sum.due) return list.some((h) => !h.paused) ? "Nenhum hábito combinado para hoje. Dia de folga 😌" : "Todos os hábitos estão pausados.";
   if (sum.done === sum.due) return "Tudo feito hoje! 🎉 As sequências estão garantidas.";
   const open = sum.items.filter((i) => i.due && i.state === "open").map((i) => i.habit);
@@ -8630,28 +8725,34 @@ function hbInsightHtml(list, x) {
   for (const h of list.filter((item) => item.auto === "nospend" && !item.paused)) {
     const w = habitNoSpendWeek(h, todayIso, x);
     if (w && w.days >= 2 && w.saved >= 20) {
-      return `<div class="hb-insight tone-${h.tone}"><span class="hb-ico" aria-hidden="true">${bdIcon("trend-down")}</span><p><b>${escapeHtml(h.name)}: ${hbPlural(w.days, "dia", "dias")} esta semana.</b> Isso dá uns <b>${escapeHtml(hbMoney(w.saved))} a menos</b> do que a sua média com ${escapeHtml(finCatName(h.categoryId).toLowerCase())}.</p></div>`;
+      return `<div class="hb-insight tone-${h.tone}" data-hb-key="insight"><span class="hb-ico" aria-hidden="true">${bdIcon("trend-down")}</span><p><b>${escapeHtml(h.name)}: ${hbPlural(w.days, "dia", "dias")} esta semana.</b> Isso dá uns <b>${escapeHtml(hbMoney(w.saved))} a menos</b> do que a sua média com ${escapeHtml(finCatName(h.categoryId).toLowerCase())}.</p></div>`;
     }
   }
   for (const h of list.filter((item) => !item.paused)) {
     const s = habitStreak(h, todayIso, x);
     if (s.count >= 5 && s.count >= habitBestStreak(h, todayIso, x)) {
       const unit = s.unit === "semana" ? "semanas seguidas" : "dias seguidos";
-      return `<div class="hb-insight tone-amber"><span class="hb-ico" aria-hidden="true">${bdIcon("flame")}</span><p><b>${escapeHtml(h.name)}: ${s.count} ${unit}.</b> É o seu recorde, continue assim!</p></div>`;
+      return `<div class="hb-insight tone-amber" data-hb-key="insight"><span class="hb-ico" aria-hidden="true">${bdIcon("flame")}</span><p><b>${escapeHtml(h.name)}: ${s.count} ${unit}.</b> É o seu recorde, continue assim!</p></div>`;
     }
   }
   return "";
 }
 
-function hbTipHtml() {
-  if (state.whatsappLinkedPhone) {
-    return `<p class="hb-tip">${bdIcon("whatsapp")}<span>Marque pelo WhatsApp: mande <b>“fiz academia”</b> ou <b>“bebi 2 copos”</b>. Os <b>automáticos</b> marcam sozinhos com o que você já lança no app.</span></p>`;
-  }
-  return `<p class="hb-tip">${bdIcon("sparkle")}<span>Peça ao Pulsinho: <b>“bebi 2 copos”</b> ou <b>“fiz academia”</b>. Os <b>automáticos</b> marcam sozinhos com o que você já lança no app.</span></p>`;
+function hbTipHtml(list) {
+  const water = list.find((h) => h.kind === "count" && !h.auto && !h.paused);
+  const example = water ? `“${water.preset === "water" || /copo|ml|litro/.test(water.unit) ? `bebi ${formatHabitAmount(habitQuickAmounts(water)[1] || water.step, water.unit)}` : `${water.name.toLowerCase()} ${water.step}`}”` : "“bebi 2 copos”";
+  const where = state.whatsappLinkedPhone ? `${bdIcon("whatsapp")}<span>Também dá pelo WhatsApp:` : `${bdIcon("sparkle")}<span>Ou peça ao Pulsinho:`;
+  return `<p class="hb-tip" data-hb-key="tip">${where} <b>“fiz academia”</b>, <b>${escapeHtml(example)}</b> ou <b>“pula a academia hoje”</b>. Segure o <b>+</b> de um hábito de contar para escolher a quantidade.</span></p>`;
 }
 
-function hbPresetChip(p, { attr = "data-hb-preset" } = {}) {
-  return `<button type="button" class="hb-chip tone-${p.tone}" ${attr}="${p.key}"><span class="hb-ico" aria-hidden="true">${bdIcon(p.icon)}</span><span>${escapeHtml(p.name)}</span>${p.hint ? `<small>${escapeHtml(p.hint)}</small>` : ""}</button>`;
+// Hábito que a pessoa já tem a partir deste modelo (mesmo modelo ou nome).
+function hbHaveFor(p, list = hbList()) {
+  return list.find((h) => h.preset === p.key) || habitTwin(list, p.name) || null;
+}
+
+function hbPresetChip(p, { attr = "data-hb-preset", have = null } = {}) {
+  const small = have ? `<small class="hb-chip-have">${bdIcon("check")}Já tem</small>` : p.hint ? `<small>${escapeHtml(p.hint)}</small>` : "";
+  return `<button type="button" class="hb-chip tone-${p.tone}${have ? " is-have" : ""}" ${attr}="${p.key}"${have ? ` data-hb-have="${escapeHtml(have.id)}" aria-label="${escapeHtml(p.name)}: você já tem, abrir"` : ""}><span class="hb-ico" aria-hidden="true">${bdIcon(p.icon)}</span><span>${escapeHtml(p.name)}</span>${small}</button>`;
 }
 
 function renderPlannerHabits() {
@@ -8659,12 +8760,12 @@ function renderPlannerHabits() {
   if (!root) return;
   const list = hbList();
   if (!list.length) {
-    hbRingShown = null;
+    hbDay = "";
     root.innerHTML = `<div class="hb hb--empty">
       <div class="hb-hero">
         <span class="hb-hero-art" aria-hidden="true"><i class="tone-green">${bdIcon("dumbbell")}</i><i class="tone-blue">${bdIcon("droplet")}</i><i class="tone-violet">${bdIcon("book")}</i></span>
         <h2>Pequenos hábitos, semanas melhores</h2>
-        <p>Marque com um toque, aqui ou pelo WhatsApp. Alguns marcam sozinhos com o que você já lança no app.</p>
+        <p>Marque com um toque, aqui ou pelo WhatsApp. O lembrete só chega se você ainda não marcou, e alguns marcam sozinhos com o que você já lança no app.</p>
       </div>
       <h3 class="hb-label">Comece com um</h3>
       <div class="hb-chips">${HABIT_PRESETS.slice(0, 6).map((p) => hbPresetChip(p)).join("")}</div>
@@ -8675,66 +8776,154 @@ function renderPlannerHabits() {
     return;
   }
   const x = hbIndex();
-  const sum = habitsToday(list, todayIso, x);
+  const day = hbActiveDay();
+  const isToday = day === todayIso;
+  const sum = habitsToday(list, day, x);
   const byId = new Map(sum.items.map((i) => [i.habit.id, i]));
   const itemFor = (h) => byId.get(h.id) || { habit: h, state: "off", done: false, due: false, weekDone: 0 };
-  const today = list.filter((h) => !h.paused && itemFor(h).due);
-  const rest = list.filter((h) => !today.includes(h));
-  const weekday = HB_WEEKDAY_LONG[weekdayOf(todayIso)];
-  root.innerHTML = `<div class="hb">
-    <section class="hb-top" aria-label="Hábitos de hoje">
+  // Pulado continua no grupo do dia (dá para desfazer ali mesmo).
+  const inDay = (h) => !h.paused && (itemFor(h).due || itemFor(h).state === "skip");
+  const due = list.filter(inDay);
+  const rest = list.filter((h) => !inDay(h));
+  const html = `<div class="hb${isToday ? "" : " is-past"}" data-hb-key="hb">
+    <section class="hb-top" aria-label="Hábitos do dia" data-hb-key="top">
       ${hbRingHtml(sum.done, sum.due)}
-      <div class="hb-top-copy"><h2>Hoje, ${weekday}</h2><p aria-live="polite">${hbTopText(sum, habitsWeekCompare(list, todayIso, x), list)}</p></div>
-      <button type="button" class="hb-new" data-hb-action="new" aria-label="Novo hábito">${bdIcon("plus")}</button>
+      <div class="hb-top-copy"><h2>${escapeHtml(hbDayLabel(day, { long: true }))}</h2><p aria-live="polite">${hbTopText(sum, habitsWeekCompare(list, todayIso, x), list, day)}</p></div>
+      ${isToday ? `<button type="button" class="hb-new" data-hb-action="new" aria-label="Novo hábito">${bdIcon("plus")}</button>` : `<button type="button" class="hb-back" data-hb-day-pick="${todayIso}">${bdIcon("arrow-right")}<span>Hoje</span></button>`}
+      ${hbStripHtml(list, x, day)}
     </section>
-    ${today.length ? `<h3 class="hb-label">Para hoje <span>esta semana</span></h3><ul class="hb-list" role="list">${today.map((h) => hbRowHtml(h, itemFor(h), x)).join("")}</ul>` : ""}
-    ${rest.length ? `<h3 class="hb-label">${today.length ? "Outros dias" : "Seus hábitos"}</h3><ul class="hb-list" role="list">${rest.map((h) => hbRowHtml(h, itemFor(h), x)).join("")}</ul>` : ""}
-    ${hbInsightHtml(list, x)}
-    ${hbTipHtml()}
+    ${due.length ? `<h3 class="hb-label" data-hb-key="l-due">${isToday ? "Para hoje" : "Neste dia"} <span>${isToday ? "esta semana" : "toque para corrigir"}</span></h3><ul class="hb-list" role="list" data-hb-key="due">${due.map((h) => hbRowHtml(h, itemFor(h), x, day)).join("")}</ul>` : ""}
+    ${rest.length ? `<h3 class="hb-label" data-hb-key="l-rest">${due.length ? "Outros" : "Seus hábitos"}</h3><ul class="hb-list" role="list" data-hb-key="rest">${rest.map((h) => hbRowHtml(h, itemFor(h), x, day)).join("")}</ul>` : ""}
+    ${isToday ? hbInsightHtml(list, x) : ""}
+    ${isToday ? hbTipHtml(list) : ""}
   </div>`;
-  const fg = root.querySelector(".hb-ring .fg");
-  if (fg && fg.getAttribute("stroke-dashoffset") !== fg.dataset.to) {
-    requestAnimationFrame(() => requestAnimationFrame(() => fg.setAttribute("stroke-dashoffset", fg.dataset.to)));
-  }
+  if (root.querySelector(':scope > .hb:not(.hb--empty)')) hbPatch(root, html);
+  else root.innerHTML = html;
 }
 
+// Grava uma operação do dia (marcar, somar, definir ou pular). Marcar um
+// dia pulado tira o "pulado" (feito vale mais).
 function hbSaveLog(id, op) {
   const index = (state.habits || []).findIndex((h) => h?.id === id);
   if (index < 0) return null;
   const habit = normalizeHabit(state.habits[index]);
-  if (!habit || habit.auto) return null;
-  const log = applyHabitCheck(habit, op);
-  state.habits[index] = { ...state.habits[index], log, updatedAt: new Date().toISOString() };
+  if (!habit || habit.auto || !op?.date) return null;
+  const record = { ...state.habits[index], updatedAt: new Date().toISOString() };
+  if (typeof op.skip === "boolean") record.skips = applyHabitSkip(habit, op);
+  else {
+    record.log = applyHabitCheck(habit, op);
+    if ((Number(record.log[op.date]) || 0) > 0 && habit.skips[op.date]) record.skips = applyHabitSkip(habit, { date: op.date, skip: false });
+  }
+  state.habits[index] = record;
   saveState();
-  return normalizeHabit(state.habits[index]);
+  return normalizeHabit(record);
 }
 
-// Toque no círculo: marca/desmarca (ou soma 1 no contador).
-function hbTapCheck(id) {
-  const before = hbFind(id);
-  if (!before || before.paused) return;
-  const x = hbIndex();
-  const wasAll = habitsToday(hbList(), todayIso, x);
-  const after = hbSaveLog(id, before.kind === "count" ? { date: todayIso, delta: 1 } : { date: todayIso });
-  if (!after) return;
+function hbAfterChange() {
   renderPlannerHabits();
-  const done = habitDayValue(after, todayIso, x).done;
-  const wasDone = habitDayValue(before, todayIso, x).done;
-  const button = document.querySelector(`#plannerHabits [data-hb-check="${CSS.escape(id)}"]`);
-  if (done || after.kind === "count") {
-    button?.classList.add("is-pop");
-    try { navigator.vibrate?.(done && !wasDone ? [8, 40, 12] : 6); } catch { /* sem vibração */ }
+  hbDetailRepaint?.();
+}
+
+function hbSnapshot(id, date) {
+  const h = hbFind(id);
+  if (!h) return null;
+  if (hbUndo && hbUndo.id === id && hbUndo.date === date && Date.now() - hbUndo.at < 6000) {
+    hbUndo.at = Date.now();
+    return hbUndo;
   }
-  const now = habitsToday(hbList(), todayIso, hbIndex());
-  if (now.due && now.done === now.due && wasAll.done < wasAll.due) {
-    celebrate("Tudo feito hoje! 🎉");
+  hbUndo = { id, date, value: Number(h.log[date]) || 0, skip: Boolean(h.skips[date]), at: Date.now() };
+  return hbUndo;
+}
+function hbRestore(snap) {
+  if (!snap) return;
+  hbSaveLog(snap.id, { date: snap.date, value: snap.value });
+  if (snap.skip) hbSaveLog(snap.id, { date: snap.date, skip: true });
+  if (hbUndo === snap) hbUndo = null;
+  hbAfterChange();
+}
+function hbPop(id) {
+  const button = document.querySelector(`#plannerHabits [data-hb-check="${CSS.escape(id)}"]`);
+  if (!button) return;
+  button.classList.remove("is-pop");
+  void button.offsetWidth;
+  button.classList.add("is-pop");
+  button.addEventListener("animationend", () => button.classList.remove("is-pop"), { once: true });
+}
+function hbVibrate(pattern) {
+  try { navigator.vibrate?.(pattern); } catch { /* sem vibração */ }
+}
+
+// Mensagem depois de uma mudança, com "Desfazer".
+function hbToastAfter(before, after, day, snap) {
+  const x = hbIndex();
+  const was = habitDayValue(before, day, x);
+  const now = habitDayValue(after, day, x);
+  const when = day === todayIso ? "" : ` (${hbDayLabel(day)})`;
+  const undo = { actionLabel: "Desfazer", onAction: () => hbRestore(snap) };
+  if (after.kind === "count") {
+    const diff = now.value - was.value;
+    if (now.done && !was.done) {
+      const s = habitStreak(after, todayIso, x);
+      showToast(`${after.name}: meta batida${when}! ${formatHabitAmount(now.value, after.unit)} 🎉${s.count >= 2 && day === todayIso ? ` 🔥 ${s.count} ${s.unit === "semana" ? "semanas" : "dias"}.` : ""}`, { tone: "success", ...undo });
+    } else {
+      const sign = diff >= 0 ? "+" : "−";
+      showToast(`${sign}${formatHabitAmount(Math.abs(diff), after.unit)} · ${after.name}: ${hbNum(now.value)} de ${formatHabitAmount(after.target, after.unit)}${when}`, undo);
+    }
     return;
   }
-  if (done && !wasDone) {
-    const s = habitStreak(after, todayIso, hbIndex());
-    const streak = s.count >= 2 ? ` 🔥 ${s.count} ${s.unit === "semana" ? "semanas" : "dias"} seguidos.` : "";
-    showToast(`${after.name}: feito!${streak}`, { tone: "success", actionLabel: "Desfazer", onAction: () => { hbSaveLog(id, { date: todayIso, value: Number(before.log[todayIso]) || 0 }); renderPlannerHabits(); } });
+  if (now.done && !was.done) {
+    const s = habitStreak(after, todayIso, x);
+    const streak = s.count >= 2 && day === todayIso ? ` 🔥 ${s.count} ${s.unit === "semana" ? "semanas" : "dias"} seguidos.` : "";
+    showToast(`${after.name}: feito${when}!${streak}`, { tone: "success", ...undo });
+  } else if (!now.done && was.done) showToast(`${after.name}: desmarcado${when}.`, undo);
+}
+
+// Toque no círculo: marca/desmarca (ou soma o passo no contador) no dia
+// escolhido na faixa.
+function hbTapCheck(id) {
+  const before = hbFind(id);
+  if (!before || before.paused || before.auto) return;
+  const day = hbActiveDay();
+  const x = hbIndex();
+  const wasAll = habitsToday(hbList(), day, x);
+  const snap = hbSnapshot(id, day);
+  const after = hbSaveLog(id, before.kind === "count" ? { date: day, delta: before.step } : { date: day });
+  if (!after) return;
+  hbAfterChange();
+  const was = habitDayValue(before, day, x).done;
+  const done = habitDayValue(after, day, x).done;
+  if (done || after.kind === "count") {
+    hbPop(id);
+    hbVibrate(done && !was ? [8, 40, 12] : 6);
   }
+  const now = habitsToday(hbList(), day, hbIndex());
+  if (day === todayIso && now.due && now.done === now.due && wasAll.done < wasAll.due) {
+    showToast("Tudo feito hoje! 🎉", { tone: "success", actionLabel: "Desfazer", onAction: () => hbRestore(snap) });
+    return;
+  }
+  hbToastAfter(before, after, day, snap);
+}
+
+// Botão do aviso: marca (ou soma o passo) no dia do lembrete. Marcar não
+// desmarca: se já estava feito, só mostra o hábito.
+function hbApplyFromNotification(id, date) {
+  const day = isIsoDay(date) && date <= todayIso && date >= habitAddDays(todayIso, -1) ? date : todayIso;
+  const before = hbFind(id);
+  if (activeView !== "planner") setView("planner");
+  setPlannerTab("habits");
+  if (!before || before.auto || before.paused) return;
+  const x = hbIndex();
+  if (before.kind !== "count" && habitDayValue(before, day, x).done) {
+    showToast(`${before.name}: já estava feito 👍`, { tone: "success" });
+  } else {
+    const snap = hbSnapshot(id, day);
+    const after = hbSaveLog(id, before.kind === "count" ? { date: day, delta: before.step } : { date: day, value: 1 });
+    if (after) {
+      hbAfterChange();
+      hbToastAfter(before, after, day, snap);
+    }
+  }
+  highlightItem(`habit:${id}`);
 }
 
 function hbAutoExplain(h) {
@@ -8744,9 +8933,146 @@ function hbAutoExplain(h) {
   return `Marca sozinho quando você conclui ${hbPlural(h.target, "tarefa", "tarefas")} no dia.`;
 }
 
-// ── Detalhe do hábito: números, calendário de 5 semanas e ações ──
+// ── Janela de quantidade: somar ou corrigir o total do dia ─────────
+function openHabitAmount(id, date = hbActiveDay(), { mode: startMode = "add" } = {}) {
+  document.querySelector("#hbAmount")?.remove();
+  const habit = hbFind(id);
+  if (!habit || habit.kind !== "count" || habit.auto) return;
+  const x = hbIndex();
+  const current = habitDayValue(habit, date, x).value;
+  let mode = startMode;
+  let amount = mode === "add" ? habit.step : current;
+  const unit = escapeHtml(habit.unit);
+  const quick = habitQuickAmounts(habit);
+  const sheet = document.createElement("div");
+  sheet.id = "hbAmount";
+  sheet.className = "modal-backdrop";
+  const dynHtml = () => {
+    const total = mode === "add" ? current + amount : amount;
+    const capped = Math.max(0, Math.min(HABIT_COUNT_MAX, total));
+    const left = Math.max(0, habit.target - capped);
+    const chips = mode === "add"
+      ? quick.map((n) => `<button type="button" role="radio" aria-checked="${n === amount}" data-amt-set="${n}">+${escapeHtml(formatHabitAmount(n, habit.unit))}</button>`).join("")
+      : [[0, "Zerar"], [Math.round(habit.target / 2), "Metade"], [habit.target, "Meta"]].filter(([n], i, all) => all.findIndex(([m]) => m === n) === i)
+        .map(([n, label]) => `<button type="button" role="radio" aria-checked="${n === amount}" data-amt-set="${n}">${label} <em>${hbNum(n)}</em></button>`).join("");
+    const pctNow = Math.min(1, current / habit.target);
+    const pctNext = Math.min(1, capped / habit.target);
+    const same = capped === current;
+    return `<div class="hb-amt-chips" role="radiogroup" aria-label="${mode === "add" ? "Quantidades rápidas" : "Atalhos"}">${chips}</div>
+      <div class="hb-amt-preview">
+        <span class="hb-bar hb-bar--lg${capped >= habit.target ? " is-full" : ""}" aria-hidden="true"><i class="is-ghost" style="--p:${Math.max(pctNow, pctNext).toFixed(3)}"></i><i style="--p:${Math.min(pctNow, pctNext).toFixed(3)}"></i></span>
+        <p aria-live="polite">${same ? `Fica como está: <b>${hbNum(capped)}</b> de ${escapeHtml(formatHabitAmount(habit.target, habit.unit))}` : `Fica <b>${hbNum(capped)}</b> de ${escapeHtml(formatHabitAmount(habit.target, habit.unit))} · ${left ? `faltam ${escapeHtml(formatHabitAmount(left, habit.unit))}` : "meta batida ✓"}`}</p>
+      </div>
+      <button type="submit" class="primary-button hb-submit"${same ? " disabled" : ""}>${mode === "add" ? `Somar ${escapeHtml(formatHabitAmount(amount, habit.unit))}` : "Salvar total do dia"}</button>`;
+  };
+  sheet.innerHTML = `<div class="modal-card bf-modal hb-sheet hb-amount tone-${habit.tone}" role="dialog" aria-modal="true" aria-labelledby="hbAmountTitle" tabindex="-1">
+    <div class="modal-header"><div class="hb-detail-head"><span class="hb-ico" aria-hidden="true">${bdIcon(habit.icon)}</span><div><h2 id="hbAmountTitle">${escapeHtml(habit.name)}</h2><p class="hb-sheet-sub">${escapeHtml(hbDayLabel(date, { long: true }))} · ${hbNum(current)} de ${escapeHtml(formatHabitAmount(habit.target, habit.unit))}</p></div></div><button type="button" class="icon-button" data-close aria-label="Fechar">${bdIcon("x")}</button></div>
+    <form class="modal-body hb-amt-form" novalidate>
+      <div class="hb-seg" role="radiogroup" aria-label="O que fazer">
+        <button type="button" role="radio" aria-checked="${mode === "add"}" data-amt-mode="add">Somar</button>
+        <button type="button" role="radio" aria-checked="${mode === "set"}" data-amt-mode="set">Corrigir o total</button>
+      </div>
+      <div class="hb-amt-big">
+        <button type="button" data-amt-step="-1" aria-label="Menos ${escapeHtml(formatHabitAmount(habit.step, habit.unit))}">${bdIcon("minus")}</button>
+        <label><input class="hb-amt-input" name="amount" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="Quantidade em ${unit}" value="${hbNum(amount)}" /><span>${unit}</span></label>
+        <button type="button" data-amt-step="1" aria-label="Mais ${escapeHtml(formatHabitAmount(habit.step, habit.unit))}">${bdIcon("plus")}</button>
+      </div>
+      <div class="hb-amt-dyn">${dynHtml()}</div>
+    </form></div>`;
+  document.body.appendChild(sheet);
+  const form = sheet.querySelector(".hb-amt-form");
+  const input = form.elements.amount;
+  const dyn = sheet.querySelector(".hb-amt-dyn");
+  const paint = () => hbPatch(dyn, dynHtml());
+  const setAmount = (n, { writeInput = true } = {}) => {
+    amount = Math.max(0, Math.min(HABIT_COUNT_MAX, Math.round(n) || 0));
+    if (writeInput) input.value = hbNum(amount);
+    paint();
+  };
+  const close = () => { sheet.remove(); document.removeEventListener("keydown", onKey); };
+  const onKey = (event) => { if (event.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  sheet.addEventListener("click", (event) => {
+    if (event.target === sheet || event.target.closest("[data-close]")) return close();
+    const modeBtn = event.target.closest("[data-amt-mode]");
+    if (modeBtn) {
+      mode = modeBtn.dataset.amtMode;
+      sheet.querySelectorAll("[data-amt-mode]").forEach((b) => b.setAttribute("aria-checked", String(b === modeBtn)));
+      setAmount(mode === "add" ? habit.step : current);
+      return;
+    }
+    const stepBtn = event.target.closest("[data-amt-step]");
+    if (stepBtn) { setAmount(amount + Number(stepBtn.dataset.amtStep) * habit.step); return; }
+    const chip = event.target.closest("[data-amt-set]");
+    if (chip) setAmount(Number(chip.dataset.amtSet));
+  });
+  input.addEventListener("input", () => {
+    const digits = input.value.replace(/\D/g, "").slice(0, 6);
+    setAmount(Number(digits) || 0, { writeInput: false });
+  });
+  input.addEventListener("blur", () => { input.value = hbNum(amount); });
+  input.addEventListener("focus", () => requestAnimationFrame(() => input.select()));
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const before = hbFind(id);
+    if (!before) return close();
+    const op = mode === "add" ? { date, delta: amount } : { date, value: amount };
+    if ((mode === "add" && !amount) || (mode === "set" && amount === (Number(before.log[date]) || 0))) return close();
+    const snap = hbSnapshot(id, date);
+    const after = hbSaveLog(id, op);
+    close();
+    if (!after) return;
+    hbAfterChange();
+    hbPop(id);
+    hbVibrate(habitDayValue(after, date, hbIndex()).done && !habitDayValue(before, date, hbIndex()).done ? [8, 40, 12] : 6);
+    hbToastAfter(before, after, date, snap);
+  });
+  requestAnimationFrame(() => (matchMedia("(pointer: fine)").matches ? input : sheet.querySelector(".hb-amount"))?.focus({ preventScroll: true }));
+}
+
+// ── Detalhe do hábito: números, hoje, gráfico, calendário e ações ──
 function hbStatHtml(label, value, sub = "") {
   return `<div class="hb-stat"><small>${label}</small><b>${value}</b>${sub ? `<em>${sub}</em>` : ""}</div>`;
+}
+
+// Melhor dia da semana nas últimas 8 semanas (só com dado suficiente).
+function hbBestWeekday(h, x) {
+  if (h.schedule.type === "weekly") return null;
+  const by = Array.from({ length: 7 }, () => ({ planned: 0, done: 0 }));
+  for (let i = 1; i <= 56; i += 1) {
+    const iso = habitAddDays(todayIso, -i);
+    const st = habitDayState(h, iso, todayIso, x);
+    if (!["done", "missed", "extra"].includes(st)) continue;
+    const slot = by[weekdayOf(iso)];
+    if (st !== "extra") slot.planned += 1;
+    if (st !== "missed") slot.done += 1;
+  }
+  const ranked = by.map((s, wd) => ({ ...s, wd, rate: s.planned ? s.done / s.planned : 0 })).filter((s) => s.planned >= 3).sort((a, b) => b.rate - a.rate || b.done - a.done);
+  if (ranked.length < 2 || !ranked[0].done) return null;
+  const worst = ranked[ranked.length - 1];
+  return { best: ranked[0], worst: worst.rate < ranked[0].rate - 0.25 ? worst : null };
+}
+
+// Últimos 14 dias de um hábito de contar: barras contra a linha da meta.
+function hbChartHtml(h, x) {
+  const days = Array.from({ length: 14 }, (_, i) => habitAddDays(todayIso, i - 13)).filter((iso) => iso >= h.createdAt);
+  if (days.length < 3) return "";
+  const values = days.map((iso) => ({ iso, value: habitDayValue(h, iso, x).value, st: habitDayState(h, iso, todayIso, x) }));
+  const max = Math.max(h.target * 1.25, ...values.map((v) => v.value));
+  const goal = h.target / max;
+  const counted = values.filter((v) => v.iso < todayIso && !["off", "skip", "before"].includes(v.st));
+  const avg = counted.length ? Math.round(counted.reduce((s, v) => s + v.value, 0) / counted.length) : null;
+  const hits = values.filter((v) => v.value >= h.target).length;
+  const bars = values.map((v) => {
+    const label = `${hbDayLabel(v.iso)}: ${hbNum(v.value)} de ${formatHabitAmount(h.target, h.unit)}${v.st === "skip" ? " (pulado)" : ""}`;
+    return `<span class="hb-bc${v.value >= h.target ? " is-done" : ""}${v.iso === todayIso ? " is-today" : ""}${v.st === "skip" ? " is-skip" : ""}" title="${escapeHtml(label)}"><i style="--h:${Math.max(v.value ? 0.04 : 0, v.value / max).toFixed(3)}"></i></span>`;
+  }).join("");
+  const first = values[0].iso;
+  return `<div class="hb-chart">
+    <p class="hb-cal-title"><b>Últimos ${values.length} dias</b><span>${avg === null ? "" : `média ${escapeHtml(formatHabitAmount(avg, h.unit))} · `}meta em ${hits} ${hits === 1 ? "dia" : "dias"}</span></p>
+    <div class="hb-bars" role="img" aria-label="${escapeHtml(`Últimos ${values.length} dias: meta batida em ${hits}${avg === null ? "" : `, média de ${formatHabitAmount(avg, h.unit)}`}`)}" style="--goal:${goal.toFixed(3)}">${bars}<span class="hb-goal" aria-hidden="true"><em>meta</em></span></div>
+    <p class="hb-bars-x" aria-hidden="true"><span>${Number(first.slice(8, 10))}/${first.slice(5, 7)}</span><span>hoje</span></p>
+  </div>`;
 }
 
 function hbDetailBodyHtml(h) {
@@ -8756,6 +9082,7 @@ function hbDetailBodyHtml(h) {
   const rate = habitRate(h, todayIso, x);
   const unit = s.unit === "semana" ? (n) => (n === 1 ? "semana" : "semanas") : (n) => (n === 1 ? "dia" : "dias");
   const value = habitDayValue(h, todayIso, x);
+  const skipped = Boolean(h.skips[todayIso]) && !value.done;
   let todayBox = "";
   if (h.paused) {
     todayBox = `<p class="hb-note">${bdIcon("pause")}<span>Pausado: não aparece em “hoje” nem nos lembretes, e a sequência fica guardada.</span></p>`;
@@ -8763,13 +9090,26 @@ function hbDetailBodyHtml(h) {
     const w = h.auto === "nospend" ? habitNoSpendWeek(h, todayIso, x) : null;
     todayBox = `<p class="hb-note">${bdIcon("bolt")}<span>${escapeHtml(hbAutoExplain(h))}${w && w.saved >= 20 ? ` Esta semana: ${hbPlural(w.days, "dia", "dias")} sem gasto, uns <b>${escapeHtml(hbMoney(w.saved))} a menos</b> que a sua média.` : ""}</span></p>`;
   } else if (h.kind === "count") {
-    todayBox = `<div class="hb-today"><span>Hoje</span><div class="hb-stepper" role="group" aria-label="${escapeHtml(h.unit)} hoje">
-      <button type="button" data-hb-step="-1" aria-label="Tirar 1"${value.value ? "" : " disabled"}>${bdIcon("minus")}</button>
-      <output><b>${value.value}</b> de ${h.target} ${escapeHtml(h.unit)}</output>
-      <button type="button" data-hb-step="1" aria-label="Somar 1">${bdIcon("plus")}</button></div></div>`;
+    const left = Math.max(0, h.target - value.value);
+    todayBox = `<div class="hb-qty">
+      <div class="hb-qty-top"><span>Hoje</span><output><b>${hbNum(value.value)}</b> de ${escapeHtml(formatHabitAmount(h.target, h.unit))}</output><em>${left ? `faltam ${escapeHtml(formatHabitAmount(left, h.unit))}` : `${bdIcon("check")}meta batida`}</em></div>
+      ${hbBarHtml(h, value.value).replace('class="hb-bar', 'class="hb-bar hb-bar--lg')}
+      <div class="hb-qty-btns">
+        <button type="button" class="bd-btn" data-hb-step="-1" aria-label="Tirar ${escapeHtml(formatHabitAmount(h.step, h.unit))}"${value.value ? "" : " disabled"}>${bdIcon("minus")}<span>${hbNum(h.step)}</span></button>
+        <button type="button" class="hb-qty-main" data-hb-step="1">${bdIcon("plus")}<span>${escapeHtml(formatHabitAmount(h.step, h.unit))}</span></button>
+        <button type="button" class="bd-btn" data-hb-amount>${bdIcon("sliders")}<span>Outra</span></button>
+      </div>
+    </div>`;
   } else {
     todayBox = `<button type="button" class="hb-today-btn${value.done ? " is-on" : ""}" data-hb-today>${bdIcon(value.done ? "check" : "check-circle")}<span>${value.done ? "Feito hoje · toque para desfazer" : "Marcar como feito hoje"}</span></button>`;
   }
+  let skipBox = "";
+  if (!h.paused && !h.auto && (isScheduledOn(h, todayIso) || skipped)) {
+    if (skipped) skipBox = `<p class="hb-note hb-note--skip">${bdIcon("skip")}<span><b>Hoje está pulado.</b> Não conta como falta e a sequência continua.</span><button type="button" class="hb-link" data-hb-skip="0">Voltar a valer</button></p>`;
+    else if (!value.done) skipBox = `<button type="button" class="hb-skip" data-hb-skip="1">${bdIcon("skip")}<span>Pular hoje <em>viagem, doença, descanso: não quebra a sequência</em></span></button>`;
+  }
+  const bw = h.auto ? null : hbBestWeekday(h, x);
+  const bwBox = bw ? `<p class="hb-note hb-note--soft">${bdIcon("trend-up")}<span>Seu melhor dia é <b>${HB_WEEKDAY_LONG[bw.best.wd]}</b> (${bw.best.done} de ${bw.best.planned}).${bw.worst ? ` ${HB_WEEKDAY_LONG[bw.worst.wd].charAt(0).toUpperCase()}${HB_WEEKDAY_LONG[bw.worst.wd].slice(1)} costuma escapar: um lembrete nesse dia ajuda.` : ""}</span></p>` : "";
   // Calendário: 5 semanas (seg → dom) terminando nesta.
   const start = habitAddDays(weekStartOf(todayIso), -28);
   const editable = !h.auto;
@@ -8780,8 +9120,9 @@ function hbDetailBodyHtml(h) {
     const day = Number(iso.slice(8, 10));
     const canTap = editable && st !== "future" && st !== "before";
     const label = `${day}/${iso.slice(5, 7)}: ${HB_STATE_LABEL[st] || "—"}`;
+    const verb = st === "skip" ? "voltar a valer" : ["done", "extra"].includes(st) ? "desmarcar" : "marcar";
     cells += canTap
-      ? `<button type="button" class="hb-day d-${st}${iso === todayIso ? " is-today" : ""}" data-hb-day="${iso}" aria-label="${label}. Tocar para ${["done", "extra"].includes(st) ? "desmarcar" : "marcar"}">${day}</button>`
+      ? `<button type="button" class="hb-day d-${st}${iso === todayIso ? " is-today" : ""}" data-hb-day="${iso}" aria-label="${label}. Tocar para ${verb}">${day}</button>`
       : `<span class="hb-day d-${st}${iso === todayIso ? " is-today" : ""}" aria-label="${label}">${day}</span>`;
   }
   return `<div class="hb-stats">
@@ -8790,12 +9131,27 @@ function hbDetailBodyHtml(h) {
       ${hbStatHtml("Últimos 30 dias", rate === null ? "—" : `${rate}%`, rate === null ? "" : "do combinado")}
     </div>
     ${todayBox}
+    ${skipBox}
+    ${h.kind === "count" && !h.auto ? hbChartHtml(h, x) : ""}
+    ${bwBox}
     <div class="hb-cal">
       <p class="hb-cal-title"><b>Últimas 5 semanas</b><span>${hbCalRange(start)}</span></p>
       <div class="hb-cal-head" aria-hidden="true">${HB_WEEK_LETTERS.map((l) => `<span>${l}</span>`).join("")}</div>
       <div class="hb-cal-grid">${cells}</div>
-      <p class="hb-cal-legend"><span><i class="d-done"></i>feito</span><span><i class="d-missed"></i>não feito</span><span><i class="d-off"></i>folga</span>${editable ? "<em>Toque num dia para corrigir.</em>" : ""}</p>
+      <p class="hb-cal-legend"><span><i class="d-done"></i>feito</span><span><i class="d-missed"></i>não feito</span><span><i class="d-skip"></i>pulado</span><span><i class="d-off"></i>folga</span>${editable ? "<em>Toque num dia para corrigir.</em>" : ""}</p>
     </div>`;
+}
+
+function hbCalRange(start) {
+  const end = habitAddDays(start, 34);
+  const fmt = (iso) => `${Number(iso.slice(8, 10))} ${BD_MONTHS[Number(iso.slice(5, 7)) - 1]}`;
+  return `${fmt(start)} – ${fmt(end)}`;
+}
+
+function hbDetailSubtitle(h) {
+  const parts = [h.auto ? "Automático" : habitScheduleLabel(h)];
+  if (h.kind === "count" && !h.auto) parts.push(`${formatHabitAmount(h.target, h.unit)} por dia`);
+  return `${escapeHtml(parts.join(" · "))}${h.reminders.length && !h.auto ? ` · ${hbReminderLabel(h)}` : ""}`;
 }
 
 function openHabitDetail(id) {
@@ -8805,11 +9161,8 @@ function openHabitDetail(id) {
   const sheet = document.createElement("div");
   sheet.id = "hbDetail";
   sheet.className = "modal-backdrop";
-  const paint = () => {
-    const h = hbFind(id);
-    if (!h) { close(); return; }
-    sheet.innerHTML = `<div class="modal-card bf-modal hb-sheet hb-detail tone-${h.tone}" role="dialog" aria-modal="true" aria-labelledby="hbDetailTitle" tabindex="-1">
-      <div class="modal-header"><div class="hb-detail-head"><span class="hb-ico" aria-hidden="true">${bdIcon(h.icon)}</span><div><h2 id="hbDetailTitle">${escapeHtml(h.name)}</h2><p class="hb-sheet-sub">${h.auto ? "Automático" : escapeHtml(habitScheduleLabel(h))}${h.kind === "count" ? ` · ${h.target} ${escapeHtml(h.unit)} por dia` : ""}${h.reminder ? ` · lembrete às ${h.reminder}` : ""}</p></div></div><button type="button" class="icon-button" data-close aria-label="Fechar">${bdIcon("x")}</button></div>
+  const cardHtml = (h) => `<div class="modal-card bf-modal hb-sheet hb-detail tone-${h.tone}" role="dialog" aria-modal="true" aria-labelledby="hbDetailTitle" tabindex="-1">
+      <div class="modal-header"><div class="hb-detail-head"><span class="hb-ico" aria-hidden="true">${bdIcon(h.icon)}</span><div><h2 id="hbDetailTitle">${escapeHtml(h.name)}</h2><p class="hb-sheet-sub">${hbDetailSubtitle(h)}</p></div></div><button type="button" class="icon-button" data-close aria-label="Fechar">${bdIcon("x")}</button></div>
       <div class="modal-body">${hbDetailBodyHtml(h)}
         <div class="hb-detail-actions">
           <button type="button" class="bd-btn" data-hb-edit>${bdIcon("pencil")}<span>Editar</span></button>
@@ -8817,10 +9170,29 @@ function openHabitDetail(id) {
           <button type="button" class="bf-danger-btn" data-hb-delete>${bdIcon("trash")}<span>Excluir</span></button>
         </div>
       </div></div>`;
+  // Repinta por cima (sem trocar a janela): nada de piscar nem voltar ao topo.
+  const paint = () => {
+    const h = hbFind(id);
+    if (!h) { close(); return; }
+    if (sheet.firstElementChild) hbPatch(sheet, cardHtml(h));
+    else sheet.innerHTML = cardHtml(h);
   };
-  const close = () => { sheet.remove(); document.removeEventListener("keydown", onKey); };
-  const onKey = (event) => { if (event.key === "Escape") close(); };
+  const close = () => {
+    sheet.remove();
+    document.removeEventListener("keydown", onKey);
+    if (hbDetailRepaint === paint) hbDetailRepaint = null;
+  };
+  const onKey = (event) => { if (event.key === "Escape" && !document.querySelector("#hbAmount")) close(); };
   document.addEventListener("keydown", onKey);
+  const change = (op, { toast = true } = {}) => {
+    const before = hbFind(id);
+    const snap = hbSnapshot(id, op.date);
+    const after = hbSaveLog(id, op);
+    if (!after) return;
+    hbAfterChange();
+    if (toast) hbToastAfter(before, after, op.date, snap);
+    return { before, after, snap };
+  };
   sheet.addEventListener("click", async (event) => {
     if (event.target === sheet || event.target.closest("[data-close]")) return close();
     const h = hbFind(id);
@@ -8828,26 +9200,31 @@ function openHabitDetail(id) {
     const day = event.target.closest("[data-hb-day]");
     if (day) {
       const iso = day.dataset.hbDay;
-      const cur = Number(h.log[iso]) || 0;
-      hbSaveLog(id, h.kind === "count" ? { date: iso, value: cur >= h.target ? 0 : h.target } : { date: iso });
-      paint();
-      renderPlannerHabits();
+      if (h.skips[iso] && !(Number(h.log[iso]) > 0)) change({ date: iso, skip: false }, { toast: false });
+      else {
+        const cur = Number(h.log[iso]) || 0;
+        change(h.kind === "count" ? { date: iso, value: cur >= h.target ? 0 : h.target } : { date: iso });
+      }
       sheet.querySelector(`[data-hb-day="${iso}"]`)?.focus();
       return;
     }
     const step = event.target.closest("[data-hb-step]");
     if (step) {
-      hbSaveLog(id, { date: todayIso, delta: Number(step.dataset.hbStep) });
-      paint();
-      renderPlannerHabits();
-      sheet.querySelector(`[data-hb-step="${step.dataset.hbStep}"]`)?.focus();
+      change({ date: todayIso, delta: Number(step.dataset.hbStep) * h.step });
+      hbVibrate(6);
       return;
     }
-    if (event.target.closest("[data-hb-today]")) {
-      hbSaveLog(id, { date: todayIso });
-      paint();
-      renderPlannerHabits();
-      sheet.querySelector("[data-hb-today]")?.focus();
+    if (event.target.closest("[data-hb-amount]")) { openHabitAmount(id, todayIso); return; }
+    if (event.target.closest("[data-hb-today]")) { change({ date: todayIso }); return; }
+    const skip = event.target.closest("[data-hb-skip]");
+    if (skip) {
+      const on = skip.dataset.hbSkip === "1";
+      const snap = hbSnapshot(id, todayIso);
+      hbSaveLog(id, { date: todayIso, skip: on });
+      hbAfterChange();
+      const s = habitStreak(hbFind(id), todayIso, hbIndex());
+      showToast(on ? `${h.name}: hoje pulado. ${s.count >= 2 ? `A sequência de ${s.count} continua 🔥` : "Não conta como falta."}` : `${h.name}: hoje volta a valer.`, { actionLabel: "Desfazer", onAction: () => hbRestore(snap) });
+      sheet.querySelector(on ? '[data-hb-skip="0"]' : '[data-hb-skip="1"]')?.focus({ preventScroll: true });
       return;
     }
     if (event.target.closest("[data-hb-edit]")) { close(); openHabitSheet({ id }); return; }
@@ -8855,8 +9232,7 @@ function openHabitDetail(id) {
       const index = state.habits.findIndex((item) => item?.id === id);
       state.habits[index] = { ...state.habits[index], paused: !h.paused, updatedAt: new Date().toISOString() };
       saveState();
-      paint();
-      renderPlannerHabits();
+      hbAfterChange();
       showToast(h.paused ? `${h.name}: de volta! 💪` : `${h.name} pausado. A sequência fica guardada.`);
       return;
     }
@@ -8870,20 +9246,40 @@ function openHabitDetail(id) {
     }
   });
   paint();
+  hbDetailRepaint = paint;
   document.body.appendChild(sheet);
   requestAnimationFrame(() => sheet.querySelector(".hb-detail")?.focus({ preventScroll: true }));
 }
 
 // ── Novo / editar hábito ───────────────────────────────────────
+// Lembretes sugeridos por modelo (água espalhada no dia, remédio de manhã…).
+function hbSuggestedTimes(d) {
+  if (d.preset === "water" || (d.kind === "count" && /copo|ml|litro/.test(String(d.unit || "")))) return ["10:00", "14:00", "18:00"];
+  if (d.preset === "read" || d.preset === "sleep") return ["21:00"];
+  if (d.preset === "meds") return ["08:00"];
+  if (d.preset === "meditate") return ["07:30"];
+  return ["18:30"];
+}
 function hbDraftFromPreset(p) {
+  const unitPreset = p.kind === "count" ? habitUnitPreset(p.unit || "") : null;
   return {
     preset: p.key, name: p.name, icon: p.icon, tone: p.tone, auto: p.auto || "", categoryId: p.categoryId || "",
     kind: p.kind === "count" ? "count" : "check", target: p.target || (p.kind === "count" ? 8 : 1), unit: p.unit || "",
-    schedule: p.schedule ? { ...p.schedule } : { type: "daily", days: [], times: 3 }, reminder: p.reminder || "",
+    step: unitPreset?.step || 1,
+    schedule: p.schedule ? { ...p.schedule } : { type: "daily", days: [], times: 3 }, reminders: p.reminder ? [p.reminder] : [],
   };
 }
 function hbEmptyDraft() {
-  return { preset: "", name: "", icon: "check-circle", tone: "green", auto: "", categoryId: "", kind: "check", target: 1, unit: "", schedule: { type: "daily", days: [], times: 3 }, reminder: "" };
+  return { preset: "", name: "", icon: "check-circle", tone: "green", auto: "", categoryId: "", kind: "check", target: 1, unit: "", step: 1, schedule: { type: "daily", days: [], times: 3 }, reminders: [] };
+}
+// Opções de "cada toque soma" para a unidade, até a meta.
+function hbStepOptions(d) {
+  const base = habitUnitPreset(d.unit || "")?.quick || [1, 2, 5, 10];
+  const list = [...new Set([...base, d.step || 1])].filter((n) => n >= 1 && n <= Math.max(1, d.target)).sort((a, b) => a - b);
+  return list.slice(-5);
+}
+function hbPreviewHabit(d) {
+  return normalizeHabit({ ...d, id: "preview", name: d.name.trim() || "Seu hábito", createdAt: todayIso, log: {} });
 }
 
 function hbFormHtml(d, existing) {
@@ -8902,10 +9298,36 @@ function hbFormHtml(d, existing) {
   } else if (auto === "tasks") {
     specific = `<div class="hb-field"><span>Tarefas por dia</span>${stepper("target", d.target || 3, 1, 20, "Tarefas por dia")}</div>`;
   } else {
-    specific = `<div class="hb-field"><span>Como marcar</span>${seg("kind", d.kind, [["check", "Feito / não feito"], ["count", "Contar"]])}</div>
-      ${d.kind === "count" ? `<div class="hb-two"><div class="hb-field"><span>Meta por dia</span>${stepper("target", d.target >= 2 ? d.target : 8, 2, 50, "Meta por dia")}</div><label class="hb-field"><span>Unidade</span><input name="unit" type="text" maxlength="16" autocomplete="off" placeholder="copos" value="${escapeHtml(d.unit || "")}" /></label></div>` : ""}`;
+    specific = `<div class="hb-field"><span>Como marcar</span>${seg("kind", d.kind, [["check", "Feito / não feito"], ["count", "Contar quantidade"]])}</div>`;
+    if (d.kind === "count") {
+      const custom = d.unitCustom || (d.unit && !habitUnitPreset(d.unit));
+      const units = HABIT_UNITS.map((u) => `<button type="button" role="radio" aria-checked="${!custom && habitUnitPreset(d.unit)?.unit === u.unit}" data-hb-unit="${escapeHtml(u.unit)}">${escapeHtml(u.unit)}</button>`).join("")
+        + `<button type="button" role="radio" aria-checked="${Boolean(custom)}" data-hb-unit="">Outra…</button>`;
+      const steps = hbStepOptions(d).map((n) => `<button type="button" role="radio" aria-checked="${n === d.step}" data-hb-stepopt="${n}">+${escapeHtml(formatHabitAmount(n, d.unit || "vezes"))}</button>`).join("");
+      specific += `<div class="hb-field"><span>Unidade</span><div class="hb-units" role="radiogroup" aria-label="Unidade">${units}</div>
+          ${custom ? `<input name="unit" type="text" maxlength="16" autocomplete="off" placeholder="Ex.: xícaras, flexões" value="${escapeHtml(d.unit || "")}" aria-label="Nome da unidade" />` : ""}</div>
+        <div class="hb-field"><span>Meta por dia</span><div class="hb-num"><button type="button" data-hb-target="-1" aria-label="Diminuir meta">${bdIcon("minus")}</button><input name="target" type="text" inputmode="numeric" autocomplete="off" aria-label="Meta por dia" value="${hbNum(d.target)}" /><em>${escapeHtml(d.unit || "vezes")}</em><button type="button" data-hb-target="1" aria-label="Aumentar meta">${bdIcon("plus")}</button></div></div>
+        <div class="hb-field"><span>Cada toque no + soma</span><div class="hb-units hb-steps" role="radiogroup" aria-label="Cada toque soma">${steps}</div><small class="hb-hint">Segurando o + você escolhe qualquer outra quantidade.</small></div>`;
+    }
   }
   const linked = Boolean(state.whatsappLinkedPhone);
+  const preview = hbPreviewHabit(d);
+  let remBox = "";
+  if (auto !== "nospend") {
+    const rows = d.reminders.map((time, i) => `<div class="hb-rem-item"><input type="time" name="rem${i}" value="${escapeHtml(time)}" aria-label="Horário do lembrete ${i + 1}" /><button type="button" class="icon-button" data-hb-rem-del="${i}" aria-label="Tirar o lembrete das ${escapeHtml(time || "—")}">${bdIcon("x")}</button></div>`).join("");
+    const sug = hbSuggestedTimes(d);
+    const showSug = sug.length > 1 && d.reminders.length < 2 && !auto;
+    const msg = preview ? habitReminderText(preview, 0) : null;
+    remBox = `<div class="hb-rems">
+      <div class="hb-rems-head">${bdIcon(linked ? "whatsapp" : "bell")}<div><b>Lembretes</b><small>${linked ? "No celular e no WhatsApp" : "No celular"}, só se ainda não marcou. Até ${HABIT_REMINDER_LIMIT} por dia.</small></div></div>
+      ${rows ? `<div class="hb-rem-list">${rows}</div>` : ""}
+      <div class="hb-rem-actions">
+        ${d.reminders.length < HABIT_REMINDER_LIMIT ? `<button type="button" class="hb-rem-add" data-hb-rem-add>${bdIcon("plus")}<span>${d.reminders.length ? "Outro horário" : "Adicionar lembrete"}</span></button>` : ""}
+        ${showSug ? `<button type="button" class="hb-rem-add is-soft" data-hb-rem-sug="${sug.join(",")}">${bdIcon("sparkle")}<span>Espalhar: ${sug.map((t) => t.replace(":00", "h")).join(", ")}</span></button>` : ""}
+      </div>
+      ${d.reminders.length && msg ? `<div class="hb-rem-preview${linked ? " is-wa" : ""}" aria-label="Prévia do lembrete"><small>${linked ? `${bdIcon("whatsapp")}Assim chega no WhatsApp` : `${bdIcon("bell")}Assim chega no celular`}</small><p>${linked ? escapeHtml(`${msg.plain.charAt(0).toUpperCase()}${msg.plain.slice(1)}`) : `<b>${escapeHtml(msg.title)}</b><br>${escapeHtml(msg.body)}`}</p></div>` : ""}
+    </div>`;
+  }
   return `<form class="hb-form" novalidate>
     ${auto ? `<p class="hb-note">${bdIcon("bolt")}<span>${escapeHtml(hbAutoExplain(normalizeHabit({ ...d, id: "x", name: d.name || "x" })))}</span></p>` : ""}
     <label class="hb-field"><span>Nome</span><input name="name" type="text" maxlength="40" autocomplete="off" placeholder="Ex.: Alongar 5 minutos" value="${escapeHtml(d.name)}" aria-describedby="hbError" /></label>
@@ -8914,12 +9336,7 @@ function hbFormHtml(d, existing) {
     <div class="hb-field"><span>Quando</span>${seg("when", d.schedule.type, [["daily", "Todo dia"], ["days", "Dias certos"], ["weekly", "Vezes na semana"]])}</div>
     ${d.schedule.type === "days" ? `<div class="hb-days" role="group" aria-label="Dias da semana">${days}</div>` : ""}
     ${d.schedule.type === "weekly" ? `<div class="hb-field hb-inline"><span>Quantas vezes</span>${stepper("times", d.schedule.times || 3, 1, 6, "Vezes por semana")}</div>` : ""}
-    ${auto === "nospend" ? "" : `<div class="hb-rem">
-      ${bdIcon(linked ? "whatsapp" : "bell")}
-      <div><b>Lembrete</b><small>${linked ? "No celular e no WhatsApp, só se ainda não marcou." : "No celular, só se ainda não marcou."}</small></div>
-      <input type="time" name="reminder" value="${escapeHtml(d.reminder || "")}"${d.reminder ? "" : " hidden"} aria-label="Hora do lembrete" />
-      <button type="button" class="st-switch" role="switch" aria-checked="${Boolean(d.reminder)}" data-hb-rem aria-label="Lembrete"><i></i></button>
-    </div>`}
+    ${remBox}
     <p class="hb-error" id="hbError" role="alert" hidden></p>
     <button type="submit" class="primary-button hb-submit">${existing ? `${bdIcon("check")}<span>Salvar</span>` : "<span>Criar hábito</span>"}</button>
   </form>`;
@@ -8946,8 +9363,13 @@ function hbPickerHtml(d) {
 }
 
 function openHabitSheet({ id = "", preset = "" } = {}) {
+  // Modelo que a pessoa já tem: abre o hábito em vez de um formulário que
+  // terminaria em "você já tem".
+  const had = !id && preset && habitPreset(preset) ? hbHaveFor(habitPreset(preset)) : null;
+  if (had) { openHabitDetail(had.id); return; }
   document.querySelector("#hbSheet")?.remove();
   const existing = id ? hbFind(id) : null;
+  const owned = hbList();
   let draft = existing ? JSON.parse(JSON.stringify(existing)) : preset && habitPreset(preset) ? hbDraftFromPreset(habitPreset(preset)) : hbEmptyDraft();
   let nameTouched = Boolean(existing);
   // A cor acompanha o ícone até a pessoa escolher uma cor de propósito.
@@ -8960,9 +9382,9 @@ function openHabitSheet({ id = "", preset = "" } = {}) {
     <div class="modal-header"><div><h2 id="hbSheetTitle">${existing ? "Editar hábito" : "Novo hábito"}</h2><p class="hb-sheet-sub">${existing ? escapeHtml(existing.name) : "Escolha um modelo ou escreva o seu."}</p></div><button type="button" class="icon-button" data-close aria-label="Fechar">${bdIcon("x")}</button></div>
     <div class="modal-body">
       ${existing ? "" : `<h3 class="hb-label">Mais usados</h3>
-      <div class="hb-chips" role="radiogroup" aria-label="Modelos">${HABIT_PRESETS.map((p) => hbPresetChip(p)).join("")}</div>
+      <div class="hb-chips" role="radiogroup" aria-label="Modelos">${HABIT_PRESETS.map((p) => hbPresetChip(p, { have: hbHaveFor(p, owned) })).join("")}</div>
       <h3 class="hb-label">${bdIcon("bolt")} Marcam sozinhos</h3>
-      <div class="hb-chips" role="radiogroup" aria-label="Automáticos">${HABIT_AUTO_PRESETS.map((p) => hbPresetChip(p)).join("")}</div>`}
+      <div class="hb-chips" role="radiogroup" aria-label="Automáticos">${HABIT_AUTO_PRESETS.map((p) => hbPresetChip(p, { have: hbHaveFor(p, owned) })).join("")}</div>`}
       <div class="hb-form-slot"></div>
     </div></div>`;
   document.body.appendChild(sheet);
@@ -8981,36 +9403,49 @@ function openHabitSheet({ id = "", preset = "" } = {}) {
     if (!form) return;
     draft.name = form.elements.name.value;
     if (form.elements.categoryId) draft.categoryId = form.elements.categoryId.value;
-    if (form.elements.unit) draft.unit = form.elements.unit.value;
+    if (form.elements.unit) draft.unit = form.elements.unit.value.replace(/\s+/g, " ").trimStart();
     if (form.elements.target) {
       const raw = String(form.elements.target.value || "").trim();
-      draft.target = draft.auto === "save" ? parseMoneyInput(/^\d{1,3}(\.\d{3})+$/.test(raw) ? raw.replace(/\./g, "") : raw) || 0 : Number(raw) || draft.target;
+      if (draft.auto === "save") draft.target = parseMoneyInput(/^\d{1,3}(\.\d{3})+$/.test(raw) ? raw.replace(/\./g, "") : raw) || 0;
+      else if (draft.kind === "count" && !draft.auto) {
+        const n = Number(raw.replace(/\D/g, ""));
+        draft.target = n ? Math.min(HABIT_COUNT_MAX, n) : draft.target;
+      } else draft.target = Number(raw) || draft.target;
     }
     if (form.elements.times) draft.schedule.times = Number(form.elements.times.value) || 3;
-    if (form.elements.reminder) draft.reminder = form.querySelector("[data-hb-rem]")?.getAttribute("aria-checked") === "true" ? form.elements.reminder.value || "" : "";
+    draft.reminders = draft.reminders.map((time, i) => (form.elements[`rem${i}`] ? form.elements[`rem${i}`].value : time));
   };
   const autoName = () => {
     if (nameTouched) return;
     if (draft.auto === "nospend") draft.name = `Sem ${finCatName(draft.categoryId).split("/")[0].toLowerCase()}`.slice(0, 40);
     if (draft.auto === "tasks") draft.name = `Concluir ${hbPlural(draft.target || 3, "tarefa", "tarefas")}`;
   };
+  // Redesenha por cima: o que já estava na tela fica (foco, rolagem, valores).
   const mount = ({ focusName = false, scroll = false } = {}) => {
-    slot.innerHTML = hbFormHtml(draft, existing);
+    const html = hbFormHtml(draft, existing);
+    let form = slot.querySelector(".hb-form");
+    if (form) hbPatch(slot, html);
+    else {
+      slot.innerHTML = html;
+      form = slot.querySelector(".hb-form");
+      form.addEventListener("input", (event) => {
+        form.querySelector(".hb-error").hidden = true;
+        if (event.target.name === "name") { nameTouched = true; if (draft.reminders.length) { sync(); mount(); } }
+      });
+      form.addEventListener("change", (event) => {
+        const name = event.target.name || "";
+        if (name === "categoryId") { sync(); autoName(); form.elements.name.value = draft.name; }
+        if (name === "target" || name === "unit" || name.startsWith("rem")) { sync(); if (draft.step > draft.target) draft.step = hbStepOptions(draft).at(-1) || 1; mount(); }
+      });
+      form.addEventListener("submit", (event) => { event.preventDefault(); submit(form); });
+    }
     sheet.querySelectorAll("[data-hb-preset]").forEach((b) => {
-      const on = b.dataset.hbPreset === draft.preset && !existing;
+      const on = b.dataset.hbPreset === draft.preset && !existing && !b.dataset.hbHave;
       b.classList.toggle("is-selected", on);
-      b.setAttribute("role", "radio");
-      b.setAttribute("aria-checked", String(on));
+      b.setAttribute("role", b.dataset.hbHave ? "button" : "radio");
+      if (b.dataset.hbHave) b.removeAttribute("aria-checked");
+      else b.setAttribute("aria-checked", String(on));
     });
-    const form = slot.querySelector(".hb-form");
-    form.addEventListener("input", (event) => {
-      form.querySelector(".hb-error").hidden = true;
-      if (event.target.name === "name") nameTouched = true;
-    });
-    form.addEventListener("change", (event) => {
-      if (event.target.name === "categoryId") { sync(); autoName(); form.elements.name.value = draft.name; }
-    });
-    form.addEventListener("submit", (event) => { event.preventDefault(); submit(form); });
     if (scroll) requestAnimationFrame(() => form.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" }));
     if (focusName) requestAnimationFrame(() => form.elements.name.focus({ preventScroll: true }));
   };
@@ -9052,19 +9487,28 @@ function openHabitSheet({ id = "", preset = "" } = {}) {
     const fail = (text, focus) => { error.textContent = text; error.hidden = false; focus?.focus(); };
     const name = draft.name.replace(/\s+/g, " ").trim();
     if (name.length < 2) return fail("Dê um nome ao hábito (pelo menos 2 letras).", form.elements.name);
+    if (draft.kind === "count" && !draft.auto) {
+      if (!(draft.target >= 2)) return fail("A meta por dia precisa ser pelo menos 2. Para uma vez só, use “Feito / não feito”.", form.elements.target);
+      if (!String(draft.unit || "").trim()) return fail("Escreva a unidade (ex.: xícaras) ou escolha uma das opções.", form.elements.unit);
+    }
     if (draft.schedule.type === "days" && !draft.schedule.days.length) return fail("Escolha pelo menos um dia da semana.");
-    if (form.elements.reminder && form.querySelector("[data-hb-rem]")?.getAttribute("aria-checked") === "true" && !form.elements.reminder.value) return fail("Escolha a hora do lembrete.", form.elements.reminder);
+    const emptyRem = draft.reminders.findIndex((time) => !time);
+    if (emptyRem >= 0) return fail("Escolha o horário do lembrete ou toque no × para tirar.", form.elements[`rem${emptyRem}`]);
     const list = hbList();
     const twin = habitTwin(list, name, existing?.id || "");
     if (twin) return fail(`Você já tem “${twin.name}”. Toque nele na lista para ajustar.`, form.elements.name);
     if (!existing && list.length >= HABIT_LIMIT) return fail(`Dá para ter até ${HABIT_LIMIT} hábitos. Pause ou exclua um para criar outro.`);
     const now = new Date().toISOString();
     const base = existing ? (state.habits || []).find((h) => h?.id === existing.id) || {} : {};
+    const { toneSet, unitCustom, ...clean } = draft;
+    const reminders = [...new Set(draft.reminders.filter(Boolean))].sort();
     const record = normalizeHabit({
       ...base,
-      ...draft,
+      ...clean,
       name,
       unit: draft.kind === "count" ? (draft.unit || "").trim() || "vezes" : "",
+      reminders,
+      reminder: reminders[0] || "",
       id: existing?.id || crypto.randomUUID(),
       createdAt: existing?.createdAt || todayIso,
       order: existing ? existing.order : Math.max(0, ...list.map((h) => h.order)) + 1,
@@ -9077,7 +9521,7 @@ function openHabitSheet({ id = "", preset = "" } = {}) {
     else state.habits.push(record);
     saveState();
     close();
-    renderPlannerHabits();
+    hbAfterChange();
     if (existing) showToast("Hábito atualizado.", { tone: "success" });
     else {
       const due = isScheduledOn(record, todayIso) || record.schedule.type === "weekly";
@@ -9104,6 +9548,7 @@ function openHabitSheet({ id = "", preset = "" } = {}) {
     }
     if (event.target.closest("[data-hb-more]")) return openPicker();
     const pick = event.target.closest("[data-hb-preset]");
+    if (pick?.dataset.hbHave) { close(); openHabitDetail(pick.dataset.hbHave); return; }
     if (pick) {
       const p = habitPreset(pick.dataset.hbPreset);
       if (!p) return;
@@ -9115,18 +9560,53 @@ function openHabitSheet({ id = "", preset = "" } = {}) {
     }
     const form = slot.querySelector(".hb-form");
     if (!form) return;
+    const again = (selector) => requestAnimationFrame(() => slot.querySelector(selector)?.focus({ preventScroll: true }));
     const segBtn = event.target.closest("[data-hb-seg]");
     if (segBtn) {
       sync();
       if (segBtn.dataset.hbSeg === "kind") {
         draft.kind = segBtn.dataset.value;
-        if (draft.kind === "count") { draft.target = draft.target >= 2 ? draft.target : 8; draft.unit ||= "vezes"; }
+        if (draft.kind === "count") {
+          if (!draft.unit) draft.unit = draft.preset === "water" ? "copos" : "vezes";
+          const u = habitUnitPreset(draft.unit);
+          if (!(draft.target >= 2)) draft.target = u?.target || 3;
+          if (!(draft.step >= 1) || draft.step > draft.target) draft.step = u?.step || 1;
+        }
       } else {
         draft.schedule.type = segBtn.dataset.value;
         if (draft.schedule.type === "days" && !draft.schedule.days.length) draft.schedule.days = [1, 2, 3, 4, 5];
       }
       mount();
-      slot.querySelector(`[data-hb-seg="${segBtn.dataset.hbSeg}"][data-value="${segBtn.dataset.value}"]`)?.focus();
+      again(`[data-hb-seg="${segBtn.dataset.hbSeg}"][data-value="${segBtn.dataset.value}"]`);
+      return;
+    }
+    const unitBtn = event.target.closest("[data-hb-unit]");
+    if (unitBtn) {
+      sync();
+      const u = habitUnitPreset(unitBtn.dataset.hbUnit);
+      if (u) Object.assign(draft, { unit: u.unit, target: u.target, step: u.step, unitCustom: false });
+      else Object.assign(draft, { unit: habitUnitPreset(draft.unit) ? "" : draft.unit, unitCustom: true, step: 1 });
+      mount();
+      if (u) again(`[data-hb-unit="${CSS.escape(u.unit)}"]`);
+      else requestAnimationFrame(() => form.elements.unit?.focus());
+      return;
+    }
+    const targetBtn = event.target.closest("[data-hb-target]");
+    if (targetBtn) {
+      sync();
+      const inc = Math.max(1, habitUnitPreset(draft.unit)?.step || 1);
+      const next = draft.target + Number(targetBtn.dataset.hbTarget) * inc;
+      draft.target = Math.max(2, Math.min(HABIT_COUNT_MAX, Number(targetBtn.dataset.hbTarget) > 0 ? Math.floor(next / inc) * inc || next : Math.ceil(next / inc) * inc));
+      if (draft.step > draft.target) draft.step = hbStepOptions(draft).at(-1) || 1;
+      mount();
+      return;
+    }
+    const stepOpt = event.target.closest("[data-hb-stepopt]");
+    if (stepOpt) {
+      sync();
+      draft.step = Number(stepOpt.dataset.hbStepopt) || 1;
+      mount();
+      again(`[data-hb-stepopt="${draft.step}"]`);
       return;
     }
     const wd = event.target.closest("[data-hb-wd]");
@@ -9157,13 +9637,30 @@ function openHabitSheet({ id = "", preset = "" } = {}) {
       if (draft.auto === "tasks" && num.dataset.hbNum === "target") { sync(); autoName(); form.elements.name.value = draft.name; }
       return;
     }
-    const rem = event.target.closest("[data-hb-rem]");
-    if (rem) {
-      const on = rem.getAttribute("aria-checked") !== "true";
-      rem.setAttribute("aria-checked", String(on));
-      const time = form.elements.reminder;
-      time.hidden = !on;
-      if (on) { if (!time.value) time.value = draft.reminder || (draft.preset === "read" || draft.preset === "sleep" ? "21:00" : draft.preset === "meds" ? "08:00" : "18:30"); time.focus(); }
+    if (event.target.closest("[data-hb-rem-add]")) {
+      sync();
+      const used = new Set(draft.reminders);
+      const next = hbSuggestedTimes(draft).find((t) => !used.has(t)) || "";
+      draft.reminders = [...draft.reminders, next].slice(0, HABIT_REMINDER_LIMIT);
+      mount();
+      requestAnimationFrame(() => form.elements[`rem${draft.reminders.length - 1}`]?.focus({ preventScroll: true }));
+      return;
+    }
+    const sug = event.target.closest("[data-hb-rem-sug]");
+    if (sug) {
+      sync();
+      draft.reminders = sug.dataset.hbRemSug.split(",").slice(0, HABIT_REMINDER_LIMIT);
+      form.querySelector(".hb-error").hidden = true;
+      mount();
+      return;
+    }
+    const del = event.target.closest("[data-hb-rem-del]");
+    if (del) {
+      sync();
+      draft.reminders = draft.reminders.filter((_, i) => i !== Number(del.dataset.hbRemDel));
+      form.querySelector(".hb-error").hidden = true;
+      mount();
+      again(draft.reminders.length ? `[data-hb-rem-del="${Math.min(Number(del.dataset.hbRemDel), draft.reminders.length - 1)}"]` : "[data-hb-rem-add]");
     }
   });
   mount({ focusName: Boolean(existing) });
@@ -9760,10 +10257,52 @@ function bindPlannerNav() {
     renderPlannerList();
   });
 
-  // Hábitos: marcar, abrir o detalhe e criar
-  document.querySelector("#plannerHabits")?.addEventListener("click", (event) => {
+  // Hábitos: marcar, trocar o dia, abrir o detalhe e criar. Segurar o +
+  // de um hábito de contar (ou clique direito) abre "outra quantidade".
+  const habitsRoot = document.querySelector("#plannerHabits");
+  let hbHold = null;
+  const hbHoldCancel = () => { if (hbHold) window.clearTimeout(hbHold.timer); hbHold = null; };
+  habitsRoot?.addEventListener("pointerdown", (event) => {
+    hbHoldCancel();
+    const button = event.target.closest(".hb-check--count[data-hb-check]");
+    if (!button || event.button > 0) return;
+    hbHold = { button, x: event.clientX, y: event.clientY, fired: false, timer: window.setTimeout(() => {
+      if (!hbHold) return;
+      hbHold.fired = true;
+      hbVibrate(12);
+      openHabitAmount(button.dataset.hbCheck);
+    }, 450) };
+  });
+  habitsRoot?.addEventListener("pointermove", (event) => {
+    if (hbHold && !hbHold.fired && Math.hypot(event.clientX - hbHold.x, event.clientY - hbHold.y) > 10) hbHoldCancel();
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((type) => habitsRoot?.addEventListener(type, () => { if (hbHold && !hbHold.fired) hbHoldCancel(); }));
+  habitsRoot?.addEventListener("contextmenu", (event) => {
+    const button = event.target.closest(".hb-check--count[data-hb-check]");
+    if (!button) return;
+    event.preventDefault();
+    if (hbHold?.fired) return;
+    hbHoldCancel();
+    openHabitAmount(button.dataset.hbCheck);
+  });
+  habitsRoot?.addEventListener("click", (event) => {
+    // O clique que vem depois de segurar o + não soma de novo.
+    if (hbHold?.fired) {
+      const same = event.target.closest("[data-hb-check]") === hbHold.button;
+      hbHold = null;
+      if (same) return;
+    }
     const check = event.target.closest("[data-hb-check]");
     if (check) { hbTapCheck(check.dataset.hbCheck); return; }
+    const pickDay = event.target.closest("[data-hb-day-pick]");
+    if (pickDay) {
+      const iso = pickDay.dataset.hbDayPick;
+      hbDay = iso === todayIso ? "" : iso;
+      hbUndo = null;
+      renderPlannerHabits();
+      hbVibrate(4);
+      return;
+    }
     const auto = event.target.closest("[data-hb-auto]");
     if (auto) { const h = hbFind(auto.dataset.hbAuto); if (h) showToast(hbAutoExplain(h)); return; }
     const open = event.target.closest("[data-hb-open]");
@@ -16221,6 +16760,9 @@ function handlePwaShortcutAction() {
     } else if (action === "new-note") {
       setView("notes");
       setTimeout(() => startNewNote({ focusTitle: true }), 200);
+    } else if (action === "habit-done" && String(itemFromUrl || "").startsWith("habit:")) {
+      // Botão "Feito ✓" / "+250 ml" no aviso do hábito (ver sw.js).
+      hbApplyFromNotification(String(itemFromUrl).slice(6), params.get("date"));
     } else if (action.startsWith("open-")) {
       // Vem de um clique em notificação do sistema (ver sw.js)
       let view = action.replace("open-", "");
@@ -16242,6 +16784,10 @@ function handlePwaShortcutAction() {
   // exato, quando a notificação se referia a um só item).
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.addEventListener("message", (event) => {
+      if (event.data?.type === "habit-done" && event.data.habitId) {
+        hbApplyFromNotification(String(event.data.habitId), event.data.date);
+        return;
+      }
       if (event.data?.type === "open-view" && event.data.view) {
         let view = event.data.view;
         if (["tasks", "calendar", "goals"].includes(view)) view = "planner";

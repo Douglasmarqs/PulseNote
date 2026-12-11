@@ -27,6 +27,12 @@ const DAY_WORDS = [
 ];
 const NOSPEND_RE = /\b(sem|nao|zero)\b.*\b(delivery|ifood|restaurante|lanche|lanches|comer fora|fast food)\b/;
 
+// Horários de lembrete pedidos: "time" (um) e/ou "times" (até 3).
+function askedTimes(raw) {
+  const list = [...arr(raw?.times), raw?.time].map((t) => String(t || "").trim()).filter((t) => TIME_RE.test(t));
+  return [...new Set(list)].sort().slice(0, H.HABIT_REMINDER_LIMIT);
+}
+
 function arr(value) {
   return Array.isArray(value) ? value : [];
 }
@@ -63,6 +69,11 @@ function guessPreset(name) {
 function streakText(streak) {
   if (!streak || streak.count < 2) return "";
   return streak.unit === "semana" ? `🔥 ${streak.count} semanas seguidas` : `🔥 ${streak.count} dias seguidos`;
+}
+
+// "3 de 8 copos", "1.250 de 2.000 ml".
+function ofTarget(value, habit) {
+  return `${Number(value || 0).toLocaleString("pt-BR")} de ${H.formatHabitAmount(habit.target, habit.unit)}`;
 }
 
 function dayLabel(date, today) {
@@ -130,7 +141,7 @@ function planHabitCheck(habit, state, { date, today, done = true, amount, absolu
     const n = Math.round(Number(amount) || 0);
     if (!done) op = n > 0 ? { date, delta: -n } : { date, value: 0 };
     else if (absolute && n >= 0) op = { date, value: n };
-    else op = { date, delta: n > 0 ? n : 1 };
+    else op = { date, delta: n > 0 ? n : habit.step || 1 };
   } else op = { date, value: done ? 1 : 0 };
   const log = H.applyHabitCheck(habit, op);
   const after = { ...habit, log };
@@ -138,7 +149,7 @@ function planHabitCheck(habit, state, { date, today, done = true, amount, absolu
   const when = dayLabel(date, today);
   if (value.value === before.value) {
     const already = habit.kind === "count"
-      ? `${habit.name}: ${value.value} de ${habit.target} ${habit.unit}${when || " hoje"}.`
+      ? `${habit.name}: ${ofTarget(value.value, habit)}${when || " hoje"}.`
       : `${habit.name}: ${done ? "já estava feito" : "não estava marcado"}${when || " hoje"} 👍`;
     return { changed: false, op, log, text: already };
   }
@@ -150,17 +161,37 @@ function planHabitCheck(habit, state, { date, today, done = true, amount, absolu
   let head;
   if (habit.kind === "count") {
     const left = Math.max(0, habit.target - value.value);
-    if (!done || value.value < before.value) head = `↩️ ${habit.name}${when}: ${value.value} de ${habit.target} ${habit.unit}.`;
+    if (!done || value.value < before.value) head = `↩️ ${habit.name}${when}: ${ofTarget(value.value, habit)}.`;
     // Já tinha batido a meta: não comemora de novo a cada copo.
-    else if (before.done) head = `${emoji} ${habit.name}${when}: ${value.value} ${habit.unit} — passou da meta de ${habit.target}! 👏`;
-    else if (value.done) head = `${emoji} ${habit.name}${when}: ${value.value} de ${habit.target} ${habit.unit} — meta do dia batida!${streak ? ` ${streak}.` : ""}`;
-    else head = `${emoji} ${habit.name}${when}: ${value.value} de ${habit.target} ${habit.unit}. Faltam ${left}.`;
+    else if (before.done) head = `${emoji} ${habit.name}${when}: ${H.formatHabitAmount(value.value, habit.unit)} — passou da meta de ${H.formatHabitAmount(habit.target, habit.unit)}! 👏`;
+    else if (value.done) head = `${emoji} ${habit.name}${when}: ${ofTarget(value.value, habit)} — meta do dia batida!${streak ? ` ${streak}.` : ""}`;
+    else head = `${emoji} ${habit.name}${when}: ${ofTarget(value.value, habit)}. ${left === 1 ? "Falta" : "Faltam"} ${H.formatHabitAmount(left, habit.unit)}.`;
   } else {
     head = done
       ? `✅ ${habit.name}: feito${when}!${streak ? ` ${streak}.` : ""}`
       : `↩️ ${habit.name}: desmarquei${when || " hoje"}.`;
   }
   return { changed: true, op, log, text: [head, done ? tail : ""].filter(Boolean).join(" ") };
+}
+
+// Pular / voltar a valer um dia (viagem, doença, descanso). Não é falta e
+// não quebra a sequência.
+function planHabitSkip(habit, state, { date, today, skip = true } = {}) {
+  const was = Boolean(habit.skips?.[date]);
+  const when = dayLabel(date, today) || " hoje";
+  const value = H.habitDayValue(habit, date, null);
+  if (skip && value.done) return { changed: false, op: null, text: `${habit.name} já está feito${when} — não precisa pular 😉` };
+  if (was === skip) return { changed: false, op: null, text: skip ? `${habit.name}: esse dia já estava pulado${when} 👍` : `${habit.name}: esse dia já valia${when} 👍` };
+  const op = { date, skip };
+  const after = { ...habit, skips: H.applyHabitSkip(habit, op) };
+  const index = H.habitIndex(state || {});
+  const streak = H.habitStreak(after, today, index);
+  const keep = streak.count >= 2 ? ` A sequência de ${streak.count} ${streak.unit === "semana" ? "semanas" : "dias"} continua 🔥` : "";
+  return {
+    changed: true,
+    op,
+    text: skip ? `⏭️ ${habit.name}: dia pulado${when}. Não conta como falta.${keep}` : `↩️ ${habit.name}: volta a valer${when}.`,
+  };
 }
 
 const ICON_HELP = "Pode mandar um emoji (📖, 🏃, 💧, 🌱) ou o nome: livro, caminhada, água, plantas, música, viagem, cofrinho…";
@@ -180,7 +211,7 @@ function iconText(icon) {
 function goalText(habit) {
   if (habit.auto === "tasks") return `meta: ${habit.target} ${habit.target === 1 ? "tarefa" : "tarefas"} por dia`;
   if (habit.auto === "save") return habit.target ? `meta: guardar R$ ${String(habit.target).replace(".", ",")} por dia` : "meta: guardar qualquer valor";
-  if (habit.kind === "count") return `meta: ${habit.target} ${habit.unit} por dia`;
+  if (habit.kind === "count") return `meta: ${H.formatHabitAmount(habit.target, habit.unit)} por dia`;
   return "";
 }
 
@@ -212,7 +243,8 @@ function normalizeHabitAction(type, raw, ctx) {
     else if (times >= 1 && times <= 6) schedule = { type: "weekly", times };
     else if (days.length === 7 || times >= 7) schedule = { type: "daily" };
     else schedule = preset?.schedule ? { ...preset.schedule } : { type: "daily" };
-    const reminder = !nospend && TIME_RE.test(String(raw.time || "")) ? raw.time : "";
+    const reminders = nospend ? [] : askedTimes(raw);
+    const unitPreset = H.habitUnitPreset(unit || preset?.unit || "");
     const order = habits.reduce((max, h) => Math.max(max, h.order || 0), 0) + 1;
     const record = H.normalizeHabit({
       id: makeId(),
@@ -222,10 +254,12 @@ function normalizeHabitAction(type, raw, ctx) {
       kind: count ? "count" : "check",
       target: count ? (target >= 2 ? target : preset?.target || 8) : 1,
       unit: count ? unit || preset?.unit || "vezes" : "",
+      step: count && unitPreset ? unitPreset.step : 1,
       auto: nospend ? "nospend" : "",
       categoryId: nospend ? "alimentacao" : "",
       schedule,
-      reminder,
+      reminder: reminders[0] || "",
+      reminders,
       log: {},
       createdAt: today,
       order,
@@ -235,7 +269,7 @@ function normalizeHabitAction(type, raw, ctx) {
     if (!record) return { ok: false, ask: "Não consegui criar esse hábito. Tenta de novo com um nome curto?" };
     const how = record.auto
       ? "Marca sozinho: o dia conta se não tiver gasto com restaurante/delivery."
-      : record.kind === "count" ? `Meta: ${record.target} ${record.unit} por dia.` : "";
+      : record.kind === "count" ? `Meta: ${H.formatHabitAmount(record.target, record.unit)} por dia.` : "";
     const missed = chosen.asked && !chosen.icon ? ` (não achei o ícone “${cleanText(chosen.asked, 20)}”)` : "";
     return {
       ok: true,
@@ -258,6 +292,18 @@ function normalizeHabitAction(type, raw, ctx) {
     if (habit.auto) return { ok: false, ask: `“${habit.name}” marca sozinho pelo que você já lança no app — não precisa marcar 😉` };
     let date = H.isIsoDay(raw.date) ? raw.date : today;
     if (date > today || date < H.addDays(today, -7)) date = today;
+    if (raw.skip === true || raw.skip === false) {
+      const skipPlan = planHabitSkip(habit, state, { date, today, skip: raw.skip });
+      if (!skipPlan.changed) return { ok: false, ask: skipPlan.text };
+      return {
+        ok: true,
+        action: {
+          type, risk: "auto", targetId: habit.id, targetTitle: habit.name,
+          habitOp: skipPlan.op, patch: { skips: H.applyHabitSkip(habit, skipPlan.op) }, previous: { skips: habit.skips },
+          summary: skipPlan.text,
+        },
+      };
+    }
     const plan = planHabitCheck(habit, state, {
       date, today, done: raw.done !== false, amount: raw.amount ?? raw.value, absolute: raw.mode === "absolute",
     });
@@ -311,7 +357,7 @@ function normalizeHabitAction(type, raw, ctx) {
         if (target !== habit.target) patch.target = Math.round(target * 100) / 100;
       } else {
         const n = Math.round(target);
-        if (!(n >= 1 && n <= 999)) return { ok: false, ask: `Qual a meta por dia de “${habit.name}”? Ex.: 8 copos, 20 páginas.` };
+        if (!(n >= 1 && n <= H.HABIT_COUNT_MAX)) return { ok: false, ask: `Qual a meta por dia de “${habit.name}”? Ex.: 8 copos, 2.000 ml, 20 páginas.` };
         const unit = cleanText(raw.unit, 16);
         if (n >= 2) {
           const nextUnit = unit || (habit.kind === "count" ? habit.unit : "") || "vezes";
@@ -325,16 +371,24 @@ function normalizeHabitAction(type, raw, ctx) {
     else if (times >= 1 && times <= 6) patch.schedule = { type: "weekly", days: [], times };
     else if (days.length === 7 || times >= 7) patch.schedule = { type: "daily", days: [], times: 0 };
     if (patch.schedule && JSON.stringify(H.normalizeHabit({ ...stored, schedule: patch.schedule }).schedule) === JSON.stringify(habit.schedule)) delete patch.schedule;
-    if (TIME_RE.test(String(raw.time || "")) && raw.time !== habit.reminder && habit.auto !== "nospend") patch.reminder = raw.time;
+    const remTimes = askedTimes(raw);
+    if (habit.auto !== "nospend") {
+      if (raw.noReminder === true && habit.reminders.length) Object.assign(patch, { reminder: "", reminders: [] });
+      else if (arr(raw.times).length && remTimes.length && remTimes.join() !== habit.reminders.join()) Object.assign(patch, { reminder: remTimes[0], reminders: remTimes });
+      else if (!arr(raw.times).length && remTimes.length && remTimes[0] !== habit.reminder) patch.reminder = remTimes[0];
+    }
     if (!Object.keys(patch).length) {
       return { ok: false, ask: `O que você quer mudar em “${habit.name}”? Dá para trocar o ícone, a cor, a meta, os dias ou o horário do lembrete.` };
     }
     const after = H.normalizeHabit({ ...stored, ...patch });
     if (!after) return { ok: false, ask: "Não consegui mudar esse hábito. Tenta de novo?" };
+    // Um horário só entra no lugar do primeiro lembrete (os outros ficam);
+    // uma lista ("às 10, 14 e 18") troca todos.
+    if ("reminder" in patch) patch.reminders = after.reminders;
     const goal = goalText(after);
     if ("target" in patch || "kind" in patch) parts.push(goal || "meta: marcar feito");
     if (patch.schedule) parts.push(H.habitScheduleLabel(after));
-    if (patch.reminder) parts.push(`lembrete às ${patch.reminder}`);
+    if ("reminder" in patch) parts.push(!after.reminders.length ? "sem lembrete" : after.reminders.length > 1 ? `lembretes às ${names(after.reminders.map((t) => ({ name: t })))}` : `lembrete às ${after.reminders[0]}`);
     if (patch.name) parts.unshift(`agora “${patch.name}”`);
     const previous = {};
     for (const key of Object.keys(patch)) previous[key] = stored[key] ?? null;
@@ -359,7 +413,12 @@ function normalizeHabitAction(type, raw, ctx) {
 function applyHabitOp(record, op) {
   const habit = H.normalizeHabit(record);
   if (!habit || habit.auto || !op || !H.isIsoDay(op.date)) return null;
-  return { ...record, log: H.applyHabitCheck(habit, op), updatedAt: new Date().toISOString() };
+  if (typeof op.skip === "boolean") return { ...record, skips: H.applyHabitSkip(habit, op), updatedAt: new Date().toISOString() };
+  const log = H.applyHabitCheck(habit, op);
+  const next = { ...record, log, updatedAt: new Date().toISOString() };
+  // Feito vale mais que pulado (o mesmo do app).
+  if ((Number(log[op.date]) || 0) > 0 && habit.skips[op.date]) next.skips = H.applyHabitSkip(habit, { date: op.date, skip: false });
+  return next;
 }
 
-module.exports = { HABIT_TYPES, normalizeHabitAction, planHabitCheck, applyHabitOp, parseDays, guessPreset, findHabit };
+module.exports = { HABIT_TYPES, normalizeHabitAction, planHabitCheck, planHabitSkip, applyHabitOp, parseDays, guessPreset, findHabit };

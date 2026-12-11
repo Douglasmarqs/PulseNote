@@ -16,6 +16,69 @@ const HABIT_ICON_GROUPS = [
 const HABIT_ICONS = HABIT_ICON_GROUPS.flatMap((group) => group.icons);
 const HABIT_AUTO_KINDS = ["nospend", "save", "journal", "tasks"];
 const HABIT_LIMIT = 20;
+const HABIT_REMINDER_LIMIT = 3;
+const HABIT_COUNT_MAX = 100000;
+
+// Unidades prontas dos hábitos de contar: meta e passo sugeridos e os
+// atalhos da janela de quantidade. Outras unidades usam o passo × 1, 2, 5.
+const HABIT_UNITS = [
+  { unit: "copos", target: 8, step: 1, quick: [1, 2, 3] },
+  { unit: "ml", target: 2000, step: 250, quick: [150, 250, 350, 500] },
+  { unit: "minutos", target: 20, step: 5, quick: [5, 10, 15, 30] },
+  { unit: "páginas", target: 20, step: 5, quick: [1, 5, 10, 20] },
+  { unit: "passos", target: 8000, step: 1000, quick: [500, 1000, 2000, 5000] },
+  { unit: "km", target: 5, step: 1, quick: [1, 2, 3, 5] },
+  { unit: "séries", target: 3, step: 1, quick: [1, 2, 3] },
+  { unit: "vezes", target: 3, step: 1, quick: [1, 2, 3] },
+];
+function habitUnitPreset(unit) {
+  const key = plainText(unit);
+  return HABIT_UNITS.find((u) => plainText(u.unit) === key) || null;
+}
+// Atalhos de quantidade de um hábito de contar (sem repetidos, crescentes).
+function habitQuickAmounts(habit) {
+  const preset = habitUnitPreset(habit?.unit);
+  const step = Math.max(1, Number(habit?.step) || 1);
+  const list = preset && preset.step === step ? preset.quick : [step, step * 2, step * 5];
+  return [...new Set(list.filter((n) => n >= 1 && n <= HABIT_COUNT_MAX))].sort((a, b) => a - b).slice(0, 4);
+}
+// "2.000 ml", "1 copo", "20 minutos".
+function formatHabitAmount(value, unit = "") {
+  const n = Math.round(Number(value) || 0);
+  const text = n.toLocaleString("pt-BR");
+  const u = String(unit || "").trim();
+  if (!u) return text;
+  if (n === 1) {
+    const singular = { copos: "copo", minutos: "minuto", "páginas": "página", paginas: "página", passos: "passo", "séries": "série", series: "série", vezes: "vez" }[u];
+    return `${text} ${singular || u}`;
+  }
+  return `${text} ${u}`;
+}
+// Texto do lembrete de um hábito (push e WhatsApp); o formulário do app
+// mostra a mesma prévia. "plain" entra no modelo do WhatsApp: uma linha só,
+// sem emoji, continuando a frase do modelo.
+function habitReminderText(habit, value = 0) {
+  const title = `${habitEmoji(habit)} ${habit.name}`;
+  if (habit.kind === "count") {
+    const goal = formatHabitAmount(habit.target, habit.unit);
+    const left = formatHabitAmount(Math.max(0, habit.target - value), habit.unit);
+    const step = formatHabitAmount(habit.step, habit.unit);
+    const quick = habitQuickAmounts(habit);
+    const example = formatHabitAmount(quick.find((n) => n > habit.step) || habit.step * 2, habit.unit);
+    const so = value > 0 ? `${Math.round(value).toLocaleString("pt-BR")} de ${goal} até agora, faltam ${left}` : `meta de hoje: ${goal}`;
+    return {
+      title,
+      body: `${so.charAt(0).toUpperCase()}${so.slice(1)}. Toque para somar ${step}.`,
+      plain: `hora de "${habit.name}": ${so}. Responda "feito" para somar ${step} ou mande a quantidade (ex.: ${example}).`,
+    };
+  }
+  return {
+    title,
+    body: "Hora do seu hábito. Já fez? Toque para marcar.",
+    plain: `hora de "${habit.name}". Quando fizer, responda "feito" que eu marco. Se hoje não der, responda "pular" e a sequência continua.`,
+  };
+}
+
 const WEEKDAY_SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
@@ -200,17 +263,22 @@ function normalizeHabit(raw) {
   const auto = HABIT_AUTO_KINDS.includes(raw.auto) ? raw.auto : "";
   const kind = auto ? "auto" : raw.kind === "count" ? "count" : "check";
   let target = 1;
-  if (kind === "count") target = clampInt(raw.target, 2, 50, 8);
+  if (kind === "count") target = clampInt(raw.target, 2, HABIT_COUNT_MAX, 8);
   else if (auto === "tasks") target = clampInt(raw.target, 1, 20, 3);
   else if (auto === "save") target = Math.max(0, Math.round((Number(raw.target) || 0) * 100) / 100);
   const log = {};
   if (!auto && raw.log && typeof raw.log === "object" && !Array.isArray(raw.log)) {
     const keys = Object.keys(raw.log).filter(isIsoDay).sort().slice(-400);
     for (const key of keys) {
-      const value = clampInt(raw.log[key], 1, kind === "count" ? 999 : 1, 0);
+      const value = clampInt(raw.log[key], 1, kind === "count" ? HABIT_COUNT_MAX : 1, 0);
       if (value) log[key] = value;
     }
   }
+  const skips = {};
+  if (!auto && raw.skips && typeof raw.skips === "object" && !Array.isArray(raw.skips)) {
+    for (const key of Object.keys(raw.skips).filter(isIsoDay).sort().slice(-400)) if (raw.skips[key]) skips[key] = 1;
+  }
+  const reminders = auto === "nospend" ? [] : normalizeReminders(raw);
   const firstLog = Object.keys(log)[0] || "";
   return {
     id,
@@ -220,17 +288,31 @@ function normalizeHabit(raw) {
     kind,
     target,
     unit: kind === "count" ? clean(raw.unit, 16) || "vezes" : "",
+    step: kind === "count" ? Math.min(clampInt(raw.step, 1, HABIT_COUNT_MAX, 1), target) : 1,
     auto,
     categoryId: auto === "nospend" ? clean(raw.categoryId, 60) || "alimentacao" : "",
     schedule: normalizeSchedule(raw.schedule),
-    reminder: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(raw.reminder || "")) && auto !== "nospend" ? raw.reminder : "",
+    reminder: reminders[0] || "",
+    reminders,
     log,
+    skips,
     createdAt: isIsoDay(raw.createdAt) ? raw.createdAt : firstLog,
     paused: Boolean(raw.paused),
     order: Number.isFinite(Number(raw.order)) ? Number(raw.order) : 0,
     preset: clean(raw.preset, 20),
     updatedAt: clean(raw.updatedAt, 40),
   };
+}
+
+// Lembretes: lista "reminders" (até 3, em ordem) e o "reminder" antigo.
+// Se "reminder" mudou e não está na lista (ex.: o Pulsinho trocou o
+// horário), ele substitui o primeiro.
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+function normalizeReminders(raw) {
+  let list = arr(raw?.reminders).map(String).filter((t) => TIME_RE.test(t));
+  const single = String(raw?.reminder || "");
+  if (TIME_RE.test(single) && !list.includes(single)) list = [single, ...list.slice(1)];
+  return [...new Set(list)].sort().slice(0, HABIT_REMINDER_LIMIT);
 }
 
 function normalizeHabits(list) {
@@ -303,13 +385,15 @@ function isScheduledOn(habit, iso) {
 }
 
 // Estado de um dia na bolinha da semana / no calendário:
-// future | before | off | extra | done | sofar | open | rest | missed
+// future | before | off | extra | done | sofar | skip | open | rest | missed
 function habitDayState(habit, iso, today, index) {
   if (iso > today) return "future";
   if (habit.createdAt && iso < habit.createdAt) return "before";
   const { done } = habitDayValue(habit, iso, index);
   if (!isScheduledOn(habit, iso)) return done && !habit.auto ? "extra" : "off";
   if (done) return iso === today && habit.auto === "nospend" ? "sofar" : "done";
+  // Dia pulado de propósito: não é falta e não quebra a sequência.
+  if (!habit.auto && habit.skips?.[iso]) return "skip";
   // "Sem gastar com…": um gasto na categoria já decide o dia, mesmo hoje.
   if (habit.auto === "nospend") return "missed";
   if (iso === today) return "open";
@@ -370,7 +454,7 @@ function habitStreak(habit, today, index) {
   for (let i = 0; i < 400; i += 1, iso = addDays(iso, -1)) {
     const st = habitDayState(habit, iso, today, x);
     if (st === "before") break;
-    if (st === "off" || st === "open") continue;
+    if (st === "off" || st === "open" || st === "skip") continue;
     if (st === "extra") continue;
     if (isDone(st)) { count += 1; continue; }
     break;
@@ -422,7 +506,7 @@ function habitRate(habit, today, index, days = 30) {
     for (let i = 0; i < days; i += 1) {
       const st = habitDayState(habit, addDays(today, -i), today, x);
       if (st === "before") break;
-      if (st === "off" || st === "open" || st === "extra" || st === "future") continue;
+      if (st === "off" || st === "open" || st === "extra" || st === "future" || st === "skip") continue;
       planned += 1;
       if (isDone(st)) done += 1;
     }
@@ -437,7 +521,7 @@ function habitsToday(habits, today, index) {
     const state = habitDayState(habit, today, today, x);
     const weekDone = habit.schedule.type === "weekly" ? habitWeekCount(habit, weekStartOf(today), today, x) : 0;
     const done = isDone(state);
-    const due = state !== "off" && state !== "before"
+    const due = state !== "off" && state !== "before" && state !== "skip"
       && (habit.schedule.type !== "weekly" || done || weekDone < habit.schedule.times);
     return { habit, state, done, due, value: habitDayValue(habit, today, x).value, weekDone };
   });
@@ -454,7 +538,7 @@ function habitsWeekCompare(habits, today, index) {
     for (const habit of arr(habits).filter((h) => !h.paused && h.schedule.type !== "weekly")) {
       for (let iso = start; iso <= end; iso = addDays(iso, 1)) {
         const st = habitDayState(habit, iso, end, x);
-        if (st === "before" || st === "off" || st === "open" || st === "extra") continue;
+        if (st === "before" || st === "off" || st === "open" || st === "extra" || st === "skip") continue;
         planned += 1;
         if (isDone(st)) done += 1;
       }
@@ -478,7 +562,7 @@ function habitsWeekReport(habits, weekStart, index) {
       const iso = addDays(weekStart, i);
       const st = habitDayState(habit, iso, end, x);
       if (st === "before") continue;
-      if (habit.schedule.type !== "weekly" && st !== "off" && st !== "extra") planned += 1;
+      if (habit.schedule.type !== "weekly" && st !== "off" && st !== "extra" && st !== "skip") planned += 1;
       if (isDone(st)) done += 1;
     }
     if (habit.schedule.type === "weekly") planned = habit.schedule.times;
@@ -512,12 +596,20 @@ function applyHabitCheck(habit, { date, delta, value } = {}) {
   const log = { ...(habit.log || {}) };
   const current = Number(log[date]) || 0;
   let next;
-  if (habit.kind === "count") next = value !== undefined ? Number(value) : current + (delta === undefined ? 1 : Number(delta));
+  if (habit.kind === "count") next = value !== undefined ? Number(value) : current + (delta === undefined ? (Number(habit.step) || 1) : Number(delta));
   else next = value !== undefined ? (Number(value) > 0 ? 1 : 0) : delta !== undefined ? (Number(delta) > 0 ? 1 : 0) : (current ? 0 : 1);
-  next = Math.max(0, Math.min(habit.kind === "count" ? 999 : 1, Math.round(Number(next) || 0)));
+  next = Math.max(0, Math.min(habit.kind === "count" ? HABIT_COUNT_MAX : 1, Math.round(Number(next) || 0)));
   if (next) log[date] = next;
   else delete log[date];
   return log;
+}
+
+// Pular / voltar a valer um dia. Devolve o mapa novo de dias pulados.
+function applyHabitSkip(habit, { date, skip = true } = {}) {
+  const skips = { ...(habit.skips || {}) };
+  if (skip) skips[date] = 1;
+  else delete skips[date];
+  return skips;
 }
 
 // ── textos ──────────────────────────────────────────────────────
@@ -551,18 +643,61 @@ const NAME_STOP = new Set("de da do das dos a o e em no na para pra por com sem 
 const BLOCK_RE = /\b(muda|mudar|mude|troca|trocar|troque|altera|alterar|edita|editar|define|definir|coloca|colocar|icone|cor|meta|r|reais|real|conto|contos|pila|gastei|paguei|comprei|recebi|custou|lembra|lembrete|lembrar|amanha|tarefa|lista|nota|anota|quanto|quantos|como|qual|quando|vou|preciso|tenho|nao|desmarca|desmarcar|desfaz|desfazer|apaga|apagar|cria|criar|novo|nova)\b/;
 
 function habitWords(habit) {
-  const preset = HABIT_PRESETS.find((p) => p.key === habit.preset);
+  // Sem modelo pronto, o ícone diz a intenção (📖 → "li", 💧 → "bebi").
+  const preset = HABIT_PRESETS.find((p) => p.key === habit.preset)
+    || (habit.icon !== "check-circle" ? HABIT_PRESETS.find((p) => p.icon === habit.icon) : null);
   const nameWords = plainText(habit.name).split(" ").filter((w) => w.length >= 3 && !NAME_STOP.has(w));
   return { strong: [...new Set([...(preset?.words || []), ...nameWords])], weak: preset?.weak || [] };
 }
 
-function matchHabitCheckin(text, habits) {
-  const raw = String(text || "").trim();
-  const t = plainText(raw);
-  if (!t || raw.endsWith("?") || /\d+[.,]\d/.test(raw)) return null;
-  const tokens = t.split(" ");
-  if (tokens.length > 7 || BLOCK_RE.test(t)) return null;
-  const scored = arr(habits).filter((h) => h && !h.auto && !h.paused).map((habit) => {
+// Quantidade dita na mensagem, já na unidade do hábito ("500ml" num
+// hábito em ml → 500; "2 copos" num hábito em ml → 500; "1,5 litro" num
+// hábito de copos → 6; "meia hora" num hábito em minutos → 30). Sem número,
+// vale o passo do hábito. null se não fizer sentido.
+const ML_PER_CUP = 250;
+function amountFor(habit, t) {
+  const unit = plainText(habit.unit);
+  const isCups = /copo/.test(unit);
+  const isMl = unit === "ml" || /mililitro/.test(unit);
+  const isLiters = /^(l|litro|litros)$/.test(unit);
+  const isMinutes = /^(min|minuto|minutos)$/.test(unit);
+  const isHours = /^(h|hora|horas)$/.test(unit);
+  const toUnit = (ml) => (isMl ? ml : isCups ? Math.max(1, Math.round(ml / ML_PER_CUP)) : isLiters ? Math.max(1, Math.round(ml / 1000)) : null);
+  const volume = t.match(/\b(\d{1,5})(?: (\d))?\s*(ml|l|litro|litros)\b/);
+  if (volume && (isMl || isCups || isLiters)) {
+    const n = Number(volume[2] ? `${volume[1]}.${volume[2]}` : volume[1]);
+    return toUnit(volume[3] === "ml" ? n : n * 1000);
+  }
+  if (/\b(meio|meia) litro\b/.test(t) && (isMl || isCups)) return toUnit(500);
+  if (/\blitro\b/.test(t) && !/\d/.test(t) && (isMl || isCups || isLiters)) return toUnit(1000);
+  if (isMl) {
+    const cups = t.match(/\b(\d{1,2})\s*cop(o|os)\b/);
+    if (cups) return Number(cups[1]) * ML_PER_CUP;
+    const word = t.split(" ").find((w) => NUMBER_WORDS[w]);
+    if (word && /\bcop(o|os)\b/.test(t)) return NUMBER_WORDS[word] * ML_PER_CUP;
+    if (/\bcopo\b/.test(t)) return ML_PER_CUP;
+  }
+  if (isMinutes) {
+    if (/\bmeia hora\b/.test(t)) return 30;
+    const hours = t.match(/\b(\d{1,2})\s*(h|hora|horas)\b/);
+    if (hours) return Number(hours[1]) * 60;
+    if (/\buma hora\b/.test(t)) return 60;
+  }
+  if (isHours) {
+    const minutes = t.match(/\b(\d{1,3})\s*(min|minuto|minutos)\b/);
+    if (minutes) return Math.max(1, Math.round(Number(minutes[1]) / 60));
+  }
+  const km = t.match(/\b(\d{1,3})(?: (\d))?\s*km\b/);
+  if (km) return Math.max(1, Math.round(Number(km[2] ? `${km[1]}.${km[2]}` : km[1])));
+  const num = t.match(/\b(\d{1,6})\b/);
+  if (num) return Number(num[1]);
+  const word = t.split(" ").find((w) => NUMBER_WORDS[w]);
+  if (word) return NUMBER_WORDS[word];
+  return Math.max(1, Number(habit.step) || 1);
+}
+
+function scoreHabits(t, tokens, habits) {
+  return arr(habits).filter((h) => h && !h.auto && !h.paused).map((habit) => {
     const { strong, weak } = habitWords(habit);
     let score = 0;
     if (t.includes(plainText(habit.name))) score = 3;
@@ -571,28 +706,47 @@ function matchHabitCheckin(text, habits) {
       else if (token.length >= 5 && strong.some((w) => w.length >= 5 && w.slice(0, 5) === token.slice(0, 5))) score = Math.max(score, 1);
       else if (tokens.length <= 3 && weak.includes(token)) score = Math.max(score, 1);
     }
-    // "bebi 500ml", "tomei 1 litro": volume conta para o hábito de copos.
-    if (!score && habit.kind === "count" && /copo/.test(plainText(habit.unit)) && /\b\d{1,4}\s*(ml|l|litro|litros)\b/.test(t)) score = 1;
+    // "bebi 500ml", "tomei 1 litro": volume conta para o hábito de água.
+    if (!score && habit.kind === "count" && /copo|^ml$|litro/.test(plainText(habit.unit))
+      && (/\b\d{1,5}( \d)?\s*(ml|l)\b/.test(t) || /\b(copo|copos|litro|litros)\b/.test(t))) score = 1;
     return { habit, score };
-  }).filter((s) => s.score > 0).sort((a, b) => b.score - a.score);
+  }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
+}
+
+function matchHabitCheckin(text, habits) {
+  const raw = String(text || "").trim();
+  // "1,5 litro" e "2.5 km" são quantidade; "12,50" sozinho parece dinheiro.
+  const decimalOk = /\d+[.,]\d+\s*(l|litro|litros|km)\b/i.test(raw);
+  const t = plainText(raw);
+  if (!t || raw.endsWith("?") || (/\d+[.,]\d/.test(raw) && !decimalOk)) return null;
+  const tokens = t.split(" ");
+  if (tokens.length > 8 || BLOCK_RE.test(t)) return null;
+  const scored = scoreHabits(t, tokens, habits);
   if (!scored.length || (scored[1] && scored[1].score === scored[0].score)) return null;
   const habit = scored[0].habit;
   let amount = 1;
   if (habit.kind === "count") {
-    const num = t.match(/\b(\d{1,4})\s*(ml|l|litro|litros)?\b/);
-    const word = tokens.find((w) => NUMBER_WORDS[w]);
-    if (num) {
-      const n = Number(num[1]);
-      if (num[2] === "ml" && /copo/.test(plainText(habit.unit))) amount = Math.max(1, Math.round(n / 250));
-      else if (num[2] && num[2] !== "ml" && /copo/.test(plainText(habit.unit))) amount = Math.max(1, n * 4);
-      else amount = n;
-    } else if (word) amount = NUMBER_WORDS[word];
-    if (/\blitro\b/.test(t) && !num && /copo/.test(plainText(habit.unit))) amount = 4;
-    if (!(amount >= 1 && amount <= 50)) return null;
+    amount = amountFor(habit, t);
+    if (!(amount >= 1 && amount <= HABIT_COUNT_MAX)) return null;
   }
   // "fiz academia ontem" marca ontem (até anteontem; mais que isso, só no app).
   const offset = /\banteontem\b/.test(t) ? -2 : /\bontem\b/.test(t) ? -1 : 0;
   return { habit, amount, offset };
 }
 
-module.exports = { HABIT_TONES, HABIT_ICON_GROUPS, HABIT_ICONS, HABIT_AUTO_KINDS, HABIT_LIMIT, WEEKDAY_SHORT, WEEK_ORDER, HABIT_EMOJI, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, resolveHabitIcon, guessHabitIcon, resolveHabitTone, HABIT_PRESETS, HABIT_AUTO_PRESETS, isIsoDay, addDays, weekdayOf, weekStartOf, plainText, normalizeSchedule, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, isScheduledOn, habitDayState, habitWeekCount, habitDoneDays, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitsWeekReport, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitEmoji, habitPreset, habitTwin, matchHabitCheckin };
+// "pula a academia hoje", "hoje é folga da corrida", "pular leitura ontem"
+// → { habit, offset }. null se não for um pedido de pular.
+const SKIP_RE = /\b(pula|pular|pulo|pulei|pule|folga|dispensa|dispensar)\b/;
+function matchHabitSkip(text, habits) {
+  const raw = String(text || "").trim();
+  const t = plainText(raw);
+  if (!t || raw.endsWith("?") || !SKIP_RE.test(t)) return null;
+  const rest = t.replace(SKIP_RE, " ").replace(/\b(hoje|ontem|anteontem|o|a|os|as|de|da|do|e|dia|na|no|vou|eu|com|pra|para)\b/g, " ").replace(/\s+/g, " ").trim();
+  if (!rest || rest.split(" ").length > 5) return null;
+  const scored = scoreHabits(rest, rest.split(" "), habits);
+  if (!scored.length || (scored[1] && scored[1].score === scored[0].score)) return null;
+  const offset = /\banteontem\b/.test(t) ? -2 : /\bontem\b/.test(t) ? -1 : 0;
+  return { habit: scored[0].habit, offset };
+}
+
+module.exports = { HABIT_TONES, HABIT_ICON_GROUPS, HABIT_ICONS, HABIT_AUTO_KINDS, HABIT_LIMIT, HABIT_REMINDER_LIMIT, HABIT_COUNT_MAX, HABIT_UNITS, habitUnitPreset, habitQuickAmounts, formatHabitAmount, habitReminderText, WEEKDAY_SHORT, WEEK_ORDER, HABIT_EMOJI, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, resolveHabitIcon, guessHabitIcon, resolveHabitTone, HABIT_PRESETS, HABIT_AUTO_PRESETS, isIsoDay, addDays, weekdayOf, weekStartOf, plainText, normalizeSchedule, normalizeHabit, normalizeReminders, normalizeHabits, habitIndex, habitDayValue, isScheduledOn, habitDayState, habitWeekCount, habitDoneDays, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitsWeekReport, habitNoSpendWeek, applyHabitCheck, applyHabitSkip, habitScheduleLabel, habitEmoji, habitPreset, habitTwin, matchHabitCheckin, matchHabitSkip };
