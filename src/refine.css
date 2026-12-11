@@ -547,3 +547,24 @@
   content: ""; position: absolute; left: 50%; bottom: 4px; width: 16px; height: 3px; margin-left: -8px;
   border-radius: 2px; background: var(--cur-color);
 }
+
+/* ============================================================
+   Celulares bem estreitos (até 359px, ex.: 320px)
+   ============================================================ */
+@media (max-width: 359px) {
+  /* Finanças > Automação: a lista de atalhos media pelo texto mais longo e
+     passava 20px da borda direita (cartões cortados). Coluna única que
+     encolhe, com o texto em reticências. */
+  .bf-auto, .bf-auto-nav { grid-template-columns: minmax(0, 1fr); }
+  .bf-auto-nav > *, .bf-nav-row .bf-action-copy { min-width: 0; }
+  /* Topo de Finanças: "Pessoal" aparecia como "Pesso". Seta mais perto do
+     texto e botões do mês um pouco menores liberam o espaço. */
+  #finWorkspaceSelect { padding: 0 24px 0 10px; background-position: right 8px center; }
+  .bf-month { padding: 0 2px; }
+  .bf-month > .bd-icon-btn { width: 28px; min-width: 28px; }
+  /* Membros do espaço: "Permissões" passava da borda; fica só o ícone (o
+     nome continua para leitores de tela). */
+  .bf-members .bd-card-head { min-width: 0; }
+  .bf-members .bf-head-btn { width: 32px; padding: 0; justify-content: center; }
+  .bf-members .bf-head-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
