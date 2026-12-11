@@ -170,7 +170,7 @@
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
     <link rel="stylesheet" href="/src/boards.css?v=40" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
-    <link rel="stylesheet" href="/src/refine.css?v=10" />
+    <link rel="stylesheet" href="/src/refine.css?v=11" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
     <link rel="stylesheet" href="/src/finance-v2.css?v=18" />
     <!-- Perfil v3 -->
@@ -540,8 +540,8 @@
                     <i class="bd-teaser-online"></i>
                   </span>
                   <span class="bd-teaser-bubble">
-                    <span class="bd-teaser-name">Pulsinho <span class="bd-badge">IA</span><span class="bd-teaser-steps" id="bdChatTeaserSteps" aria-hidden="true"></span></span>
-                    <span class="bd-teaser-text" id="bdChatTeaserText"><span class="bd-teaser-slide is-active">Oi! Me conta um gasto, peça um lembrete ou pergunte do seu dia.</span></span>
+                    <span class="bd-teaser-name">Pulsinho <span class="bd-badge">IA</span><span class="bd-teaser-count" id="bdChatTeaserCount" aria-hidden="true"></span><span class="bd-teaser-steps" id="bdChatTeaserSteps" aria-hidden="true"></span></span>
+                    <span class="bd-teaser-text" id="bdChatTeaserText"><span class="bd-teaser-slide is-active is-settled"><span class="bd-teaser-line">Oi! Me conta um gasto, peça um lembrete ou pergunte do seu dia.</span></span></span>
                   </span>
                 </button>
                 <div class="bd-teaser-actions" id="bdChatTeaserActions" role="group" aria-label="Responder ao Pulsinho"></div>
@@ -568,11 +568,13 @@
                 <button type="button" class="bd-chat-jump" id="bdChatJump" hidden aria-label="Ir para a mensagem mais recente"><svg class="i"><use href="#i-chev-down"/></svg></button>
               </div>
               <div class="bd-chat-suggest" id="bdChatSuggest" role="group" aria-label="Sugestões para começar" hidden>
+                <button type="button" data-chat-suggest="O que você sabe fazer?"><svg class="i" aria-hidden="true"><use href="#i-sparkle"/></svg>O que você sabe fazer?</button>
                 <button type="button" data-chat-suggest="Gastei 30 no mercado"><svg class="i" aria-hidden="true"><use href="#i-cart"/></svg>Gastei 30 no mercado</button>
                 <button type="button" data-chat-suggest="O que tenho para hoje?"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg>O que tenho para hoje?</button>
                 <button type="button" data-chat-suggest="Me lembra de pagar a luz amanhã às 9h"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg>Lembrete amanhã às 9h</button>
                 <button type="button" data-chat-suggest="Como estão meus gastos este mês?"><svg class="i" aria-hidden="true"><use href="#i-bars"/></svg>Meus gastos do mês</button>
                 <button type="button" data-chat-suggest="Lista de mercado: 2 leite, pão e café"><svg class="i" aria-hidden="true"><use href="#i-clipboard-list"/></svg>Lista de mercado</button>
+                <button type="button" data-chat-suggest="Criar hábito beber 8 copos de água por dia"><svg class="i" aria-hidden="true"><use href="#i-sprout"/></svg>Hábito de beber água</button>
               </div>
               <form id="pulseCommandForm" class="bd-chat-form" data-pn-validate="off">
                 <div class="bd-composer">
@@ -2146,7 +2148,7 @@
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=37" defer></script>
     <script src="/src/web-motion.js?v=32" defer></script>
-    <script type="module" src="/src/app.js?v=106"></script>
+    <script type="module" src="/src/app.js?v=107"></script>
     <script type="module" src="/src/push-notifications.js?v=35"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>

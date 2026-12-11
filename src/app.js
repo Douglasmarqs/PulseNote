@@ -4,7 +4,7 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
-import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=106";
+import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=107";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
@@ -30,16 +30,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=106";
+} from "./app/profile.js?v=107";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=106";
+} from "./app/xlsx-export.js?v=107";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=106";
-import { normalizeMoneyWords } from "./app/money-words.js?v=106";
+} from "./app/recurring.js?v=107";
+import { normalizeMoneyWords } from "./app/money-words.js?v=107";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -2661,6 +2661,9 @@ function normalizeState(parsed) {
   if (!["personal", "couple", "family", "business"].includes(parsed.preferredWorkspace)
     && !(typeof parsed.preferredWorkspace === "string" && /^[A-Za-z0-9_-]{6,128}$/.test(parsed.preferredWorkspace))) parsed.preferredWorkspace = "personal";
   if (typeof parsed.onboardingDone !== "boolean") parsed.onboardingDone = hasUserData(parsed);
+  // Apresentação do Pulsinho no Início: só para quem está chegando. Contas
+  // que já têm dados não veem (o campo não existia antes).
+  if (typeof parsed.pulsinhoTourDone !== "boolean") parsed.pulsinhoTourDone = hasUserData(parsed);
   // Retrocompatibilidade: lançamentos, tarefas e metas antigos não tinham
   // esses campos — garantimos que existam pra não quebrar o restante do app.
   parsed.tasks.forEach((t) => {
@@ -2706,6 +2709,7 @@ function loadDefaultState() {
     // Configuração inicial (ver onboarding.js): contas novas começam em falso;
     // contas antigas com dados são marcadas como concluídas em normalizeState.
     onboardingDone: false,
+    pulsinhoTourDone: false,
     preferredWorkspace: "personal",
     notificationPrefs: defaultNotificationPrefs(),
   };
@@ -2722,6 +2726,8 @@ function createDesignPreviewState(mode = "1") {
   const preview = normalizeState({
     ...loadDefaultState(),
     onboardingDone: true, // a configuração inicial só aparece no QA com ?onboarding=
+    // A apresentação do Pulsinho só aparece no QA com ?tour=1.
+    pulsinhoTourDone: new URLSearchParams(window.location.search).get("tour") !== "1",
     tasks: [
       { id: "preview-task-1", title: "Revisar relatório mensal", status: "Pendente", priority: "Alta", dueDate: todayIso, dueTime: "12:00", subtasks: [], recurrence: null },
       { id: "preview-task-2", title: "Responder e-mails prioritários", status: "Concluida", priority: "Baixa", dueDate: todayIso, completedAt: todayIso, subtasks: [], recurrence: null },
@@ -3311,7 +3317,7 @@ function renderPulsinhoConversation({ loading = false, error = "" } = {}) {
   root.classList.toggle("is-loading", loading);
   const hour = new Date().getHours();
   const hello = greetingForHour(hour);
-  const introText = `${hello}, ${bdFirstName()}! Sou o Pulsinho. Pode falar comigo do seu jeito: registro gastos, crio tarefas e lembretes, marco compromissos, anoto ideias, monto checklists (“lista de mercado: leite, pão”) — ou a gente só conversa.`;
+  const introText = `${hello}, ${bdFirstName()}! Sou o Pulsinho. Pode falar comigo do seu jeito: registro gastos, crio tarefas e lembretes, marco compromissos, anoto ideias, monto checklists (“lista de mercado: leite, pão”), acompanho seus hábitos (“bebi 2 copos”) — ou a gente só conversa.`;
   // Primeira vez que o painel aparece: o Pulsinho acena, "digita" e a
   // saudação surge palavra por palavra. Depois disso, fica estática.
   if (pulsinhoIntroState === "pending" && pulsinhoConversation.length) pulsinhoIntroState = "done";
@@ -3461,11 +3467,59 @@ function pulsinhoTeaserMode() {
 
 let pulsinhoTeaserIndex = 0;
 let pulsinhoTeaserCallsCache = [];
+// Apresentação para quem acabou de chegar: enquanto ela estiver na tela
+// nesta sessão, o balão segue mostrando as dicas (mesmo depois de marcada
+// como vista, para não sumir no meio da leitura).
+let pulsinhoTourThisSession = false;
+
+const PULSINHO_TOPICS = {
+  welcome: { label: "Conheça o Pulsinho", icon: "sparkle", tone: "violet" },
+  overdue: { label: "Atrasadas", icon: "clock", tone: "amber" },
+  event: { label: "Agenda", icon: "calendar", tone: "violet" },
+  tasks: { label: "Tarefas", icon: "task-check", tone: "violet" },
+  spend: { label: "Gastos", icon: "wallet", tone: "blue" },
+  lists: { label: "Listas", icon: "clipboard-list", tone: "amber" },
+  habits: { label: "Hábitos", icon: "sprout", tone: "green" },
+  news: { label: "Novidade", icon: "sparkle", tone: "violet" },
+  reminders: { label: "Lembretes", icon: "bell", tone: "amber" },
+  whatsapp: { label: "WhatsApp", icon: "whatsapp", tone: "green" },
+  tip: { label: "Dica", icon: "bulb", tone: "blue" },
+};
+
+function pulsinhoTourActive() {
+  return pulsinhoTourThisSession || state.pulsinhoTourDone === false;
+}
+
+// Marca a apresentação como vista (sincroniza com a conta): na próxima
+// abertura o balão volta às chamadas do dia.
+function finishPulsinhoTour() {
+  if (state.pulsinhoTourDone === true) return;
+  state.pulsinhoTourDone = true;
+  saveState();
+}
+
+// Dicas de boas-vindas: o que dá para fazer, sempre com um exemplo que a
+// pessoa pode tocar para testar na hora.
+function pulsinhoTourCalls(hello) {
+  const next = { label: "Próxima dica", next: true };
+  return [
+    { topic: "welcome", text: `${hello} Eu sou o **Pulsinho**. Em 6 dicas te mostro o que eu faço.`, actions: [{ label: "Bora ver", next: true, primary: true }, { label: "Pular", finish: true }] },
+    { topic: "spend", text: "Me conta um gasto do seu jeito, tipo **“gastei 32 no almoço”**, que eu anoto.", actions: [{ label: "Anotar gasto", prefill: "Gastei ", primary: true }, next] },
+    { topic: "habits", text: "Diga **“beber 8 copos de água por dia”** e eu crio o hábito, com ícone e meta.", actions: [{ label: "Criar hábito", prefill: "Criar hábito ", primary: true }, next] },
+    { topic: "reminders", text: "Peça **“me lembra de pagar a luz sexta às 9h”** que eu aviso na hora.", actions: [{ label: "Criar lembrete", prefill: "Me lembra de ", primary: true }, next] },
+    { topic: "lists", text: "Monto listas: **“mercado: arroz, café e leite”**. Depois é só dizer o que pegou.", actions: [{ label: "Nova lista", prefill: "Lista de mercado: ", primary: true }, next] },
+    { topic: "whatsapp", text: "Também falo pelo **WhatsApp**: mande gastos, áudios e fotos de comprovante.", actions: [{ label: "Conectar WhatsApp", go: "whatsapp", primary: true }, { label: "Entendi", finish: true }] },
+  ];
+}
 
 function pulsinhoTeaserCalls() {
   const firstName = bdNickname() || (getUser()?.name || "").trim().split(/\s+/)[0] || "";
   const hour = new Date().getHours();
   const hello = `${greetingForHour(hour)}${firstName ? `, ${firstName}` : ""}!`;
+  if (pulsinhoTourActive()) {
+    pulsinhoTourThisSession = true;
+    return pulsinhoTourCalls(hello);
+  }
   const now = new Date();
   const nowHm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   const { counts } = bdAgendaSnapshot();
@@ -3478,47 +3532,103 @@ function pulsinhoTeaserCalls() {
   const calls = [];
   if (counts.overdue) {
     calls.push({
-      text: `${counts.overdue === 1 ? "Uma tarefa ficou" : `${counts.overdue} tarefas ficaram`} para trás. Quer ver e reorganizar comigo?`,
-      actions: [{ label: "Ver atrasadas", send: "Quais tarefas estão atrasadas?" }, todayAsk],
+      topic: "overdue",
+      text: `**${counts.overdue === 1 ? "Uma tarefa" : `${counts.overdue} tarefas`}** ${counts.overdue === 1 ? "ficou" : "ficaram"} para trás. Bora reorganizar?`,
+      actions: [{ label: "Ver atrasadas", send: "Quais tarefas estão atrasadas?", primary: true }, todayAsk],
     });
   }
   if (nextEvent) {
     calls.push({
-      text: `Seu próximo compromisso é “${nextEvent.title}” às ${nextEvent.time}.`,
-      actions: [todayAsk, { label: "Criar lembrete", prefill: "Me lembra de " }],
+      topic: "event",
+      text: `Próximo compromisso: **“${pulsinhoTeaserClip(nextEvent.title)}”** às **${nextEvent.time}**.`,
+      actions: [{ ...todayAsk, primary: true }, { label: "Criar lembrete", prefill: "Me lembra de " }],
     });
   } else if (counts.tasksTotal > counts.tasksDone) {
     const left = counts.tasksTotal - counts.tasksDone;
     calls.push({
-      text: `${left === 1 ? "Falta 1 tarefa" : `Faltam ${left} tarefas`} para fechar o dia. Posso te ajudar a priorizar?`,
-      actions: [todayAsk, { label: "Nova tarefa", prefill: "Criar tarefa " }],
+      topic: "tasks",
+      text: `${left === 1 ? "Falta **1 tarefa**" : `Faltam **${left} tarefas**`} para fechar o dia. Te ajudo a priorizar?`,
+      actions: [{ ...todayAsk, primary: true }, { label: "Nova tarefa", prefill: "Criar tarefa " }],
+    });
+  }
+  // Hábitos: quem já tem vê o que falta hoje; quem não tem, a novidade.
+  const habits = hbList();
+  if (habits.length) {
+    const today = habitsToday(habits, todayIso, hbIndex());
+    if (today.missing.length) {
+      calls.push({
+        topic: "habits",
+        text: today.missing.length === 1
+          ? `Falta **“${pulsinhoTeaserClip(today.missing[0].name)}”** hoje. Já fez? Me conta que eu marco.`
+          : `Faltam **${today.missing.length} hábitos** hoje. Fez algum? Me conta que eu marco.`,
+        actions: [{ label: "Marcar hábito", prefill: "Fiz ", primary: true }, { label: "Ver hábitos", go: "habits" }],
+      });
+    } else if (today.due) {
+      calls.push({
+        topic: "habits",
+        text: today.due === 1 ? "Hábito de hoje **feito**. Que constância!" : `Os **${today.due} hábitos** de hoje estão feitos. Que constância!`,
+        actions: [{ label: "Ver hábitos", go: "habits", primary: true }, { label: "Novo hábito", prefill: "Criar hábito " }],
+      });
+    }
+  } else {
+    calls.push({
+      topic: "news",
+      text: "Agora tem **Hábitos**! Diga **“beber 8 copos de água por dia”** que eu crio.",
+      actions: [{ label: "Criar hábito", prefill: "Criar hábito ", primary: true }, { label: "Ver hábitos", go: "habits" }],
     });
   }
   calls.push(spentToday
-    ? { text: "Quer saber como estão seus gastos do mês até agora?", actions: [{ label: "Gastos do mês", send: "Como estão meus gastos este mês?" }, logSpend] }
-    : { text: "Gastou algo hoje? Me conta do seu jeito que eu anoto.", actions: [logSpend, { label: "Gastos do mês", send: "Como estão meus gastos este mês?" }] });
+    ? { topic: "spend", text: "Quer ver como estão seus **gastos do mês** até agora?", actions: [{ label: "Gastos do mês", send: "Como estão meus gastos este mês?", primary: true }, logSpend] }
+    : { topic: "spend", text: "Gastou algo hoje? Me conta **do seu jeito** que eu anoto.", actions: [{ ...logSpend, primary: true }, { label: "Gastos do mês", send: "Como estão meus gastos este mês?" }] });
   // Checklist com itens pendentes: o Pulsinho lembra e marca por você.
   const openList = (state.notes || []).find((note) => Array.isArray(note?.checklist) && note.checklist.some((item) => !noteChecklistItemDone(item)));
   if (openList) {
     const left = openList.checklist.filter((item) => !noteChecklistItemDone(item)).length;
     const name = String(openList.title || "sua lista").slice(0, 40);
     calls.push({
-      text: `A lista “${name}” ainda tem ${left === 1 ? "1 item" : `${left} itens`}. Me diga o que já pegou que eu marco.`,
-      actions: [{ label: "O que falta?", send: `O que falta na lista ${name}?` }, { label: "Nova lista", prefill: "Lista de mercado: " }],
+      topic: "lists",
+      text: `**“${pulsinhoTeaserClip(name)}”** ainda tem ${left === 1 ? "1 item" : `${left} itens`}. O que já pegou? Eu marco.`,
+      actions: [{ label: "O que falta?", send: `O que falta na lista ${name}?`, primary: true }, { label: "Nova lista", prefill: "Lista de mercado: " }],
     });
   }
-  calls.push({ text: "Me peça um lembrete, uma tarefa, uma lista de compras ou um resumo do mês — é só falar.", actions: [{ label: "Criar lembrete", prefill: "Me lembra de " }, { label: "Nova lista", prefill: "Lista de mercado: " }] });
+  calls.push({ topic: "tip", text: "Peça um **lembrete**, uma **lista** ou um **resumo do mês**. É só falar.", actions: [{ label: "Criar lembrete", prefill: "Me lembra de ", primary: true }, { label: "O que você faz?", send: "O que você sabe fazer?" }] });
   calls[0] = { ...calls[0], text: `${hello} ${calls[0].text}` };
   return calls;
+}
+
+// Nomes longos (tarefa, lista, hábito) encurtados para a fala caber em
+// poucas linhas: o balão tem a altura da maior fala.
+function pulsinhoTeaserClip(value, max = 24) {
+  const text = String(value || "").replace(/\s+/g, " ").trim();
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
+
+// Texto da fala em palavras (cada uma entra em sequência) e trechos entre
+// **…** em destaque. Devolve também quantas palavras há, para o tempo.
+function pulsinhoTeaserWords(text) {
+  let count = 0;
+  let html = "";
+  String(text || "").split(/(\*\*[^*]+\*\*)/).forEach((part) => {
+    if (!part) return;
+    const hl = part.length > 4 && part.startsWith("**") && part.endsWith("**");
+    const body = hl ? part.slice(2, -2) : part;
+    const words = body.trim().split(/\s+/).filter(Boolean);
+    const inner = words.map((word) => `<span class="bd-tw" style="--w:${count++}">${escapeHtml(word)}</span>`).join(" ");
+    html += `${/^\s/.test(body) ? " " : ""}${hl ? `<strong class="bd-teaser-hl" style="--w:${count}">${inner}</strong>` : inner}${/\s$/.test(body) ? " " : ""}`;
+  });
+  return { html, count };
 }
 
 // Todas as falas ficam empilhadas no mesmo lugar (grade 1×1): o balão tem
 // sempre a altura da fala mais longa e não muda de tamanho ao trocar — a
 // página não "anda" enquanto você rola o Início. Quem marca o tempo é a
-// barrinha de progresso (CSS): ela para fora da tela, com o toque e com a
-// conversa aberta; ao terminar, o Pulsinho "digita" e troca a fala.
-const PULSINHO_TEASER_TYPING_MS = 560;
+// pílula de progresso (CSS): ela para fora da tela, com o toque e com a
+// conversa aberta; ao encher, o Pulsinho "digita" e a próxima fala entra
+// palavra por palavra. Dá para trocar deslizando o balão para o lado.
+const PULSINHO_TEASER_TYPING_MS = 620;
+const PULSINHO_TEASER_WORD_MS = 34;
 let pulsinhoTeaserTypingTimer = 0;
+let pulsinhoTeaserSettleTimer = 0;
 
 function paintPulsinhoTeaserSlides() {
   const stack = document.querySelector("#bdChatTeaserText");
@@ -3526,50 +3636,80 @@ function paintPulsinhoTeaserSlides() {
   const steps = document.querySelector("#bdChatTeaserSteps");
   if (!stack || !actions) return false;
   const calls = pulsinhoTeaserCallsCache;
-  const signature = calls.map((call) => `${call.text}|${call.actions.map((action) => action.label).join(",")}`).join("\n");
+  const signature = calls.map((call) => `${call.topic}|${call.text}|${call.actions.map((action) => action.label).join(",")}`).join("\n");
   if (stack.dataset.sig === signature) return false;
   stack.dataset.sig = signature;
-  stack.innerHTML = calls.map((call, index) => `<span class="bd-teaser-slide" data-slide="${index}">${escapeHtml(call.text)}</span>`).join("")
-    + '<span class="bd-teaser-typing" aria-hidden="true"><i></i><i></i><i></i></span>';
-  actions.innerHTML = calls.map((call, index) => `<span class="bd-teaser-set" data-slide="${index}">${call.actions.map((action, actionIndex) => `<button type="button" class="bd-teaser-chip" data-teaser-action="${actionIndex}">${escapeHtml(action.label)}</button>`).join("")}</span>`).join("");
+  const wordsOf = calls.map((call) => pulsinhoTeaserWords(call.text));
+  stack.innerHTML = calls.map((call, index) => {
+    const topic = PULSINHO_TOPICS[call.topic] || PULSINHO_TOPICS.tip;
+    const words = wordsOf[index];
+    return `<span class="bd-teaser-slide" data-slide="${index}" style="--n:${words.count}"><span class="bd-teaser-topic tone-${topic.tone}">${bdIcon(topic.icon)}${escapeHtml(topic.label)}</span><span class="bd-teaser-line">${words.html}</span></span>`;
+  }).join("")
+    + '<span class="bd-teaser-typing bd-typing--pulse" aria-hidden="true"><svg viewBox="0 0 72 20"><path class="bd-typing-base" d="M0 10 H22 L27 3 L33 17 L38 10 H72"/><path class="bd-typing-beat" pathLength="100" d="M0 10 H22 L27 3 L33 17 L38 10 H72"/></svg></span>';
+  actions.innerHTML = calls.map((call, index) => `<span class="bd-teaser-set" data-slide="${index}" style="--n:${wordsOf[index].count}">${call.actions.map((action, actionIndex) => `<button type="button" class="bd-teaser-chip${action.primary ? " is-primary" : ""}${action.finish ? " is-quiet" : ""}" data-teaser-action="${actionIndex}" style="--c:${actionIndex}">${escapeHtml(action.label)}${action.primary ? bdIcon("arrow-right") : ""}</button>`).join("")}</span>`).join("");
   if (steps) steps.innerHTML = calls.length > 1 ? calls.map(() => "<i><b></b></i>").join("") : "";
+  const counter = document.querySelector("#bdChatTeaserCount");
+  if (counter) counter.dataset.total = String(calls.length);
   return true;
 }
 
-function setPulsinhoTeaserActive(index) {
+function setPulsinhoTeaserActive(index, { animate = true } = {}) {
   const teaser = document.querySelector("#bdChatTeaser");
   if (!teaser) return;
+  clearTimeout(pulsinhoTeaserSettleTimer);
+  teaser.classList.toggle("is-still", !animate);
   teaser.querySelectorAll(".bd-teaser-slide").forEach((slide) => {
     const on = Number(slide.dataset.slide) === index;
     slide.classList.toggle("is-active", on);
+    slide.classList.toggle("is-settled", on && !animate);
     slide.setAttribute("aria-hidden", on ? "false" : "true");
   });
   teaser.querySelectorAll(".bd-teaser-set").forEach((set) => {
     const on = Number(set.dataset.slide) === index;
     set.classList.toggle("is-active", on);
     set.inert = !on;
+    if (on) set.scrollLeft = 0;
   });
   teaser.querySelectorAll("#bdChatTeaserSteps > i").forEach((step, stepIndex) => {
     step.classList.toggle("is-done", stepIndex < index);
     step.classList.remove("is-active");
   });
-  // Recomeça a barrinha da fala atual (força o reinício da animação).
+  const counter = document.querySelector("#bdChatTeaserCount");
+  if (counter) counter.textContent = pulsinhoTeaserCallsCache.length > 1 ? `${index + 1}/${pulsinhoTeaserCallsCache.length}` : "";
+  // Recomeça a pílula da fala atual (força o reinício da animação).
   const current = teaser.querySelectorAll("#bdChatTeaserSteps > i")[index];
   if (current) { void current.offsetWidth; current.classList.add("is-active"); }
+  // Terminada a entrada das palavras, a fala vira texto parado (no iPhone,
+  // uma palavra animada às vezes ficava presa meio apagada).
+  if (animate) {
+    const words = Number(teaser.querySelector(`.bd-teaser-slide[data-slide="${index}"]`)?.style.getPropertyValue("--n")) || 0;
+    pulsinhoTeaserSettleTimer = setTimeout(() => {
+      teaser.querySelector(`.bd-teaser-slide[data-slide="${index}"]`)?.classList.add("is-settled");
+      teaser.classList.add("is-still");
+    }, 900 + words * PULSINHO_TEASER_WORD_MS);
+  }
+  // Viu a última dica da apresentação: na próxima abertura, chamadas do dia.
+  if (pulsinhoTourThisSession && index === pulsinhoTeaserCallsCache.length - 1) finishPulsinhoTour();
 }
 
-function advancePulsinhoTeaser() {
+function goToPulsinhoTeaser(index, { back = false } = {}) {
   const teaser = document.querySelector("#bdChatTeaser");
   const total = pulsinhoTeaserCallsCache.length;
   if (!teaser || total < 2 || teaser.classList.contains("is-typing")) return;
-  const next = (pulsinhoTeaserIndex + 1) % total;
-  const stack = document.querySelector("#bdChatTeaserText");
-  stack?.querySelector(".bd-teaser-slide.is-active")?.classList.remove("is-active");
+  const next = ((index % total) + total) % total;
+  if (next === pulsinhoTeaserIndex) return;
+  teaser.classList.toggle("is-back", back);
+  teaser.querySelector(".bd-teaser-slide.is-active")?.classList.remove("is-active");
   teaser.querySelector(".bd-teaser-set.is-active")?.classList.remove("is-active");
+  if (prefersReducedMotion()) {
+    pulsinhoTeaserIndex = next;
+    setPulsinhoTeaserActive(next, { animate: false });
+    return;
+  }
   teaser.classList.add("is-typing");
   teaser.querySelector(".bd-teaser-mascot")?.animate?.(
-    [{ transform: "none" }, { transform: "translateY(-2px) rotate(-6deg)" }, { transform: "none" }],
-    { duration: 520, easing: "cubic-bezier(.3,.7,.3,1)" },
+    [{ transform: "none" }, { transform: "translateY(-3px) rotate(-7deg)" }, { transform: "translateY(0) rotate(3deg)" }, { transform: "none" }],
+    { duration: 620, easing: "cubic-bezier(.3,.7,.3,1)" },
   );
   clearTimeout(pulsinhoTeaserTypingTimer);
   pulsinhoTeaserTypingTimer = setTimeout(() => {
@@ -3579,38 +3719,107 @@ function advancePulsinhoTeaser() {
   }, PULSINHO_TEASER_TYPING_MS);
 }
 
+function advancePulsinhoTeaser() {
+  goToPulsinhoTeaser(pulsinhoTeaserIndex + 1);
+}
+
 function renderPulsinhoTeaser({ keepIndex = true } = {}) {
   if (!document.querySelector("#bdChatTeaser")) return;
+  const wasTour = pulsinhoTourThisSession;
   pulsinhoTeaserCallsCache = pulsinhoTeaserCalls();
-  if (!keepIndex || pulsinhoTeaserIndex >= pulsinhoTeaserCallsCache.length) pulsinhoTeaserIndex = 0;
+  if (!keepIndex || wasTour !== pulsinhoTourThisSession || pulsinhoTeaserIndex >= pulsinhoTeaserCallsCache.length) pulsinhoTeaserIndex = 0;
   const rebuilt = paintPulsinhoTeaserSlides();
-  // Mesmas falas: não mexe (a barrinha segue de onde estava).
+  document.querySelector("#bdChatTeaser")?.classList.toggle("is-tour", pulsinhoTourThisSession);
+  // Mesmas falas: não mexe (a pílula segue de onde estava).
   if (rebuilt || !keepIndex) {
     clearTimeout(pulsinhoTeaserTypingTimer);
     document.querySelector("#bdChatTeaser")?.classList.remove("is-typing");
-    setPulsinhoTeaserActive(pulsinhoTeaserIndex);
+    setPulsinhoTeaserActive(pulsinhoTeaserIndex, { animate: !keepIndex && !prefersReducedMotion() });
   }
   schedulePulsinhoTeaser();
 }
 
 // Pausa a troca de falas quando não faz sentido trocar (fora da tela,
-// conversa aberta, outra aba, dedo no balão). A barrinha congela junto.
+// conversa aberta, outra aba, dedo no balão). A pílula congela junto.
 function schedulePulsinhoTeaser() {
   const teaser = document.querySelector("#bdChatTeaser");
   if (!teaser) return;
   const rotates = !prefersReducedMotion() && pulsinhoTeaserCallsCache.length > 1;
   teaser.classList.toggle("is-rotating", rotates);
+  teaser.classList.toggle("has-many", pulsinhoTeaserCallsCache.length > 1);
   const paused = !rotates || teaser.dataset.onscreen === "0" || teaser.dataset.pressed === "1"
     || activeView !== "dashboard" || document.hidden || isPulsinhoConvo();
   teaser.classList.toggle("is-paused", paused);
+}
+
+function runPulsinhoTeaserAction(action) {
+  if (action.next) { advancePulsinhoTeaser(); return; }
+  if (action.finish) {
+    finishPulsinhoTour();
+    pulsinhoTourThisSession = false;
+    renderPulsinhoTeaser({ keepIndex: false });
+    return;
+  }
+  if (action.go === "habits") { setView("planner"); setPlannerTab("habits"); return; }
+  if (action.go === "whatsapp") { setView("settings"); requestAnimationFrame(() => openSettingsSection("integracoes")); return; }
+  const input = document.querySelector("#pulseCommandInput");
+  const form = document.querySelector("#pulseCommandForm");
+  openPulsinhoConvo();
+  if (!input) return;
+  input.value = action.send || action.prefill || "";
+  updatePulsinhoSuggestions();
+  if (action.send && form) {
+    // Espera a conversa terminar de abrir para a mensagem entrar animada.
+    setTimeout(() => { if (typeof form.requestSubmit === "function") form.requestSubmit(); else form.dispatchEvent(new Event("submit", { cancelable: true })); }, prefersReducedMotion() ? 0 : 260);
+  } else {
+    input.focus({ preventScroll: true });
+    try { input.setSelectionRange(input.value.length, input.value.length); } catch { /* sem seleção */ }
+  }
 }
 
 function bindPulsinhoTeaser() {
   const teaser = document.querySelector("#bdChatTeaser");
   if (!teaser || teaser.dataset.bound === "1") return;
   teaser.dataset.bound = "1";
-  document.querySelector("#bdChatTeaserOpen")?.addEventListener("click", () => openPulsinhoConvo());
-  // A barrinha da fala atual chegou ao fim: hora de trocar.
+  const open = document.querySelector("#bdChatTeaserOpen");
+  const bubble = teaser.querySelector(".bd-teaser-bubble");
+  let swipe = null;
+  let swallowClick = false;
+  open?.addEventListener("click", (event) => {
+    if (swallowClick) { swallowClick = false; event.preventDefault(); return; }
+    openPulsinhoConvo();
+  });
+  // Deslizar o balão para o lado troca a fala (para a esquerda: próxima).
+  open?.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse" || pulsinhoTeaserCallsCache.length < 2) return;
+    swipe = { x: event.clientX, y: event.clientY, dx: 0, active: false };
+  }, { passive: true });
+  open?.addEventListener("pointermove", (event) => {
+    if (!swipe) return;
+    const dx = event.clientX - swipe.x;
+    const dy = event.clientY - swipe.y;
+    if (!swipe.active) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { swipe = null; return; }
+      if (Math.abs(dx) < 10) return;
+      swipe.active = true;
+      bubble?.classList.add("is-dragging");
+    }
+    swipe.dx = dx;
+    if (bubble) bubble.style.transform = `translateX(${(dx * 0.35).toFixed(1)}px)`;
+  }, { passive: true });
+  const endSwipe = () => {
+    if (!swipe) return;
+    const { dx, active } = swipe;
+    swipe = null;
+    if (bubble) { bubble.classList.remove("is-dragging"); bubble.style.transform = ""; }
+    if (!active) return;
+    swallowClick = true;
+    setTimeout(() => { swallowClick = false; }, 400);
+    if (Math.abs(dx) > 44) goToPulsinhoTeaser(pulsinhoTeaserIndex + (dx < 0 ? 1 : -1), { back: dx > 0 });
+  };
+  open?.addEventListener("pointerup", endSwipe, { passive: true });
+  open?.addEventListener("pointercancel", endSwipe, { passive: true });
+  // A pílula da fala atual encheu: hora de trocar.
   document.querySelector("#bdChatTeaserSteps")?.addEventListener("animationend", (event) => {
     if (event.animationName === "pnTeaserStep" && event.target.parentElement?.classList.contains("is-active")) advancePulsinhoTeaser();
   });
@@ -3629,20 +3838,7 @@ function bindPulsinhoTeaser() {
     if (!chip) return;
     const slide = Number(chip.closest(".bd-teaser-set")?.dataset.slide ?? pulsinhoTeaserIndex);
     const action = pulsinhoTeaserCallsCache[slide]?.actions?.[Number(chip.dataset.teaserAction)];
-    if (!action) return;
-    const input = document.querySelector("#pulseCommandInput");
-    const form = document.querySelector("#pulseCommandForm");
-    openPulsinhoConvo();
-    if (!input) return;
-    input.value = action.send || action.prefill || "";
-    updatePulsinhoSuggestions();
-    if (action.send && form) {
-      // Espera a conversa terminar de abrir para a mensagem entrar animada.
-      setTimeout(() => { if (typeof form.requestSubmit === "function") form.requestSubmit(); else form.dispatchEvent(new Event("submit", { cancelable: true })); }, prefersReducedMotion() ? 0 : 260);
-    } else {
-      input.focus({ preventScroll: true });
-      try { input.setSelectionRange(input.value.length, input.value.length); } catch { /* sem seleção */ }
-    }
+    if (action) runPulsinhoTeaserAction(action);
   });
 }
 
