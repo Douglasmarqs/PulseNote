@@ -520,6 +520,11 @@
       void el.offsetWidth;
       el.classList.add(cls);
     }
+    // A tela de abertura ainda cobre o app (dados chegando).
+    function loadingUp() {
+      const el = doc.getElementById("appLoadingOverlay");
+      return !!el && el.isConnected && !el.hidden && !el.classList.contains("is-leaving") && !el.classList.contains("hidden");
+    }
     function onViewChange(view) {
       if (!view || view === current) return;
       current = view;
@@ -536,8 +541,11 @@
       requestAnimationFrame(() => requestAnimationFrame(() => doc.body.classList.remove("pn-view-switch")));
       const section = doc.getElementById(`${view}View`);
       // Só na primeira visita os valores contam (escondidos já aqui, antes da
-      // 1ª pintura da tela nova); nas seguintes aparecem direto.
-      const firstVisit = !!section && !enteredSections.has(section);
+      // 1ª pintura da tela nova); nas seguintes aparecem direto. Com a tela
+      // de abertura ainda na frente (recarregar a página já em Finanças), quem
+      // conta é o firstCount, quando ela sai: contar aqui também fazia a
+      // contagem recomeçar do zero no meio e os valores "descerem".
+      const firstVisit = !!section && !enteredSections.has(section) && !loadingUp();
       if (firstVisit && !calm()) section.querySelectorAll(COUNT_SEL).forEach((el) => { el.style.opacity = "0"; });
       requestAnimationFrame(() => { armReveal(section); armSegs(section); if (firstVisit) valuesEnter(section); });
     }
@@ -563,7 +571,8 @@
     const firstCount = () => {
       const section = doc.querySelector(".view.active-view");
       armReveal(section);
-      valuesEnter(section);
+      // Uma única contagem por tela: se ela já contou, não recomeça do zero.
+      if (!enteredSections.has(section)) valuesEnter(section);
     };
     if (overlay && !overlay.hidden && overlay.isConnected) {
       const mo = new MutationObserver(() => {
