@@ -4,6 +4,7 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
+import { challengeProgress, challengeHistoryAverage, normalizeChallenge } from "./challenges.js";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
@@ -29,16 +30,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=102";
+} from "./app/profile.js?v=103";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=102";
+} from "./app/xlsx-export.js?v=103";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=102";
-import { normalizeMoneyWords } from "./app/money-words.js?v=102";
+} from "./app/recurring.js?v=103";
+import { normalizeMoneyWords } from "./app/money-words.js?v=103";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -1376,25 +1377,19 @@ function renderSettingsBoard() {
   const linked = Boolean(state?.whatsappLinkedPhone);
   set("stWaStatus", linked ? `Conectado • +${state.whatsappLinkedPhone}` : "Desconectado");
   document.getElementById("stWaStatus")?.classList.toggle("is-on", linked);
-  const waSwitch = document.getElementById("stWaSwitch");
-  if (waSwitch) waSwitch.setAttribute("aria-checked", String(linked));
   const push = document.getElementById("appReminderOptIn");
   const pushOn = Boolean(push?.checked);
   set("stPushStatus", pushOn ? "Ativo" : "Desativado");
   document.getElementById("stPushStatus")?.classList.toggle("is-on", pushOn);
-  const pushSwitch = document.getElementById("stPushSwitch");
-  if (pushSwitch) pushSwitch.setAttribute("aria-checked", String(pushOn));
-  const notesSwitch = document.getElementById("stAiNotesSwitch");
-  if (notesSwitch) notesSwitch.setAttribute("aria-checked", String(state?.aiReadNotes !== false));
 
   renderNotifPrefs();
   renderSettingsQuick();
   if (typeof renderAutopilotAiPreference === "function") renderAutopilotAiPreference();
 }
 
-// "Ative o essencial" (topo de Configurações): as quatro chaves que mais
-// fazem diferença, sem precisar abrir Integrações/Notificações. Cada uma
-// usa a mesma ação da chave completa lá dentro (ficam sempre iguais).
+// "Ative o essencial" (topo de Configurações): o único lugar com as quatro
+// chaves que mais fazem diferença. Integrações, Inteligência e Notificações
+// não repetem esses interruptores — só mostram o status e os detalhes.
 function renderSettingsQuick() {
   const root = document.getElementById("stQuick");
   if (!root) return;
@@ -1437,18 +1432,31 @@ function bindSettingsQuick() {
       else { startWhatsappLink(); setTimeout(renderSettingsBoard, 400); }
       return;
     }
-    if (event.target.closest("#stQuickPush")) { document.getElementById("stPushSwitch")?.click(); return; }
-    if (event.target.closest("#stQuickNotes")) { document.getElementById("stAiNotesSwitch")?.click(); return; }
+    if (event.target.closest("#stQuickPush")) {
+      // O checkbox (escondido) é quem pede a permissão e registra o push.
+      const box = document.getElementById("appReminderOptIn");
+      if (!box) return;
+      box.checked = !box.checked;
+      box.dispatchEvent(new Event("change", { bubbles: true }));
+      setTimeout(renderSettingsBoard, 300);
+      return;
+    }
+    if (event.target.closest("#stQuickNotes")) {
+      state.aiReadNotes = state.aiReadNotes === false;
+      saveState();
+      renderSettingsBoard();
+      showToast(state.aiReadNotes ? "O Pulsinho pode ler suas notas para responder." : "O Pulsinho não lê mais o conteúdo das notas (só os títulos).");
+      return;
+    }
     if (event.target.closest("#stQuickWaRemind")) {
       if (!state.whatsappLinkedPhone) {
         showToast("Conecte o WhatsApp primeiro — depois é só ligar os lembretes.");
         startWhatsappLink();
         return;
       }
-      const box = document.getElementById("whatsappReminderOptIn");
-      if (!box) return;
-      box.checked = !box.checked;
-      box.dispatchEvent(new Event("change", { bubbles: true }));
+      state.whatsappReminderOptIn = !state.whatsappReminderOptIn;
+      saveState();
+      showToast(state.whatsappReminderOptIn ? "🔔 Lembretes por WhatsApp ativados!" : "Lembretes por WhatsApp desativados.");
       renderSettingsQuick();
     }
   });
@@ -1652,24 +1660,6 @@ function bindSettingsBoard() {
     saveState();
     renderAutopilotAiPreference();
     showToast("Preferência do Pulsinho atualizada.");
-  });
-  document.getElementById("stWaSwitch")?.addEventListener("click", () => {
-    if (state.whatsappLinkedPhone) document.getElementById("settingsWhatsappUnlinkBtn")?.click();
-    else startWhatsappLink();
-    setTimeout(renderSettingsBoard, 400);
-  });
-  document.getElementById("stAiNotesSwitch")?.addEventListener("click", () => {
-    state.aiReadNotes = state.aiReadNotes === false;
-    saveState();
-    renderSettingsBoard();
-    showToast(state.aiReadNotes ? "O Pulsinho pode ler suas notas para responder." : "O Pulsinho não lê mais o conteúdo das notas (só os títulos).");
-  });
-  document.getElementById("stPushSwitch")?.addEventListener("click", () => {
-    const box = document.getElementById("appReminderOptIn");
-    if (!box) return;
-    box.checked = !box.checked;
-    box.dispatchEvent(new Event("change", { bubbles: true }));
-    setTimeout(renderSettingsBoard, 300);
   });
   document.getElementById("appReminderOptIn")?.addEventListener("change", () => setTimeout(renderSettingsBoard, 0));
   bindNotifPrefs();
@@ -2073,8 +2063,6 @@ function renderWhatsAppSettings() {
     unlinkedBlock.hidden = true;
     const phoneLabel = document.getElementById("whatsappLinkedPhoneLabel");
     if (phoneLabel) phoneLabel.textContent = `+${state.whatsappLinkedPhone}`;
-    const reminderCheckbox = document.getElementById("whatsappReminderOptIn");
-    if (reminderCheckbox) reminderCheckbox.checked = !!state.whatsappReminderOptIn;
     return;
   }
 
@@ -2346,14 +2334,6 @@ function bindSettingsView() {
   document.getElementById("settingsWhatsappGenerateBtn")?.addEventListener("click", () => {
     hideSettingsMsg();
     startWhatsappLink();
-  });
-
-  // ── WhatsApp: opt-in de lembretes (tarefas/eventos/metas/orçamento
-  //    também por WhatsApp, além do push) ──────────────────────────
-  document.getElementById("whatsappReminderOptIn")?.addEventListener("change", (e) => {
-    state.whatsappReminderOptIn = e.target.checked;
-    saveState();
-    showToast(e.target.checked ? "🔔 Lembretes por WhatsApp ativados!" : "Lembretes por WhatsApp desativados.");
   });
 
   document.getElementById("pulsinhoAiPreference")?.addEventListener("change", (event) => {
@@ -2644,6 +2624,7 @@ function normalizeState(parsed) {
   if (!parsed.creditCards) parsed.creditCards = [];
   if (!parsed.scheduledFinances) parsed.scheduledFinances = [];
   if (!Array.isArray(parsed.savingsGoals)) parsed.savingsGoals = [];
+  if (!Array.isArray(parsed.challenges)) parsed.challenges = [];
   if (!Array.isArray(parsed.finRules)) parsed.finRules = [];
   if (!Array.isArray(parsed.finActivity)) parsed.finActivity = [];
   if (!parsed.financialSettings || typeof parsed.financialSettings !== "object") parsed.financialSettings = { safetyReserve: 0 };
@@ -2709,6 +2690,7 @@ function loadDefaultState() {
     creditCards: [],
     scheduledFinances: [],
     savingsGoals: [],
+    challenges: [],
     finRules: [],
     finActivity: [],
     financeAccounts: [],
@@ -2839,6 +2821,12 @@ function createDesignPreviewState(mode = "1") {
       { id: "preview-goal-saude", categoryId: "saude", limit: 400, workspaceId: "personal" },
       { id: "preview-goal-assinaturas", categoryId: "assinaturas", limit: 280, workspaceId: "personal" },
       { id: "preview-goal-outros", categoryId: "outros", limit: 320, workspaceId: "personal" },
+    ],
+    // Desafios do mês (Planner) — o de alimentação usa o Limite acima
+    challenges: [
+      { id: "preview-dz-food", kind: "spend", categoryId: "alimentacao", target: 1000, workspaceId: "personal" },
+      { id: "preview-dz-save", kind: "save", target: 1500, workspaceId: "personal" },
+      { id: "preview-dz-tasks", kind: "tasks", target: 4, workspaceId: "personal" },
     ],
     savingsGoals: [
       { id: "preview-save-trip", name: "Viagem de férias", target: 6000, saved: 3200, icon: "plane", workspaceId: "personal" },
@@ -4533,7 +4521,7 @@ function applyFinanceSpacePermissions() {
   const space = sharedFinanceSpace(activeWorkspaceId);
   const readOnly = Boolean(space && !space.canEdit);
   document.querySelector("#financesView")?.classList.toggle("is-readonly-space", readOnly);
-  for (const selector of ["#expenseForm input", "#expenseForm select", "#expenseForm button", "#aiQuickSubmit", "#finCloseMonth", "#finReopenMonth", "#finAddAccount", "#finAddCard", "#finCardForm input", "#finCardForm button", "#finOpenGoalsModal", "#finOpenRecurModal", "#finOpenSavingsModal", "#finOpenRuleModal", "#finOpenSchedModal", "#finAutoFab"]) {
+  for (const selector of ["#expenseForm input", "#expenseForm select", "#expenseForm button", "#aiQuickText", "#finCloseMonth", "#finReopenMonth", "#finAddAccount", "#finAddCard", "#finCardForm input", "#finCardForm button", "#finOpenGoalsModal", "#finOpenRecurModal", "#finOpenSavingsModal", "#finOpenRuleModal", "#finOpenSchedModal", "#finAutoFab"]) {
     document.querySelectorAll(selector).forEach((element) => { element.disabled = readOnly; });
   }
 }
@@ -4967,6 +4955,7 @@ function bindForms() {
       if (link) openBudgetSheet(link.dataset.impactLimit, Number(link.dataset.limit) || undefined);
     });
   }
+
   bindAiQuickEntry();
 
   // Popula o select (oculto) de categorias e sincroniza o botão visível
@@ -8233,9 +8222,8 @@ function emptyStateCompactHtml({ iconName = "sparkle", text, tone = "accent" }) 
 }
 
 // ── Planner (visual dos quadros) ────────────────────────────
-// Lista = foco da semana + tarefas por grupo + compromissos da semana por hora
+// Lista = desafios do mês + tarefas por grupo + compromissos da semana por hora
 // + agenda do dia. Dia / Semana / Mês continuam existindo, com o mesmo visual.
-let plannerFocusIndex = null; // null = primeira meta ainda não concluída
 const plannerCollapsedGroups = new Set();
 let plannerGroupsInitialised = false;
 let plannerEditingTaskId = null;
@@ -8263,18 +8251,6 @@ function plannerEventStyle(ev) {
   let hash = 0;
   for (const ch of String(ev.id)) hash = (hash * 31 + ch.charCodeAt(0)) % 997;
   return { tone: ["blue", "green", "purple", "amber"][hash % 4], icon: "calendar" };
-}
-
-// ── Foco da semana ──────────────────────────────────────────
-function plannerFocusGoal() {
-  const goals = state.goals || [];
-  if (!goals.length) return null;
-  let index = plannerFocusIndex;
-  if (index === null || index >= goals.length) {
-    const firstOpen = goals.findIndex((g) => !goalStats(g).complete);
-    index = firstOpen >= 0 ? firstOpen : 0;
-  }
-  return { goal: goals[index], index, total: goals.length };
 }
 
 // Progresso de uma meta. Com etapas nomeadas, elas mandam no progresso;
@@ -8349,124 +8325,328 @@ function setGoalStep(goalId, step) {
   if (next >= stats.total && !stats.complete) celebrateGoal(goalId);
 }
 
-const GOAL_IDEAS = ["Ler 2 livros", "Correr 20 km", "Guardar R$ 500", "Estudar 10 horas"];
+// ── Desafios do mês (substituem o "Foco da semana") ─────────────────
+// O progresso anda sozinho com o que a pessoa já registra: lançamentos e
+// tarefas concluídas (cálculo em src/challenges.js, o mesmo do servidor).
+// "Gastar até…" usa o MESMO limite de Finanças › Controle (um só número).
+// As metas antigas (com etapas, progresso manual) continuam no painel
+// "Metas", acessível pelo cartão.
+const DZ_TEMPLATES = [
+  { kind: "spend", icon: "wallet", label: "Gastar menos com…", hint: "Limite no mês para uma categoria ou para tudo" },
+  { kind: "save", icon: "piggy", label: "Fechar o mês com sobra", hint: "Receitas menos despesas do mês" },
+  { kind: "nospend", icon: "flag", label: "Dias sem gastar com…", hint: "Ex.: 20 dias sem delivery no mês" },
+  { kind: "tasks", icon: "task-check", label: "Tarefas por semana", hint: "Quantas tarefas concluir de segunda a domingo" },
+];
+const DZ_STATUS_LABEL = { ok: "No ritmo", warn: "Atenção", over: "Passou", done: "Cumprido" };
+const DZ_WEEK_LETTERS = ["S", "T", "Q", "Q", "S", "S", "D"];
 
-// Rótulo da semana do foco ("16–22 nov"): muda sozinho quando a semana vira.
-function plannerFocusWeekLabel() {
-  const days = getWeekDays(new Date(`${todayIso}T12:00:00`));
-  const first = new Date(`${days[0]}T12:00:00`);
-  const last = new Date(`${days[6]}T12:00:00`);
-  return first.getMonth() === last.getMonth()
-    ? `${first.getDate()}–${last.getDate()} ${BD_MONTHS[last.getMonth()]}`
-    : `${first.getDate()} ${BD_MONTHS[first.getMonth()]} – ${last.getDate()} ${BD_MONTHS[last.getMonth()]}`;
+// Limite de Finanças (finGoals) do mesmo espaço + categoria, se houver.
+function dzLinkedLimit(ch) {
+  if (ch.kind !== "spend" || !ch.categoryId) return null;
+  return (state.finGoals || []).find((g) => g.categoryId === ch.categoryId && (g.workspaceId || "personal") === (ch.workspaceId || "personal") && Number(g.limit) > 0) || null;
 }
 
-let plannerFocusExpanded = false;
-let plannerFocusPainted = { goalId: "", percent: 0 };
-let plannerFocusAdvanceTimer = 0;
+function dzChallenge(raw) {
+  const ch = normalizeChallenge(raw);
+  if (!ch) return null;
+  const linked = dzLinkedLimit(ch);
+  return linked ? { ...ch, target: Number(linked.limit) } : ch;
+}
 
-// Foco da semana — versão compacta: anel pequeno + título + trilha de
-// etapas numa linha, e um único botão para avançar. As etapas nomeadas
-// ficam recolhidas ("Ver etapas") para não empurrar a lista de tarefas.
+function dzList() {
+  return (state.challenges || []).map(dzChallenge).filter(Boolean);
+}
+
+function dzProgress(ch) {
+  return challengeProgress(ch, { finances: state.finances || [], tasks: state.tasks || [] }, todayIso);
+}
+
+function dzCatName(categoryId) {
+  return categoryId ? finCatName(categoryId) : "";
+}
+
+function dzTitle(ch) {
+  const money = formatCurrency(ch.target).replace(/,00$/, "");
+  if (ch.kind === "spend") return ch.categoryId ? `${dzCatName(ch.categoryId)} até ${money}` : `Gastos do mês até ${money}`;
+  if (ch.kind === "save") return `Sobrar ${money} no mês`;
+  if (ch.kind === "nospend") return `${ch.target} dias sem ${ch.categoryId ? dzCatName(ch.categoryId).toLowerCase() : "gastar"}`;
+  return `${ch.target} tarefa${ch.target === 1 ? "" : "s"} por semana`;
+}
+
+function dzSource(ch) {
+  const ws = (ch.workspaceId || "personal") !== "personal" ? ` · ${workspaceLabel(ch.workspaceId)}` : "";
+  if (ch.kind === "spend") return `Automático · ${ch.categoryId ? `categoria ${dzCatName(ch.categoryId)}` : "todas as despesas"}${ws}`;
+  if (ch.kind === "save") return `Automático · receitas − despesas${ws}`;
+  if (ch.kind === "nospend") return `Automático · ${ch.categoryId ? `gastos com ${dzCatName(ch.categoryId)}` : "todos os gastos"}${ws}`;
+  return "Automático · tarefas concluídas";
+}
+
+function dzIcon(ch) {
+  if (ch.kind === "spend") return (ch.categoryId && finCategoryIconName(ch.categoryId)) || "wallet";
+  return DZ_TEMPLATES.find((t) => t.kind === ch.kind)?.icon || "target";
+}
+
+function dzStreakText(ch, p) {
+  if (!p.streak) return "";
+  const unit = ch.kind === "tasks" ? (p.streak === 1 ? "semana" : "semanas") : (p.streak === 1 ? "mês" : "meses");
+  return ` · 🔥 ${p.streak} ${unit} seguid${ch.kind === "tasks" ? "a" : "o"}${p.streak === 1 ? "" : "s"}`;
+}
+
+// Conta hoje (o mesmo número usado no "até R$ X por dia").
+function dzDaysLeftText(p) {
+  const left = p.daysLeft;
+  return left <= 1 ? "último dia do mês" : `restam ${left} dias`;
+}
+
+function dzNumbers(ch, p) {
+  if (ch.kind === "spend") return `<b>${escapeHtml(formatCurrency(p.value))}</b> de ${escapeHtml(formatCurrency(p.target))} · ${dzDaysLeftText(p)}`;
+  if (ch.kind === "save") return `<b>${escapeHtml(p.value < 0 ? `−${formatCurrency(Math.abs(p.value))}` : formatCurrency(p.value))}</b> de ${escapeHtml(formatCurrency(p.target))} · ${dzDaysLeftText(p)}`;
+  if (ch.kind === "nospend") return `<b>${p.value}</b> de ${p.target} dias · ${dzDaysLeftText(p)}`;
+  return `<b>${p.value}</b>/${p.target} esta semana`;
+}
+
+function dzHint(ch, p) {
+  const cat = ch.categoryId ? dzCatName(ch.categoryId).toLowerCase() : "";
+  if (ch.kind === "spend") {
+    if (p.status === "over") return `Passou ${formatCurrency(p.value - p.target)} do limite este mês.`;
+    if (p.status === "warn") return `No ritmo atual o mês fecha em ~${formatCurrency(p.projected)}. Para caber: até ${formatCurrency(p.perDay)} por dia.`;
+    return `Sobram ${formatCurrency(p.remaining)} · até ${formatCurrency(p.perDay)} por dia.`;
+  }
+  if (ch.kind === "save") {
+    if (p.status === "done") return "Alvo batido! É só manter até o fim do mês.";
+    if (p.value < 0) return "Por enquanto os gastos do mês passaram das receitas.";
+    return `Faltam ${formatCurrency(p.remaining)} para o alvo.`;
+  }
+  if (ch.kind === "nospend") {
+    if (p.status === "done") return "Desafio cumprido este mês! 🎉";
+    if (p.status === "over") return "Este mês não dá mais — no mês que vem começa de novo.";
+    const slack = p.slack === 1 ? "1 dia" : `${p.slack} dias`;
+    return `Ainda dá para ter gasto${cat ? ` com ${cat}` : ""} em ${slack} até o fim do mês.${p.spentToday ? " Hoje já teve." : ""}`;
+  }
+  if (p.status === "done") return "Semana fechada! 🎉";
+  return `Falta${p.remaining === 1 ? "" : "m"} ${p.remaining} até domingo.`;
+}
+
+function dzRowHtml(ch) {
+  const p = dzProgress(ch);
+  const pct = Math.max(0, Math.min(100, Math.round(p.pct * 100)));
+  const statusLabel = ch.kind === "nospend" && p.status === "over" ? "Não deu" : DZ_STATUS_LABEL[p.status];
+  const meter = ch.kind === "tasks"
+    ? `<span class="dz-week" aria-hidden="true">${p.week.map((d, i) => `<i class="${d.done ? "is-done" : ""}${d.iso === todayIso ? " is-today" : ""}${d.future ? " is-future" : ""}">${DZ_WEEK_LETTERS[i]}</i>`).join("")}</span>`
+    : `<span class="dz-bar" aria-hidden="true"><i style="width:${pct}%"></i><em style="left:${Math.round(p.pace * 100)}%"></em></span>`;
+  return `<li><button type="button" class="dz-row is-${p.status}" data-dz-action="open" data-dz-id="${escapeHtml(ch.id)}" aria-label="${escapeHtml(`${dzTitle(ch)} — ${statusLabel}`)}">
+    <span class="dz-ico" aria-hidden="true">${bdIcon(dzIcon(ch))}</span>
+    <span class="dz-copy"><strong>${escapeHtml(dzTitle(ch))}</strong><small>${escapeHtml(dzSource(ch))}</small></span>
+    <span class="dz-pill">${escapeHtml(statusLabel)}</span>
+    <span class="dz-nums">${dzNumbers(ch, p)}</span>
+    ${meter}
+    <span class="dz-hint">${escapeHtml(dzHint(ch, p) + dzStreakText(ch, p))}</span>
+  </button></li>`;
+}
+
 function renderPlannerFocus() {
   const root = document.querySelector("#plannerFocus");
   if (!root) return;
-  const focus = plannerFocusGoal();
-  const week = plannerFocusWeekLabel();
-  if (!focus) {
-    plannerFocusPainted = { goalId: "", percent: 0 };
-    root.innerHTML = `<div class="wf wf--empty">
-      <span class="wf-empty-ico" aria-hidden="true">${bdIcon("target")}</span>
-      <div class="wf-main">
-        <span class="wf-kicker">Foco da semana <em>${escapeHtml(week)}</em></span>
-        <h3>Escolha uma meta para acompanhar</h3>
-      </div>
-      <button type="button" class="bd-btn bd-btn--primary wf-cta" data-focus-action="new-goal">${bdIcon("plus")}<span>Criar meta</span></button>
-      <div class="wf-ideas" role="group" aria-label="Ideias de meta">${GOAL_IDEAS.map((idea) => `<button type="button" class="wf-idea" data-focus-action="idea" data-idea="${escapeHtml(idea)}">${escapeHtml(idea)}</button>`).join("")}</div>
+  root.setAttribute("aria-label", "Desafios do mês");
+  const month = BD_MONTHS_LONG[Number(todayIso.slice(5, 7)) - 1].toLowerCase();
+  const list = dzList();
+  const goals = (state.goals || []).length;
+  const metasLink = goals ? `<button type="button" class="dz-link" data-dz-action="metas">Metas com etapas (${goals})</button>` : "";
+  if (!list.length) {
+    root.innerHTML = `<div class="dz dz--empty">
+      <div class="dz-head"><span class="dz-kicker">${bdIcon("target")}Desafios de ${escapeHtml(month)}</span>${metasLink}</div>
+      <div class="dz-intro"><h3>Desafios que andam sozinhos</h3><p>Escolha um: o progresso é calculado com o que você já registra.</p></div>
+      <div class="dz-templates" role="group" aria-label="Escolher um desafio">${DZ_TEMPLATES.map((t) => `<button type="button" class="dz-template" data-dz-action="template" data-kind="${t.kind}"><span class="dz-ico" aria-hidden="true">${bdIcon(t.icon)}</span><span>${escapeHtml(t.label)}</span></button>`).join("")}</div>
     </div>`;
     return;
   }
-  const { goal, index, total } = focus;
-  const stats = goalStats(goal);
-  const nextMs = stats.named ? stats.milestones.find((m) => !m.done) : null;
-  const status = stats.complete
-    ? "Meta concluída"
-    : `${stats.done} de ${stats.total} etapa${stats.total === 1 ? "" : "s"}${nextMs ? ` · próxima: ${nextMs.title}` : ` · falta${stats.remaining === 1 ? "" : "m"} ${stats.remaining}`}`;
-  const sameGoal = plannerFocusPainted.goalId === goal.id;
-  const fromPercent = sameGoal ? plannerFocusPainted.percent : 0;
-  const justDone = stats.complete && sameGoal && plannerFocusPainted.percent < 100;
-  const pager = total > 1
-    ? `<div class="wf-pager" role="group" aria-label="Trocar meta em foco">
-        <button type="button" data-focus-action="prev" aria-label="Meta anterior">${bdIcon("chev-left")}</button>
-        <span aria-live="polite">${index + 1}/${total}</span>
-        <button type="button" data-focus-action="next" aria-label="Próxima meta">${bdIcon("chev-right")}</button>
-      </div>`
-    : "";
-  // Trilha: cada segmento é uma etapa (tocar marca/desmarca). Mais de 14
-  // etapas sem nome viram uma barra contínua.
-  let track;
-  if (stats.named) {
-    track = `<div class="wf-track" role="group" aria-label="Etapas de ${escapeHtml(goal.title)}">${stats.milestones.map((m) => `<button type="button" class="wf-seg${m.done ? " is-done" : ""}${nextMs && m.id === nextMs.id ? " is-next" : ""}" data-focus-action="toggle-ms" data-goal-id="${goal.id}" data-ms-id="${m.id}" aria-pressed="${m.done}" aria-label="${m.done ? "Desmarcar" : "Concluir"} etapa: ${escapeHtml(m.title)}" title="${escapeHtml(m.title)}"></button>`).join("")}</div>`;
-  } else if (stats.total <= 14) {
-    track = `<div class="wf-track" role="group" aria-label="Etapas de ${escapeHtml(goal.title)}">${Array.from({ length: stats.total }, (_, i) => `<button type="button" class="wf-seg${i < stats.done ? " is-done" : ""}${i === stats.done ? " is-next" : ""}" data-focus-action="set-step" data-goal-id="${goal.id}" data-step="${i + 1}" aria-label="Etapa ${i + 1}${i < stats.done ? " (feita)" : ""}"></button>`).join("")}</div>`;
-  } else {
-    track = `<div class="wf-bar" role="img" aria-label="${stats.done} de ${stats.total} etapas"><i style="width:${stats.percent}%"></i></div>`;
-  }
-  const list = stats.named && plannerFocusExpanded
-    ? `<ol class="wf-list">${stats.milestones.map((m) => `<li><button type="button" class="wf-item${m.done ? " is-done" : ""}" data-focus-action="toggle-ms" data-goal-id="${goal.id}" data-ms-id="${m.id}" aria-pressed="${m.done}"><i aria-hidden="true">${m.done ? bdIcon("check") : ""}</i><span>${escapeHtml(m.title)}</span></button></li>`).join("")}</ol>`
-    : "";
-  root.innerHTML = `<div class="wf${stats.complete ? " is-complete" : ""}${justDone ? " is-just-done" : ""}${sameGoal ? "" : " is-fresh"}" data-goal="${goal.id}">
-    <div class="wf-head">
-      <span class="wf-kicker">${bdIcon("target")}Foco da semana <em>${escapeHtml(week)}</em></span>
-      <div class="wf-tools">
-        ${pager}
-        <button type="button" class="wf-icon" data-focus-action="manage" aria-label="Todas as metas" title="Todas as metas">${bdIcon("dots-h")}</button>
-      </div>
+  root.innerHTML = `<div class="dz">
+    <div class="dz-head">
+      <span class="dz-kicker">${bdIcon("target")}Desafios de ${escapeHtml(month)}</span>
+      <div class="dz-tools"><button type="button" class="dz-new" data-dz-action="new">${bdIcon("plus")}<span>Novo</span></button></div>
     </div>
-    <div class="wf-body">
-      <span class="wf-ring${stats.complete ? " is-complete" : ""}" role="img" aria-label="${stats.percent}% concluído">
-        <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="wf-ring-track" cx="22" cy="22" r="18"/><circle class="wf-ring-bar" cx="22" cy="22" r="18" pathLength="100" style="--p:${fromPercent}"/></svg>
-        <span class="wf-ring-label">${stats.complete ? bdIcon("check") : `<b>${stats.percent}</b><small>%</small>`}</span>
-      </span>
-      <div class="wf-main">
-        <h3 title="${escapeHtml(goal.title)}">${escapeHtml(goal.title)}</h3>
-        <p>${escapeHtml(status)}</p>
-      </div>
-    </div>
-    ${track}
-    ${list}
-    <div class="wf-foot">
-      ${stats.named ? `<button type="button" class="wf-link" data-focus-action="expand" aria-expanded="${plannerFocusExpanded}">${plannerFocusExpanded ? "Ocultar etapas" : `Ver etapas (${stats.total})`}${bdIcon("chev-down")}</button>` : "<span></span>"}
-      <div class="wf-actions">
-        <button type="button" class="wf-icon" data-focus-action="step" data-goal-id="${goal.id}" data-delta="-1" aria-label="${stats.complete ? "Desfazer última etapa" : "Voltar uma etapa"}" title="${stats.complete ? "Desfazer última etapa" : "Voltar uma etapa"}"${stats.done ? "" : " disabled"}>${bdIcon("undo")}</button>
-        ${stats.complete
-          ? `<button type="button" class="bd-btn bd-btn--primary wf-advance" data-focus-action="new-goal">${bdIcon("plus")}<span>Nova meta</span></button>`
-          : `<button type="button" class="bd-btn bd-btn--primary wf-advance" data-focus-action="step" data-goal-id="${goal.id}" data-delta="1">${bdIcon("check")}<span>Concluir etapa</span></button>`}
-      </div>
-    </div>
+    <ul class="dz-list">${list.map(dzRowHtml).join("")}</ul>
+    ${goals ? `<div class="dz-foot">${metasLink}</div>` : ""}
   </div>`;
-  plannerFocusPainted = { goalId: goal.id, percent: stats.percent };
-  // O anel anda do valor anterior até o novo (sem reiniciar do zero).
-  const bar = root.querySelector(".wf-ring-bar");
-  if (bar && fromPercent !== stats.percent) requestAnimationFrame(() => requestAnimationFrame(() => bar.style.setProperty("--p", stats.percent)));
 }
 
-// Concluiu a meta em foco e há outra em aberto: depois de comemorar, o foco
-// passa sozinho para a próxima (sem precisar sair da tela nem recarregar).
-function schedulePlannerFocusAdvance(goalId) {
-  clearTimeout(plannerFocusAdvanceTimer);
-  const goal = state.goals.find((g) => g.id === goalId);
-  if (!goal || !goalStats(goal).complete) return;
-  const nextIndex = state.goals.findIndex((g) => g.id !== goalId && !goalStats(g).complete);
-  if (nextIndex < 0) return;
-  plannerFocusAdvanceTimer = setTimeout(() => {
-    const current = plannerFocusGoal();
-    if (current?.goal?.id !== goalId || !goalStats(current.goal).complete) return;
-    plannerFocusIndex = state.goals.findIndex((g) => g.id !== goalId && !goalStats(g).complete);
-    if (plannerFocusIndex < 0) plannerFocusIndex = null;
-    plannerFocusExpanded = false;
-    renderPlannerGoalsStrip();
-  }, 3400);
+function dzWorkspaceOptions(selected) {
+  const options = [
+    { id: "personal", label: "Pessoal" },
+    { id: "couple", label: "Casal privado" },
+    { id: "family", label: "Família privada" },
+    { id: "business", label: "Empresa" },
+    ...sharedFinanceSpaces.map((space) => ({ id: space.id, label: `Compartilhado · ${space.name}` })),
+  ];
+  return options.map((o) => `<option value="${escapeHtml(o.id)}"${o.id === selected ? " selected" : ""}>${escapeHtml(o.label)}</option>`).join("");
+}
+
+function dzCategoryOptions(selected, { allLabel }) {
+  const cats = getAllCategories("despesa");
+  return `<option value="">${escapeHtml(allLabel)}</option>${cats.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === selected ? " selected" : ""}>${escapeHtml(finCatName(c.id))}</option>`).join("")}`;
+}
+
+// Janela de criar/ajustar. Sem tipo escolhido, mostra os modelos.
+function openChallengeSheet({ kind = "", id = "" } = {}) {
+  document.querySelector("#dzSheet")?.remove();
+  const existing = id ? dzList().find((c) => c.id === id) : null;
+  const current = existing || (kind ? { kind, target: 0, categoryId: "", workspaceId: activeWorkspaceId || "personal" } : null);
+  const sheet = document.createElement("div");
+  sheet.id = "dzSheet";
+  sheet.className = "modal-backdrop";
+  const kindName = { spend: "Gastar menos", save: "Fechar com sobra", nospend: "Dias sem gastar", tasks: "Tarefas por semana" }[current?.kind];
+  const title = existing ? "Ajustar desafio" : kindName ? `Novo desafio · ${kindName}` : "Novo desafio";
+  let body;
+  if (!current) {
+    body = `<p class="dz-sheet-sub">Escolha um modelo. O app só pergunta o limite ou o alvo; o resto ele calcula.</p>
+      <div class="dz-pick">${DZ_TEMPLATES.map((t) => `<button type="button" class="dz-pick-item" data-dz-pick="${t.kind}"><span class="dz-ico" aria-hidden="true">${bdIcon(t.icon)}</span><span><strong>${escapeHtml(t.label)}</strong><small>${escapeHtml(t.hint)}</small></span>${bdIcon("chev-right")}</button>`).join("")}
+      <button type="button" class="dz-pick-item is-manual" data-dz-pick="manual"><span class="dz-ico" aria-hidden="true">${bdIcon("list-num")}</span><span><strong>Meta com etapas</strong><small>Progresso marcado por você (ex.: ler 2 livros)</small></span>${bdIcon("chev-right")}</button></div>`;
+  } else {
+    const k = current.kind;
+    const finance = k !== "tasks";
+    const linked = dzLinkedLimit(current);
+    const targetLabel = k === "spend" ? "Limite no mês (R$)" : k === "save" ? "Sobra no fim do mês (R$)" : k === "nospend" ? "Dias sem gastar no mês" : "Tarefas por semana";
+    const step = k === "spend" || k === "save" ? "0.01" : "1";
+    const max = k === "nospend" ? "31" : k === "tasks" ? "100" : "";
+    const example = { spend: "Ex.: 800", save: "Ex.: 500", nospend: "Ex.: 20", tasks: "Ex.: 5" }[k];
+    body = `<form class="dz-form" novalidate>
+      ${k === "spend" || k === "nospend" ? `<label class="field"><span class="field-label">Categoria</span><select class="field-input" name="categoryId">${dzCategoryOptions(current.categoryId, { allLabel: k === "spend" ? "Todas as despesas" : "Qualquer gasto" })}</select></label>` : ""}
+      <label class="field"><span class="field-label">${targetLabel}</span><input class="field-input" name="target" type="number" inputmode="${step === "1" ? "numeric" : "decimal"}" min="1"${max ? ` max="${max}"` : ""} step="${step}" placeholder="${example}" value="${current.target ? escapeHtml(String(current.target)) : ""}" aria-describedby="dzError" /></label>
+      ${finance ? `<label class="field"><span class="field-label">Espaço</span><select class="field-input" name="workspaceId">${dzWorkspaceOptions(current.workspaceId || "personal")}</select></label>` : ""}
+      <p class="dz-insight" aria-live="polite"></p>
+      ${k === "spend" ? `<p class="dz-note" data-dz-link-note>${linked ? "Usa o mesmo limite de Finanças › Controle — mudar aqui muda lá também." : ""}</p>` : ""}
+      <p class="dz-error" id="dzError" role="alert" hidden></p>
+      <div class="dz-actions">
+        ${existing ? `<button type="button" class="bf-danger-btn" data-dz-delete>${bdIcon("trash")}Excluir</button>` : ""}
+        <button type="submit" class="primary-button">${bdIcon("check")}<span>${existing ? "Salvar" : "Começar desafio"}</span></button>
+      </div>
+    </form>`;
+  }
+  sheet.innerHTML = `<div class="modal-card bf-modal dz-sheet" role="dialog" aria-modal="true" aria-labelledby="dzSheetTitle">
+    <div class="modal-header"><h2 id="dzSheetTitle">${title}</h2><button type="button" class="icon-button" data-close aria-label="Fechar">${bdIcon("x")}</button></div>
+    <div class="modal-body">${body}</div></div>`;
+  document.body.appendChild(sheet);
+  const close = () => { sheet.remove(); document.removeEventListener("keydown", onKey); };
+  const onKey = (event) => { if (event.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  sheet.addEventListener("click", (event) => {
+    if (event.target === sheet || event.target.closest("[data-close]")) return close();
+    const pick = event.target.closest("[data-dz-pick]");
+    if (pick) {
+      close();
+      if (pick.dataset.dzPick === "manual") openPlannerQuickAdd("goal");
+      else openChallengeSheet({ kind: pick.dataset.dzPick });
+      return;
+    }
+    if (event.target.closest("[data-dz-delete]") && existing) {
+      close();
+      deleteChallenge(existing.id);
+    }
+  });
+  const form = sheet.querySelector(".dz-form");
+  if (!form) { requestAnimationFrame(() => sheet.querySelector("[data-dz-pick]")?.focus()); return; }
+  const read = () => ({
+    ...current,
+    target: Number(String(form.elements.target.value).replace(",", ".")) || 0,
+    categoryId: form.elements.categoryId ? form.elements.categoryId.value : "",
+    workspaceId: form.elements.workspaceId ? form.elements.workspaceId.value : "personal",
+  });
+  const insight = form.querySelector(".dz-insight");
+  const paintInsight = () => {
+    const draft = read();
+    const avg = challengeHistoryAverage(draft, { finances: state.finances || [], tasks: state.tasks || [] }, todayIso);
+    const cat = draft.categoryId ? dzCatName(draft.categoryId).toLowerCase() : "";
+    let text = "";
+    if (avg !== null) {
+      if (draft.kind === "spend" && avg === 0) {
+        text = `Nos últimos 3 meses não houve gasto${cat ? ` com ${cat}` : ""}.`;
+      } else if (draft.kind === "spend") {
+        text = `Seus últimos 3 meses: média de ${formatCurrency(avg)}${cat ? ` com ${cat}` : ""}.`;
+        if (draft.target > 0 && draft.target < avg) text += ` Com ${formatCurrency(draft.target)} você economiza ~${formatCurrency(avg - draft.target)} por mês.`;
+      } else if (draft.kind === "save") text = `Nos últimos 3 meses sobrou, em média, ${formatCurrency(avg)} por mês.`;
+      else if (draft.kind === "nospend") text = `Nos últimos meses: em média ${Math.round(avg)} dias sem ${cat || "gastar"}.`;
+      else text = `Nas últimas 4 semanas: em média ${Math.round(avg)} tarefa${Math.round(avg) === 1 ? "" : "s"} por semana.`;
+    }
+    insight.textContent = text;
+    insight.hidden = !text;
+    // Limite já existente na categoria: é o mesmo número (Finanças › Controle).
+    const note = form.querySelector("[data-dz-link-note]");
+    if (note) {
+      const limit = dzLinkedLimit(draft);
+      note.textContent = limit ? "Usa o mesmo limite de Finanças › Controle — mudar aqui muda lá também."
+        : draft.categoryId ? "O limite também passa a aparecer em Finanças › Controle." : "";
+      note.hidden = !note.textContent;
+    }
+  };
+  form.addEventListener("input", paintInsight);
+  form.addEventListener("change", (event) => {
+    // Escolheu uma categoria que já tem Limite e o alvo está vazio: usa ele.
+    if (event.target.name === "categoryId" && !form.elements.target.value) {
+      const limit = dzLinkedLimit(read());
+      if (limit) form.elements.target.value = String(Number(limit.limit));
+    }
+    paintInsight();
+  });
+  paintInsight();
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const draft = read();
+    const error = form.querySelector(".dz-error");
+    const max = draft.kind === "nospend" ? 31 : draft.kind === "tasks" ? 100 : 10_000_000;
+    if (!(draft.target > 0) || draft.target > max) {
+      error.textContent = draft.kind === "nospend" ? "Informe de 1 a 31 dias." : draft.kind === "tasks" ? "Informe de 1 a 100 tarefas." : "Informe um valor maior que zero.";
+      error.hidden = false;
+      form.elements.target.focus();
+      return;
+    }
+    close();
+    saveChallenge(draft);
+  });
+  requestAnimationFrame(() => form.querySelector("select, input")?.focus());
+}
+
+function saveChallenge(draft) {
+  const ch = normalizeChallenge({ ...draft, id: draft.id || crypto.randomUUID(), createdAt: draft.createdAt || todayIso });
+  if (!ch) return;
+  state.challenges ||= [];
+  const index = state.challenges.findIndex((c) => c.id === ch.id);
+  if (index >= 0) state.challenges[index] = { ...state.challenges[index], ...ch, updatedAt: new Date().toISOString() };
+  else state.challenges.push({ ...ch, updatedAt: new Date().toISOString() });
+  // "Gastar até…" com categoria = o mesmo limite de Finanças (um número só).
+  if (ch.kind === "spend" && ch.categoryId) {
+    state.finGoals ||= [];
+    const goal = state.finGoals.find((g) => g.categoryId === ch.categoryId && (g.workspaceId || "personal") === ch.workspaceId);
+    if (goal) goal.limit = ch.target;
+    else state.finGoals.push({ id: crypto.randomUUID(), categoryId: ch.categoryId, limit: ch.target, workspaceId: ch.workspaceId });
+  }
+  saveState();
+  renderPlannerFocus();
+  if (typeof renderFinances === "function" && document.querySelector("#financesView.active")) renderFinances();
+  showToast(index >= 0 ? "Desafio atualizado." : "Desafio criado! O progresso já está calculado.", { tone: "success" });
+}
+
+async function deleteChallenge(id) {
+  const ch = dzList().find((c) => c.id === id);
+  if (!ch) return;
+  const message = ch.kind === "spend" && ch.categoryId ? "O limite da categoria continua em Finanças › Controle." : "Seus lançamentos e tarefas não mudam.";
+  if (!(await confirmDelete("o desafio", dzTitle(ch), message))) return;
+  state.challenges = (state.challenges || []).filter((c) => c.id !== id);
+  saveState();
+  renderPlannerFocus();
+  showToast("Desafio excluído.");
+}
+
+function openChallengeActions(id) {
+  const ch = dzList().find((c) => c.id === id);
+  if (!ch) return;
+  const p = dzProgress(ch);
+  const actions = [
+    { label: ch.kind === "spend" ? "Ajustar limite" : ch.kind === "tasks" || ch.kind === "nospend" ? "Ajustar número" : "Ajustar alvo", icon: "pencil", run: () => openChallengeSheet({ id }) },
+  ];
+  if (ch.kind === "tasks") actions.push({ label: "Ver tarefas", icon: "task-check", run: () => document.querySelector("#plannerListBody")?.scrollIntoView({ behavior: "smooth", block: "start" }) });
+  else actions.push({ label: "Ver lançamentos do mês", icon: "wallet", run: () => { setActiveFinanceWorkspace?.(ch.workspaceId || "personal"); setView("finances"); } });
+  actions.push({ label: "Excluir desafio", icon: "trash", danger: true, run: () => deleteChallenge(id) });
+  finActionSheet({ title: dzTitle(ch), sub: dzHint(ch, p), actions });
 }
 
 // ── Tarefas por grupo ───────────────────────────────────────
@@ -9054,47 +9234,15 @@ function bindPlannerNav() {
     renderPlannerList();
   });
 
-  // Foco da semana: marcos, troca de meta e gerenciamento
+  // Desafios do mês: criar, abrir ações e ir às metas com etapas
   document.querySelector("#plannerFocus")?.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-focus-action]");
+    const button = event.target.closest("[data-dz-action]");
     if (!button) return;
-    const action = button.dataset.focusAction;
-    const count = state.goals.length;
-    // Fixa a meta exibida: sem isso, ao concluir, o foco "pula" na hora para a
-    // próxima meta aberta e a conclusão (anel + visto) nem aparece.
-    const pinFocus = ["toggle-ms", "step", "set-step"].includes(action) && plannerFocusIndex === null && button.dataset.goalId;
-    if (pinFocus) {
-      const pinned = state.goals.findIndex((g) => g.id === button.dataset.goalId);
-      if (pinned >= 0) plannerFocusIndex = pinned;
-    }
-    if (action === "toggle-ms") {
-      const before = goalStats(state.goals.find((g) => g.id === button.dataset.goalId));
-      toggleGoalMilestone(button.dataset.goalId, button.dataset.msId, event);
-      if (!before.complete && goalStats(state.goals.find((g) => g.id === button.dataset.goalId)).complete) {
-        const { goalId, msId } = button.dataset;
-        celebrateGoal(goalId, () => toggleGoalMilestone(goalId, msId));
-      }
-    }
-    else if (action === "step") stepGoal(button.dataset.goalId, Number(button.dataset.delta) || 0);
-    else if (action === "set-step") setGoalStep(button.dataset.goalId, Number(button.dataset.step) || 0);
-    else if (action === "expand") { plannerFocusExpanded = !plannerFocusExpanded; renderPlannerFocus(); }
-    else if (action === "idea") {
-      openPlannerQuickAdd("goal");
-      const title = document.querySelector("#pqaTitle");
-      if (title) title.value = button.dataset.idea || "";
-    }
-    else if (action === "manage") openPlannerGoalsModal();
-    else if (action === "new-goal") openPlannerQuickAdd("goal");
-    else if ((action === "prev" || action === "next") && count > 1) {
-      const current = plannerFocusGoal()?.index ?? 0;
-      plannerFocusIndex = (current + (action === "next" ? 1 : -1) + count) % count;
-      plannerFocusExpanded = false;
-      clearTimeout(plannerFocusAdvanceTimer);
-      renderPlannerGoalsStrip();
-    }
-    if (["toggle-ms", "step", "set-step"].includes(action) && button.dataset.goalId) schedulePlannerFocusAdvance(button.dataset.goalId);
-    // Só fica fixada se concluiu; senão volta ao automático (primeira em aberto).
-    if (pinFocus && !goalStats(state.goals.find((g) => g.id === button.dataset.goalId) || {}).complete) plannerFocusIndex = null;
+    const action = button.dataset.dzAction;
+    if (action === "open") openChallengeActions(button.dataset.dzId);
+    else if (action === "template") openChallengeSheet({ kind: button.dataset.kind });
+    else if (action === "new") openChallengeSheet();
+    else if (action === "metas") openPlannerGoalsModal();
   });
   // Painel "Metas": ações dos cartões
   document.querySelector("#plannerGoalsStrip")?.addEventListener("click", (event) => {
@@ -9117,14 +9265,9 @@ function bindPlannerNav() {
     else if (action === "expand") {
       togglePlannerGoalExpand(id, event);
       if (plannerExpandedGoals.has(id)) requestAnimationFrame(() => document.querySelector(`#plannerGoalsStrip [data-goal-id="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
-    } else if (action === "focus") {
-      plannerFocusIndex = state.goals.findIndex((g) => g.id === id);
-      renderPlannerGoalsStrip();
-      showToast("Meta colocada em foco.");
     } else if (action === "delete") {
       deleteGoal(id).then((deleted) => {
         if (!deleted) return;
-        if (plannerFocusIndex !== null && plannerFocusIndex >= state.goals.length) plannerFocusIndex = null;
         renderPlannerGoalsStrip();
       });
     }
@@ -9204,14 +9347,13 @@ function renderPlannerGoalsStrip() {
     });
     return;
   }
-  const focusId = plannerFocusGoal()?.goal?.id;
-  root.innerHTML = goals.map((goal) => goalManageCardHtml(goal, goal.id === focusId)).join("");
+  root.innerHTML = goals.map((goal) => goalManageCardHtml(goal)).join("");
 }
 
 // Cartão de meta no painel "Metas": anel, trilha de etapas, controles
 // grandes ao toque e as etapas nomeadas (expansíveis) com campo para
 // adicionar mais. Sem prompt() nativo — não funciona no PWA do iPhone.
-function goalManageCardHtml(goal, isFocus) {
+function goalManageCardHtml(goal) {
   const stats = goalStats(goal);
   const expanded = plannerExpandedGoals.has(goal.id);
   const steps = expanded
@@ -9234,7 +9376,7 @@ function goalManageCardHtml(goal, isFocus) {
       ${goalRingHtml(stats, "sm")}
       <div class="gm-main">
         <strong>${escapeHtml(goal.title)}</strong>
-        <small>${stats.complete ? "Concluída" : `${stats.done} de ${stats.total} etapa${stats.total === 1 ? "" : "s"}`}${isFocus ? ' · <b class="gm-focus-tag">em foco</b>' : ""}</small>
+        <small>${stats.complete ? "Concluída" : `${stats.done} de ${stats.total} etapa${stats.total === 1 ? "" : "s"}`}</small>
       </div>
       <button type="button" class="gm-icon gm-del" data-goal-action="delete" data-goal-id="${goal.id}" aria-label="Excluir meta ${escapeHtml(goal.title)}">${bdIcon("trash")}</button>
     </div>
@@ -9246,7 +9388,6 @@ function goalManageCardHtml(goal, isFocus) {
         <button type="button" data-goal-action="step" data-goal-id="${goal.id}" data-delta="1" aria-label="Avançar uma etapa"${stats.complete ? " disabled" : ""}>+</button>
       </div>
       <button type="button" class="gm-toggle" data-goal-action="expand" data-goal-id="${goal.id}" aria-expanded="${expanded}">${bdIcon("flag")}<span>${stats.named ? "Etapas" : "Nomear etapas"}</span>${bdIcon("chev-down")}</button>
-      ${isFocus ? "" : `<button type="button" class="gm-icon" data-goal-action="focus" data-goal-id="${goal.id}" aria-label="Colocar em foco" title="Colocar em foco">${bdIcon("target")}</button>`}
     </div>
     ${steps}
   </article>`;
@@ -12880,9 +13021,8 @@ function celebrateGoal(goalId, undo = () => stepGoal(goalId, -1)) {
   const now = Date.now();
   if (now - (goalCelebratedAt.get(goalId) || 0) < 1500) return;
   goalCelebratedAt.set(goalId, now);
-  // O anel que está à vista: o do painel "Metas" (se aberto) ou o do foco.
-  const ring = [...document.querySelectorAll(`[data-goal-id="${goalId}"] .pf-ring`)].find((el) => el.getClientRects().length)
-    || document.querySelector(`#plannerFocus .wf[data-goal="${goalId}"] .wf-ring`);
+  // O anel que está à vista no painel "Metas com etapas".
+  const ring = [...document.querySelectorAll(`[data-goal-id="${goalId}"] .pf-ring`)].find((el) => el.getClientRects().length);
   if (ring && !prefersReducedMotion()) {
     if (ring.classList.contains("pf-ring")) ring.classList.add("is-popping");
     window.setTimeout(() => plannerCheckSparks(ring, { count: 10, dist: 30 }), 320);
@@ -12890,7 +13030,7 @@ function celebrateGoal(goalId, undo = () => stepGoal(goalId, -1)) {
   showToast("Meta concluída! Medalha desbloqueada.", {
     tone: "success",
     actionLabel: "Desfazer",
-    onAction: () => { clearTimeout(plannerFocusAdvanceTimer); goalCelebratedAt.delete(goalId); undo(); },
+    onAction: () => { goalCelebratedAt.delete(goalId); undo(); },
   });
 }
 
@@ -13384,7 +13524,7 @@ function parseFinanceText(text) {
 // Preenche o formulário de Finanças com o que foi reconhecido (pela IA ou
 // pela heurística local) — o usuário ainda revisa e confirma clicando em
 // "Registrar"; nada é salvo automaticamente.
-function fillExpenseFormFrom(result, source = "") {
+function fillExpenseFormFrom(result, source = "", { scroll = true } = {}) {
   document.querySelectorAll("[data-fin-type]").forEach((b) => b.classList.toggle("active", b.dataset.finType === result.type));
   document.querySelector("#expenseType").value = result.type;
   document.querySelector(".fin-form-card")?.classList.toggle("is-receita", result.type === "receita");
@@ -13400,121 +13540,147 @@ function fillExpenseFormFrom(result, source = "") {
   finApplyRuleToForm(result.description);
   updateExpenseImpact();
 
-  document.querySelector("#expenseAmount")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (scroll) document.querySelector("#expenseAmount")?.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+// ── Lançar com IA ─────────────────────────────────────────────────────
+// Uma frase ("almoço 32 ontem", "recebi 1.500 do freela") preenche o
+// formulário; a pessoa confere e toca em Registrar. Mostra embaixo o que
+// foi preenchido, destaca os campos e permite desfazer. Sem IA (cota,
+// rede, servidor), usa o reconhecimento local.
+const AI_QUICK_ERRORS = {
+  ai_not_configured: "A IA não está disponível agora.",
+  unauthorized: "Sua sessão expirou. Recarregue a página e entre de novo.",
+  ai_rate_limited: "A IA está ocupada agora.",
+  daily_limit: "Você chegou ao limite diário de leituras pela IA.",
+  timeout: "A IA demorou para responder.",
+  offline: "Sem internet.",
+  network: "Não deu para falar com a IA.",
+};
+
+function expenseFormSnapshot() {
+  return {
+    type: document.querySelector("#expenseType")?.value || "despesa",
+    amount: document.querySelector("#expenseAmount")?.value || "",
+    description: document.querySelector("#expenseDescription")?.value || "",
+    date: document.querySelector("#expenseDate")?.value || todayIso,
+    categoryId: document.querySelector("#expenseCategory")?.value || "",
+  };
+}
+
+function restoreExpenseForm(snap) {
+  document.querySelectorAll("[data-fin-type]").forEach((b) => b.classList.toggle("active", b.dataset.finType === snap.type));
+  document.querySelector("#expenseType").value = snap.type;
+  document.querySelector(".fin-form-card")?.classList.toggle("is-receita", snap.type === "receita");
+  populateCategorySelect(snap.categoryId || null, snap.type);
+  document.querySelector("#expenseAmount").value = snap.amount;
+  document.querySelector("#expenseDescription").value = snap.description;
+  document.querySelector("#expenseDate").value = snap.date;
+  finPendingEntrySource = "";
+  updateExpenseImpact();
+}
+
+function flashAiFilledFields() {
+  for (const selector of ["#expenseAmount", "#expenseDescription", "#expenseDate", "#expenseCategoryTrigger"]) {
+    const box = document.querySelector(selector)?.closest(".bf-input") || document.querySelector(selector);
+    if (!box) continue;
+    box.classList.remove("is-ai-filled");
+    void box.offsetWidth; // reinicia a animação
+    box.classList.add("is-ai-filled");
+    box.addEventListener("animationend", () => box.classList.remove("is-ai-filled"), { once: true });
+  }
+}
+
+function aiQuickPlaceholder() {
+  return document.querySelector("#expenseType")?.value === "receita" ? "Descreva: recebi 1.500 do freela" : "Descreva: almoço 32 ontem";
 }
 
 function bindAiQuickEntry() {
-  const input  = document.querySelector("#aiQuickText");
+  const wrap = document.querySelector("#aiQuickEntry");
+  const input = document.querySelector("#aiQuickText");
   const button = document.querySelector("#aiQuickSubmit");
-  const label  = document.querySelector("#aiQuickSubmitLabel");
-  if (!input || !button) return;
+  const status = document.querySelector("#aiQuickStatus");
+  if (!wrap || !input || !button || !status) return;
+  let busy = false;
+  let undoSnap = null;
 
-  const ERROR_MESSAGES = {
-    ai_not_configured: "A IA ainda não foi configurada neste servidor.",
-    unauthorized: "Sua sessão expirou. Recarregue a página e faça login novamente.",
-    ai_rate_limited: "O limite gratuito da IA foi atingido por agora.",
-    daily_limit: "Você atingiu o limite diário de leituras pela IA.",
+  const setStatus = (html, { error = false } = {}) => {
+    status.innerHTML = html;
+    status.hidden = !html;
+    status.classList.toggle("is-error", error);
   };
-
-  function showAiQuickMascot(mode) {
-    const wrap = document.querySelector("#aiQuickMascot");
-    const blob = document.querySelector("#aiQuickMascotBlob");
-    const text = document.querySelector("#aiQuickMascotText");
-    if (!wrap || !blob || !text) return;
-    wrap.hidden = false;
-    blob.classList.toggle("is-thinking", mode === "thinking");
-    blob.classList.toggle("is-done", mode === "done");
-    text.textContent = mode === "done" ? "Prontinho!" : "Pulsinho tá com a IA nisso...";
-    if (mode === "done") setTimeout(hideAiQuickMascot, 1100);
-  }
-
-  function hideAiQuickMascot() {
-    const wrap = document.querySelector("#aiQuickMascot");
-    const blob = document.querySelector("#aiQuickMascotBlob");
-    if (wrap) wrap.hidden = true;
-    if (blob) blob.classList.remove("is-thinking", "is-done");
-  }
-
-  async function runAiQuickEntry() {
-    // Valor por extenso ("gastei um real hoje") vira algarismo antes de tudo.
-    const text = normalizeMoneyWords(input.value.trim());
-    if (text.length < 3) {
-      showToast('Descreva um pouco melhor o lançamento (ex.: "almoço 32 reais ontem").');
-      return;
-    }
-
-    // Sem nenhum número no texto, não tem valor pra registrar — nem a IA
-    // nem o reconhecimento local têm como saber quanto foi gasto/recebido,
-    // e antes isso resultava em preencher o valor sozinho, sem quando o
-    // usuário digitava algo como só "almoço" (sem preço nenhum). Agora
-    // pedimos o valor antes de tentar, em vez de preencher algo incompleto.
-    if (!/\d/.test(text)) {
-      showToast('Inclua o valor no texto (ex.: "almoço 32 reais") para eu conseguir preencher o lançamento.');
-      return;
-    }
-
-    button.disabled = true;
-    input.disabled  = true;
-    if (label) label.textContent = "Pensando...";
-    hideAiQuickMascot(); // reseta qualquer estado preso de uma tentativa anterior
-    showAiQuickMascot("thinking");
-
-    try {
-      const token = await currentUser?.getIdToken();
-      const response = await fetch("/api/parse-transaction", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-        body: JSON.stringify({ text, categories: buildCategoryPayload(), today: todayIso }),
-      });
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok || !data.amount) {
-        throw { handled: true, code: data.error };
-      }
-
-      input.value = "";
-      fillExpenseFormFrom(data, "IA");
-      showAiQuickMascot("done");
-      showToast("✨ Preenchido pela IA! Confira os dados e clique em Registrar.");
-    } catch (err) {
-      // Se a IA falhar por qualquer motivo (cota grátis esgotada, sem
-      // internet, backend ainda não configurado...), caímos para o
-      // reconhecimento local — assim o recurso nunca trava de vez.
-      // O mascote some na hora aqui: ele representa especificamente a IA
-      // funcionando, então não faz sentido "comemorar" um resultado que
-      // veio do reconhecimento local.
-      hideAiQuickMascot();
-      if (!err?.handled) console.error("Erro ao chamar a IA:", err);
-
-      const local = parseFinanceText(text);
-      if (!local.amount || local.amount <= 0) {
-        const friendly = ERROR_MESSAGES[err?.code];
-        showToast(
-          friendly
-            ? `${friendly} Não consegui entender a frase localmente também — preencha manualmente abaixo.`
-            : 'Não consegui entender esse lançamento. Tente incluir um valor (ex.: "32 reais") ou preencha manualmente.'
-        );
-        return;
-      }
-
-      input.value = "";
-      fillExpenseFormFrom(local, "IA");
-      const friendly = ERROR_MESSAGES[err?.code];
-      showToast(friendly ? `${friendly} Usei o reconhecimento local — confira os dados.` : "✨ Preenchido (modo local)! Confira os dados e clique em Registrar.");
-    } finally {
-      button.disabled = false;
-      input.disabled  = false;
-      if (label) label.textContent = "Preencher";
-    }
-  }
-
-  button.addEventListener("click", runAiQuickEntry);
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      runAiQuickEntry();
-    }
+  const syncButton = () => { button.disabled = busy || input.value.trim().length < 2; };
+  input.addEventListener("input", () => {
+    syncButton();
+    if (status.classList.contains("is-error")) setStatus("");
   });
+  document.querySelectorAll("[data-fin-type]").forEach((b) => b.addEventListener("click", () => { input.placeholder = aiQuickPlaceholder(); }));
+
+  status.addEventListener("click", (event) => {
+    if (!event.target.closest("[data-ai-undo]") || !undoSnap) return;
+    restoreExpenseForm(undoSnap);
+    undoSnap = null;
+    input.placeholder = aiQuickPlaceholder();
+    setStatus("Desfeito. O formulário voltou como estava.");
+  });
+
+  async function run() {
+    if (busy) return;
+    const text = normalizeMoneyWords(input.value.trim());
+    if (text.length < 2) return;
+    if (!/\d/.test(text)) {
+      setStatus('Inclua o valor na frase — ex.: "almoço 32".', { error: true });
+      input.focus();
+      return;
+    }
+    busy = true;
+    wrap.classList.add("is-busy");
+    syncButton();
+    setStatus("Lendo com IA…");
+    let result = null;
+    let note = "";
+    try {
+      const data = await finCallParser({ text }, { timeoutMs: 20000 });
+      if (data?.amount > 0) result = { ...data, type: data.type === "receita" ? "receita" : "despesa", date: data.date || todayIso };
+      else throw { handled: true, code: data?.error };
+    } catch (err) {
+      if (!err?.handled) console.error("Erro ao chamar a IA:", err);
+      const local = parseFinanceText(text);
+      if (local.amount > 0) {
+        result = local;
+        note = ` ${AI_QUICK_ERRORS[err?.code] || "A IA não respondeu."} Preenchido sem IA.`;
+      } else {
+        setStatus(`${escapeHtml(AI_QUICK_ERRORS[err?.code] || "Não entendi essa frase.")} Tente "almoço 32 ontem" ou preencha abaixo.`, { error: true });
+      }
+    } finally {
+      busy = false;
+      wrap.classList.remove("is-busy");
+      syncButton();
+    }
+    if (!result) return;
+    undoSnap = expenseFormSnapshot();
+    // O formulário está logo abaixo do campo: sem rolar, o resumo fica à vista.
+    fillExpenseFormFrom(result, note ? "" : "IA", { scroll: false });
+    flashAiFilledFields();
+    input.value = "";
+    input.placeholder = aiQuickPlaceholder();
+    syncButton();
+    const filled = expenseFormSnapshot();
+    const parts = [
+      filled.type === "receita" ? "Receita" : "Despesa",
+      `<b>${escapeHtml(formatCurrency(result.amount))}</b>`,
+      escapeHtml(finCatName(filled.categoryId)),
+      escapeHtml(finPrettyDate(filled.date).toLowerCase()),
+    ];
+    setStatus(`<span>${parts.join(" · ")}. Confira e toque em Registrar.${escapeHtml(note)}</span><button type="button" class="bf-ai-undo" data-ai-undo>Desfazer</button>`);
+  }
+
+  button.addEventListener("click", run);
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") { event.preventDefault(); run(); }
+  });
+  // Ao registrar ou limpar o formulário, o resumo antigo some.
+  document.querySelector("#expenseForm")?.addEventListener("submit", () => { undoSnap = null; setStatus(""); });
 }
 
 // Evita repetir o mesmo aviso de meta várias vezes na mesma sessão
@@ -14610,7 +14776,7 @@ const FIN_MEDIA_ERRORS = {
 };
 
 // Com prazo: se a leitura travar, o botão não fica "Lendo…" para sempre.
-async function finCallParser(body, { timeoutMs = 45000 } = {}) {
+async function finCallParser(body, { timeoutMs = 55000 } = {}) {
   if (navigator.onLine === false) throw { handled: true, code: "offline" };
   const token = await currentUser?.getIdToken();
   const controller = new AbortController();
@@ -14629,7 +14795,8 @@ async function finCallParser(body, { timeoutMs = 45000 } = {}) {
     clearTimeout(timer);
   }
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw { handled: true, code: data.error, transcript: data.transcript };
+  // Sem corpo JSON (ex.: a Function estourou o tempo → 504): vira "demorou".
+  if (!response.ok) throw { handled: true, code: data.error || (response.status === 504 ? "timeout" : "network"), transcript: data.transcript };
   return data;
 }
 
@@ -14642,17 +14809,37 @@ function finBlobToBase64(blob) {
   });
 }
 
-// Fotos viram JPEG de até 1600px (cabe no limite de envio e lê melhor na IA).
+// Fotos viram JPEG no tamanho certo para a IA ler. Antes o lado maior
+// ia a 1600px: cupom de mercado comprido (ex.: 1000×4000) virava 400px de
+// largura e as letras sumiam. Agora o limite é de área (~3,2 MP) e de
+// lado maior (3200px), e o arquivo é refeito menor se passar do envio.
+const FIN_RECEIPT_MAX_PIXELS = 3_200_000;
+const FIN_RECEIPT_MAX_SIDE = 3200;
+const FIN_RECEIPT_MAX_BASE64 = 4_000_000;
+function finReceiptScale(width, height) {
+  if (!width || !height) return 1;
+  return Math.min(1, FIN_RECEIPT_MAX_SIDE / Math.max(width, height), Math.sqrt(FIN_RECEIPT_MAX_PIXELS / (width * height)));
+}
 async function finCompressImage(file) {
   const bitmap = await createImageBitmap(file).catch(() => null);
   if (!bitmap) return { base64: await finBlobToBase64(file), mimeType: file.type || "image/jpeg" };
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
-  return { base64: await finBlobToBase64(blob), mimeType: "image/jpeg" };
+  let scale = finReceiptScale(bitmap.width, bitmap.height);
+  let quality = 0.86;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; // PNG transparente (print) não vira fundo preto
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    const base64 = blob ? await finBlobToBase64(blob) : "";
+    if (base64 && (base64.length <= FIN_RECEIPT_MAX_BASE64 || attempt === 3)) return { base64, mimeType: "image/jpeg" };
+    scale *= 0.8;
+    quality = Math.max(0.7, quality - 0.06);
+  }
+  return { base64: await finBlobToBase64(file), mimeType: file.type || "image/jpeg" };
 }
 
 function finMediaBusy(button, busy, text) {

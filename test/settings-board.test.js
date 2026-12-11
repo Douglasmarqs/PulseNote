@@ -12,7 +12,7 @@ test("Configurações mantém todos os controles antigos, cada um uma única vez
   for (const id of [
     "settingsAvatarPreview", "settingsPhotoInput", "settingsUserName", "settingsUserEmail", "settingsUploadProgress", "settingsUploadProgressBar",
     "settingsNameForm", "settingsNameInput", "themeToggle", "billingSettingsCard", "billingStatusBadge", "billingStatusText", "billingPlanGrid",
-    "billingActions", "billingPortalButton", "whatsappLinkedBlock", "whatsappLinkedPhoneLabel", "whatsappReminderOptIn", "settingsWhatsappUnlinkBtn",
+    "billingActions", "billingPortalButton", "whatsappLinkedBlock", "whatsappLinkedPhoneLabel", "settingsWhatsappUnlinkBtn",
     "whatsappUnlinkedBlock", "whatsappCodeBlock", "whatsappCodeText", "whatsappBotNumberLabel", "whatsappCodeExpiry", "settingsWhatsappGenerateBtn",
     "pulsinhoAiPreference", "appReminderOptIn", "appReminderStatus", "settingsPasswordForm", "settingsCurrentPw", "settingsNewPw", "settingsMessage",
     "settingsExportBackup", "settingsImportBackup", "settingsImportFile", "settingsForceUpdate", "adminAccessCard", "settingsLogoutBtn", "settingsDeleteAccountBtn",
@@ -32,7 +32,6 @@ test("cada seção do menu abre um painel ou um cartão existente", () => {
 });
 
 test("interruptores do resumo usam os mesmos fluxos de antes", () => {
-  assert.match(app, /document\.getElementById\("settingsWhatsappUnlinkBtn"\)\?\.click\(\)/);
-  assert.match(app, /else startWhatsappLink\(\);/);
+  assert.match(app, /else \{ startWhatsappLink\(\); setTimeout\(renderSettingsBoard, 400\); \}/);
   assert.match(app, /box\.dispatchEvent\(new Event\("change", \{ bubbles: true \}\)\)/);
 });

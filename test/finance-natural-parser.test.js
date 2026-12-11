@@ -104,9 +104,30 @@ test("palavra inteira: 'gastei' não é a categoria 'gás' e acentos não cortam
   assert.equal(parse("gás 120 reais").categoryId, "contas");
 });
 
-test("campo 'Preencher com IA' aceita valor por extenso e envia o texto normalizado", () => {
+test("Lançar com IA: uma linha no Novo lançamento, valor por extenso, resumo e Desfazer", () => {
   const app = appSource();
+  const html = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "src", "index.html"), "utf8");
+  const css = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "src", "boards.css"), "utf8");
   assert.match(app, /import \{ normalizeMoneyWords \} from "\.\/app\/money-words\.js\?v=\d+";/);
   assert.match(app, /const text = normalizeMoneyWords\(input\.value\.trim\(\)\);/);
   assert.match(app, /let working = normalizeMoneyWords\(text\)\.toLowerCase\(\);/);
+  // campo de uma linha acima do formulário, com status falado ao leitor de tela
+  assert.match(html, /<div class="bf-ai" id="aiQuickEntry">[^]*?id="aiQuickText"[^]*?id="aiQuickSubmit"[^]*?disabled[^]*?id="aiQuickStatus" role="status" aria-live="polite" hidden/);
+  assert.doesNotMatch(html, /ou preencha os dados manualmente|aiQuickMascot/, "sem mascote nem texto extra");
+  assert.ok(html.indexOf('id="aiQuickEntry"') < html.indexOf('id="expenseForm"'));
+  // usa o mesmo chamador da foto (tempo-limite e erros claros) e cai no reconhecimento local
+  const bind = app.slice(app.indexOf("function bindAiQuickEntry("), app.indexOf("const shownFinGoalAlerts"));
+  assert.match(bind, /await finCallParser\(\{ text \}, \{ timeoutMs: 20000 \}\)/);
+  assert.match(bind, /const local = parseFinanceText\(text\);/);
+  assert.match(bind, /Inclua o valor na frase/);
+  // resumo do que preencheu + Desfazer que volta o formulário como estava
+  assert.match(bind, /undoSnap = expenseFormSnapshot\(\);/);
+  assert.match(bind, /restoreExpenseForm\(undoSnap\);/);
+  assert.match(bind, /Confira e toque em Registrar\./);
+  assert.match(app, /function flashAiFilledFields\(\)/);
+  assert.match(app, /recebi 1\.500 do freela/, "exemplo muda na aba Receita");
+  assert.match(css, /month-closed \.bf-ai \{ opacity/);
+  assert.match(css, /\.bf-input\.is-ai-filled \{ animation: bfAiFilled/);
+  // espaço compartilhado só leitura também trava o campo
+  assert.match(app, /"#expenseForm button", "#aiQuickText", "#finCloseMonth"/);
 });

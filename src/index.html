@@ -155,7 +155,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="PulseNote" />
 
-    <link rel="stylesheet" href="/src/styles.css?v=42" />
+    <link rel="stylesheet" href="/src/styles.css?v=43" />
     <link rel="stylesheet" href="/src/auth.css?v=39" />
     <!-- Camada responsiva final: concentra os ajustes mobile do app em um
          único arquivo, carregado depois da base para evitar regras dispersas
@@ -168,11 +168,11 @@
     <!-- Camada de experiência: uma linguagem única para todas as áreas. -->
     <link rel="stylesheet" href="/src/experience.css?v=7" />
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
-    <link rel="stylesheet" href="/src/boards.css?v=37" />
+    <link rel="stylesheet" href="/src/boards.css?v=38" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
-    <link rel="stylesheet" href="/src/refine.css?v=8" />
+    <link rel="stylesheet" href="/src/refine.css?v=9" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
-    <link rel="stylesheet" href="/src/finance-v2.css?v=16" />
+    <link rel="stylesheet" href="/src/finance-v2.css?v=17" />
     <!-- Perfil v3 -->
     <link rel="stylesheet" href="/src/profile-v3.css?v=6" />
     <!-- Experiência no navegador: profundidade, barra lateral viva, movimento -->
@@ -650,7 +650,7 @@
               </span>
               <span class="overview-label">Meta em destaque</span>
               <strong class="overview-value overview-value-small" id="summaryTopGoal">Nenhuma</strong>
-              <small>Foco da semana</small>
+              <small>Metas com etapas</small>
               <span class="overview-card-link">Abrir metas <b aria-hidden="true">→</b></span>
             </button>
 
@@ -723,7 +723,7 @@
                 <div class="panel-header">
                   <div>
                     <p class="eyebrow">Metas</p>
-                    <h2>Foco da semana</h2>
+                    <h2>Metas com etapas</h2>
                   </div>
                   <div class="dash-panel-actions">
                     <button class="icon-button" data-view-shortcut="planner" data-planner-focus="goals" title="Ver metas">→</button>
@@ -889,7 +889,7 @@
                     <span class="pqa-row-label">Etapas até concluir</span>
                     <input id="pqaGoalTarget" type="number" min="1" max="100" value="5" inputmode="numeric" class="pqa-row-control" aria-label="Número de etapas" />
                   </label>
-                  <p class="pqa-hint">Divida a meta em etapas: no “Foco da semana” você marca cada avanço e vê o anel se completar. Dá para dar nome às etapas depois.</p>
+                  <p class="pqa-hint">Divida a meta em etapas: em “Metas com etapas” você marca cada avanço e vê o anel se completar. Dá para dar nome às etapas depois.</p>
                 </div>
 
                 <div class="form-actions">
@@ -929,7 +929,7 @@
             <div class="planner-subview active" data-planner-subview="list">
               <div class="bp-grid">
                 <div class="bp-main">
-                  <section class="bd-card bp-focus" id="plannerFocus" aria-label="Foco da semana"></section>
+                  <section class="bd-card bp-focus" id="plannerFocus" aria-label="Desafios do mês"></section>
                   <section class="bd-card bp-tasks" aria-label="Tarefas">
                     <header class="bd-card-head"><h3>Tarefas <span class="bp-count" id="plannerTaskCount">0 tarefas</span></h3></header>
                     <div id="plannerListBody" class="bp-task-groups"></div>
@@ -1287,24 +1287,15 @@
                     </div>
                   </header>
 
-                  <div class="bf-ai ai-quick-entry">
-                    <label for="aiQuickText" class="bf-ai-label"><svg class="i"><use href="#i-sparkle"/></svg>Adicionar com IA (linguagem natural)</label>
+                  <!-- Lançar com IA: uma frase preenche o formulário abaixo (nada é salvo sem "Registrar"). -->
+                  <div class="bf-ai" id="aiQuickEntry">
                     <div class="bf-ai-row">
                       <svg class="i bf-ai-spark" aria-hidden="true"><use href="#i-sparkle"/></svg>
-                      <input id="aiQuickText" type="text" placeholder="Ex.: almoço 32 reais ontem" maxlength="120" autocomplete="off" />
-                      <button type="button" id="aiQuickSubmit" aria-label="Preencher com IA"><span id="aiQuickSubmitLabel" class="sr-only">Preencher</span><svg class="i"><use href="#i-arrow-right"/></svg></button>
+                      <input id="aiQuickText" type="text" placeholder="Descreva: almoço 32 ontem" maxlength="160" autocomplete="off" enterkeyhint="go" aria-label="Lançar com IA: descreva o gasto ou a receita numa frase" aria-describedby="aiQuickStatus" />
+                      <button type="button" id="aiQuickSubmit" aria-label="Preencher com IA" disabled><svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
                     </div>
-                    <div class="ai-quick-mascot" id="aiQuickMascot" hidden>
-                      <div class="pulsinho pulsinho--sm" id="aiQuickMascotBlob">
-                        <div class="pulsinho__face">
-                          <div class="pulsinho__eyes"><span class="pulsinho__eye"></span><span class="pulsinho__eye"></span></div>
-                          <svg class="pulsinho__pulse" viewBox="0 0 120 26"><path d="M0,13 L28,13 L36,3 L44,23 L52,13 L64,13 L70,6 L76,20 L82,13 L120,13"/></svg>
-                        </div>
-                      </div>
-                      <span class="ai-quick-mascot-text" id="aiQuickMascotText">Pulsinho tá com a IA nisso...</span>
-                    </div>
+                    <p class="bf-ai-status" id="aiQuickStatus" role="status" aria-live="polite" hidden></p>
                   </div>
-                  <p class="bf-or">ou preencha os dados manualmente:</p>
 
                   <form id="expenseForm" class="bf-fields">
                     <input id="expenseId" type="hidden" value="" />
@@ -1758,11 +1749,6 @@
                     <option value="openai">GPT / OpenAI</option>
                     <option value="anthropic">Claude / Anthropic</option>
                   </select>
-                  <div class="st-row st-ai-notes">
-                    <span class="st-row-ico"><svg class="i"><use href="#i-note"/></svg></span>
-                    <span class="st-row-copy"><strong>Ler conteúdo das notas</strong><small>Para o Pulsinho responder com base no que você anotou.</small></span>
-                    <button type="button" class="st-switch" id="stAiNotesSwitch" role="switch" aria-checked="true" aria-label="Permitir que o Pulsinho leia o conteúdo das suas notas"><i></i></button>
-                  </div>
                   <p class="st-note">A IA recebe só o necessário dos seus dados para responder. Exclusões sempre pedem sua confirmação. <a href="/privacy" target="_blank" rel="noopener">Como cuidamos dos seus dados</a></p>
                 </section>
 
@@ -1771,7 +1757,6 @@
                   <div class="st-row">
                     <span class="st-row-ico is-wa"><svg class="i"><use href="#i-whatsapp"/></svg></span>
                     <span class="st-row-copy"><strong>WhatsApp</strong><small id="stWaStatus">Desconectado</small></span>
-                    <button type="button" class="st-switch" id="stWaSwitch" role="switch" aria-checked="false" aria-label="Assistente no WhatsApp"><i></i></button>
                     <button type="button" class="st-chev" data-st-go="integracoes" aria-label="Detalhes do WhatsApp"><svg class="i"><use href="#i-chev-right"/></svg></button>
                   </div>
                 </article>
@@ -1781,7 +1766,6 @@
                   <div class="st-row">
                     <span class="st-row-ico"><svg class="i"><use href="#i-card"/></svg></span>
                     <span class="st-row-copy"><strong>Este dispositivo</strong><small id="stPushStatus">Desativado</small></span>
-                    <button type="button" class="st-switch" id="stPushSwitch" role="switch" aria-checked="false" aria-label="Lembretes neste aparelho"><i></i></button>
                     <button type="button" class="st-chev" data-st-go="notificacoes" aria-label="Detalhes das notificações"><svg class="i"><use href="#i-chev-right"/></svg></button>
                   </div>
                 </article>
@@ -1870,10 +1854,6 @@
                   <span style="color:var(--green);white-space:nowrap"><svg width="13" height="13" style="vertical-align:-1px;margin-right:4px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Assistente ativo</span> no número <strong id="whatsappLinkedPhoneLabel"></strong>. Mande uma mensagem tipo
                   <em>"gastei 45 no mercado"</em> ou <em>"me lembra de pagar o boleto sexta"</em> que o Pulsinho cuida do resto.
                 </p>
-                <label style="display:flex;align-items:center;gap:8px;margin-bottom:14px;cursor:pointer">
-                  <input type="checkbox" id="whatsappReminderOptIn" style="width:16px;height:16px" />
-                  <span class="task-meta" style="margin:0">Também receber lembretes de tarefas, agenda, metas e orçamento por aqui</span>
-                </label>
                 <div class="form-actions">
                   <button id="settingsWhatsappUnlinkBtn" class="ghost-button danger-button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 4 16 16"/><path d="M8.5 8.5a5 5 0 0 0 7 7"/><path d="M12 4a8 8 0 0 1 8 8"/><path d="M4 12a8 8 0 0 1 2.3-5.6"/></svg><span>Desvincular</span></button>
                 </div>
@@ -1900,11 +1880,8 @@
                 <section class="st-panel" data-st-panel="notificacoes" aria-label="Notificações" id="whatsappIntegrationCard">
                   <div class="st-block">
                     <h3 class="st-block-title"><svg class="i"><use href="#i-bell"/></svg>Lembretes do aplicativo</h3>
-                    <p class="task-meta">Defina o horário e a antecedência em cada tarefa ou compromisso. Os avisos chegam no navegador/PWA e, se você habilitar em Integrações, também no WhatsApp.</p>
-                    <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
-                <input type="checkbox" id="appReminderOptIn" style="width:16px;height:16px" />
-                <span class="task-meta" style="margin:0">Receber lembretes neste aparelho</span>
-              </label>
+                    <p class="task-meta">Defina o horário e a antecedência em cada tarefa ou compromisso. Para ligar ou desligar os avisos neste aparelho e no WhatsApp, use “Ative o essencial”, no topo das Configurações.</p>
+                    <input type="checkbox" id="appReminderOptIn" class="sr-only" tabindex="-1" aria-hidden="true" />
                     <p class="task-meta" id="appReminderStatus" role="status"></p>
                   </div>
                   <div class="st-block st-prefs">
@@ -2200,7 +2177,7 @@
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=36" defer></script>
     <script src="/src/web-motion.js?v=32" defer></script>
-    <script type="module" src="/src/app.js?v=102"></script>
+    <script type="module" src="/src/app.js?v=103"></script>
     <script type="module" src="/src/push-notifications.js?v=35"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>

@@ -28,12 +28,12 @@ Categorias disponíveis (escolha exatamente um destes ids, sempre do tipo compat
 ${categoryList}
 
 Regras OBRIGATÓRIAS:
-- "amount": número positivo em reais (ex.: 32.5). Se for uma foto de cupom, use o VALOR TOTAL da compra (procure por "TOTAL", "VALOR A PAGAR" — não some cada item à mão se já houver um total impresso). Obrigatório.
-- "date": se houver referência de data relativa no texto ("ontem", "anteontem"/"antes de ontem", "semana passada", "segunda-feira", "dia 12", "27/06" etc.), calcule a data real YYYY-MM-DD a partir de hoje. Se for cupom fiscal com data impressa, use essa data. Para boleto NÃO pago, nunca use o vencimento como data de pagamento. Sem nenhuma referência, use hoje.
-- "type": "despesa" por padrão. Use "receita" APENAS se for entrada de dinheiro (salário, recebimento, venda, reembolso, freelance, rendimento etc.) — cupom fiscal é sempre "despesa".
+- "amount": número positivo em reais (ex.: 32.5), com ponto decimal. Se for foto/PDF, use o valor FINAL efetivamente pago/cobrado: procure "VALOR TOTAL", "TOTAL A PAGAR", "VALOR A PAGAR", "VALOR PAGO", "Valor do Pix", "Valor transferido", "Valor do documento", "Valor cobrado" ou o valor em destaque do comprovante. Se houver desconto, use o total já com desconto; não use subtotal, troco, "valor recebido" em dinheiro, tributos aproximados nem saldo da conta. Não some itens à mão se houver total impresso. Obrigatório.
+- "date": em foto/PDF, datas impressas vêm no formato brasileiro DD/MM/AAAA (dia antes do mês) — use a data da compra/pagamento/transferência. Se houver referência de data relativa no texto ("ontem", "anteontem"/"antes de ontem", "semana passada", "segunda-feira", "dia 12", "27/06" etc.), calcule a data real YYYY-MM-DD a partir de hoje. Se for cupom fiscal com data impressa, use essa data. Para boleto NÃO pago, nunca use o vencimento como data de pagamento. Sem nenhuma referência, use hoje.
+- "type": "despesa" por padrão. Use "receita" APENAS se for entrada de dinheiro (salário, recebimento, venda, reembolso, freelance, rendimento etc.) — cupom fiscal é sempre "despesa". Comprovante de Pix/transferência: "receita" só se a pessoa RECEBEU (ex.: "Você recebeu", "Pix recebido", "Crédito em conta"); se ela enviou/pagou, "despesa".
 - "categoryId": escolha o id que melhor descreve o que foi dito/comprado. Priorize o mais específico (ex.: se a frase cita "mercado" ou o cupom é de supermercado, escolha "mercado" — não "outros"). Deve ser do mesmo tipo de "type". NUNCA escolha uma categoria genérica tipo "outros"/"outros_receita" se qualquer categoria mais específica da lista puder se aplicar pelo SENTIDO do que foi dito, mesmo sem a palavra exata (ex.: "gastei com o veterinário" → categoria de pet; "comprei fralda" → categoria de filhos/família; "paguei o seguro do carro" → categoria de seguros). Só use "outros"/"outros_receita" quando genuinamente nenhuma categoria da lista tiver relação com o que foi dito.
 - Receitas — mapa pelo sentido: salário/holerite/13º/férias/PLR → salário; freela/cliente pagou/serviço/comissão → freelance; vendi/venda/OLX/Mercado Livre → vendas; dividendos/rendimento/juros recebidos → investimentos; reembolso/estorno/cashback/restituição → reembolso; aluguel recebido de inquilino → aluguel recebido; presente/mesada/bônus → presente; pensão/auxílio/benefício → pensão; prêmio/sorteio → prêmio.
-- "description": 2 a 5 palavras que descrevam O QUE foi gasto/recebido — NÃO use o nome da categoria como descrição. Se for cupom, use o nome do estabelecimento (ex.: "Supermercado Extra", "Farmácia Drogasil"). Se for texto, extraia do que foi dito, removendo só conectores ("gastei", "paguei", "recebi", "reais", "de", "com", "no", "na" etc.).
+- "description": 2 a 5 palavras que descrevam O QUE foi gasto/recebido — NÃO use o nome da categoria como descrição. Se for cupom, nota fiscal ou comprovante de cartão, use o nome do estabelecimento (ex.: "Supermercado Extra", "Farmácia Drogasil"). Se for Pix/transferência, use "Pix para" + o primeiro nome de quem recebeu (ou "Pix de" + nome, se for recebido). Se for boleto/conta, use o nome da empresa (ex.: "Conta de luz Cemig"). Se for texto, extraia do que foi dito, removendo só conectores ("gastei", "paguei", "recebi", "reais", "de", "com", "no", "na" etc.).
 ${mediaMode ? '- Para imagem/PDF, informe também "documentKind" (cupom, nota_fiscal, comprovante, boleto ou outro), "paymentStatus" (pago, pendente ou desconhecido) e "dueDate" somente quando o vencimento estiver legível. Informe "paymentMethod" (pix, boleto, cartao_debito, cartao_credito, dinheiro, transferencia ou desconhecido) apenas se o meio de pagamento estiver explícito no documento; um boleto ou uma nota fiscal por si só NÃO comprovam o meio usado nem a quitação. Boleto com código de barras e vencimento, sem comprovante de quitação, é pendente. Se o valor total não estiver legível, não invente.' : ''}
 
 Exemplo 1 — entrada: "gastei 32 reais no ifood ontem"
@@ -57,6 +57,7 @@ async function callGeminiForEntry({ contents, categories, today, mediaMode = fal
     return { ok: false, status: 400, error: "invalid_categories" };
   }
   if (!process.env.GEMINI_API_KEY) {
+    if (mediaMode) return { ok: false, status: 503, error: "ai_not_configured" };
     console.error("GEMINI_API_KEY não configurada.");
     return { ok: false, status: 500, error: "ai_not_configured" };
   }
@@ -71,10 +72,18 @@ async function callGeminiForEntry({ contents, categories, today, mediaMode = fal
     apiKey: process.env.GEMINI_API_KEY,
     systemPrompt,
     contents,
-    label: "transaction",
-    timeoutMs: mediaMode ? 14000 : 9000,
+    label: mediaMode ? "transaction_media" : "transaction",
+    // Foto/PDF: o modelo "pensa" antes de responder e esse raciocínio usa o
+    // mesmo limite de tokens. Com 200, cupons maiores voltavam cortados
+    // (JSON incompleto → "não consegui ler"). Raciocínio baixo + folga.
+    // Uma tentativa só: se falhar, quem tenta de novo é o GPT/Claude
+    // (parseTransactionImage), dentro do tempo da Function e do app.
+    // Texto: mesmo cuidado — com 200 o raciocínio padrão podia cortar o JSON.
+    timeoutMs: mediaMode ? 20000 : 9000,
+    thinkingLevel: "low",
+    ...(mediaMode ? { attempts: 1 } : {}),
     generationConfig: {
-      maxOutputTokens: 200,
+      maxOutputTokens: mediaMode ? 2048 : 1024,
       responseMimeType: "application/json",
       responseSchema: {
         type: "object",
@@ -101,9 +110,32 @@ async function callGeminiForEntry({ contents, categories, today, mediaMode = fal
 }
 
 // Validação/normalização comum à resposta do Gemini e do gateway.
+// Valor que às vezes vem como texto ("R$ 1.234,56", "89,90").
+function toAmount(value) {
+  if (typeof value === "number") return value;
+  let text = String(value ?? "").replace(/[^\d.,-]/g, "");
+  if (!text) return NaN;
+  const lastComma = text.lastIndexOf(",");
+  const lastDot = text.lastIndexOf(".");
+  if (lastComma > lastDot) text = text.replace(/\./g, "").replace(",", ".");
+  else if (lastDot > lastComma && lastComma >= 0) text = text.replace(/,/g, "");
+  else if (lastDot >= 0 && /^\d{1,3}(\.\d{3})+$/.test(text)) text = text.replace(/\./g, "");
+  return Number(text);
+}
+
+// Data impressa em formato brasileiro, caso venha assim.
+function toIsoDate(value) {
+  const text = String(value || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+  const br = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  if (!br) return "";
+  const year = br[3].length === 2 ? `20${br[3]}` : br[3];
+  return `${year}-${br[2].padStart(2, "0")}-${br[1].padStart(2, "0")}`;
+}
+
 function finishEntry(parsed, { categories, todayIso, sourceText, mediaMode = false }) {
   const type = parsed.type === "receita" ? "receita" : "despesa";
-  const amount = Math.round(Number(parsed.amount) * 100) / 100;
+  const amount = Math.round(toAmount(parsed.amount) * 100) / 100;
   const validIds = new Set(categories.filter((c) => c.type === type).map((c) => c.id));
   let categoryId = validIds.has(parsed.categoryId)
     ? parsed.categoryId
@@ -111,7 +143,10 @@ function finishEntry(parsed, { categories, todayIso, sourceText, mediaMode = fal
   const explicitCategoryId = guessSpecificCategoryId(sourceText, type, categories);
   if (explicitCategoryId) categoryId = explicitCategoryId;
   const description = String(parsed.description || "").slice(0, 60).trim();
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? parsed.date : todayIso;
+  let date = toIsoDate(parsed.date) || todayIso;
+  // Comprovante não é do futuro: data lida depois de hoje (ano/mês trocado
+  // ou vencimento de boleto) vira hoje — o vencimento vai em dueDate.
+  if (mediaMode && date > todayIso) date = todayIso;
 
   if (!Number.isFinite(amount) || amount <= 0) {
     return { ok: false, status: 422, error: "ai_invalid_amount" };
@@ -124,7 +159,7 @@ function finishEntry(parsed, { categories, todayIso, sourceText, mediaMode = fal
     result.mediaAssessment = {
       documentKind: kinds.includes(parsed.documentKind) ? parsed.documentKind : "outro",
       paymentStatus: statuses.includes(parsed.paymentStatus) ? parsed.paymentStatus : "desconhecido",
-      dueDate: /^\d{4}-\d{2}-\d{2}$/.test(parsed.dueDate) ? parsed.dueDate : "",
+      dueDate: toIsoDate(parsed.dueDate),
     };
     const methods = {
       pix: "Pix", boleto: "Boleto", cartao_debito: "Cartão de débito",
@@ -179,15 +214,52 @@ async function parseTransactionImage({ imageBase64, mimeType, categories, today,
   if (!imageBase64 || typeof imageBase64 !== "string") {
     return { ok: false, status: 400, error: "invalid_image" };
   }
-  return callGeminiForEntry({
+  if (!Array.isArray(categories) || categories.length === 0) {
+    return { ok: false, status: 400, error: "invalid_categories" };
+  }
+  const type = String(mimeType || "image/jpeg").split(";")[0].trim().toLowerCase() || "image/jpeg";
+  const instruction = `Extraia os dados desta foto ou PDF de cupom, nota fiscal, boleto ou comprovante. Legenda da pessoa: ${String(caption || "").slice(0, 300)}. Siga as regras do systemInstruction.`;
+  const gemini = await callGeminiForEntry({
     contents: [
-      { inlineData: { mimeType: mimeType || "image/jpeg", data: imageBase64 } },
-      { text: `Extraia os dados desta foto ou PDF de cupom, nota fiscal, boleto ou comprovante. Legenda da pessoa: ${String(caption || "").slice(0, 300)}. Siga as regras do systemInstruction.` },
+      { inlineData: { mimeType: type, data: imageBase64 } },
+      { text: instruction },
     ],
     categories,
     today,
     mediaMode: true,
   });
+  if (gemini.ok) return gemini;
+  // Reserva: o Gemini falhou (fora do ar, limite, resposta cortada ou sem
+  // valor legível) → GPT/Claude pelo gateway, que também leem foto e PDF.
+  const fallback = await parseMediaViaGateway({ base64: imageBase64, mimeType: type, categories, today, instruction });
+  if (fallback?.ok) return fallback;
+  console.warn("media_parse_failed", { gemini: gemini.error || "unknown", gateway: fallback?.error || "skipped", mimeType: type });
+  // Limite do Gemini tem mensagem própria; "sem valor legível" do gateway
+  // explica melhor que uma falha de rede do Gemini.
+  return gemini.status !== 429 && fallback?.status === 422 ? fallback : gemini;
+}
+
+const GATEWAY_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+
+async function parseMediaViaGateway({ base64, mimeType, categories, today, instruction }) {
+  const isPdf = mimeType === "application/pdf";
+  if (!isPdf && !GATEWAY_IMAGE_TYPES.has(mimeType)) return null;
+  if (!(gatewayCredential() && gatewayModels().length)) return { ok: false, status: 503, error: "ai_gateway_not_configured" };
+  const todayIso = /^\d{4}-\d{2}-\d{2}$/.test(today) ? today : new Date().toISOString().slice(0, 10);
+  const categoryList = categories.map((c) => `- ${c.id} (${c.type}): ${c.label}`).join("\n");
+  const filePart = isPdf
+    ? { type: "file", file: { data: base64, media_type: "application/pdf", filename: "comprovante.pdf" } }
+    : { type: "image_url", image_url: { url: `data:${mimeType};base64,${base64}` } };
+  const gateway = await fetchGatewayJson({
+    label: "transaction_media",
+    timeoutMs: 18000,
+    totalBudgetMs: 22000,
+    maxTokens: 400,
+    systemPrompt: `${buildSystemPrompt({ todayIso, categoryList, mediaMode: true })}\n\nResponda APENAS com o JSON {"type","amount","categoryId","description","date","documentKind","paymentStatus","paymentMethod","dueDate"}.`,
+    userContent: [{ type: "text", text: instruction }, filePart],
+  });
+  if (!gateway.ok || !gateway.parsed) return { ok: false, status: gateway.status || 502, error: gateway.error || "ai_request_failed" };
+  return finishEntry(gateway.parsed, { categories, todayIso, sourceText: instruction, mediaMode: true });
 }
 
 // A pessoa também pode enviar uma foto de anotação (ou um PDF simples) em
@@ -264,4 +336,4 @@ async function transcribeAudio({ audioBase64, mimeType }) {
   return result.ok && transcript ? { ok: true, transcript } : { ok: false, status: result.status || 422, error: "audio_not_understood" };
 }
 
-module.exports = { parseTransactionText, parseTransactionImage, parseNoteImage, transcribeAudio };
+module.exports = { parseTransactionText, parseTransactionImage, parseNoteImage, transcribeAudio, _test: { toAmount, toIsoDate, finishEntry } };

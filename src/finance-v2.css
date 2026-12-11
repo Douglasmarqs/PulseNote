@@ -255,14 +255,14 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 @keyframes barPulse { 50% { box-shadow: 0 0 14px 3px color-mix(in srgb, var(--fill-b) 85%, #fff); } }
 
 /* Mesmo acabamento nas barras do resto do app (perfil, metas, categorias) */
-.pf-bar, .pf-track, .wf-bar, .bf-cat-track, .progress-track {
+.pf-bar, .pf-track, .bf-cat-track, .progress-track {
   position: relative;
   overflow: hidden;
   border-radius: 99px;
   background: var(--bar-track);
   box-shadow: 0 1px 1.5px rgba(0, 0, 0, .18) inset;
 }
-.pf-bar > div, .pf-track > i, .wf-bar > i, .bf-cat-track > i, .progress-track > div {
+.pf-bar > div, .pf-track > i, .bf-cat-track > i, .progress-track > div {
   position: relative;
   display: block;
   height: 100%;
@@ -271,7 +271,7 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
   box-shadow: 0 0 12px -3px rgba(139, 123, 255, .8);
   transition: width .7s var(--ease-smooth-out);
 }
-.pf-bar > div::before, .pf-track > i::before, .wf-bar > i::before, .bf-cat-track > i::before, .progress-track > div::before {
+.pf-bar > div::before, .pf-track > i::before, .bf-cat-track > i::before, .progress-track > div::before {
   content: "";
   position: absolute;
   inset: 0 0 50% 0;

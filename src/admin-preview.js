@@ -20,8 +20,8 @@ const FIRST = ["Ana", "Bruno", "Carla", "Diego", "Elisa", "Felipe", "Gabriela", 
 const LAST = ["Silva", "Souza", "Oliveira", "Santos", "Lima", "Costa", "Ferreira", "Almeida", "Ribeiro", "Carvalho", "Gomes", "Martins", "Araújo", "Barbosa", "Rocha", "Moura"];
 
 const plans = [
-  { id: "gratis", name: "Essencial", description: "Para organizar o dia a dia.", tagline: "Para organizar o dia a dia", priceCents: 0, billingInterval: "month", currency: "BRL", active: true, visibility: "public", accent: "slate", order: 10, highlight: false, badge: "", ctaLabel: "", trialDays: 0, yearlyPriceCents: null, stripePriceId: null, stripePriceIdYear: null, aiDailyLimit: 10,
-    benefits: ["Planner, notas, finanças e metas", "Pulsinho com IA · 10 conversas/dia", "Backup e sincronização", "Lembretes no aparelho"],
+  { id: "gratis", name: "Essencial", description: "Para organizar o dia a dia.", tagline: "Para organizar o dia a dia", priceCents: 0, billingInterval: "month", currency: "BRL", active: true, visibility: "public", accent: "slate", order: 10, highlight: false, badge: "", ctaLabel: "", trialDays: 0, yearlyPriceCents: null, stripePriceId: null, stripePriceIdYear: null, aiDailyLimit: 50,
+    benefits: ["Planner, notas, finanças e metas", "Pulsinho com IA · 50 conversas/dia", "Backup e sincronização", "Lembretes no aparelho"],
     features: { whatsapp: false, aiParsing: false, reminders: true, autopilot: false, mediaRecognition: false, whatsappReminders: false, pushNotifications: true, pdfReports: false }, updatedAt: iso(12) },
   { id: "pro", name: "Pro", description: "Tudo para quem quer ir além.", tagline: "Tudo para quem quer ir além", priceCents: 2990, billingInterval: "month", currency: "BRL", active: true, visibility: "public", accent: "violet", order: 20, highlight: true, badge: "Mais popular", ctaLabel: "Assinar o Pro", trialDays: 7, yearlyPriceCents: 29900, stripePriceId: "price_demoPro", stripePriceIdYear: "price_demoProYear", aiDailyLimit: 200,
     benefits: ["Tudo do Essencial", "Pulsinho com IA · 200 conversas/dia", "Pulsinho no WhatsApp", "Lançamentos por foto, áudio e PDF", "Lembretes no WhatsApp", "Relatórios em PDF"],

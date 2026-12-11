@@ -5,15 +5,18 @@
 // - Conta só mensagens que realmente chamam a IA. Cumprimentos ("oi",
 //   "bom dia"), ajuda, PDF e comandos respondidos sem IA não contam.
 // - Se a IA falhar, a mensagem é devolvida à cota (não paga pelo erro).
-// - Sem plano (gratuito): AI_DAILY_LIMIT_FREE (padrão 10).
+// - Sem plano (gratuito): AI_DAILY_LIMIT_FREE (padrão 50).
+//   O número não aparece para a pessoa: ela só é avisada quando faltam
+//   poucas conversas (aiQuotaNotice) ou quando a cota acaba.
 // - Plano pago: o limite do plano no painel admin; sem valor no plano,
 //   AI_DAILY_LIMIT_PAID (padrão 200, uso justo). 0 = sem limite.
 // - Administradores não têm limite.
 // - Qualquer erro aqui libera a mensagem (nunca derruba o Pulsinho).
 
-const DEFAULT_FREE_LIMIT = 10;
+const DEFAULT_FREE_LIMIT = 50;
 const DEFAULT_PAID_LIMIT = 200;
 const MAX_LIMIT = 5000;
+const QUOTA_WARN_AT = 3;
 
 function envLimit(name, fallback) {
   const raw = String(process.env[name] ?? "").trim();
@@ -115,13 +118,14 @@ function aiLimitReply(quota = {}, { channel = "app" } = {}) {
   return `Você já usou as ${limit} conversas com IA de hoje 😊 A conversa livre volta amanhã. Enquanto isso, comandos diretos continuam funcionando: “gastei 30 no mercado”, “me lembra de pagar a luz amanhã às 9h”, “minhas tarefas”.${upgrade}`;
 }
 
-// Aviso discreto quando restam poucas conversas no dia.
+// Aviso discreto só quando a cota está quase no fim (últimas 3).
+// Antes disso, nada — a pessoa não precisa saber do limite.
 // No WhatsApp sai em itálico; no app, texto simples.
 function aiQuotaNotice(quota, { channel = "whatsapp" } = {}) {
   if (!quota || quota.unlimited || !quota.allowed || !quota.limit) return "";
   const wrap = (text) => (channel === "whatsapp" ? `_${text}_` : text);
   if (quota.remaining === 0) return wrap("Essa foi sua última conversa com IA de hoje. Amanhã tem mais.");
-  if (quota.remaining <= 2) return wrap(`Restam ${quota.remaining} conversa${quota.remaining > 1 ? "s" : ""} com IA hoje.`);
+  if (quota.remaining <= QUOTA_WARN_AT) return wrap(`Restam ${quota.remaining} conversa${quota.remaining > 1 ? "s" : ""} com IA hoje.`);
   return "";
 }
 
