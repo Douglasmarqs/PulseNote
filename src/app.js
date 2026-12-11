@@ -4,7 +4,7 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
-import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, applyHabitSkip, isIsoDay, HABIT_UNITS, HABIT_COUNT_MAX, HABIT_REMINDER_LIMIT, habitQuickAmounts, habitUnitPreset, formatHabitAmount, habitReminderText, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=113";
+import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, applyHabitSkip, isIsoDay, HABIT_UNITS, HABIT_COUNT_MAX, HABIT_REMINDER_LIMIT, habitQuickAmounts, habitUnitPreset, formatHabitAmount, habitReminderText, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=114";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
@@ -30,16 +30,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=113";
+} from "./app/profile.js?v=114";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=113";
+} from "./app/xlsx-export.js?v=114";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=113";
-import { normalizeMoneyWords } from "./app/money-words.js?v=113";
+} from "./app/recurring.js?v=114";
+import { normalizeMoneyWords } from "./app/money-words.js?v=114";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -2237,26 +2237,53 @@ function bindSettingsView() {
     }
   });
 
+  // ── Apelido ─────────────────────────────────────────────────────
+  // Salva sozinho ao sair do campo (e no "Salvar alterações") e envia na
+  // hora para a nuvem: antes só ia pelo botão, com espera de ~1 s, e quem
+  // digitava o apelido e voltava ao WhatsApp continuava sendo chamado
+  // pelo nome da conta.
+  const nickInput = document.getElementById("settingsNicknameInput");
+  const nickHint = document.getElementById("settingsNicknameHint");
+  const nickHintText = nickHint?.textContent || "";
+  let nickHintTimer = 0;
+  function applyNickname() {
+    const newNick = String(nickInput?.value || "").replace(/\s+/g, " ").trim();
+    if (newNick && !NICKNAME_RE.test(newNick)) return { error: "Apelido: use só letras (até 24), sem números ou símbolos." };
+    if (newNick === bdNickname()) return { changed: false };
+    if (newNick) state.nickname = newNick;
+    else delete state.nickname;
+    saveState();
+    syncToServer();
+    renderAll();
+    if (nickHint) {
+      nickHint.textContent = newNick
+        ? `Salvo ✓ O Pulsinho já te chama de ${newNick} no app e no WhatsApp.`
+        : "Salvo ✓ O Pulsinho volta a te chamar pelo nome.";
+      nickHint.classList.add("is-saved");
+      clearTimeout(nickHintTimer);
+      nickHintTimer = setTimeout(() => { nickHint.textContent = nickHintText; nickHint.classList.remove("is-saved"); }, 6000);
+    }
+    return { changed: true };
+  }
+  nickInput?.addEventListener("change", () => {
+    hideSettingsMsg();
+    const result = applyNickname();
+    if (result.error) showSettingsMsg(result.error, "error");
+  });
+
   // ── Salvar nome ─────────────────────────────────────────────────
   document.getElementById("settingsNameForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     hideSettingsMsg();
     const newName = document.getElementById("settingsNameInput").value.trim();
     if (!newName) { showSettingsMsg("Informe um nome.", "error"); return; }
-    const nickInput = document.getElementById("settingsNicknameInput");
-    const newNick = String(nickInput?.value || "").replace(/\s+/g, " ").trim();
-    if (newNick && !NICKNAME_RE.test(newNick)) {
-      showSettingsMsg("Apelido: use só letras (até 24), sem números ou símbolos.", "error");
+    const nickResult = applyNickname();
+    if (nickResult.error) {
+      showSettingsMsg(nickResult.error, "error");
       nickInput?.focus();
       return;
     }
     try {
-      if (newNick !== bdNickname()) {
-        if (newNick) state.nickname = newNick;
-        else delete state.nickname;
-        saveState();
-        renderAll();
-      }
       if (newName !== (currentUser?.displayName || "")) await updateProfile(currentUser, { displayName: newName });
       const nameEl = document.querySelector(".user-dropdown-header strong");
       if (nameEl) nameEl.textContent = newName;

@@ -59,6 +59,11 @@ function firstName(name) {
   return /^(usuario|usuário|user)$/i.test(first) ? "" : first.slice(0, 40);
 }
 
+// Nome que chega marcado (api/_lib/nickname.js) é o apelido escolhido.
+function isNickname(name) {
+  return String(name || "").trim().startsWith("\u2063");
+}
+
 function seededPick(list, seed) {
   let hash = 0;
   for (const char of String(seed)) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
@@ -407,7 +412,9 @@ function buildSystemPrompt({ name, now, channel, context, categories, facts = nu
 • Aqui no chat do app você não envia arquivos nem imagens. Para relatório em PDF, oriente: Finanças → Exportar (gera o PDF do mês). Pelo WhatsApp, o Pulsinho envia o PDF direto na conversa.
 • PROIBIDO prometer algo para depois ("estou gerando", "já te mando", "vou te passar o link").`;
   return `Você é o Pulsinho 💜, o assistente do PulseNote (app brasileiro de produtividade e finanças pessoais). Você é simpático, leve, prestativo e fala como um amigo próximo — português do Brasil, natural, informal na medida certa, nunca robótico.
-${n ? `A pessoa se chama ${n}. Use o nome de vez em quando, sem exagero.` : ""}
+${n ? (isNickname(name)
+  ? `A pessoa pediu para ser chamada de "${n}" (apelido escolhido por ela). Sempre que usar o nome dela, use exatamente "${n}", de vez em quando e sem exagero. Nunca use o nome da conta nem outro nome que apareça na conversa recente ou nos dados.`
+  : `A pessoa se chama ${n}. Use o nome de vez em quando, sem exagero.`) : ""}
 Agora: ${now.weekday}, ${now.today}, ${now.time} (horário de Brasília).
 ${channelRule}
 
