@@ -218,10 +218,11 @@ test("Pulsinho: contexto, regras e capacidades falam de hábitos", () => {
 
 test("WhatsApp: check-in sem IA antes do Pulsinho, ajuda com hábitos", () => {
   const webhook = read("api/whatsapp-webhook.js");
-  const fast = webhook.indexOf("const habitReply = await tryHabitCheckin(fb, uid, rawText, today);");
+  const fast = webhook.indexOf("if (await tryHabitWhatsApp(fb, uid, fromPhone, rawText)) return respondOk();");
   assert.ok(fast > 0 && fast < webhook.indexOf("const quickIntent = parseDeterministicIntent(rawText, today, categories);"), "antes da IA");
-  assert.match(webhook, /async function tryHabitCheckin\(fb, uid, rawText, today\) \{[^]*?matchHabitCheckin\(text, habits\)[^]*?withUserData\(fb, uid, \(data\) => \{[^]*?applyHabitOp\(list\[index\], plan\.op\)[^]*?"habit_checkin"\);/);
-  assert.match(webhook, /🌱 \*Hábitos\*\n"fiz academia" · "bebi 2 copos" · "li ontem" — marco na hora/);
+  assert.match(webhook, /async function tryHabitWhatsApp\(fb, uid, phone, rawText\) \{[^]*?matchHabitCheckin\(text, habits\)[^]*?commitHabitChange\([^]*?"habit_checkin"\)/);
+  assert.match(webhook, /async function commitHabitChange[^]*?withUserData\(fb, uid, \(data\) => \{[^]*?applyHabitOp\(next, op\)/);
+  assert.match(webhook, /🌱 \*Hábitos\*\n"hábitos" — mostro o dia e você marca pela lista\n"fiz academia" · "bebi 500 ml" · "li ontem" — marco na hora/);
   // quem lança num espaço compartilhado fica registrado (app e WhatsApp)
   assert.match(webhook, /workspaceId: workspace\.id, addedBy: uid \}/);
   assert.match(app, /function addedByStamp\(workspaceId\) \{\n  return workspaceId && workspaceId !== "personal" && currentUser\?\.uid \? \{ addedBy: currentUser\.uid \} : \{\};/);

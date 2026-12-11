@@ -24,10 +24,29 @@ function isHabitsCommand(text) {
   return HABITS_COMMAND_RE.test(plain(text));
 }
 
+function minutesOf(time) {
+  const [h, m] = String(time || "").split(":").map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+// Hora e dia no fuso da pessoa (o webhook roda em UTC).
+function userClock(timeZone, date = new Date()) {
+  let zone = typeof timeZone === "string" && timeZone.trim() ? timeZone.trim() : "America/Sao_Paulo";
+  try { new Intl.DateTimeFormat("en-US", { timeZone: zone }).format(date); } catch { zone = "America/Sao_Paulo"; }
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(date);
+  const v = (type) => parts.find((p) => p.type === type)?.value || "00";
+  return { today: `${v("year")}-${v("month")}-${v("day")}`, hour: Number(v("hour")), minute: Number(v("minute")) };
+}
+
 // Lê uma resposta curta a um lembrete. pending vem de
 // pendingHabitReminders (o mais recente primeiro).
+// Um número sozinho ("500") só vale logo depois do lembrete (2 h) e se o
+// último lembrete foi de um hábito de quantidade — "50" solto pode ser
+// outra coisa (um gasto, uma opção de lista).
 // → { kind: "done" | "amount" | "skip", habit, amount? } ou null
-function parseReminderReply(text, pending) {
+function parseReminderReply(text, pending, nowMinutes) {
   if (!Array.isArray(pending) || !pending.length) return null;
   const t = plain(text);
   if (!t || t.length > 40) return null;
@@ -37,8 +56,9 @@ function parseReminderReply(text, pending) {
   if (SKIP_REPLY_RE.test(t)) return { kind: "skip", habit: pending[0].habit };
   const m = t.match(AMOUNT_REPLY_RE);
   if (m) {
-    const target = pending.find((p) => p.habit.kind === "count");
-    if (!target) return null;
+    const target = m[2] ? pending.find((p) => p.habit.kind === "count") : pending[0];
+    if (!target || target.habit.kind !== "count") return null;
+    if (!m[2] && Number.isFinite(nowMinutes) && nowMinutes - minutesOf(target.time) > 120) return null;
     // Com unidade, usa a conversão do check-in ("1 litro" num hábito de copos).
     const amount = m[2] ? H.matchHabitCheckin(`bebi ${t}`, [target.habit])?.amount ?? H.matchHabitCheckin(t, [target.habit])?.amount : Number(m[1].replace(/\./g, ""));
     if (!(amount >= 1 && amount <= H.HABIT_COUNT_MAX)) return null;
@@ -59,6 +79,13 @@ function resultButtons(habit, date, prev) {
   return buttons;
 }
 
+// Dia que existe no calendário (2026-02-30 não).
+function realDay(date) {
+  if (!H.isIsoDay(date)) return false;
+  const d = new Date(`${date}T12:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === date;
+}
+
 // hb:list · hb:do:<id> · hb:add:<id>:<data> · hb:set:<id>:<data>:<valor>:<pulado>
 function parseHabitButton(replyId) {
   const parts = String(replyId || "").split(":");
@@ -68,7 +95,7 @@ function parseHabitButton(replyId) {
   if (!/^[\w-]{1,80}$/.test(id)) return null;
   if (parts[1] === "do") return { action: "do", id };
   const date = parts[3] || "";
-  if (!H.isIsoDay(date)) return null;
+  if (!realDay(date)) return null;
   if (parts[1] === "add") return { action: "add", id, date };
   if (parts[1] === "set") {
     const value = Number(parts[4]);
@@ -120,4 +147,4 @@ function habitsSummary(state, today) {
   return { text: [head, lines.join("\n"), off, tail].filter(Boolean).join("\n\n"), rows };
 }
 
-module.exports = { isHabitsCommand, parseReminderReply, parseHabitButton, resultButtons, habitsSummary, stepLabel };
+module.exports = { userClock, isHabitsCommand, parseReminderReply, parseHabitButton, resultButtons, habitsSummary, stepLabel };

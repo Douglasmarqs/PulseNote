@@ -7,6 +7,8 @@
 // Manda o push pra todos os tokens deste usuário de uma vez. Devolve os
 // tokens que a Google já considera mortos (app desinstalado, permissão
 // revogada faz tempo etc.) pra gente limpar do Firestore.
+const { formatHabitAmount } = require("./habits");
+
 async function sendPush(fb, tokens, notification) {
   if (!tokens || tokens.length === 0) return { invalidTokens: [] };
   const response = await fb.messaging().sendEachForMulticast({
@@ -26,7 +28,7 @@ async function sendPush(fb, tokens, notification) {
       ...(notification.habit?.id ? {
         habitId: String(notification.habit.id),
         habitDate: String(notification.habit.date || ""),
-        actionTitle: notification.habit.kind === "count" ? `+${notification.habit.step.toLocaleString("pt-BR")} ${notification.habit.unit}`.slice(0, 24) : "Feito ✓",
+        actionTitle: notification.habit.kind === "count" ? `+${formatHabitAmount(Number(notification.habit.step) || 1, notification.habit.unit)}`.slice(0, 24) : "Feito ✓",
       } : {}),
     },
   });
