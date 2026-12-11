@@ -50,6 +50,7 @@
 
 const { fetchGeminiJson, GEMINI_MODEL } = require("./geminiFetch");
 const { normalizeMoneyWords } = require("./moneyWords");
+const { cleanFinanceEmoji } = require("./financeEmoji");
 const {
   localExpenseFallback,
   extractAmountFromText,
@@ -159,6 +160,7 @@ ${categoryList}
 - "categoryId": o mais específico possível, do mesmo tipo de "type". Cada categoria da lista já tem um emoji próprio no rótulo — escolher a categoria certa é o que decide o emoji certo na confirmação. NUNCA escolha uma categoria genérica tipo "outros"/"outros_receita" se qualquer categoria mais específica da lista puder se aplicar ao que foi dito, mesmo que a palavra exata não apareça na mensagem (use o sentido: "gastei com o veterinário" → categoria de pet, não "outros"; "comprei fralda"/"remédio do meu filho" → categoria de filhos/família; "recebi o aluguel do inquilino" → categoria de aluguel recebido, não "outros_receita"; "paguei o seguro do carro" → categoria de seguros; "juntei dinheiro no tesouro direto" → categoria de investimentos do tipo despesa correspondente). Só use "outros"/"outros_receita" quando genuinely nenhuma categoria da lista tiver relação com o que foi dito.
 - "categoryConfidence": "baixa" quando duas ou mais categorias da lista pareceriam igualmente plausíveis pro que foi dito e você está só chutando qual delas é a certa (ex.: uma despesa genérica tipo "gastei 50" sem nenhuma pista do que foi, ou algo que poderia caber em mais de uma categoria específica sem um sinal claro de qual). "alta" no caso comum, quando dá pra ter certeza razoável pelo que foi dito. Quando "baixa", preencha também "categoryAlternatives" com até 3 ids de categoria (do mesmo "type") que sejam os candidatos mais prováveis, do MESMO jeito que os ids existem na lista — a pessoa vai escolher entre eles na próxima mensagem, então não invente um id que não esteja na lista.
 - "description": 2 a 5 palavras do que foi gasto/recebido, sem repetir o nome da categoria.
+- "emoji": UM emoji do que foi comprado/recebido, pelo sentido e não só pela categoria ("abasteci" → ⛽, "pizza" → 🍕, "uber" → 🚕, "remédio" → 💊, "ração" → 🐶, "salário" → 💼).
 Em "finance_edit_last", só inclua os campos que a pessoa claramente quis corrigir — omita os que não foram mencionados.
 
 Se "finance_search": preencha "searchQuery" (palavra-chave central, ex.: "uber", "farmácia", "mercado") e, se houver período claro, "searchMonth"/"searchYear".
@@ -504,6 +506,7 @@ async function parseTextIntent({ text, categories, today, lastFinanceEntry, aiEn
           categoryConfidence: { type: "string", enum: ["alta", "baixa"] },
           categoryAlternatives: { type: "array", items: { type: "string", enum: categoryIds }, maxItems: 3 },
           description: { type: "string" },
+          emoji: { type: "string" },
           date: { type: "string" },
           // report / stats
           reportMonth: { type: "integer" },
@@ -809,12 +812,13 @@ async function parseTextIntent({ text, categories, today, lastFinanceEntry, aiEn
       return {
         ok: true,
         intent: "category_clarify",
-        clarify: { entry: { type: finalType, amount, description, date }, options: allOptions },
+        clarify: { entry: { type: finalType, amount, description, date, ...(cleanFinanceEmoji(parsed.emoji) ? { emoji: cleanFinanceEmoji(parsed.emoji) } : {}) }, options: allOptions },
       };
     }
   }
 
-  return { ok: true, intent: "expense", entry: { type: finalType, amount, categoryId, description, date } };
+  const emoji = cleanFinanceEmoji(parsed.emoji);
+  return { ok: true, intent: "expense", entry: { type: finalType, amount, categoryId, description, date, ...(emoji ? { emoji } : {}) } };
 }
 
 // Casamento aproximado (acento/caixa-insensível, por inclusão de termos)

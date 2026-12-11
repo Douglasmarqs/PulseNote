@@ -21,6 +21,7 @@ const crypto = require("node:crypto");
 const { findBestMatches } = require("./parseCommandIntent");
 const { guessSpecificCategoryId } = require("./localTextFallback");
 const { learnedCategoryId } = require("./financeCategories");
+const { financeEmoji, cleanFinanceEmoji, guessFinanceEmoji, categoryEmoji } = require("./financeEmoji");
 const { mentionsPriority, twinWithOtherPriority, priorityLabel } = require("./taskPriority");
 const { CHECKLIST_TYPES, normalizeChecklistAction } = require("./checklistActions");
 const { HABIT_TYPES, normalizeHabitAction, applyHabitOp } = require("./habitActions");
@@ -256,12 +257,17 @@ function normalizeAction(raw, ctx) {
       ...origin,
     };
     if (typeof ctx.paymentMethodFor === "function") record.paymentMethod = ctx.paymentMethodFor(record) || "";
+    // Emoji do que foi comprado/recebido (IA → palavras → categoria).
+    record.emoji = financeEmoji({ emoji: raw.emoji, description: record.description, rawText: ctx.rawMessage, type: kind, categoryLabel: categoryLabel(categories, categoryId) });
+    // "⛽ Gasto… (⛽ Combustível)" repetiria o emoji: a categoria vai sem ele.
+    const fullLabel = categoryLabel(categories, categoryId);
+    const catText = categoryEmoji(fullLabel) === record.emoji ? fullLabel.replace(/^\S+\s+/, "") : fullLabel;
     return {
       ok: true,
       action: {
         type, risk: "auto", record, lowConfidence,
         categoryAlternatives: alternatives,
-        summary: `${kind === "receita" ? "Receita" : "Gasto"} de ${money(amount)} — ${record.description} (${categoryLabel(categories, categoryId)}), ${formatWhen(date, "", today)}`,
+        summary: `${record.emoji} ${kind === "receita" ? "Receita" : "Gasto"} de ${money(amount)} — ${record.description} (${catText}), ${formatWhen(date, "", today)}`,
       },
     };
   }
@@ -368,6 +374,8 @@ function normalizeAction(raw, ctx) {
     if (date) patch.date = date;
     const description = cleanText(raw.title || raw.description, 80);
     if (description) patch.description = description;
+    // Descrição nova → emoji do que está escrito agora.
+    if (description && description !== entry.description) patch.emoji = cleanFinanceEmoji(raw.emoji) || guessFinanceEmoji(description, kind) || "";
     if (!Object.keys(patch).length) return { ok: false, ask: "O que você quer mudar nesse lançamento? (valor, data, categoria ou descrição)" };
     const previous = Object.fromEntries(Object.keys(patch).map((key) => [key, entry[key] ?? ""]));
     const changes = [

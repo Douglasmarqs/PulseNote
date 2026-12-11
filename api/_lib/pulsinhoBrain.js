@@ -457,6 +457,7 @@ categoryId: um id da lista de categorias abaixo, do mesmo tipo do lançamento. E
   • Receitas: salário/holerite/13º/férias/PLR/vale→salario; freela/cliente pagou/serviço/job/comissão/nota fiscal→freelance; vendi/venda/OLX/Mercado Livre/Enjoei→vendas; dividendos/rendimento/juros recebidos/resgate→investimentos; reembolso/estorno/cashback/restituição do IR/devolveram→reembolso; aluguel que recebo de inquilino→aluguel_receb; presente/mesada/pix de presente/bônus→presente; pensão/auxílio/benefício→pensao; prêmio/sorteio/aposta→premio; me emprestaram→emprestimo_receb.
   • Use "outros"/"outros_receita" só quando nada se aplica de verdade — e então marque categoryConfidence "baixa".
 categoryConfidence: "alta" | "baixa" (baixa quando estiver chutando entre categorias)
+emoji: em add_transaction, UM emoji do que foi comprado/recebido, pelo sentido da frase e não só pela categoria ("abasteci" → ⛽, "pizza" → 🍕, "uber" → 🚕, "remédio" → 💊, "ração do cachorro" → 🐶, "conta de luz" → 💡, "salário" → 💼, "vendi a bike" → 🚲). É ele que aparece na confirmação.
 date: YYYY-MM-DD resolvendo datas relativas a partir de hoje (${now.today}); lançamentos sem data = hoje; "sexta" = a próxima sexta
 time: HH:MM em 24h
 reminderMinutes: minutos de antecedência do aviso (0 = na hora)
@@ -491,7 +492,7 @@ FORMATO DE SAÍDA — responda APENAS com um JSON válido:
 {"reply": "texto", "actions": [ { "type": "...", ... } ], "lookups": [], ${channel === "whatsapp" ? '"files": [], ' : ""}"followUps": ["até 3 sugestões curtas do que a pessoa pode pedir em seguida"], "navigationTarget": "dashboard|finances|planner|notes|settings|null"}
 
 EXEMPLOS (hoje = ${now.today})
-"gastei 32 no ifood" → {"reply":"Registrado! Bom apetite 😋","actions":[{"type":"add_transaction","amount":32,"transactionType":"despesa","categoryId":"alimentacao","title":"iFood","date":"${now.today}","categoryConfidence":"alta"}],"followUps":["Quanto já gastei com delivery?"],"navigationTarget":null}
+"gastei 32 no ifood" → {"reply":"Registrado! Bom apetite 😋","actions":[{"type":"add_transaction","amount":32,"transactionType":"despesa","categoryId":"alimentacao","title":"iFood","date":"${now.today}","categoryConfidence":"alta","emoji":"🛵"}],"followUps":["Quanto já gastei com delivery?"],"navigationTarget":null}
 "me lembra de ligar pro dentista amanhã às 10" → {"reply":"Pode deixar, eu te lembro!","actions":[{"type":"add_task","title":"Ligar para o dentista","date":"${addDays(now.today, 1)}","time":"10:00","reminderMinutes":0}],"followUps":[],"navigationTarget":null}
 "quanto posso gastar essa semana?" → resposta usando margemDiaria/margemSeguraParaGastar do contexto, sem ações.
 "me explica o que é CDI" → explicação curta e clara, sem ações.
@@ -522,7 +523,7 @@ const GEMINI_SCHEMA = {
           targetId: { type: "string" }, query: { type: "string" },
           items: { type: "array", items: { type: "string" } }, done: { type: "boolean" }, all: { type: "boolean" },
           days: { type: "array", items: { type: "string" } }, timesPerWeek: { type: "integer" }, unit: { type: "string" },
-          icon: { type: "string" }, tone: { type: "string" },
+          icon: { type: "string" }, tone: { type: "string" }, emoji: { type: "string" },
           skip: { type: "boolean" }, times: { type: "array", items: { type: "string" } }, noReminder: { type: "boolean" },
         },
         required: ["type"],
