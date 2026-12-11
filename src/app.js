@@ -4,7 +4,7 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
-import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=108";
+import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=109";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
@@ -30,16 +30,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=108";
+} from "./app/profile.js?v=109";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=108";
+} from "./app/xlsx-export.js?v=109";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=108";
-import { normalizeMoneyWords } from "./app/money-words.js?v=108";
+} from "./app/recurring.js?v=109";
+import { normalizeMoneyWords } from "./app/money-words.js?v=109";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -3686,10 +3686,11 @@ function setPulsinhoTeaserActive(index, { animate = true } = {}) {
   clearTimeout(pulsinhoTeaserTalkTimer);
   if (animate) {
     const words = Number(teaser.querySelector(`.bd-teaser-slide[data-slide="${index}"]`)?.style.getPropertyValue("--n")) || 0;
-    // Balão "estoura" e a boquinha do Pulsinho mexe enquanto as palavras chegam.
+    // Balão cresce com uma mola suave a partir do rabinho e a boquinha do
+    // Pulsinho mexe enquanto as palavras chegam.
     teaser.querySelector(".bd-teaser-bubble")?.animate?.(
-      [{ transform: "scale(.93) rotate(-1.4deg)" }, { transform: "scale(1.03) rotate(.5deg)", offset: 0.55 }, { transform: "none" }],
-      { duration: 420, easing: "cubic-bezier(.2,.9,.3,1)" },
+      [{ transform: "scale(.955)" }, { transform: "scale(1.012)", offset: 0.55 }, { transform: "none" }],
+      { duration: 460, easing: "cubic-bezier(.2,.9,.3,1)" },
     );
     teaser.classList.add("is-talking");
     pulsinhoTeaserTalkTimer = setTimeout(() => teaser.classList.remove("is-talking"), 260 + words * PULSINHO_TEASER_WORD_MS);
