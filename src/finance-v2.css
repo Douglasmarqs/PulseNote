@@ -1303,7 +1303,8 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 .bb-b-money { display: flex; align-items: baseline; gap: 6px; height: 50px; padding: 0 14px; border: 1px solid var(--bd-line-strong); border-radius: 14px; background: var(--bd-card); }
 .bb-b-money:focus-within { border-color: var(--bd-primary); box-shadow: 0 0 0 3px var(--bd-focus); }
 .bb-b-money em { font-style: normal; font-size: 15px; font-weight: 650; color: var(--bd-text-3); }
-.bb-b-money input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--bd-text); font: inherit; font-size: 24px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; outline: none; }
+.bb-b-money input,
+.bb-b-money input:focus { flex: 1; min-width: 0; width: auto; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0 !important; border-radius: 0; box-shadow: none !important; background: transparent !important; -webkit-appearance: none; appearance: none; color: var(--bd-text); font: inherit; font-size: 24px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; outline: none; }
 .bb-b-save { display: grid; gap: 6px; }
 .bb-b-seg { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 3px; border: 1px solid var(--bd-line); border-radius: 12px; background: var(--bd-card); }
 .bb-b-seg button { height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--bd-text-2); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; transition: background-color .18s ease, color .18s ease; }

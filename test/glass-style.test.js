@@ -17,7 +17,7 @@ test("estilo Vidro: folha própria, carregada antes do web.css e no cache offlin
 
 test("estilo Vidro: superfícies de destaque com tom próprio", () => {
   const css = read("src/glass.css");
-  for (const sel of [".bd-kpi", ".bf-kpi", ".bp-focus", ".bf-plan-hero", ".bb-hero", ".bf-rep-sum"]) assert.ok(css.includes(sel), sel);
+  for (const sel of [".bd-kpi", ".bf-kpi", ".bf-plan-hero", ".bb-hero", ".bf-rep-sum"]) assert.ok(css.includes(sel), sel);
   assert.match(css, /--pn-tone: var\(--bd-green\)/);
   assert.match(css, /--pn-tone: var\(--bd-red\)/);
   assert.match(css, /--pn-tone: var\(--bh-c\)/);

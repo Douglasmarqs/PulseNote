@@ -21,7 +21,8 @@ const { fetchGeminiJson, fetchGeminiGrounded, geminiAllowedForPersonalText, GEMI
 const { buildFinanceForecast } = require("./financeForecast");
 const { normalizeActions, ACTION_TYPES, formatWhen, money, addDays } = require("./pulsinhoActions");
 const { categoryHabits } = require("./financeCategories");
-const { challengeProgress, normalizeChallenge } = require("./challenges");
+const { challengeProgress } = require("./challenges");
+const { activeChallenges, challengeTitle } = require("./challengeMessages");
 
 const TIME_ZONE = "America/Sao_Paulo";
 const NAVIGATION_TARGETS = new Set(["dashboard", "finances", "planner", "notes", "settings", "profile"]);
@@ -298,22 +299,29 @@ function monthlyHistory(finances, today) {
 // responder "como estou no desafio do mercado?" com os números certos.
 // Gasto com categoria usa o Limite da categoria (fonte da verdade).
 function challengesForContext(state, ws, today) {
-  const limits = asArray(state?.finGoals);
-  return asArray(state?.challenges)
-    .map(normalizeChallenge)
-    .filter((ch) => ch && (ch.kind === "tasks" || ch.workspaceId === ws))
+  return activeChallenges(state)
+    .filter((ch) => ch.kind === "tasks" || ch.workspaceId === ws)
     .slice(0, 8)
     .map((ch) => {
-      const linked = ch.kind === "spend" && ch.categoryId
-        ? limits.find((g) => g && g.categoryId === ch.categoryId && (g.workspaceId || "personal") === ch.workspaceId && Number(g.limit) > 0)
-        : null;
-      const challenge = linked ? { ...ch, target: Number(linked.limit) } : ch;
-      const p = challengeProgress(challenge, { finances: state?.finances, tasks: state?.tasks }, today);
-      const tipo = { spend: "gastar no máximo", save: "sobrar no mês", nospend: "dias sem gastar", tasks: "tarefas concluídas na semana" }[ch.kind];
+      const p = challengeProgress(ch, {
+        finances: state?.finances, tasks: state?.tasks, savingsGoals: state?.savingsGoals, scheduledFinances: state?.scheduledFinances,
+      }, today);
+      const tipo = {
+        spend: "gastar no máximo",
+        save: ch.savingsId ? "guardar na caixinha até a data" : "sobrar no mês",
+        nospend: "dias sem gastar",
+        tasks: "tarefas concluídas na semana",
+        bills: "contas pagas até o vencimento",
+      }[ch.kind];
       return {
-        id: ch.id, tipo, categoria: ch.categoryId || "", alvo: challenge.target, atual: p.value,
-        situacao: { ok: "no ritmo", warn: "atenção", over: "passou do limite", done: "concluído" }[p.status] || p.status,
+        id: ch.id, tipo, titulo: challengeTitle(state, ch), categoria: ch.categoryId || "",
+        alvo: ch.kind === "bills" ? p.total : ch.target, atual: p.value,
+        situacao: { ok: "no ritmo", warn: "atenção", over: ch.kind === "bills" ? "conta paga com atraso" : "passou do limite", done: "concluído", lost: "caixinha excluída" }[p.status] || p.status,
         diasRestantes: p.daysLeft, sequencia: p.streak || 0, // meses seguidos (tarefas: semanas)
+        ...(p.remaining !== undefined ? { falta: p.remaining } : {}),
+        ...(p.perDay ? { porDia: p.perDay } : {}),
+        ...(ch.kind === "save" && ch.savingsId ? { caixinha: p.savingsName || "", prazo: p.deadline } : {}),
+        ...(ch.kind === "bills" && p.next ? { proximaConta: `${p.next.description} em ${p.next.due}` } : {}),
       };
     });
 }
@@ -413,7 +421,7 @@ QUANDO CRIAR AÇÕES
 • add_event: compromisso com dia marcado (reunião, consulta, aniversário, viagem, aula). Sem data clara, pergunte a data em vez de criar.
 • add_note: guardar uma informação/ideia ("anota que...", "anota: ...", "salva isso", "guarda essa ideia"). Em "content" coloque o texto que a pessoa quer guardar exatamente com as palavras dela (sem o "anota:"); em "title", um rótulo curto de 2 a 6 palavras.
 • add_goal / update_goal: criar meta (precisa de alvo numérico) ou registrar avanço ("avancei 200 na meta X" → mode "delta"; "já estou em 3 livros" → mode "absolute").
-• DESAFIOS do mês ("como estou no desafio do mercado?", "vou bater o desafio?"): responda com os números de "desafiosDoMes" do CONTEXTO (atual x alvo, situação, dias restantes). Eles são calculados sozinhos pelos lançamentos e tarefas — não existe ação para avançar um desafio; para criar ou mudar um, oriente: Planner → Desafios.
+• DESAFIOS do mês ("como estou no desafio do mercado?", "vou bater o desafio?"): responda com os números de "desafiosDoMes" do CONTEXTO (atual x alvo, falta, porDia, situação, dias restantes). Eles são calculados sozinhos pelos lançamentos, caixinhas, contas a pagar e tarefas — não existe ação para avançar um desafio; para criar ou mudar um, oriente: Planner → Desafios.
 • complete_task: "terminei/concluí/já fiz X".
 • CHECKLIST (lista de compras, de tarefas, de mala, de mudança… é uma nota com itens marcáveis):
   – add_checklist: "faz uma lista de mercado: leite, pão e café", "cria um checklist da viagem com…". title = nome curto da lista; items = cada item separado, como a pessoa escreveu (quantidade na frente: "2 leite").

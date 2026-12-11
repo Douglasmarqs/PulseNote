@@ -69,6 +69,7 @@ const { parseTextIntent, parseDeterministicIntent, findBestMatch, findBestMatche
 const { buildPdfReportBuffer, buildTextPdfBuffer } = require("./_lib/buildPdfReport");
 const { getRuntimeConfig, assertFeatureEnabled } = require("./_lib/adminConfig");
 const { getUserEntitlements } = require("./_lib/admin");
+const { challengeLinesAfterSpend } = require("./_lib/challengeMessages");
 const { listAutopilotSuggestions, executeAutopilotSuggestion } = require("./_lib/autopilotService");
 const { findSuggestion, formatSuggestionsForWhatsApp } = require("./_lib/autopilot");
 const { checkAutopilotAccess } = require("./_lib/autopilotAccess");
@@ -863,7 +864,20 @@ function matchClarificationReply(text, options, categories) {
 // metas e no detalhamento por categoria dentro do app.
 // `rawMessage`: o texto exatamente como a pessoa mandou (ou um marcador
 // pra lançamentos por foto) — guardado pra auditoria, nunca reescrito.
+// Desafios ficam no documento da pessoa; num espaço compartilhado os
+// lançamentos estão no documento do espaço — então lemos os desafios antes.
+async function loadOwnChallenges(fb, uid) {
+  try {
+    const snap = await fb.firestore().collection("userData").doc(uid).get();
+    const own = snap.exists ? snap.data()?.data || {} : {};
+    return Array.isArray(own.challenges) ? own.challenges : [];
+  } catch {
+    return [];
+  }
+}
+
 async function appendFinanceEntry(fb, uid, entry, rawMessage) {
+  const ownChallenges = currentWorkspace().shared ? await loadOwnChallenges(fb, uid) : null;
   return withFinanceData(fb, uid, (state, { inWs, workspace }) => {
     const finances = Array.isArray(state.finances) ? state.finances : (state.finances = []);
     // Como a pessoa já categorizou essa descrição antes vale mais que o
@@ -883,7 +897,7 @@ async function appendFinanceEntry(fb, uid, entry, rawMessage) {
       date: entry.date,
       whatsappRawMessage: rawMessage || "",
       paymentMethod: paymentMethodForEntry(entry, rawMessage),
-      ...(workspace.id !== "personal" ? { workspaceId: workspace.id } : {}),
+      ...(workspace.id !== "personal" ? { workspaceId: workspace.id, addedBy: uid } : {}),
     };
     finances.unshift(record);
     const categoryGoal = (state.finGoals || []).find((goal) => inWs(goal) && goal.categoryId === entry.categoryId && Number(goal.limit) > 0);
@@ -894,7 +908,20 @@ async function appendFinanceEntry(fb, uid, entry, rawMessage) {
         .reduce((sum, item) => sum + Number(item.amount || 0), 0);
       record.budgetUsagePercent = Math.round((spent / Number(categoryGoal.limit)) * 10000) / 100;
     }
-    return record;
+    // "⚠️ Desafio Delivery até R$ 300: você está em R$ 268…" — só na
+    // resposta (cópia do registro), nada disso é gravado no lançamento.
+    let challengeLines = [];
+    if (record.type === "despesa") {
+      try {
+        challengeLines = challengeLinesAfterSpend(state, {
+          workspaceId: workspace.id, categoryId: record.category, today: getTodayInBrazil(),
+          challenges: ownChallenges || state.challenges,
+        });
+      } catch {
+        challengeLines = [];
+      }
+    }
+    return challengeLines.length ? { ...record, challengeLines } : record;
   }, "append_finance");
 }
 
@@ -1017,9 +1044,14 @@ function formatWhatsAppFinanceConfirmation(record, entry, categories) {
   const heading = record?.type === "receita" ? "Nova Receita Registrada!" : "Novo Gasto Registrado!";
   const paymentMethod = typeof record?.paymentMethod === "string"
     ? record.paymentMethod : inferPaymentMethod(record?.whatsappRawMessage);
-  const budgetLine = Number.isFinite(Number(record?.budgetUsagePercent))
-    ? `\n📣 Você já utilizou ${Number(record.budgetUsagePercent).toFixed(2)}% do seu limite mensal.`
-    : "";
+  // Com um desafio na categoria, a linha dele já diz quanto falta (e é o
+  // mesmo limite) — não repete o "% do limite".
+  const challengeLines = Array.isArray(record?.challengeLines) ? record.challengeLines : [];
+  const budgetLine = challengeLines.length
+    ? `\n\n${challengeLines.join("\n")}`
+    : Number.isFinite(Number(record?.budgetUsagePercent))
+      ? `\n📣 Você já utilizou ${Number(record.budgetUsagePercent).toFixed(2)}% do seu limite mensal.`
+      : "";
   return [
     `✅ ${heading}`,
     `📝 Descrição: ${record?.description || entry.description}`,

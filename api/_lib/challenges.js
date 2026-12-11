@@ -8,11 +8,13 @@
 //
 // Tipos:
 //   spend   → gastar até R$ X no mês (numa categoria ou em tudo)
-//   save    → fechar o mês com sobra de R$ X (receitas − despesas)
+//   save    → guardar R$ X numa caixinha até uma data (savingsId); sem
+//             caixinha (desafios antigos), fechar o mês com sobra de R$ X
 //   nospend → N dias do mês sem gastar com uma categoria
 //   tasks   → concluir N tarefas por semana
+//   bills   → pagar todas as contas a pagar do mês até o vencimento
 
-const CHALLENGE_KINDS = ["spend", "save", "nospend", "tasks"];
+const CHALLENGE_KINDS = ["spend", "save", "nospend", "tasks", "bills"];
 
 function isoParts(iso) {
   const [y, m, d] = String(iso || "").split("-").map(Number);
@@ -87,13 +89,52 @@ function tasksDoneOn(tasks, isoDays) {
 
 function round2(value) { return Math.round(value * 100) / 100; }
 
+function daysBetween(fromIso, toIso) {
+  const a = isoParts(fromIso);
+  const b = isoParts(toIso);
+  return Math.round((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / 86400000);
+}
+
+// Contas a pagar (agendadas) que vencem no mês. Paga em dia = o lançamento
+// do pagamento (ou paidAt) não passou do vencimento. Sem pagar e já
+// vencida conta como atrasada.
+function billsOfMonth(data, monthKey, workspaceId, today) {
+  const finances = Array.isArray(data.finances) ? data.finances : [];
+  return (Array.isArray(data.scheduledFinances) ? data.scheduledFinances : [])
+    .filter((b) => b && b.type !== "receita" && b.status !== "cancelled" && String(b.date || "").startsWith(monthKey) && inWorkspace(b, workspaceId))
+    .map((b) => {
+      const due = String(b.date).slice(0, 10);
+      const paid = b.status === "paid";
+      const entry = paid ? finances.find((f) => f && f.scheduledId && f.scheduledId === b.id) : null;
+      const paidOn = paid ? String(entry?.date || b.paidAt || "").slice(0, 10) : "";
+      const late = paid ? Boolean(paidOn && paidOn > due) : due < today;
+      return { id: b.id, description: String(b.description || ""), amount: Number(b.amount) || 0, due, paid, onTime: paid && !late, late };
+    })
+    .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0));
+}
+
+// Quem lançou o quê nos espaços compartilhados (Casal/Família): só conta
+// lançamentos que trazem addedBy (o app passou a gravar o uid de quem lança).
+function spendByMember(entries, categoryId) {
+  const totals = new Map();
+  for (const f of entries) {
+    if (f.type !== "despesa" || (categoryId && categoryOf(f) !== categoryId) || !f.addedBy) continue;
+    totals.set(f.addedBy, (totals.get(f.addedBy) || 0) + (Number(f.amount) || 0));
+  }
+  return [...totals.entries()].map(([uid, value]) => ({ uid, value: round2(value) })).sort((a, b) => b.value - a.value);
+}
+
 // Resultado de um mês fechado (para a sequência "3 meses seguidos").
-function monthMet(ch, finances, monthKey) {
-  const entries = monthEntries(finances, monthKey, ch.workspaceId);
+function monthMet(ch, data, monthKey) {
+  const entries = monthEntries(data.finances, monthKey, ch.workspaceId);
   const target = Number(ch.target) || 0;
   if (ch.kind === "spend") return spentIn(entries, ch.categoryId) <= target;
-  if (ch.kind === "save") return balanceOf(entries) >= target;
+  if (ch.kind === "save") return !ch.savingsId && balanceOf(entries) >= target;
   if (ch.kind === "nospend") return daysInMonthKey(monthKey) - daysWithSpend(entries, ch.categoryId).size >= target;
+  if (ch.kind === "bills") {
+    const bills = billsOfMonth(data, monthKey, ch.workspaceId, `${monthKey}-${pad(daysInMonthKey(monthKey))}~`);
+    return bills.length > 0 && bills.every((b) => b.onTime);
+  }
   return false;
 }
 
@@ -114,11 +155,12 @@ function streakFor(ch, data, today) {
     }
     return streak;
   }
+  if (ch.kind === "save" && ch.savingsId) return 0;
   let monthKey = monthInfo(today).monthKey;
   for (let i = 0; i < 24; i += 1) {
     monthKey = previousMonthKey(monthKey);
     if (`${monthKey}-${pad(daysInMonthKey(monthKey))}` < created) break;
-    if (monthMet(ch, data.finances, monthKey)) streak += 1;
+    if (monthMet(ch, data, monthKey)) streak += 1;
     else break;
   }
   return streak;
@@ -141,7 +183,35 @@ function challengeProgress(ch, data = {}, today) {
     const projected = month.day >= 5 ? round2((spentSoFar / month.day) * month.daysInMonth + (value - spentSoFar)) : value;
     const perDay = round2(Math.max(0, target - value) / month.daysLeft);
     const status = value > target ? "over" : month.day >= 7 && projected > target * 1.1 && value / (target || 1) > pace + 0.1 ? "warn" : "ok";
-    return { ...base, value, pct: target ? value / target : 0, projected, perDay, remaining: round2(Math.max(0, target - value)), status };
+    const byMember = (ch.workspaceId || "personal") !== "personal" ? spendByMember(entries, ch.categoryId) : [];
+    return { ...base, value, pct: target ? value / target : 0, projected, perDay, remaining: round2(Math.max(0, target - value)), byMember, status };
+  }
+
+  if (kind === "save" && ch.savingsId) {
+    const goal = (Array.isArray(data.savingsGoals) ? data.savingsGoals : []).find((g) => g && g.id === ch.savingsId);
+    const start = String(ch.createdAt || "").slice(0, 10) || today;
+    const deadline = String(ch.deadline || "").slice(0, 10) || `${start.slice(0, 7)}-${pad(daysInMonthKey(start.slice(0, 7)))}`;
+    const totalDays = Math.max(1, daysBetween(start, deadline) + 1);
+    const elapsed = Math.min(totalDays, Math.max(0, daysBetween(start, today) + 1));
+    const daysLeft = Math.max(0, daysBetween(today, deadline) + 1);
+    const ended = today > deadline;
+    if (!goal) return { ...base, pace: elapsed / totalDays, daysLeft, deadline, ended, value: 0, pct: 0, remaining: target, perDay: 0, perWeek: 0, savingsName: "", status: "lost" };
+    const value = round2(Math.max(0, (Number(goal.saved) || 0) - (Number(ch.baseline) || 0)));
+    const remaining = round2(Math.max(0, target - value));
+    const perDay = daysLeft ? round2(remaining / daysLeft) : remaining;
+    const perWeek = daysLeft > 7 ? round2(remaining / (daysLeft / 7)) : remaining;
+    const status = value >= target ? "done" : ended ? "over" : value >= target * (elapsed / totalDays) - 0.005 ? "ok" : "warn";
+    return { ...base, pace: elapsed / totalDays, daysLeft, deadline, ended, value, pct: target ? value / target : 0, remaining, perDay, perWeek, savingsName: String(goal.name || ""), status };
+  }
+
+  if (kind === "bills") {
+    const bills = billsOfMonth(data, month.monthKey, ch.workspaceId, today);
+    const value = bills.filter((b) => b.onTime).length;
+    const late = bills.filter((b) => b.late);
+    const dueSoFar = bills.filter((b) => b.due <= today).length;
+    const next = bills.find((b) => !b.paid && !b.late) || null;
+    const status = !bills.length ? "ok" : late.length ? "over" : value === bills.length ? "done" : "ok";
+    return { ...base, target: bills.length, pace: bills.length ? dueSoFar / bills.length : pace, value, total: bills.length, late: late.length, lateNames: late.map((b) => b.description), next, pct: bills.length ? value / bills.length : 0, remaining: bills.length - value, status };
   }
 
   if (kind === "save") {
@@ -181,7 +251,7 @@ function challengeHistoryAverage(ch, data = {}, today) {
     const entries = monthEntries(data.finances, monthKey, ch.workspaceId);
     if (!entries.length) continue;
     if (ch.kind === "spend") values.push(spentIn(entries, ch.categoryId));
-    else if (ch.kind === "save") values.push(balanceOf(entries));
+    else if (ch.kind === "save" && !ch.savingsId) values.push(balanceOf(entries));
     else if (ch.kind === "nospend") values.push(daysInMonthKey(monthKey) - daysWithSpend(entries, ch.categoryId).size);
   }
   if (ch.kind === "tasks") {
@@ -197,9 +267,9 @@ function challengeHistoryAverage(ch, data = {}, today) {
 function normalizeChallenge(raw) {
   if (!raw || typeof raw !== "object") return null;
   const kind = CHALLENGE_KINDS.includes(raw.kind) ? raw.kind : "";
-  const target = Number(raw.target);
-  if (!kind || !Number.isFinite(target) || target <= 0) return null;
-  return {
+  const target = kind === "bills" ? 0 : Number(raw.target);
+  if (!kind || !Number.isFinite(target) || (kind !== "bills" && target <= 0)) return null;
+  const out = {
     id: String(raw.id || ""),
     kind,
     target: kind === "tasks" || kind === "nospend" ? Math.round(target) : round2(target),
@@ -207,6 +277,12 @@ function normalizeChallenge(raw) {
     workspaceId: String(raw.workspaceId || "personal"),
     createdAt: String(raw.createdAt || ""),
   };
+  if (kind === "save" && raw.savingsId) {
+    out.savingsId = String(raw.savingsId);
+    out.baseline = round2(Math.max(0, Number(raw.baseline) || 0));
+    out.deadline = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.deadline || "")) ? String(raw.deadline) : "";
+  }
+  return out;
 }
 
 module.exports = { CHALLENGE_KINDS, monthInfo, weekDays, challengeProgress, challengeHistoryAverage, normalizeChallenge };

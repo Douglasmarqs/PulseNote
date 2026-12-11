@@ -135,7 +135,7 @@ test("ações de finanças são separadas das demais", () => {
 // ---------- WhatsApp ligado ao modo ----------
 test("WhatsApp: resolve o modo por mensagem e não grava mais tudo como 'personal'", () => {
   assert.match(webhook, /workspace = await resolveWorkspace\(fb\.firestore\(\), uid, state\)/);
-  assert.match(webhook, /async function appendFinanceEntry\(fb, uid, entry, rawMessage\) \{\n  return withFinanceData\(/);
+  assert.match(webhook, /async function appendFinanceEntry\(fb, uid, entry, rawMessage\) \{\n  const ownChallenges = [^\n]+\n  return withFinanceData\(/);
   assert.match(webhook, /async function scheduleBillFromWhatsApp\(fb, uid, entry, dueDate\) \{\n  return withFinanceData\(/);
   assert.doesNotMatch(webhook, /status: "scheduled",\n\s*workspaceId: "personal"/);
   for (const name of ["searchFinanceEntries", "buildBalanceSummary", "buildMonthlyReport"]) {
