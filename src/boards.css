@@ -1088,7 +1088,7 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
 @keyframes bfPulse { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--bd-red) 18%, transparent); } }
 #cancelEditExpense { grid-column: 1 / -1; height: 36px; border: 1px solid var(--bd-line-strong) !important; border-radius: 10px !important; background: var(--bd-card-2) !important; color: var(--bd-text-2) !important; }
 #cancelEditExpense[hidden] { display: none; }
-.fin-form-card.month-closed .bf-fields { opacity: .55; pointer-events: none; }
+.fin-form-card.month-closed .bf-fields, .fin-form-card.month-closed .bf-ai { opacity: .55; pointer-events: none; }
 
 .bf-cal { padding: 14px 14px 12px; }
 .bf-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
@@ -3215,3 +3215,27 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
 .bd-btn--danger { border-color: color-mix(in srgb, var(--bd-red) 45%, transparent) !important; color: var(--bd-red) !important; }
 .bd-task-ask.is-done { display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-size: 12.5px; color: var(--bd-text-2); }
 .bd-task-ask.is-done .i { flex: none; width: 15px; height: 15px; color: var(--bd-green); stroke-width: 2.6; }
+
+/* ── Lançar com IA (Novo lançamento): uma linha, resumo do que preencheu ── */
+.bf-ai { display: grid; gap: 6px; margin-bottom: 12px; }
+.bf-ai-row { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 4px 0 11px; border: 1px solid var(--bd-line-strong); border-radius: 12px; background: color-mix(in srgb, var(--bd-primary) 5%, var(--bd-input)); transition: border-color .15s, box-shadow .15s; }
+.bf-ai-row:focus-within { border-color: var(--bd-primary); box-shadow: var(--bd-focus); }
+.bf-ai-spark { width: 16px; height: 16px; flex: none; color: var(--bd-violet); }
+#financesView .bf-ai-row input { flex: 1; min-width: 0; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: 0; color: var(--bd-text); font: inherit; font-size: 13.5px; }
+#financesView .bf-ai-row button { display: grid; place-items: center; flex: none; width: 34px; height: 34px; min-height: 0; padding: 0; border: 0; border-radius: 9px; background: var(--bd-primary); color: #fff; box-shadow: none; cursor: pointer; transition: opacity .15s, transform .12s; }
+#financesView .bf-ai-row button:disabled { opacity: .35; cursor: default; }
+#financesView .bf-ai-row button:not(:disabled):active { transform: scale(.94); }
+#financesView .bf-ai-row button .i { width: 16px; height: 16px; }
+#financesView .bf-ai.is-busy .bf-ai-row button { opacity: 1; }
+.bf-ai.is-busy .bf-ai-row button .i { display: none; }
+.bf-ai.is-busy .bf-ai-row button::after { content: ""; width: 14px; height: 14px; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff; border-radius: 50%; animation: bfAiSpin .8s linear infinite; }
+@keyframes bfAiSpin { to { transform: rotate(360deg); } }
+.bf-ai-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; padding: 0 2px; font-size: 12.5px; line-height: 1.45; color: var(--bd-text-2); }
+.bf-ai-status[hidden] { display: none; }
+.bf-ai-status b { color: var(--bd-text); font-weight: 700; }
+.bf-ai-status.is-error { color: var(--bd-red); }
+.bf-ai-undo { padding: 0; border: 0; background: none; color: var(--bd-primary); font: inherit; font-weight: 650; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+/* Campos que a IA acabou de preencher piscam de leve */
+.bf-input.is-ai-filled { animation: bfAiFilled 1.4s ease-out; }
+@keyframes bfAiFilled { 0%, 35% { border-color: var(--bd-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bd-primary) 22%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .bf-input.is-ai-filled { animation: none; } .bf-ai.is-busy .bf-ai-row button::after { animation-duration: 2s; } }

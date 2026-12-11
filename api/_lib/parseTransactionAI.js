@@ -78,10 +78,12 @@ async function callGeminiForEntry({ contents, categories, today, mediaMode = fal
     // (JSON incompleto → "não consegui ler"). Raciocínio baixo + folga.
     // Uma tentativa só: se falhar, quem tenta de novo é o GPT/Claude
     // (parseTransactionImage), dentro do tempo da Function e do app.
+    // Texto: mesmo cuidado — com 200 o raciocínio padrão podia cortar o JSON.
     timeoutMs: mediaMode ? 20000 : 9000,
-    ...(mediaMode ? { thinkingLevel: "low", attempts: 1 } : {}),
+    thinkingLevel: "low",
+    ...(mediaMode ? { attempts: 1 } : {}),
     generationConfig: {
-      maxOutputTokens: mediaMode ? 2048 : 200,
+      maxOutputTokens: mediaMode ? 2048 : 1024,
       responseMimeType: "application/json",
       responseSchema: {
         type: "object",

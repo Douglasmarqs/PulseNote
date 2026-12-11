@@ -155,7 +155,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="PulseNote" />
 
-    <link rel="stylesheet" href="/src/styles.css?v=42" />
+    <link rel="stylesheet" href="/src/styles.css?v=43" />
     <link rel="stylesheet" href="/src/auth.css?v=39" />
     <!-- Camada responsiva final: concentra os ajustes mobile do app em um
          único arquivo, carregado depois da base para evitar regras dispersas
@@ -168,11 +168,11 @@
     <!-- Camada de experiência: uma linguagem única para todas as áreas. -->
     <link rel="stylesheet" href="/src/experience.css?v=7" />
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
-    <link rel="stylesheet" href="/src/boards.css?v=37" />
+    <link rel="stylesheet" href="/src/boards.css?v=38" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
-    <link rel="stylesheet" href="/src/refine.css?v=8" />
+    <link rel="stylesheet" href="/src/refine.css?v=9" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
-    <link rel="stylesheet" href="/src/finance-v2.css?v=16" />
+    <link rel="stylesheet" href="/src/finance-v2.css?v=17" />
     <!-- Perfil v3 -->
     <link rel="stylesheet" href="/src/profile-v3.css?v=6" />
     <!-- Experiência no navegador: profundidade, barra lateral viva, movimento -->
@@ -1287,6 +1287,15 @@
                     </div>
                   </header>
 
+                  <!-- Lançar com IA: uma frase preenche o formulário abaixo (nada é salvo sem "Registrar"). -->
+                  <div class="bf-ai" id="aiQuickEntry">
+                    <div class="bf-ai-row">
+                      <svg class="i bf-ai-spark" aria-hidden="true"><use href="#i-sparkle"/></svg>
+                      <input id="aiQuickText" type="text" placeholder="Descreva: almoço 32 ontem" maxlength="160" autocomplete="off" enterkeyhint="go" aria-label="Lançar com IA: descreva o gasto ou a receita numa frase" aria-describedby="aiQuickStatus" />
+                      <button type="button" id="aiQuickSubmit" aria-label="Preencher com IA" disabled><svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
+                    </div>
+                    <p class="bf-ai-status" id="aiQuickStatus" role="status" aria-live="polite" hidden></p>
+                  </div>
 
                   <form id="expenseForm" class="bf-fields">
                     <input id="expenseId" type="hidden" value="" />
@@ -2168,7 +2177,7 @@
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=36" defer></script>
     <script src="/src/web-motion.js?v=32" defer></script>
-    <script type="module" src="/src/app.js?v=102"></script>
+    <script type="module" src="/src/app.js?v=103"></script>
     <script type="module" src="/src/push-notifications.js?v=35"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>

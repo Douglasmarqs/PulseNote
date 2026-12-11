@@ -129,3 +129,17 @@ test("app: foto comprida mantém resolução; resposta sem JSON vira mensagem cl
   const vercel = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "vercel.json"), "utf8"));
   assert.equal(vercel.functions["api/parse-transaction.js"].maxDuration, 60);
 });
+
+test("texto (Lançar com IA): Gemini com raciocínio baixo e folga — '200' cortava o JSON", async () => {
+  await withFetch(
+    () => geminiOk({ type: "despesa", amount: 32, categoryId: "mercado", description: "Almoço", date: "2026-12-10" }),
+    async (calls) => {
+      const result = await ai.parseTransactionText({ text: "almoço 32 ontem", categories, today: "2026-12-11" });
+      assert.equal(result.ok, true);
+      assert.equal(result.entry.amount, 32);
+      const config = calls[0].body.generationConfig;
+      assert.ok(config.maxOutputTokens >= 1024);
+      assert.equal(config.thinkingConfig.thinkingLevel, "low");
+    },
+  );
+});

@@ -30,16 +30,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=102";
+} from "./app/profile.js?v=103";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=102";
+} from "./app/xlsx-export.js?v=103";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=102";
-import { normalizeMoneyWords } from "./app/money-words.js?v=102";
+} from "./app/recurring.js?v=103";
+import { normalizeMoneyWords } from "./app/money-words.js?v=103";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -4521,7 +4521,7 @@ function applyFinanceSpacePermissions() {
   const space = sharedFinanceSpace(activeWorkspaceId);
   const readOnly = Boolean(space && !space.canEdit);
   document.querySelector("#financesView")?.classList.toggle("is-readonly-space", readOnly);
-  for (const selector of ["#expenseForm input", "#expenseForm select", "#expenseForm button", "#finCloseMonth", "#finReopenMonth", "#finAddAccount", "#finAddCard", "#finCardForm input", "#finCardForm button", "#finOpenGoalsModal", "#finOpenRecurModal", "#finOpenSavingsModal", "#finOpenRuleModal", "#finOpenSchedModal", "#finAutoFab"]) {
+  for (const selector of ["#expenseForm input", "#expenseForm select", "#expenseForm button", "#aiQuickText", "#finCloseMonth", "#finReopenMonth", "#finAddAccount", "#finAddCard", "#finCardForm input", "#finCardForm button", "#finOpenGoalsModal", "#finOpenRecurModal", "#finOpenSavingsModal", "#finOpenRuleModal", "#finOpenSchedModal", "#finAutoFab"]) {
     document.querySelectorAll(selector).forEach((element) => { element.disabled = readOnly; });
   }
 }
@@ -4955,6 +4955,8 @@ function bindForms() {
       if (link) openBudgetSheet(link.dataset.impactLimit, Number(link.dataset.limit) || undefined);
     });
   }
+
+  bindAiQuickEntry();
 
   // Popula o select (oculto) de categorias e sincroniza o botão visível
   // na primeira carga
@@ -13522,7 +13524,7 @@ function parseFinanceText(text) {
 // Preenche o formulário de Finanças com o que foi reconhecido (pela IA ou
 // pela heurística local) — o usuário ainda revisa e confirma clicando em
 // "Registrar"; nada é salvo automaticamente.
-function fillExpenseFormFrom(result, source = "") {
+function fillExpenseFormFrom(result, source = "", { scroll = true } = {}) {
   document.querySelectorAll("[data-fin-type]").forEach((b) => b.classList.toggle("active", b.dataset.finType === result.type));
   document.querySelector("#expenseType").value = result.type;
   document.querySelector(".fin-form-card")?.classList.toggle("is-receita", result.type === "receita");
@@ -13538,7 +13540,147 @@ function fillExpenseFormFrom(result, source = "") {
   finApplyRuleToForm(result.description);
   updateExpenseImpact();
 
-  document.querySelector("#expenseAmount")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (scroll) document.querySelector("#expenseAmount")?.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+// ── Lançar com IA ─────────────────────────────────────────────────────
+// Uma frase ("almoço 32 ontem", "recebi 1.500 do freela") preenche o
+// formulário; a pessoa confere e toca em Registrar. Mostra embaixo o que
+// foi preenchido, destaca os campos e permite desfazer. Sem IA (cota,
+// rede, servidor), usa o reconhecimento local.
+const AI_QUICK_ERRORS = {
+  ai_not_configured: "A IA não está disponível agora.",
+  unauthorized: "Sua sessão expirou. Recarregue a página e entre de novo.",
+  ai_rate_limited: "A IA está ocupada agora.",
+  daily_limit: "Você chegou ao limite diário de leituras pela IA.",
+  timeout: "A IA demorou para responder.",
+  offline: "Sem internet.",
+  network: "Não deu para falar com a IA.",
+};
+
+function expenseFormSnapshot() {
+  return {
+    type: document.querySelector("#expenseType")?.value || "despesa",
+    amount: document.querySelector("#expenseAmount")?.value || "",
+    description: document.querySelector("#expenseDescription")?.value || "",
+    date: document.querySelector("#expenseDate")?.value || todayIso,
+    categoryId: document.querySelector("#expenseCategory")?.value || "",
+  };
+}
+
+function restoreExpenseForm(snap) {
+  document.querySelectorAll("[data-fin-type]").forEach((b) => b.classList.toggle("active", b.dataset.finType === snap.type));
+  document.querySelector("#expenseType").value = snap.type;
+  document.querySelector(".fin-form-card")?.classList.toggle("is-receita", snap.type === "receita");
+  populateCategorySelect(snap.categoryId || null, snap.type);
+  document.querySelector("#expenseAmount").value = snap.amount;
+  document.querySelector("#expenseDescription").value = snap.description;
+  document.querySelector("#expenseDate").value = snap.date;
+  finPendingEntrySource = "";
+  updateExpenseImpact();
+}
+
+function flashAiFilledFields() {
+  for (const selector of ["#expenseAmount", "#expenseDescription", "#expenseDate", "#expenseCategoryTrigger"]) {
+    const box = document.querySelector(selector)?.closest(".bf-input") || document.querySelector(selector);
+    if (!box) continue;
+    box.classList.remove("is-ai-filled");
+    void box.offsetWidth; // reinicia a animação
+    box.classList.add("is-ai-filled");
+    box.addEventListener("animationend", () => box.classList.remove("is-ai-filled"), { once: true });
+  }
+}
+
+function aiQuickPlaceholder() {
+  return document.querySelector("#expenseType")?.value === "receita" ? "Descreva: recebi 1.500 do freela" : "Descreva: almoço 32 ontem";
+}
+
+function bindAiQuickEntry() {
+  const wrap = document.querySelector("#aiQuickEntry");
+  const input = document.querySelector("#aiQuickText");
+  const button = document.querySelector("#aiQuickSubmit");
+  const status = document.querySelector("#aiQuickStatus");
+  if (!wrap || !input || !button || !status) return;
+  let busy = false;
+  let undoSnap = null;
+
+  const setStatus = (html, { error = false } = {}) => {
+    status.innerHTML = html;
+    status.hidden = !html;
+    status.classList.toggle("is-error", error);
+  };
+  const syncButton = () => { button.disabled = busy || input.value.trim().length < 2; };
+  input.addEventListener("input", () => {
+    syncButton();
+    if (status.classList.contains("is-error")) setStatus("");
+  });
+  document.querySelectorAll("[data-fin-type]").forEach((b) => b.addEventListener("click", () => { input.placeholder = aiQuickPlaceholder(); }));
+
+  status.addEventListener("click", (event) => {
+    if (!event.target.closest("[data-ai-undo]") || !undoSnap) return;
+    restoreExpenseForm(undoSnap);
+    undoSnap = null;
+    input.placeholder = aiQuickPlaceholder();
+    setStatus("Desfeito. O formulário voltou como estava.");
+  });
+
+  async function run() {
+    if (busy) return;
+    const text = normalizeMoneyWords(input.value.trim());
+    if (text.length < 2) return;
+    if (!/\d/.test(text)) {
+      setStatus('Inclua o valor na frase — ex.: "almoço 32".', { error: true });
+      input.focus();
+      return;
+    }
+    busy = true;
+    wrap.classList.add("is-busy");
+    syncButton();
+    setStatus("Lendo com IA…");
+    let result = null;
+    let note = "";
+    try {
+      const data = await finCallParser({ text }, { timeoutMs: 20000 });
+      if (data?.amount > 0) result = { ...data, type: data.type === "receita" ? "receita" : "despesa", date: data.date || todayIso };
+      else throw { handled: true, code: data?.error };
+    } catch (err) {
+      if (!err?.handled) console.error("Erro ao chamar a IA:", err);
+      const local = parseFinanceText(text);
+      if (local.amount > 0) {
+        result = local;
+        note = ` ${AI_QUICK_ERRORS[err?.code] || "A IA não respondeu."} Preenchido sem IA.`;
+      } else {
+        setStatus(`${escapeHtml(AI_QUICK_ERRORS[err?.code] || "Não entendi essa frase.")} Tente "almoço 32 ontem" ou preencha abaixo.`, { error: true });
+      }
+    } finally {
+      busy = false;
+      wrap.classList.remove("is-busy");
+      syncButton();
+    }
+    if (!result) return;
+    undoSnap = expenseFormSnapshot();
+    // O formulário está logo abaixo do campo: sem rolar, o resumo fica à vista.
+    fillExpenseFormFrom(result, note ? "" : "IA", { scroll: false });
+    flashAiFilledFields();
+    input.value = "";
+    input.placeholder = aiQuickPlaceholder();
+    syncButton();
+    const filled = expenseFormSnapshot();
+    const parts = [
+      filled.type === "receita" ? "Receita" : "Despesa",
+      `<b>${escapeHtml(formatCurrency(result.amount))}</b>`,
+      escapeHtml(finCatName(filled.categoryId)),
+      escapeHtml(finPrettyDate(filled.date).toLowerCase()),
+    ];
+    setStatus(`<span>${parts.join(" · ")}. Confira e toque em Registrar.${escapeHtml(note)}</span><button type="button" class="bf-ai-undo" data-ai-undo>Desfazer</button>`);
+  }
+
+  button.addEventListener("click", run);
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") { event.preventDefault(); run(); }
+  });
+  // Ao registrar ou limpar o formulário, o resumo antigo some.
+  document.querySelector("#expenseForm")?.addEventListener("submit", () => { undoSnap = null; setStatus(""); });
 }
 
 // Evita repetir o mesmo aviso de meta várias vezes na mesma sessão

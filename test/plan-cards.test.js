@@ -46,11 +46,17 @@ test("sem vantagens escritas, a vitrine usa as do próprio plano; comparação e
   const pc = await load();
   const benefits = pc.planBenefits({ priceCents: 0, features: { whatsapp: true } });
   assert.ok(benefits.includes("Pulsinho no WhatsApp"));
-  assert.ok(benefits.includes("Pulsinho com IA"));
-  assert.ok(!benefits.some((b) => /\d+ conversas/.test(b)), "a quantidade diária não é anunciada");
-  assert.deepEqual(pc.planBenefits({ benefits: ["Pulsinho com IA · 10 conversas/dia", "Backup"] }), ["Pulsinho com IA", "Backup"], "texto antigo salvo no painel perde o número");
-  assert.match(pc.renderComparison(pc.DEMO_PLANS), /Conversas com IA/);
-  assert.doesNotMatch(pc.renderComparison(pc.DEMO_PLANS), /conversas\/dia|<b>(10|50|200)<\/b>/);
+  assert.ok(benefits.includes("Pulsinho com IA · 50 conversas/dia"), "grátis sem limite no painel: padrão 50");
+  assert.ok(pc.planBenefits({ priceCents: 990 }).includes("Pulsinho com IA · 200 conversas/dia"), "pago: padrão 200");
+  assert.ok(pc.planBenefits({ aiDailyLimit: 0 }).includes("Pulsinho com IA sem limite"));
+  // texto escrito no painel (com número antigo ou sem número) mostra o limite real do plano
+  assert.deepEqual(pc.planBenefits({ aiDailyLimit: 50, benefits: ["Pulsinho com IA · 10 conversas/dia", "Backup"] }), ["Pulsinho com IA · 50 conversas/dia", "Backup"]);
+  assert.deepEqual(pc.planBenefits({ aiDailyLimit: 120, benefits: ["Pulsinho com IA"] }), ["Pulsinho com IA · 120 conversas/dia"]);
+  const comparison = pc.renderComparison(pc.DEMO_PLANS);
+  assert.match(comparison, /Conversas com IA por dia/);
+  assert.match(comparison, /<b>50<\/b>/);
+  assert.match(comparison, /<b>200<\/b>/);
+  assert.match(comparison, /<b>Sem limite<\/b>/);
   assert.equal(pc.renderComparison([pro]), "", "comparação só com 2+ planos");
   assert.match(pc.renderIntervalToggle(pc.DEMO_PLANS, "year"), /aria-checked="true" class="is-on" data-plan-interval="year"/);
   assert.equal(pc.renderIntervalToggle([{ priceCents: 990 }]), "", "sem preço anual, sem alternância");

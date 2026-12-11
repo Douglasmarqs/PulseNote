@@ -42,17 +42,23 @@ const ICON = {
   lock: svg('<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5v-3a3.5 3.5 0 017 0v3"/>'),
 };
 
+// Conversas com o Pulsinho por dia: o limite do plano (0 = sem limite) ou,
+// sem limite definido no painel, o padrão do servidor (aiQuota.js).
+export function aiDailyLimitOf(plan) {
+  if (Number.isInteger(plan?.aiDailyLimit)) return plan.aiDailyLimit;
+  return (Number(plan?.priceCents) || 0) > 0 ? 200 : 50;
+}
+
 export function aiLimitText(plan) {
-  // A quantidade diária não é anunciada: a pessoa só é avisada quando
-  // estiver perto do fim. "Sem limite" continua aparecendo.
-  return plan?.aiDailyLimit === 0 ? "Pulsinho com IA sem limite" : "Pulsinho com IA";
+  const limit = aiDailyLimitOf(plan);
+  return limit === 0 ? "Pulsinho com IA sem limite" : `Pulsinho com IA · ${limit} conversas/dia`;
 }
 
 // Nome antigo de um benefício salvo no painel antes da renomeação.
 const LEGACY_BENEFITS = { "pulse autopilot": PLAN_FEATURE_LABELS.autopilot };
-// Vantagem antiga com a quantidade de conversas ("· 10 conversas/dia"):
-// vira o texto atual, sem número.
-const AI_COUNT_BENEFIT = /^pulsinho com ia\s*[·•-]\s*\d+\s*conversas?\s*\/\s*dia$/i;
+// Vantagem do Pulsinho escrita no painel ("Pulsinho com IA" ou com um
+// número antigo, "· 10 conversas/dia"): mostra sempre o limite real do plano.
+const AI_COUNT_BENEFIT = /^pulsinho com ia(\s*[·•-]\s*\d+\s*conversas?\s*\/\s*dia)?$/i;
 
 // Vantagens exibidas: as escritas no painel; sem elas, as do próprio plano.
 export function planBenefits(plan) {
@@ -143,7 +149,7 @@ export function renderComparison(plans) {
   if (list.length < 2) return "";
   const rows = [
     ["Planner, notas, finanças e metas", () => true],
-    ["Conversas com IA", (plan) => (plan.aiDailyLimit === 0 ? "Sem limite" : true)],
+    ["Conversas com IA por dia", (plan) => { const limit = aiDailyLimitOf(plan); return limit === 0 ? "Sem limite" : String(limit); }],
     ...FEATURE_ORDER.map((key) => [PLAN_FEATURE_LABELS[key], (plan) => plan.features?.[key] === true]),
   ];
   const cell = (value) => (value === true ? `<span class="pc-yes" aria-label="Incluído">${ICON.check}</span>` : value === false ? `<span class="pc-no" aria-label="Não incluído">${ICON.dash}</span>` : `<b>${esc(value)}</b>`);
@@ -160,11 +166,11 @@ export function renderFaq() {
 // Dados de demonstração (prévia local do app e do painel — nunca reais).
 export const DEMO_PLANS = [
   { id: "gratis", name: "Essencial", tagline: "Para organizar o dia a dia", priceCents: 0, billingInterval: "month", accent: "slate", order: 10,
-    benefits: ["Planner, notas, finanças e metas", "Pulsinho com IA", "Backup e sincronização", "Lembretes no aparelho"],
+    benefits: ["Planner, notas, finanças e metas", "Pulsinho com IA · 50 conversas/dia", "Backup e sincronização", "Lembretes no aparelho"],
     features: { reminders: true, pushNotifications: true }, aiDailyLimit: 50, checkoutAvailable: false },
   { id: "pro", name: "Pro", tagline: "Tudo para quem quer ir além", priceCents: 2990, yearlyPriceCents: 29900, yearlySavingsPct: 17, billingInterval: "month",
     badge: "Mais popular", highlight: true, accent: "violet", order: 20, trialDays: 7, ctaLabel: "Assinar o Pro",
-    benefits: ["Tudo do Essencial", "Pulsinho com IA", "Pulsinho no WhatsApp", "Lançamentos por foto, áudio e PDF", "Lembretes no WhatsApp", "Relatórios em PDF"],
+    benefits: ["Tudo do Essencial", "Pulsinho com IA · 200 conversas/dia", "Pulsinho no WhatsApp", "Lançamentos por foto, áudio e PDF", "Lembretes no WhatsApp", "Relatórios em PDF"],
     features: { whatsapp: true, aiParsing: true, mediaRecognition: true, reminders: true, whatsappReminders: true, pushNotifications: true, pdfReports: true }, aiDailyLimit: 200, checkoutAvailable: true, checkoutAvailableYear: true },
   { id: "familia", name: "Família", tagline: "Finanças da casa, juntas", priceCents: 4990, yearlyPriceCents: 47900, yearlySavingsPct: 20, billingInterval: "month",
     accent: "green", order: 30,
