@@ -76,3 +76,17 @@ test("IA pede o emoji nos dois caminhos (Pulsinho e comando rápido)", () => {
   assert.match(hook, /const emoji = cleanFinanceEmoji\(entry\.emoji\) \|\| guessFinanceEmoji\(entry\.description, entry\.type\)/);
   assert.match(hook, /\.\.\.editedEmoji\(finances\[idx\], patch\)/);
 });
+
+test("app: o emoji da IA vira o ícone do lançamento quando a descrição não basta", () => {
+  const app = fs.readFileSync(require.resolve("../src/app.js"), "utf8");
+  assert.match(app, /function finEmojiIconName\(entry\) \{[^]*?FIN_EMOJI_SVG\[emoji\]/);
+  assert.match(app, /return finDescriptionIconName\(entry\.description, entry\.type\)\n    \|\| finEmojiIconName\(entry\)\n    \|\| finCategoryIconName\(entry\.category\)/);
+  assert.match(app, /const byText = finDescriptionIconName\(entry\.description, entry\.type\) \|\| finEmojiIconName\(entry\);/);
+  // todo emoji que o servidor escolhe pelas palavras tem ícone no app
+  const map = app.match(/const FIN_EMOJI_SVG = \{([^]*?)\n\};/)[1];
+  const keys = new Set([...map.matchAll(/"([^"]+)":"/g)].map((m) => m[1]));
+  const words = fs.readFileSync(require.resolve("../api/_lib/financeEmoji.js"), "utf8");
+  const used = [...words.matchAll(/\/, "([^"]+)"\]/g)].map((m) => m[1]);
+  assert.ok(used.length > 40);
+  assert.deepEqual(used.filter((e) => !keys.has(e) && !keys.has(e.replace(/️/g, ""))), []);
+});
