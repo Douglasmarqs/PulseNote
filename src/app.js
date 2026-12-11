@@ -4,7 +4,7 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
-import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, applyHabitSkip, HABIT_UNITS, HABIT_COUNT_MAX, HABIT_REMINDER_LIMIT, habitQuickAmounts, habitUnitPreset, formatHabitAmount, habitReminderText, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=111";
+import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, applyHabitSkip, isIsoDay, HABIT_UNITS, HABIT_COUNT_MAX, HABIT_REMINDER_LIMIT, habitQuickAmounts, habitUnitPreset, formatHabitAmount, habitReminderText, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=111";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
@@ -8898,6 +8898,28 @@ function hbTapCheck(id) {
   hbToastAfter(before, after, day, snap);
 }
 
+// Botão do aviso: marca (ou soma o passo) no dia do lembrete. Marcar não
+// desmarca: se já estava feito, só mostra o hábito.
+function hbApplyFromNotification(id, date) {
+  const day = isIsoDay(date) && date <= todayIso && date >= habitAddDays(todayIso, -1) ? date : todayIso;
+  const before = hbFind(id);
+  if (activeView !== "planner") setView("planner");
+  setPlannerTab("habits");
+  if (!before || before.auto || before.paused) return;
+  const x = hbIndex();
+  if (before.kind !== "count" && habitDayValue(before, day, x).done) {
+    showToast(`${before.name}: já estava feito 👍`, { tone: "success" });
+  } else {
+    const snap = hbSnapshot(id, day);
+    const after = hbSaveLog(id, before.kind === "count" ? { date: day, delta: before.step } : { date: day, value: 1 });
+    if (after) {
+      hbAfterChange();
+      hbToastAfter(before, after, day, snap);
+    }
+  }
+  highlightItem(`habit:${id}`);
+}
+
 function hbAutoExplain(h) {
   if (h.auto === "nospend") return `Marca sozinho nos dias sem gasto em ${finCatName(h.categoryId)}. Se lançar um gasto nessa categoria, o dia não conta.`;
   if (h.auto === "save") return `Marca sozinho quando você guarda ${h.target ? `pelo menos ${hbMoney(h.target)}` : "dinheiro"} numa caixinha (Finanças › Caixinhas) no dia.`;
@@ -16725,6 +16747,9 @@ function handlePwaShortcutAction() {
     } else if (action === "new-note") {
       setView("notes");
       setTimeout(() => startNewNote({ focusTitle: true }), 200);
+    } else if (action === "habit-done" && String(itemFromUrl || "").startsWith("habit:")) {
+      // Botão "Feito ✓" / "+250 ml" no aviso do hábito (ver sw.js).
+      hbApplyFromNotification(String(itemFromUrl).slice(6), params.get("date"));
     } else if (action.startsWith("open-")) {
       // Vem de um clique em notificação do sistema (ver sw.js)
       let view = action.replace("open-", "");
@@ -16746,6 +16771,10 @@ function handlePwaShortcutAction() {
   // exato, quando a notificação se referia a um só item).
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.addEventListener("message", (event) => {
+      if (event.data?.type === "habit-done" && event.data.habitId) {
+        hbApplyFromNotification(String(event.data.habitId), event.data.date);
+        return;
+      }
       if (event.data?.type === "open-view" && event.data.view) {
         let view = event.data.view;
         if (["tasks", "calendar", "goals"].includes(view)) view = "planner";

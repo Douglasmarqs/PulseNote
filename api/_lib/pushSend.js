@@ -22,6 +22,12 @@ async function sendPush(fb, tokens, notification) {
       tag: notification.tag,
       view: notification.view || "dashboard",
       itemId: notification.itemId != null ? String(notification.itemId) : "",
+      // Lembrete de hábito: botão no próprio aviso ("Feito ✓" / "+250 ml").
+      ...(notification.habit?.id ? {
+        habitId: String(notification.habit.id),
+        habitDate: String(notification.habit.date || ""),
+        actionTitle: notification.habit.kind === "count" ? `+${notification.habit.step.toLocaleString("pt-BR")} ${notification.habit.unit}`.slice(0, 24) : "Feito ✓",
+      } : {}),
     },
   });
   const invalidTokens = [];

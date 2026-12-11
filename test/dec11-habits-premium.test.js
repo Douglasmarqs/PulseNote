@@ -106,3 +106,36 @@ test("app aplica o pular do Pulsinho", () => {
   const app = appSource();
   assert.match(app, /typeof action\.habitOp\.skip === "boolean"[^]{0,120}applyHabitSkip\(habit, action\.habitOp\)/);
 });
+
+test("lembretes: até 3 horários, texto com o progresso e respostas pendentes", () => {
+  const { buildHabitReminders, pendingHabitReminders, checkinPhrase } = require("../api/_lib/habitMessages");
+  const state = { habits: [water({ id: "water", reminders: ["10:00", "14:00", "18:00"], log: { [TODAY]: 750 } }), habit({ id: "gym", reminders: ["18:30"] })] };
+  const at = (hour, minute) => buildHabitReminders(state, TODAY, { hour, minute });
+  assert.deepEqual(at(9, 59), []);
+  const ten = at(10, 5);
+  assert.equal(ten.length, 1);
+  assert.equal(ten[0].occurrence, `${TODAY}T10:00`, "cada horário tem a sua entrega");
+  assert.equal(ten[0].title, "💧 Beber água");
+  assert.equal(ten[0].body, "750 de 2.000 ml até agora, faltam 1.250 ml. Toque para somar 250 ml.");
+  assert.equal(ten[0].plain, 'hora de "Beber água": 750 de 2.000 ml até agora, faltam 1.250 ml. Responda "feito" para somar 250 ml ou mande a quantidade (ex.: 350 ml).');
+  assert.doesNotMatch(ten[0].plain, /\n|💧/);
+  assert.deepEqual(ten[0].habit, { id: "water", kind: "count", step: 250, unit: "ml", date: TODAY });
+  assert.equal(at(14, 30)[0].occurrence, `${TODAY}T14:00`);
+  assert.deepEqual(at(18, 40).map((n) => n.key), ["habit_water", "habit_gym"]);
+  assert.equal(at(18, 40)[1].occurrence, TODAY, "um horário só: mesma chave de antes");
+  // já bateu a meta: os próximos horários não tocam
+  const full = { habits: [water({ id: "water", reminders: ["10:00", "14:00"], log: { [TODAY]: 2000 } })] };
+  assert.deepEqual(buildHabitReminders(full, TODAY, { hour: 14, minute: 1 }), []);
+  // pulado: não lembra
+  const skipped = { habits: [habit({ id: "gym", reminders: ["18:30"], skips: { [TODAY]: 1 } })] };
+  assert.deepEqual(buildHabitReminders(skipped, TODAY, { hour: 18, minute: 31 }), []);
+  // respostas: o lembrete mais recente que ainda vale
+  assert.deepEqual(pendingHabitReminders(state, TODAY, { hour: 9, minute: 0 }), []);
+  assert.deepEqual(pendingHabitReminders(state, TODAY, { hour: 15, minute: 0 }).map((p) => [p.habit.id, p.time]), [["water", "14:00"]]);
+  assert.deepEqual(pendingHabitReminders(state, TODAY, { hour: 19, minute: 0 }).map((p) => p.habit.id), ["gym", "water"]);
+  assert.deepEqual(pendingHabitReminders(state, TODAY, { hour: 23, minute: 59 }).map((p) => p.habit.id), ["gym", "water"], "18:30 ainda vale até 02:30");
+  // frase sugerida para um hábito em ml é entendida
+  const w = water();
+  assert.equal(checkinPhrase(w), "bebi 250 ml");
+  assert.equal(H.matchHabitCheckin(checkinPhrase(w), [w]).amount, 250);
+});

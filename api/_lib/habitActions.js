@@ -414,7 +414,11 @@ function applyHabitOp(record, op) {
   const habit = H.normalizeHabit(record);
   if (!habit || habit.auto || !op || !H.isIsoDay(op.date)) return null;
   if (typeof op.skip === "boolean") return { ...record, skips: H.applyHabitSkip(habit, op), updatedAt: new Date().toISOString() };
-  return { ...record, log: H.applyHabitCheck(habit, op), updatedAt: new Date().toISOString() };
+  const log = H.applyHabitCheck(habit, op);
+  const next = { ...record, log, updatedAt: new Date().toISOString() };
+  // Feito vale mais que pulado (o mesmo do app).
+  if ((Number(log[op.date]) || 0) > 0 && habit.skips[op.date]) next.skips = H.applyHabitSkip(habit, { date: op.date, skip: false });
+  return next;
 }
 
 module.exports = { HABIT_TYPES, normalizeHabitAction, planHabitCheck, planHabitSkip, applyHabitOp, parseDays, guessPreset, findHabit };

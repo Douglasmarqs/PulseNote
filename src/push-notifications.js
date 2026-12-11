@@ -72,7 +72,8 @@ function attachForegroundListener() {
         badge: "icons/pulsinho-notification-icon.png",
         tag: data.tag || "pulsenote-push",
         vibrate: [120, 60, 120],
-        data: { view: data.view || "dashboard", itemId: data.itemId || null },
+        data: { view: data.view || "dashboard", itemId: data.itemId || null, habitId: data.habitId || null, habitDate: data.habitDate || null },
+        ...(data.habitId ? { actions: [{ action: "hb-done", title: data.actionTitle || "Feito ✓" }, { action: "hb-open", title: "Abrir" }] } : {}),
       });
     });
   });

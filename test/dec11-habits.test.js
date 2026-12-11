@@ -241,7 +241,7 @@ test("lembretes: na hora escolhida, o que falta às 21h e o domingo", () => {
   assert.deepEqual(at(19, 31), ["habitsWeek"], "lembrete vale por 1 hora");
   assert.deepEqual(at(21, 5), ["habit_read", "habitsEvening", "habitsWeek"]);
   const evening = buildHabitNotifications(state, sunday, { hour: 21, minute: 5 }).find((n) => n.key === "habitsEvening");
-  assert.equal(evening.plain, "ainda dá tempo hoje: Academia e Beber água (3 de 8). Pra marcar, me mande “fiz academia” que eu marco.", "Ler tem lembrete às 21h: não repete");
+  assert.equal(evening.plain, "ainda dá tempo hoje: Academia e Beber água (3 de 8 copos). Pra marcar, me mande “fiz academia” que eu marco.", "Ler tem lembrete às 21h: não repete");
   assert.doesNotMatch(evening.plain, /\n/);
   // já marcado: sem lembrete
   const done = { habits: [habit({ id: "gym", reminder: "18:30", log: { [sunday]: 1 } })] };
