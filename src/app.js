@@ -1376,25 +1376,19 @@ function renderSettingsBoard() {
   const linked = Boolean(state?.whatsappLinkedPhone);
   set("stWaStatus", linked ? `Conectado • +${state.whatsappLinkedPhone}` : "Desconectado");
   document.getElementById("stWaStatus")?.classList.toggle("is-on", linked);
-  const waSwitch = document.getElementById("stWaSwitch");
-  if (waSwitch) waSwitch.setAttribute("aria-checked", String(linked));
   const push = document.getElementById("appReminderOptIn");
   const pushOn = Boolean(push?.checked);
   set("stPushStatus", pushOn ? "Ativo" : "Desativado");
   document.getElementById("stPushStatus")?.classList.toggle("is-on", pushOn);
-  const pushSwitch = document.getElementById("stPushSwitch");
-  if (pushSwitch) pushSwitch.setAttribute("aria-checked", String(pushOn));
-  const notesSwitch = document.getElementById("stAiNotesSwitch");
-  if (notesSwitch) notesSwitch.setAttribute("aria-checked", String(state?.aiReadNotes !== false));
 
   renderNotifPrefs();
   renderSettingsQuick();
   if (typeof renderAutopilotAiPreference === "function") renderAutopilotAiPreference();
 }
 
-// "Ative o essencial" (topo de Configurações): as quatro chaves que mais
-// fazem diferença, sem precisar abrir Integrações/Notificações. Cada uma
-// usa a mesma ação da chave completa lá dentro (ficam sempre iguais).
+// "Ative o essencial" (topo de Configurações): o único lugar com as quatro
+// chaves que mais fazem diferença. Integrações, Inteligência e Notificações
+// não repetem esses interruptores — só mostram o status e os detalhes.
 function renderSettingsQuick() {
   const root = document.getElementById("stQuick");
   if (!root) return;
@@ -1437,18 +1431,31 @@ function bindSettingsQuick() {
       else { startWhatsappLink(); setTimeout(renderSettingsBoard, 400); }
       return;
     }
-    if (event.target.closest("#stQuickPush")) { document.getElementById("stPushSwitch")?.click(); return; }
-    if (event.target.closest("#stQuickNotes")) { document.getElementById("stAiNotesSwitch")?.click(); return; }
+    if (event.target.closest("#stQuickPush")) {
+      // O checkbox (escondido) é quem pede a permissão e registra o push.
+      const box = document.getElementById("appReminderOptIn");
+      if (!box) return;
+      box.checked = !box.checked;
+      box.dispatchEvent(new Event("change", { bubbles: true }));
+      setTimeout(renderSettingsBoard, 300);
+      return;
+    }
+    if (event.target.closest("#stQuickNotes")) {
+      state.aiReadNotes = state.aiReadNotes === false;
+      saveState();
+      renderSettingsBoard();
+      showToast(state.aiReadNotes ? "O Pulsinho pode ler suas notas para responder." : "O Pulsinho não lê mais o conteúdo das notas (só os títulos).");
+      return;
+    }
     if (event.target.closest("#stQuickWaRemind")) {
       if (!state.whatsappLinkedPhone) {
         showToast("Conecte o WhatsApp primeiro — depois é só ligar os lembretes.");
         startWhatsappLink();
         return;
       }
-      const box = document.getElementById("whatsappReminderOptIn");
-      if (!box) return;
-      box.checked = !box.checked;
-      box.dispatchEvent(new Event("change", { bubbles: true }));
+      state.whatsappReminderOptIn = !state.whatsappReminderOptIn;
+      saveState();
+      showToast(state.whatsappReminderOptIn ? "🔔 Lembretes por WhatsApp ativados!" : "Lembretes por WhatsApp desativados.");
       renderSettingsQuick();
     }
   });
@@ -1652,24 +1659,6 @@ function bindSettingsBoard() {
     saveState();
     renderAutopilotAiPreference();
     showToast("Preferência do Pulsinho atualizada.");
-  });
-  document.getElementById("stWaSwitch")?.addEventListener("click", () => {
-    if (state.whatsappLinkedPhone) document.getElementById("settingsWhatsappUnlinkBtn")?.click();
-    else startWhatsappLink();
-    setTimeout(renderSettingsBoard, 400);
-  });
-  document.getElementById("stAiNotesSwitch")?.addEventListener("click", () => {
-    state.aiReadNotes = state.aiReadNotes === false;
-    saveState();
-    renderSettingsBoard();
-    showToast(state.aiReadNotes ? "O Pulsinho pode ler suas notas para responder." : "O Pulsinho não lê mais o conteúdo das notas (só os títulos).");
-  });
-  document.getElementById("stPushSwitch")?.addEventListener("click", () => {
-    const box = document.getElementById("appReminderOptIn");
-    if (!box) return;
-    box.checked = !box.checked;
-    box.dispatchEvent(new Event("change", { bubbles: true }));
-    setTimeout(renderSettingsBoard, 300);
   });
   document.getElementById("appReminderOptIn")?.addEventListener("change", () => setTimeout(renderSettingsBoard, 0));
   bindNotifPrefs();
@@ -2073,8 +2062,6 @@ function renderWhatsAppSettings() {
     unlinkedBlock.hidden = true;
     const phoneLabel = document.getElementById("whatsappLinkedPhoneLabel");
     if (phoneLabel) phoneLabel.textContent = `+${state.whatsappLinkedPhone}`;
-    const reminderCheckbox = document.getElementById("whatsappReminderOptIn");
-    if (reminderCheckbox) reminderCheckbox.checked = !!state.whatsappReminderOptIn;
     return;
   }
 
@@ -2346,14 +2333,6 @@ function bindSettingsView() {
   document.getElementById("settingsWhatsappGenerateBtn")?.addEventListener("click", () => {
     hideSettingsMsg();
     startWhatsappLink();
-  });
-
-  // ── WhatsApp: opt-in de lembretes (tarefas/eventos/metas/orçamento
-  //    também por WhatsApp, além do push) ──────────────────────────
-  document.getElementById("whatsappReminderOptIn")?.addEventListener("change", (e) => {
-    state.whatsappReminderOptIn = e.target.checked;
-    saveState();
-    showToast(e.target.checked ? "🔔 Lembretes por WhatsApp ativados!" : "Lembretes por WhatsApp desativados.");
   });
 
   document.getElementById("pulsinhoAiPreference")?.addEventListener("change", (event) => {
@@ -4533,7 +4512,7 @@ function applyFinanceSpacePermissions() {
   const space = sharedFinanceSpace(activeWorkspaceId);
   const readOnly = Boolean(space && !space.canEdit);
   document.querySelector("#financesView")?.classList.toggle("is-readonly-space", readOnly);
-  for (const selector of ["#expenseForm input", "#expenseForm select", "#expenseForm button", "#aiQuickSubmit", "#finCloseMonth", "#finReopenMonth", "#finAddAccount", "#finAddCard", "#finCardForm input", "#finCardForm button", "#finOpenGoalsModal", "#finOpenRecurModal", "#finOpenSavingsModal", "#finOpenRuleModal", "#finOpenSchedModal", "#finAutoFab"]) {
+  for (const selector of ["#expenseForm input", "#expenseForm select", "#expenseForm button", "#finCloseMonth", "#finReopenMonth", "#finAddAccount", "#finAddCard", "#finCardForm input", "#finCardForm button", "#finOpenGoalsModal", "#finOpenRecurModal", "#finOpenSavingsModal", "#finOpenRuleModal", "#finOpenSchedModal", "#finAutoFab"]) {
     document.querySelectorAll(selector).forEach((element) => { element.disabled = readOnly; });
   }
 }
@@ -4967,7 +4946,6 @@ function bindForms() {
       if (link) openBudgetSheet(link.dataset.impactLimit, Number(link.dataset.limit) || undefined);
     });
   }
-  bindAiQuickEntry();
 
   // Popula o select (oculto) de categorias e sincroniza o botão visível
   // na primeira carga
@@ -13403,120 +13381,6 @@ function fillExpenseFormFrom(result, source = "") {
   document.querySelector("#expenseAmount")?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
-function bindAiQuickEntry() {
-  const input  = document.querySelector("#aiQuickText");
-  const button = document.querySelector("#aiQuickSubmit");
-  const label  = document.querySelector("#aiQuickSubmitLabel");
-  if (!input || !button) return;
-
-  const ERROR_MESSAGES = {
-    ai_not_configured: "A IA ainda não foi configurada neste servidor.",
-    unauthorized: "Sua sessão expirou. Recarregue a página e faça login novamente.",
-    ai_rate_limited: "O limite gratuito da IA foi atingido por agora.",
-    daily_limit: "Você atingiu o limite diário de leituras pela IA.",
-  };
-
-  function showAiQuickMascot(mode) {
-    const wrap = document.querySelector("#aiQuickMascot");
-    const blob = document.querySelector("#aiQuickMascotBlob");
-    const text = document.querySelector("#aiQuickMascotText");
-    if (!wrap || !blob || !text) return;
-    wrap.hidden = false;
-    blob.classList.toggle("is-thinking", mode === "thinking");
-    blob.classList.toggle("is-done", mode === "done");
-    text.textContent = mode === "done" ? "Prontinho!" : "Pulsinho tá com a IA nisso...";
-    if (mode === "done") setTimeout(hideAiQuickMascot, 1100);
-  }
-
-  function hideAiQuickMascot() {
-    const wrap = document.querySelector("#aiQuickMascot");
-    const blob = document.querySelector("#aiQuickMascotBlob");
-    if (wrap) wrap.hidden = true;
-    if (blob) blob.classList.remove("is-thinking", "is-done");
-  }
-
-  async function runAiQuickEntry() {
-    // Valor por extenso ("gastei um real hoje") vira algarismo antes de tudo.
-    const text = normalizeMoneyWords(input.value.trim());
-    if (text.length < 3) {
-      showToast('Descreva um pouco melhor o lançamento (ex.: "almoço 32 reais ontem").');
-      return;
-    }
-
-    // Sem nenhum número no texto, não tem valor pra registrar — nem a IA
-    // nem o reconhecimento local têm como saber quanto foi gasto/recebido,
-    // e antes isso resultava em preencher o valor sozinho, sem quando o
-    // usuário digitava algo como só "almoço" (sem preço nenhum). Agora
-    // pedimos o valor antes de tentar, em vez de preencher algo incompleto.
-    if (!/\d/.test(text)) {
-      showToast('Inclua o valor no texto (ex.: "almoço 32 reais") para eu conseguir preencher o lançamento.');
-      return;
-    }
-
-    button.disabled = true;
-    input.disabled  = true;
-    if (label) label.textContent = "Pensando...";
-    hideAiQuickMascot(); // reseta qualquer estado preso de uma tentativa anterior
-    showAiQuickMascot("thinking");
-
-    try {
-      const token = await currentUser?.getIdToken();
-      const response = await fetch("/api/parse-transaction", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-        body: JSON.stringify({ text, categories: buildCategoryPayload(), today: todayIso }),
-      });
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok || !data.amount) {
-        throw { handled: true, code: data.error };
-      }
-
-      input.value = "";
-      fillExpenseFormFrom(data, "IA");
-      showAiQuickMascot("done");
-      showToast("✨ Preenchido pela IA! Confira os dados e clique em Registrar.");
-    } catch (err) {
-      // Se a IA falhar por qualquer motivo (cota grátis esgotada, sem
-      // internet, backend ainda não configurado...), caímos para o
-      // reconhecimento local — assim o recurso nunca trava de vez.
-      // O mascote some na hora aqui: ele representa especificamente a IA
-      // funcionando, então não faz sentido "comemorar" um resultado que
-      // veio do reconhecimento local.
-      hideAiQuickMascot();
-      if (!err?.handled) console.error("Erro ao chamar a IA:", err);
-
-      const local = parseFinanceText(text);
-      if (!local.amount || local.amount <= 0) {
-        const friendly = ERROR_MESSAGES[err?.code];
-        showToast(
-          friendly
-            ? `${friendly} Não consegui entender a frase localmente também — preencha manualmente abaixo.`
-            : 'Não consegui entender esse lançamento. Tente incluir um valor (ex.: "32 reais") ou preencha manualmente.'
-        );
-        return;
-      }
-
-      input.value = "";
-      fillExpenseFormFrom(local, "IA");
-      const friendly = ERROR_MESSAGES[err?.code];
-      showToast(friendly ? `${friendly} Usei o reconhecimento local — confira os dados.` : "✨ Preenchido (modo local)! Confira os dados e clique em Registrar.");
-    } finally {
-      button.disabled = false;
-      input.disabled  = false;
-      if (label) label.textContent = "Preencher";
-    }
-  }
-
-  button.addEventListener("click", runAiQuickEntry);
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      runAiQuickEntry();
-    }
-  });
-}
-
 // Evita repetir o mesmo aviso de meta várias vezes na mesma sessão
 const shownFinGoalAlerts = new Set();
 
@@ -14610,7 +14474,7 @@ const FIN_MEDIA_ERRORS = {
 };
 
 // Com prazo: se a leitura travar, o botão não fica "Lendo…" para sempre.
-async function finCallParser(body, { timeoutMs = 45000 } = {}) {
+async function finCallParser(body, { timeoutMs = 55000 } = {}) {
   if (navigator.onLine === false) throw { handled: true, code: "offline" };
   const token = await currentUser?.getIdToken();
   const controller = new AbortController();
@@ -14629,7 +14493,8 @@ async function finCallParser(body, { timeoutMs = 45000 } = {}) {
     clearTimeout(timer);
   }
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw { handled: true, code: data.error, transcript: data.transcript };
+  // Sem corpo JSON (ex.: a Function estourou o tempo → 504): vira "demorou".
+  if (!response.ok) throw { handled: true, code: data.error || (response.status === 504 ? "timeout" : "network"), transcript: data.transcript };
   return data;
 }
 
@@ -14642,17 +14507,37 @@ function finBlobToBase64(blob) {
   });
 }
 
-// Fotos viram JPEG de até 1600px (cabe no limite de envio e lê melhor na IA).
+// Fotos viram JPEG no tamanho certo para a IA ler. Antes o lado maior
+// ia a 1600px: cupom de mercado comprido (ex.: 1000×4000) virava 400px de
+// largura e as letras sumiam. Agora o limite é de área (~3,2 MP) e de
+// lado maior (3200px), e o arquivo é refeito menor se passar do envio.
+const FIN_RECEIPT_MAX_PIXELS = 3_200_000;
+const FIN_RECEIPT_MAX_SIDE = 3200;
+const FIN_RECEIPT_MAX_BASE64 = 4_000_000;
+function finReceiptScale(width, height) {
+  if (!width || !height) return 1;
+  return Math.min(1, FIN_RECEIPT_MAX_SIDE / Math.max(width, height), Math.sqrt(FIN_RECEIPT_MAX_PIXELS / (width * height)));
+}
 async function finCompressImage(file) {
   const bitmap = await createImageBitmap(file).catch(() => null);
   if (!bitmap) return { base64: await finBlobToBase64(file), mimeType: file.type || "image/jpeg" };
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
-  return { base64: await finBlobToBase64(blob), mimeType: "image/jpeg" };
+  let scale = finReceiptScale(bitmap.width, bitmap.height);
+  let quality = 0.86;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; // PNG transparente (print) não vira fundo preto
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    const base64 = blob ? await finBlobToBase64(blob) : "";
+    if (base64 && (base64.length <= FIN_RECEIPT_MAX_BASE64 || attempt === 3)) return { base64, mimeType: "image/jpeg" };
+    scale *= 0.8;
+    quality = Math.max(0.7, quality - 0.06);
+  }
+  return { base64: await finBlobToBase64(file), mimeType: file.type || "image/jpeg" };
 }
 
 function finMediaBusy(button, busy, text) {

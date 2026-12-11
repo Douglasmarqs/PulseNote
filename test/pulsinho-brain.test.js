@@ -237,7 +237,7 @@ test("chat do app aplica ações com desfazer e pede confirmação para exclusõ
   assert.doesNotMatch(app, /command\.length < 3/, "mensagens curtas como 'oi' são aceitas");
   assert.match(app, /pulsenote-pulsinho-thread:/, "conversa do app fica salva entre recarregamentos");
   assert.match(app, /\.slice\(-20\)/, "contexto de 20 mensagens");
-  assert.match(app, /stAiNotesSwitch/);
+  assert.match(app, /stQuickNotes/);
   assert.match(app, /parsed\.aiReadNotes = true/);
   const css = fs.readFileSync(path.join(__dirname, "..", "src", "boards.css"), "utf8");
   assert.match(css, /\.bd-msg-action \{/);

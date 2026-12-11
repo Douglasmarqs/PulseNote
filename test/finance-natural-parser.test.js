@@ -104,9 +104,11 @@ test("palavra inteira: 'gastei' não é a categoria 'gás' e acentos não cortam
   assert.equal(parse("gás 120 reais").categoryId, "contas");
 });
 
-test("campo 'Preencher com IA' aceita valor por extenso e envia o texto normalizado", () => {
+test("reconhecimento local aceita valor por extenso; campo de IA saiu do Novo lançamento", () => {
   const app = appSource();
   assert.match(app, /import \{ normalizeMoneyWords \} from "\.\/app\/money-words\.js\?v=\d+";/);
-  assert.match(app, /const text = normalizeMoneyWords\(input\.value\.trim\(\)\);/);
   assert.match(app, /let working = normalizeMoneyWords\(text\)\.toLowerCase\(\);/);
+  assert.doesNotMatch(app, /aiQuickText|function bindAiQuickEntry/);
+  const html = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "src", "index.html"), "utf8");
+  assert.doesNotMatch(html, /id="aiQuickText"|Adicionar com IA/);
 });

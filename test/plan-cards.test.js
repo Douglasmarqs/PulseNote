@@ -46,8 +46,11 @@ test("sem vantagens escritas, a vitrine usa as do próprio plano; comparação e
   const pc = await load();
   const benefits = pc.planBenefits({ priceCents: 0, features: { whatsapp: true } });
   assert.ok(benefits.includes("Pulsinho no WhatsApp"));
-  assert.ok(benefits.some((b) => /10 conversas/.test(b)));
-  assert.match(pc.renderComparison(pc.DEMO_PLANS), /Conversas com IA por dia/);
+  assert.ok(benefits.includes("Pulsinho com IA"));
+  assert.ok(!benefits.some((b) => /\d+ conversas/.test(b)), "a quantidade diária não é anunciada");
+  assert.deepEqual(pc.planBenefits({ benefits: ["Pulsinho com IA · 10 conversas/dia", "Backup"] }), ["Pulsinho com IA", "Backup"], "texto antigo salvo no painel perde o número");
+  assert.match(pc.renderComparison(pc.DEMO_PLANS), /Conversas com IA/);
+  assert.doesNotMatch(pc.renderComparison(pc.DEMO_PLANS), /conversas\/dia|<b>(10|50|200)<\/b>/);
   assert.equal(pc.renderComparison([pro]), "", "comparação só com 2+ planos");
   assert.match(pc.renderIntervalToggle(pc.DEMO_PLANS, "year"), /aria-checked="true" class="is-on" data-plan-interval="year"/);
   assert.equal(pc.renderIntervalToggle([{ priceCents: 990 }]), "", "sem preço anual, sem alternância");

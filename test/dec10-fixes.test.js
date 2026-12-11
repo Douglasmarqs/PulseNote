@@ -39,11 +39,14 @@ test("D1: cartão 'Ative o essencial' vem antes da navegação com os 4 atalhos"
   assert.match(html, /id="stQuickPush" role="switch"/);
 });
 
-test("D1: atalhos espelham os controles reais (sem estado duplicado)", () => {
+test("D1: atalhos são o único controle (sem interruptores repetidos)", () => {
   const bind = fn("bindSettingsQuick");
-  assert.match(bind, /stPushSwitch/);
-  assert.match(bind, /stAiNotesSwitch/);
-  assert.match(bind, /whatsappReminderOptIn/);
+  assert.match(bind, /appReminderOptIn/);
+  assert.match(bind, /state\.aiReadNotes = state\.aiReadNotes === false/);
+  assert.match(bind, /state\.whatsappReminderOptIn = !state\.whatsappReminderOptIn/);
+  for (const id of ["stAiNotesSwitch", "stPushSwitch", "stWaSwitch", "whatsappReminderOptIn"]) {
+    assert.ok(!html.includes(`id="${id}"`), `${id} voltou a aparecer duplicado`);
+  }
   assert.match(bind, /startWhatsappLink|openSettingsSection\("integracoes"\)/);
   assert.match(fn("renderSettingsQuick"), /de 4/);
 });

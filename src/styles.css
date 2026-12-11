@@ -2065,17 +2065,6 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
 #categoryPickerList::-webkit-scrollbar { width: 6px; }
 #categoryPickerList::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
 
-/* ---------- AI QUICK ENTRY (Finanças) ---------- */
-.ai-quick-entry {
-  border: 1.5px solid transparent;
-  border-radius: 16px;
-  padding: 14px;
-  margin-bottom: 16px;
-  background:
-    linear-gradient(var(--surface2), var(--surface2)) padding-box,
-    linear-gradient(120deg, #6c5ce7, #af52de) border-box;
-}
-
 /* Seletor de tema (Claro / Aurora / Automático) — Configurações > Aparência */
 .theme-toggle {
   display: grid;
@@ -3119,8 +3108,8 @@ mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border
 /* ============================================================
    MASCOTE — "Pulsinho"
    Componente compartilhado: usado na tela de carregamento
-   inicial (app-loading-overlay) e no estado de "pensando" da
-   IA em Finanças (ai-quick-mascot). Um blob que respira/pisca,
+   inicial (app-loading-overlay) e em outros estados do app.
+   Um blob que respira/pisca,
    com uma linha de pulso (batimento) no peito — referência
    direta ao nome PulseNote, esse é o elemento de assinatura.
    Deliberadamente contextual (aparece só nesses momentos),
@@ -3226,20 +3215,6 @@ mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border
   0% { transform: translateX(-150%); }
   100% { transform: translateX(350%); }
 }
-
-/* ---------- IA "pensando" em Finanças (lançar por texto) ---------- */
-.ai-quick-mascot {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 10px;
-  padding: 10px 12px;
-  background: var(--surface2);
-  border: 1.5px solid var(--line);
-  border-radius: 12px;
-  animation: fadeUp 200ms ease;
-}
-.ai-quick-mascot-text { font-size: 0.82rem; font-weight: 600; color: var(--text2); }
 
 /* ---------- Humor do Pulsinho (feliz/preocupado/aflito) ----------
    Generalizado: nasceu no painel de Finanças ("Uso do orçamento") mas

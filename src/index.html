@@ -1287,24 +1287,6 @@
                     </div>
                   </header>
 
-                  <div class="bf-ai ai-quick-entry">
-                    <label for="aiQuickText" class="bf-ai-label"><svg class="i"><use href="#i-sparkle"/></svg>Adicionar com IA (linguagem natural)</label>
-                    <div class="bf-ai-row">
-                      <svg class="i bf-ai-spark" aria-hidden="true"><use href="#i-sparkle"/></svg>
-                      <input id="aiQuickText" type="text" placeholder="Ex.: almoço 32 reais ontem" maxlength="120" autocomplete="off" />
-                      <button type="button" id="aiQuickSubmit" aria-label="Preencher com IA"><span id="aiQuickSubmitLabel" class="sr-only">Preencher</span><svg class="i"><use href="#i-arrow-right"/></svg></button>
-                    </div>
-                    <div class="ai-quick-mascot" id="aiQuickMascot" hidden>
-                      <div class="pulsinho pulsinho--sm" id="aiQuickMascotBlob">
-                        <div class="pulsinho__face">
-                          <div class="pulsinho__eyes"><span class="pulsinho__eye"></span><span class="pulsinho__eye"></span></div>
-                          <svg class="pulsinho__pulse" viewBox="0 0 120 26"><path d="M0,13 L28,13 L36,3 L44,23 L52,13 L64,13 L70,6 L76,20 L82,13 L120,13"/></svg>
-                        </div>
-                      </div>
-                      <span class="ai-quick-mascot-text" id="aiQuickMascotText">Pulsinho tá com a IA nisso...</span>
-                    </div>
-                  </div>
-                  <p class="bf-or">ou preencha os dados manualmente:</p>
 
                   <form id="expenseForm" class="bf-fields">
                     <input id="expenseId" type="hidden" value="" />
@@ -1758,11 +1740,6 @@
                     <option value="openai">GPT / OpenAI</option>
                     <option value="anthropic">Claude / Anthropic</option>
                   </select>
-                  <div class="st-row st-ai-notes">
-                    <span class="st-row-ico"><svg class="i"><use href="#i-note"/></svg></span>
-                    <span class="st-row-copy"><strong>Ler conteúdo das notas</strong><small>Para o Pulsinho responder com base no que você anotou.</small></span>
-                    <button type="button" class="st-switch" id="stAiNotesSwitch" role="switch" aria-checked="true" aria-label="Permitir que o Pulsinho leia o conteúdo das suas notas"><i></i></button>
-                  </div>
                   <p class="st-note">A IA recebe só o necessário dos seus dados para responder. Exclusões sempre pedem sua confirmação. <a href="/privacy" target="_blank" rel="noopener">Como cuidamos dos seus dados</a></p>
                 </section>
 
@@ -1771,7 +1748,6 @@
                   <div class="st-row">
                     <span class="st-row-ico is-wa"><svg class="i"><use href="#i-whatsapp"/></svg></span>
                     <span class="st-row-copy"><strong>WhatsApp</strong><small id="stWaStatus">Desconectado</small></span>
-                    <button type="button" class="st-switch" id="stWaSwitch" role="switch" aria-checked="false" aria-label="Assistente no WhatsApp"><i></i></button>
                     <button type="button" class="st-chev" data-st-go="integracoes" aria-label="Detalhes do WhatsApp"><svg class="i"><use href="#i-chev-right"/></svg></button>
                   </div>
                 </article>
@@ -1781,7 +1757,6 @@
                   <div class="st-row">
                     <span class="st-row-ico"><svg class="i"><use href="#i-card"/></svg></span>
                     <span class="st-row-copy"><strong>Este dispositivo</strong><small id="stPushStatus">Desativado</small></span>
-                    <button type="button" class="st-switch" id="stPushSwitch" role="switch" aria-checked="false" aria-label="Lembretes neste aparelho"><i></i></button>
                     <button type="button" class="st-chev" data-st-go="notificacoes" aria-label="Detalhes das notificações"><svg class="i"><use href="#i-chev-right"/></svg></button>
                   </div>
                 </article>
@@ -1870,10 +1845,6 @@
                   <span style="color:var(--green);white-space:nowrap"><svg width="13" height="13" style="vertical-align:-1px;margin-right:4px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Assistente ativo</span> no número <strong id="whatsappLinkedPhoneLabel"></strong>. Mande uma mensagem tipo
                   <em>"gastei 45 no mercado"</em> ou <em>"me lembra de pagar o boleto sexta"</em> que o Pulsinho cuida do resto.
                 </p>
-                <label style="display:flex;align-items:center;gap:8px;margin-bottom:14px;cursor:pointer">
-                  <input type="checkbox" id="whatsappReminderOptIn" style="width:16px;height:16px" />
-                  <span class="task-meta" style="margin:0">Também receber lembretes de tarefas, agenda, metas e orçamento por aqui</span>
-                </label>
                 <div class="form-actions">
                   <button id="settingsWhatsappUnlinkBtn" class="ghost-button danger-button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 4 16 16"/><path d="M8.5 8.5a5 5 0 0 0 7 7"/><path d="M12 4a8 8 0 0 1 8 8"/><path d="M4 12a8 8 0 0 1 2.3-5.6"/></svg><span>Desvincular</span></button>
                 </div>
@@ -1900,11 +1871,8 @@
                 <section class="st-panel" data-st-panel="notificacoes" aria-label="Notificações" id="whatsappIntegrationCard">
                   <div class="st-block">
                     <h3 class="st-block-title"><svg class="i"><use href="#i-bell"/></svg>Lembretes do aplicativo</h3>
-                    <p class="task-meta">Defina o horário e a antecedência em cada tarefa ou compromisso. Os avisos chegam no navegador/PWA e, se você habilitar em Integrações, também no WhatsApp.</p>
-                    <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
-                <input type="checkbox" id="appReminderOptIn" style="width:16px;height:16px" />
-                <span class="task-meta" style="margin:0">Receber lembretes neste aparelho</span>
-              </label>
+                    <p class="task-meta">Defina o horário e a antecedência em cada tarefa ou compromisso. Para ligar ou desligar os avisos neste aparelho e no WhatsApp, use “Ative o essencial”, no topo das Configurações.</p>
+                    <input type="checkbox" id="appReminderOptIn" class="sr-only" tabindex="-1" aria-hidden="true" />
                     <p class="task-meta" id="appReminderStatus" role="status"></p>
                   </div>
                   <div class="st-block st-prefs">

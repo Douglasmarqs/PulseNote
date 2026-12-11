@@ -174,7 +174,7 @@ function reasoningFor(model) {
   return /^openai\/(gpt-5|o\d)/.test(model) ? { effort: "low", exclude: true } : null;
 }
 
-async function requestModel({ model, token, systemPrompt, userPrompt, messages, label, timeoutMs, maxTokens = 900, maxHistory = 12, withReasoning = true }) {
+async function requestModel({ model, token, systemPrompt, userPrompt, messages, userContent, label, timeoutMs, maxTokens = 900, maxHistory = 12, withReasoning = true }) {
   const startedAt = Date.now();
   const reasoning = withReasoning ? reasoningFor(model) : null;
   try {
@@ -189,7 +189,9 @@ async function requestModel({ model, token, systemPrompt, userPrompt, messages, 
         model,
         messages: [
           { role: "system", content: systemPrompt },
-          ...normalizeMessages(messages, userPrompt, maxHistory),
+          // userContent: partes prontas (texto + imagem/PDF) para leitura de
+          // comprovante; senão, o histórico de texto de sempre.
+          ...(Array.isArray(userContent) ? [{ role: "user", content: userContent }] : normalizeMessages(messages, userPrompt, maxHistory)),
         ],
         max_tokens: reasoning ? maxTokens + 1200 : maxTokens,
         ...(reasoning ? { reasoning } : {}),
@@ -198,7 +200,7 @@ async function requestModel({ model, token, systemPrompt, userPrompt, messages, 
     if (!response.ok && response.status === 400 && reasoning) {
       // Se o provedor recusar o parâmetro de raciocínio, tenta de novo sem ele.
       console.warn("ai_gateway_request", { label, status: 400, retry: "without_reasoning", model });
-      return requestModel({ model, token, systemPrompt, userPrompt, messages, label, timeoutMs: Math.max(2500, timeoutMs - (Date.now() - startedAt)), maxTokens, maxHistory, withReasoning: false });
+      return requestModel({ model, token, systemPrompt, userPrompt, messages, userContent, label, timeoutMs: Math.max(2500, timeoutMs - (Date.now() - startedAt)), maxTokens, maxHistory, withReasoning: false });
     }
     if (!response.ok) {
       // O corpo do erro diz o motivo exato (cartão não verificado, modelo
@@ -230,7 +232,7 @@ async function requestModel({ model, token, systemPrompt, userPrompt, messages, 
   }
 }
 
-async function fetchGatewayJson({ systemPrompt, userPrompt, messages, label = "assistant", timeoutMs = 15000, totalBudgetMs, providerPreference = "auto", maxTokens = 900, maxHistory = 12 }) {
+async function fetchGatewayJson({ systemPrompt, userPrompt, messages, userContent, label = "assistant", timeoutMs = 15000, totalBudgetMs, providerPreference = "auto", maxTokens = 900, maxHistory = 12 }) {
   const token = gatewayCredential();
   const models = gatewayModels(providerPreference);
   if (!token || !models.length) {
@@ -248,7 +250,7 @@ async function fetchGatewayJson({ systemPrompt, userPrompt, messages, label = "a
   for (const model of ordered) {
     const remaining = deadline - Date.now();
     if (remaining < 2500) break;
-    last = await requestModel({ model, token, systemPrompt, userPrompt, messages, label, timeoutMs: Math.min(timeoutMs, remaining), maxTokens, maxHistory });
+    last = await requestModel({ model, token, systemPrompt, userPrompt, messages, userContent, label, timeoutMs: Math.min(timeoutMs, remaining), maxTokens, maxHistory });
     if (last.ok) {
       rateLimitedUntil.delete(model);
       return last;
@@ -267,7 +269,7 @@ async function fetchGatewayJson({ systemPrompt, userPrompt, messages, label = "a
     if (deadline - Date.now() > wait + 4000) {
       await sleep(wait);
       const model = limited[0];
-      const retry = await requestModel({ model, token, systemPrompt, userPrompt, messages, label: `${label}_retry`, timeoutMs: Math.min(timeoutMs, deadline - Date.now()), maxTokens, maxHistory });
+      const retry = await requestModel({ model, token, systemPrompt, userPrompt, messages, userContent, label: `${label}_retry`, timeoutMs: Math.min(timeoutMs, deadline - Date.now()), maxTokens, maxHistory });
       if (retry.ok) { rateLimitedUntil.delete(model); return retry; }
       last = retry;
     }

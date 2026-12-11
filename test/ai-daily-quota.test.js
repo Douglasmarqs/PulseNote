@@ -62,7 +62,7 @@ test("limites por plano: sem plano = 10, pago sem valor = 200, valor do plano va
     "adminPlans/plus": { name: "Plus", active: true, priceCents: 990, aiDailyLimit: 50, features: {} },
     "adminRoles/boss": { enabled: true },
   });
-  assert.deepEqual(await resolveAiDailyLimit(db, "nobody"), { limit: 10, tier: "free" });
+  assert.deepEqual(await resolveAiDailyLimit(db, "nobody"), { limit: 50, tier: "free" });
   assert.equal((await resolveAiDailyLimit(db, "paid")).limit, 200);
   assert.equal((await resolveAiDailyLimit(db, "custom")).limit, 50);
   assert.equal((await resolveAiDailyLimit(db, "boss")).limit, 0);
@@ -107,7 +107,9 @@ test("app: cota esgotada responde explicando e comando claro ainda vira ação",
 });
 
 test("avisos: últimas conversas do dia", () => {
-  assert.equal(aiQuotaNotice({ allowed: true, limit: 10, remaining: 5 }), "");
+  assert.equal(aiQuotaNotice({ allowed: true, limit: 50, remaining: 4 }), "", "sem aviso antes das 3 últimas");
+  assert.equal(aiQuotaNotice({ allowed: true, limit: 50, remaining: 30 }), "");
+  assert.match(aiQuotaNotice({ allowed: true, limit: 50, remaining: 3 }), /^_Restam 3 conversas/);
   assert.match(aiQuotaNotice({ allowed: true, limit: 10, remaining: 2 }), /^_Restam 2 conversas/);
   assert.match(aiQuotaNotice({ allowed: true, limit: 10, remaining: 2 }, { channel: "app" }), /^Restam 2 conversas/);
   assert.match(aiQuotaNotice({ allowed: true, limit: 10, remaining: 0 }), /última conversa/);
@@ -122,10 +124,10 @@ test("WhatsApp: com a cota esgotada a conversa explica o limite e o gasto contin
     state: { finances: [], tasks: [] },
     model: async () => { modelCalls += 1; return { reply: "não deveria", actions: [] }; },
   });
-  sim.db.docs.set("aiUsage/user-1", { day: saoPauloToday(), count: 10 });
+  sim.db.docs.set("aiUsage/user-1", { day: saoPauloToday(), count: 50 });
   const chat = await sim.say("me conta uma curiosidade");
   assert.equal(modelCalls, 0);
-  assert.match(chat.replies.map((r) => r.text).join("\n"), /10 conversas com IA de hoje/);
+  assert.match(chat.replies.map((r) => r.text).join("\n"), /50 conversas com IA de hoje/);
 
   await sim.say("gastei 30 no mercado");
   const finances = sim.state().finances || [];

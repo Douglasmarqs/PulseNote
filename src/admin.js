@@ -1130,7 +1130,7 @@ function drawerActions(user) {
 function drawerSummary(user, detail) {
   const activity = detail.activity || {};
   const { plan } = userPlanInfo(user, detail);
-  const aiLimit = plan ? (Number.isInteger(plan.aiDailyLimit) ? plan.aiDailyLimit : plan.priceCents ? 200 : 10) : 10;
+  const aiLimit = plan ? (Number.isInteger(plan.aiDailyLimit) ? plan.aiDailyLimit : plan.priceCents ? 200 : 50) : 50;
   const aiToday = Number(detail.aiToday) || 0;
   const aiPct = aiLimit ? Math.min(100, Math.round((aiToday / aiLimit) * 100)) : 0;
   const stat = (iconName, value, name) => `<div class="pf-stat"><span class="pf-stat-ico">${icon(iconName)}</span><strong data-count="${Number(value) || 0}">${(Number(value) || 0).toLocaleString("pt-BR")}</strong><small>${name}</small></div>`;
@@ -1944,7 +1944,7 @@ function editorPanel(tab, draft) {
         <div class="ps-savings" id="psSavings">${savings ? `<strong>−${savings}%</strong><span>de economia no anual</span>` : draft.yearlyPriceCents && draft.billingInterval === "month" ? `<strong class="is-warn">0%</strong><span>o anual não está mais barato que 12 meses</span>` : `<strong>—</strong><span>sem preço anual</span>`}</div></div>
     </div>
     <div class="ps-grid-2">${field("Dias grátis no checkout", `<input name="trialDays" type="number" min="0" max="60" step="1" value="${draft.trialDays || ""}" placeholder="0" />`, "Só para quem nunca assinou. A cobrança começa depois.")}
-      ${field("Conversas com IA por dia", `<input name="aiDailyLimit" type="number" min="0" max="5000" step="1" value="${Number.isInteger(draft.aiDailyLimit) ? draft.aiDailyLimit : ""}" placeholder="padrão (10 grátis · 200 pago)" />`, "0 = sem limite.")}</div>
+      ${field("Conversas com IA por dia", `<input name="aiDailyLimit" type="number" min="0" max="5000" step="1" value="${Number.isInteger(draft.aiDailyLimit) ? draft.aiDailyLimit : ""}" placeholder="padrão (50 grátis · 200 pago)" />`, "0 = sem limite.")}</div>
     <div class="ps-field"><span class="ps-label">Stripe (pagamento automático)</span>
       <div class="ps-grid-2">${field("Price ID mensal", `<input name="stripePriceId" maxlength="128" value="${escapeHtml(draft.stripePriceId)}" placeholder="price_…" autocomplete="off" spellcheck="false" />`)}
         ${field("Price ID anual", `<input name="stripePriceIdYear" maxlength="128" value="${escapeHtml(draft.stripePriceIdYear)}" placeholder="price_…" autocomplete="off" spellcheck="false" ${draft.billingInterval === "year" || !draft.yearlyPriceCents ? "disabled" : ""} />`)}</div>
