@@ -86,7 +86,7 @@ test("versões de cache (hábitos premium)", () => {
   assert.match(html, /\/src\/planner-v2\.css\?v=11/);
   assert.match(html, /\/src\/push-notifications\.js\?v=36/);
   assert.match(html, /\/src\/refine\.css\?v=15/);
-  assert.match(read("src/sw.js"), /const CACHE_NAME = "pulsenote-v127";/);
+  assert.match(read("src/sw.js"), /const CACHE_NAME = "pulsenote-v128";/);
   for (const file of ["src/app/profile.js", "src/app/recurring.js", "src/app/xlsx-export.js"]) assert.match(read(file), /app\.js\?v=114/);
 });
 

@@ -49,3 +49,11 @@ test("app: apelido salva ao sair do campo e vai na hora para a nuvem", () => {
   assert.match(app, /const nickResult = applyNickname\(\);/, "o botão Salvar alterações usa o mesmo caminho");
   assert.match(fs.readFileSync(path.join(__dirname, "../src/boards.css"), "utf8"), /\.st-hint\.is-saved \{/);
 });
+
+test("Resultado do mês: valor da legenda não sai invertido (,97 2.624 R$)", () => {
+  const css = fs.readFileSync(path.join(__dirname, "../src/boards.css"), "utf8");
+  // A inversão vale só para o item da legenda, não para as partes do valor
+  // (R$, inteiro, centavos) que o web-motion.js cria dentro dele.
+  assert.match(css, /\.bd-res-ends > span:last-child \{ flex-direction: row-reverse; \}/);
+  assert.doesNotMatch(css, /\.bd-res-ends span(:last-child)? \{/);
+});
