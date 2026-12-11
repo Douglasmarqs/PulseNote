@@ -4,7 +4,7 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
-import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=109";
+import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=110";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
@@ -30,16 +30,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=109";
+} from "./app/profile.js?v=110";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=109";
+} from "./app/xlsx-export.js?v=110";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=109";
-import { normalizeMoneyWords } from "./app/money-words.js?v=109";
+} from "./app/recurring.js?v=110";
+import { normalizeMoneyWords } from "./app/money-words.js?v=110";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -1374,7 +1374,8 @@ function renderSettingsBoard() {
 
   // Integrações e notificações
   const linked = Boolean(state?.whatsappLinkedPhone);
-  set("stWaStatus", linked ? `Conectado • +${state.whatsappLinkedPhone}` : "Desconectado");
+  // Só o status: o número fica no painel de Integrações, não na lista.
+  set("stWaStatus", linked ? "Conectado" : "Desconectado");
   document.getElementById("stWaStatus")?.classList.toggle("is-on", linked);
   const push = document.getElementById("appReminderOptIn");
   const pushOn = Boolean(push?.checked);
@@ -1403,7 +1404,7 @@ function renderSettingsQuick() {
     waBtn.classList.toggle("is-primary", !linked);
     waBtn.setAttribute("aria-label", linked ? "Gerenciar o WhatsApp conectado" : "Conectar o WhatsApp");
   }
-  setText("stQuickWaSub", linked ? `Conectado • +${state.whatsappLinkedPhone}` : "Anote gastos e tarefas por mensagem");
+  setText("stQuickWaSub", linked ? "Conectado" : "Anote gastos e tarefas por mensagem");
   document.getElementById("stQuickWaSub")?.classList.toggle("is-on", linked);
   document.getElementById("stQuickPush")?.setAttribute("aria-checked", String(pushOn));
   setText("stQuickPushSub", pushOn ? "Ativas — lembretes de tarefas e agenda" : "Lembretes de tarefas e agenda");
