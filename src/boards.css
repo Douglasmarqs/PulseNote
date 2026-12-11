@@ -2288,8 +2288,8 @@ html.is-maintenance body { overflow: hidden; }
 .bd-res-seg.is-excess, .bd-res-ends .is-excess i { background: repeating-linear-gradient(135deg, var(--bd-red) 0 5px, color-mix(in srgb, var(--bd-red) 60%, var(--bd-card)) 5px 8px); }
 .bd-res-ends { display: flex; justify-content: space-between; gap: 10px; margin-top: 9px; font-size: 12px; color: var(--bd-text-2); }
 .bd-res-ends[hidden] { display: none; }
-.bd-res-ends span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.bd-res-ends span:last-child { flex-direction: row-reverse; }
+.bd-res-ends > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.bd-res-ends > span:last-child { flex-direction: row-reverse; }
 .bd-res-ends i { width: 8px; height: 8px; border-radius: 2.5px; }
 .bd-res-ends .is-spent i { background: var(--bd-res-spent); }
 .bd-res-ends .is-left i { background: var(--bd-res-left); }
