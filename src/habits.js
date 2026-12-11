@@ -1,0 +1,483 @@
+// Hábitos (aba do Planner). O mesmo cálculo roda no app e no servidor
+// (WhatsApp, Pulsinho e lembretes) pelo espelho api/_lib/habits.js.
+//
+// Um hábito é { id, name, icon, tone, kind, target, unit, auto, categoryId,
+// schedule: { type: "daily"|"days"|"weekly", days: [0..6], times },
+// reminder: "HH:MM", log: { "YYYY-MM-DD": n }, createdAt, paused, order }.
+//  • kind "check": um toque por dia; "count": n por dia (ex.: 8 copos).
+//  • auto: marca sozinho com o que a pessoa já faz no app:
+//      nospend → nenhum gasto na categoria no dia ("Sem delivery")
+//      save    → dinheiro guardado numa caixinha no dia
+//      journal → uma nota criada no dia
+//      tasks   → N tarefas concluídas no dia
+//  • Semana começa na segunda (como o resto do Planner).
+
+export const HABIT_TONES = ["green", "blue", "violet", "amber", "pink", "teal", "red", "orange"];
+export const HABIT_ICONS = ["dumbbell", "droplet", "book", "pill", "leaf", "sun", "graduation", "clock", "tooth", "heart", "bike", "music", "coffee", "paw", "smartphone", "pencil", "star", "check-circle", "fork", "piggy", "note", "task-check"];
+export const HABIT_AUTO_KINDS = ["nospend", "save", "journal", "tasks"];
+export const HABIT_LIMIT = 20;
+export const WEEKDAY_SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+export const HABIT_EMOJI = {
+  dumbbell: "🏋️", droplet: "💧", book: "📖", pill: "💊", leaf: "🧘", sun: "🚶", graduation: "📚", clock: "😴",
+  tooth: "🦷", heart: "❤️", bike: "🚴", music: "🎵", coffee: "☕", paw: "🐾", smartphone: "📵", pencil: "✍️",
+  star: "⭐", "check-circle": "✅", fork: "🍔", piggy: "🐷", note: "📝", "task-check": "✅",
+};
+
+// Modelos. "words" são as palavras que, numa mensagem curta, marcam o
+// hábito sem gastar IA ("fiz academia", "bebi 2 copos", "li").
+export const HABIT_PRESETS = [
+  { key: "gym", name: "Academia", icon: "dumbbell", tone: "green", schedule: { type: "days", days: [1, 3, 5] }, words: ["academia", "treino", "treinei", "treinar", "malhei", "malhar", "musculacao", "crossfit", "pilates"] },
+  { key: "water", name: "Beber água", icon: "droplet", tone: "blue", kind: "count", target: 8, unit: "copos", words: ["agua", "copo", "copos", "garrafa", "garrafinha", "garrafas"] },
+  { key: "read", name: "Ler 10 minutos", icon: "book", tone: "violet", words: ["leitura", "livro", "lendo", "paginas", "capitulo"], weak: ["li", "ler"] },
+  { key: "meds", name: "Tomar remédio", icon: "pill", tone: "pink", reminder: "08:00", words: ["remedio", "remedios", "vitamina", "vitaminas", "comprimido", "suplemento", "medicamento", "anticoncepcional"] },
+  { key: "meditate", name: "Meditar", icon: "leaf", tone: "teal", words: ["meditei", "meditar", "meditacao", "respiracao"] },
+  { key: "walk", name: "Caminhar", icon: "sun", tone: "amber", words: ["caminhei", "caminhar", "caminhada", "andei", "corri", "corrida"] },
+  { key: "study", name: "Estudar", icon: "graduation", tone: "blue", words: ["estudei", "estudar", "estudo", "estudos"] },
+  { key: "sleep", name: "Dormir antes das 23h", icon: "clock", tone: "violet", reminder: "22:30", words: ["dormi", "dormir", "deitei"] },
+  { key: "floss", name: "Fio dental", icon: "tooth", tone: "teal", words: ["fio", "dental"] },
+];
+
+export const HABIT_AUTO_PRESETS = [
+  { key: "nodelivery", name: "Sem delivery", icon: "fork", tone: "amber", auto: "nospend", categoryId: "alimentacao", hint: "pelos lançamentos" },
+  { key: "save", name: "Guardar dinheiro", icon: "piggy", tone: "pink", auto: "save", hint: "pelas caixinhas" },
+  { key: "journal", name: "Escrever no diário", icon: "note", tone: "violet", auto: "journal", hint: "pelas notas" },
+  { key: "tasks", name: "Concluir 3 tarefas", icon: "task-check", tone: "green", auto: "tasks", target: 3, hint: "pelas tarefas" },
+];
+
+// ── datas (sempre "YYYY-MM-DD", sem fuso) ──────────────────────
+export function isIsoDay(value) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(value || ""));
+}
+function toDate(iso) {
+  return new Date(`${iso}T12:00:00Z`);
+}
+export function addDays(iso, days) {
+  const date = toDate(iso);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+export function weekdayOf(iso) {
+  return toDate(iso).getUTCDay();
+}
+export function weekStartOf(iso) {
+  return addDays(iso, -((weekdayOf(iso) + 6) % 7));
+}
+function daysBetween(a, b) {
+  return Math.round((toDate(b) - toDate(a)) / 86400000);
+}
+
+function arr(value) {
+  return Array.isArray(value) ? value : [];
+}
+function clean(value, max) {
+  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+}
+function clampInt(value, min, max, fallback) {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) && n >= min ? Math.min(max, n) : fallback;
+}
+export function plainText(value) {
+  return String(value || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+// ── normalização ───────────────────────────────────────────────
+export function normalizeSchedule(raw) {
+  const type = ["daily", "days", "weekly"].includes(raw?.type) ? raw.type : "daily";
+  const days = [...new Set(arr(raw?.days).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b);
+  if (type === "days" && (!days.length || days.length === 7)) return { type: "daily", days: [], times: 0 };
+  if (type === "weekly") return { type, days: [], times: clampInt(raw?.times, 1, 6, 3) };
+  return { type, days: type === "days" ? days : [], times: 0 };
+}
+
+export function normalizeHabit(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const id = clean(raw.id, 80);
+  const name = clean(raw.name, 40);
+  if (!id || !name) return null;
+  const auto = HABIT_AUTO_KINDS.includes(raw.auto) ? raw.auto : "";
+  const kind = auto ? "auto" : raw.kind === "count" ? "count" : "check";
+  let target = 1;
+  if (kind === "count") target = clampInt(raw.target, 2, 50, 8);
+  else if (auto === "tasks") target = clampInt(raw.target, 1, 20, 3);
+  else if (auto === "save") target = Math.max(0, Math.round((Number(raw.target) || 0) * 100) / 100);
+  const log = {};
+  if (!auto && raw.log && typeof raw.log === "object" && !Array.isArray(raw.log)) {
+    const keys = Object.keys(raw.log).filter(isIsoDay).sort().slice(-400);
+    for (const key of keys) {
+      const value = clampInt(raw.log[key], 1, kind === "count" ? 999 : 1, 0);
+      if (value) log[key] = value;
+    }
+  }
+  const firstLog = Object.keys(log)[0] || "";
+  return {
+    id,
+    name,
+    icon: HABIT_ICONS.includes(raw.icon) ? raw.icon : "check-circle",
+    tone: HABIT_TONES.includes(raw.tone) ? raw.tone : "violet",
+    kind,
+    target,
+    unit: kind === "count" ? clean(raw.unit, 16) || "vezes" : "",
+    auto,
+    categoryId: auto === "nospend" ? clean(raw.categoryId, 60) || "alimentacao" : "",
+    schedule: normalizeSchedule(raw.schedule),
+    reminder: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(raw.reminder || "")) && auto !== "nospend" ? raw.reminder : "",
+    log,
+    createdAt: isIsoDay(raw.createdAt) ? raw.createdAt : firstLog,
+    paused: Boolean(raw.paused),
+    order: Number.isFinite(Number(raw.order)) ? Number(raw.order) : 0,
+    preset: clean(raw.preset, 20),
+    updatedAt: clean(raw.updatedAt, 40),
+  };
+}
+
+export function normalizeHabits(list) {
+  return arr(list).map(normalizeHabit).filter(Boolean)
+    .sort((a, b) => a.order - b.order || String(a.createdAt).localeCompare(String(b.createdAt)));
+}
+
+// ── índice dos dados que os automáticos leem ───────────────────
+// Montado uma vez por tela (lançamentos podem ser milhares).
+export function habitIndex(data = {}) {
+  const spend = new Map(); // "data|categoria" → { count, total }
+  for (const f of arr(data.finances)) {
+    if (!f || f.type !== "despesa" || !isIsoDay(f.date) || (f.workspaceId || "personal") !== "personal") continue;
+    const key = `${f.date}|${f.category || "outros"}`;
+    const cur = spend.get(key) || { count: 0, total: 0 };
+    cur.count += 1;
+    cur.total += Number(f.amount) || 0;
+    spend.set(key, cur);
+  }
+  const deposits = new Map();
+  for (const goal of arr(data.savingsGoals)) {
+    for (const dep of arr(goal?.deposits)) {
+      if (!dep || !isIsoDay(dep.d)) continue;
+      deposits.set(dep.d, (deposits.get(dep.d) || 0) + (Number(dep.a) || 0));
+    }
+  }
+  const notes = new Map();
+  for (const note of arr(data.notes)) {
+    const day = String(note?.createdAt || "").slice(0, 10);
+    if (!note || note.draft || !isIsoDay(day)) continue;
+    notes.set(day, (notes.get(day) || 0) + 1);
+  }
+  const tasks = new Map();
+  for (const task of arr(data.tasks)) {
+    const day = String(task?.completedAt || "").slice(0, 10);
+    if (!task || task.status !== "Concluida" || !isIsoDay(day)) continue;
+    tasks.set(day, (tasks.get(day) || 0) + 1);
+  }
+  return { isHabitIndex: true, spend, deposits, notes, tasks };
+}
+function ix(value) {
+  return value && value.isHabitIndex ? value : habitIndex(value || {});
+}
+
+// Valor e "feito" de um dia.
+export function habitDayValue(habit, iso, index) {
+  const x = ix(index);
+  if (habit.auto === "nospend") {
+    const s = x.spend.get(`${iso}|${habit.categoryId}`) || { count: 0, total: 0 };
+    return { value: s.count, done: s.count === 0, spent: s.total };
+  }
+  if (habit.auto === "save") {
+    const value = Math.round((x.deposits.get(iso) || 0) * 100) / 100;
+    return { value, done: value > 0 && value >= (habit.target || 0) };
+  }
+  if (habit.auto === "journal") {
+    const value = x.notes.get(iso) || 0;
+    return { value, done: value > 0 };
+  }
+  if (habit.auto === "tasks") {
+    const value = x.tasks.get(iso) || 0;
+    return { value, done: value >= habit.target };
+  }
+  const value = Number(habit.log?.[iso]) || 0;
+  return { value, done: value >= (habit.kind === "count" ? habit.target : 1) };
+}
+
+export function isScheduledOn(habit, iso) {
+  return habit.schedule.type !== "days" || habit.schedule.days.includes(weekdayOf(iso));
+}
+
+// Estado de um dia na bolinha da semana / no calendário:
+// future | before | off | extra | done | sofar | open | rest | missed
+export function habitDayState(habit, iso, today, index) {
+  if (iso > today) return "future";
+  if (habit.createdAt && iso < habit.createdAt) return "before";
+  const { done } = habitDayValue(habit, iso, index);
+  if (!isScheduledOn(habit, iso)) return done && !habit.auto ? "extra" : "off";
+  if (done) return iso === today && habit.auto === "nospend" ? "sofar" : "done";
+  // "Sem gastar com…": um gasto na categoria já decide o dia, mesmo hoje.
+  if (habit.auto === "nospend") return "missed";
+  if (iso === today) return "open";
+  if (habit.schedule.type === "weekly") return "rest";
+  return "missed";
+}
+const isDone = (st) => st === "done" || st === "sofar" || st === "extra";
+
+export function habitWeekCount(habit, weekStart, until, index) {
+  let n = 0;
+  for (let i = 0; i < 7; i += 1) {
+    const iso = addDays(weekStart, i);
+    if (iso > until) break;
+    if (isDone(habitDayState(habit, iso, until, index))) n += 1;
+  }
+  return n;
+}
+
+export function habitWeek(habit, today, index) {
+  const start = weekStartOf(today);
+  return WEEK_ORDER.map((_, i) => {
+    const iso = addDays(start, i);
+    return { iso, state: habitDayState(habit, iso, today, index), today: iso === today };
+  });
+}
+
+// Sequência atual: dias seguidos feitos (folgas não quebram; hoje ainda
+// em aberto também não). Hábitos "X por semana" contam semanas.
+export function habitStreak(habit, today, index) {
+  const x = ix(index);
+  if (habit.schedule.type === "weekly") {
+    let start = weekStartOf(today);
+    let count = habitWeekCount(habit, start, today, x) >= habit.schedule.times ? 1 : 0;
+    for (let i = 0; i < 60; i += 1) {
+      start = addDays(start, -7);
+      const end = addDays(start, 6);
+      if (habit.createdAt && end < habit.createdAt) break;
+      if (habitWeekCount(habit, start, end, x) >= habit.schedule.times) count += 1;
+      else break;
+    }
+    return { count, unit: "semana" };
+  }
+  let count = 0;
+  let iso = today;
+  for (let i = 0; i < 400; i += 1, iso = addDays(iso, -1)) {
+    const st = habitDayState(habit, iso, today, x);
+    if (st === "before") break;
+    if (st === "off" || st === "open") continue;
+    if (st === "extra") continue;
+    if (isDone(st)) { count += 1; continue; }
+    break;
+  }
+  return { count, unit: "dia" };
+}
+
+export function habitBestStreak(habit, today, index) {
+  const x = ix(index);
+  if (habit.schedule.type === "weekly") {
+    const current = habitStreak(habit, today, x).count;
+    let best = current;
+    let run = 0;
+    let start = weekStartOf(habit.createdAt && daysBetween(habit.createdAt, today) < 400 ? habit.createdAt : addDays(today, -399));
+    for (; start <= today; start = addDays(start, 7)) {
+      const end = addDays(start, 6) > today ? today : addDays(start, 6);
+      if (habitWeekCount(habit, start, end, x) >= habit.schedule.times) best = Math.max(best, ++run);
+      else if (end < today) run = 0;
+    }
+    return best;
+  }
+  let best = 0;
+  let run = 0;
+  let iso = habit.createdAt && daysBetween(habit.createdAt, today) < 400 ? habit.createdAt : addDays(today, -399);
+  for (; iso <= today; iso = addDays(iso, 1)) {
+    const st = habitDayState(habit, iso, today, x);
+    if (isDone(st) && st !== "extra") best = Math.max(best, ++run);
+    else if (st === "missed") run = 0;
+  }
+  return best;
+}
+
+// % dos dias combinados que foram feitos (últimos 30 dias).
+export function habitRate(habit, today, index, days = 30) {
+  const x = ix(index);
+  let planned = 0;
+  let done = 0;
+  if (habit.schedule.type === "weekly") {
+    for (let w = 0; w < Math.ceil(days / 7); w += 1) {
+      const start = addDays(weekStartOf(today), -7 * w);
+      const end = addDays(start, 6) > today ? today : addDays(start, 6);
+      if (habit.createdAt && end < habit.createdAt) break;
+      const count = habitWeekCount(habit, start, end, x);
+      if (end === today && count < habit.schedule.times && w === 0) continue; // semana em andamento
+      planned += habit.schedule.times;
+      done += Math.min(count, habit.schedule.times);
+    }
+  } else {
+    for (let i = 0; i < days; i += 1) {
+      const st = habitDayState(habit, addDays(today, -i), today, x);
+      if (st === "before") break;
+      if (st === "off" || st === "open" || st === "extra" || st === "future") continue;
+      planned += 1;
+      if (isDone(st)) done += 1;
+    }
+  }
+  return planned ? Math.round((done / planned) * 100) : null;
+}
+
+// Hoje: quais hábitos valem para hoje e quantos já foram.
+export function habitsToday(habits, today, index) {
+  const x = ix(index);
+  const items = arr(habits).filter((h) => !h.paused).map((habit) => {
+    const state = habitDayState(habit, today, today, x);
+    const weekDone = habit.schedule.type === "weekly" ? habitWeekCount(habit, weekStartOf(today), today, x) : 0;
+    const done = isDone(state);
+    const due = state !== "off" && state !== "before"
+      && (habit.schedule.type !== "weekly" || done || weekDone < habit.schedule.times);
+    return { habit, state, done, due, value: habitDayValue(habit, today, x).value, weekDone };
+  });
+  const due = items.filter((i) => i.due);
+  return { items, due: due.length, done: due.filter((i) => i.done).length, missing: due.filter((i) => !i.done).map((i) => i.habit) };
+}
+
+// Comparação com a semana passada até o mesmo dia (para o topo da aba).
+export function habitsWeekCompare(habits, today, index) {
+  const x = ix(index);
+  const rate = (start, end) => {
+    let planned = 0;
+    let done = 0;
+    for (const habit of arr(habits).filter((h) => !h.paused && h.schedule.type !== "weekly")) {
+      for (let iso = start; iso <= end; iso = addDays(iso, 1)) {
+        const st = habitDayState(habit, iso, end, x);
+        if (st === "before" || st === "off" || st === "open" || st === "extra") continue;
+        planned += 1;
+        if (isDone(st)) done += 1;
+      }
+    }
+    return planned ? done / planned : null;
+  };
+  const start = weekStartOf(today);
+  const yesterday = addDays(today, -1);
+  if (yesterday < start) return { now: null, prev: null };
+  return { now: rate(start, yesterday), prev: rate(addDays(start, -7), addDays(yesterday, -7)) };
+}
+
+// Resumo de uma semana fechada (domingo): feito x combinado por hábito.
+export function habitsWeekReport(habits, weekStart, index) {
+  const x = ix(index);
+  const end = addDays(weekStart, 6);
+  return arr(habits).filter((h) => !h.paused && (!h.createdAt || h.createdAt <= end)).map((habit) => {
+    let planned = 0;
+    let done = 0;
+    for (let i = 0; i < 7; i += 1) {
+      const iso = addDays(weekStart, i);
+      const st = habitDayState(habit, iso, end, x);
+      if (st === "before") continue;
+      if (habit.schedule.type !== "weekly" && st !== "off" && st !== "extra") planned += 1;
+      if (isDone(st)) done += 1;
+    }
+    if (habit.schedule.type === "weekly") planned = habit.schedule.times;
+    return { habit, done: Math.min(done, planned || done), planned };
+  }).filter((row) => row.planned > 0);
+}
+
+// "Sem gastar com…": dias sem gasto na semana e quanto isso significa
+// perto da média das 8 semanas anteriores.
+export function habitNoSpendWeek(habit, today, index) {
+  const x = ix(index);
+  if (habit.auto !== "nospend") return null;
+  const start = weekStartOf(today);
+  let baseTotal = 0;
+  for (let i = 1; i <= 56; i += 1) baseTotal += x.spend.get(`${addDays(start, -i)}|${habit.categoryId}`)?.total || 0;
+  let days = 0;
+  let spent = 0;
+  let elapsed = 0;
+  for (let iso = start; iso <= today; iso = addDays(iso, 1)) {
+    elapsed += 1;
+    const s = x.spend.get(`${iso}|${habit.categoryId}`);
+    spent += s?.total || 0;
+    if (!s?.count) days += 1;
+  }
+  const saved = Math.round((baseTotal / 56) * elapsed - spent);
+  return { days, elapsed, saved: baseTotal > 0 ? saved : 0 };
+}
+
+// Marcar/desmarcar/somar num dia. Devolve o log novo (sem mudar o hábito).
+export function applyHabitCheck(habit, { date, delta, value } = {}) {
+  const log = { ...(habit.log || {}) };
+  const current = Number(log[date]) || 0;
+  let next;
+  if (habit.kind === "count") next = value !== undefined ? Number(value) : current + (delta === undefined ? 1 : Number(delta));
+  else next = value !== undefined ? (Number(value) > 0 ? 1 : 0) : delta !== undefined ? (Number(delta) > 0 ? 1 : 0) : (current ? 0 : 1);
+  next = Math.max(0, Math.min(habit.kind === "count" ? 999 : 1, Math.round(Number(next) || 0)));
+  if (next) log[date] = next;
+  else delete log[date];
+  return log;
+}
+
+// ── textos ──────────────────────────────────────────────────────
+export function habitScheduleLabel(habit) {
+  const s = habit.schedule;
+  if (s.type === "weekly") return `${s.times}x por semana`;
+  if (s.type !== "days") return "todo dia";
+  const key = s.days.join(",");
+  if (key === "1,2,3,4,5") return "dias úteis";
+  if (key === "0,6") return "fim de semana";
+  return WEEK_ORDER.filter((d) => s.days.includes(d)).map((d) => WEEKDAY_SHORT[d]).join(" · ");
+}
+
+export function habitEmoji(habit) {
+  return HABIT_EMOJI[habit?.icon] || "✅";
+}
+
+export function habitPreset(key) {
+  return HABIT_PRESETS.find((p) => p.key === key) || HABIT_AUTO_PRESETS.find((p) => p.key === key) || null;
+}
+
+// Hábito com o mesmo nome (para não criar dois iguais).
+export function habitTwin(habits, name, exceptId = "") {
+  const key = plainText(name);
+  return arr(habits).find((h) => h.id !== exceptId && plainText(h.name) === key) || null;
+}
+
+// ── check-in por mensagem curta (WhatsApp, sem IA) ─────────────
+const NUMBER_WORDS = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10 };
+const NAME_STOP = new Set("de da do das dos a o e em no na para pra por com sem min minutos minuto antes depois hora horas tomar beber fazer ir ter dia todo 10 15 20 30".split(" "));
+const BLOCK_RE = /\b(r|reais|real|conto|contos|pila|gastei|paguei|comprei|recebi|custou|lembra|lembrete|lembrar|amanha|tarefa|lista|nota|anota|quanto|quantos|como|qual|quando|vou|preciso|tenho|nao|desmarca|desmarcar|desfaz|desfazer|apaga|apagar|cria|criar|novo|nova)\b/;
+
+function habitWords(habit) {
+  const preset = HABIT_PRESETS.find((p) => p.key === habit.preset);
+  const nameWords = plainText(habit.name).split(" ").filter((w) => w.length >= 3 && !NAME_STOP.has(w));
+  return { strong: [...new Set([...(preset?.words || []), ...nameWords])], weak: preset?.weak || [] };
+}
+
+export function matchHabitCheckin(text, habits) {
+  const raw = String(text || "").trim();
+  const t = plainText(raw);
+  if (!t || raw.endsWith("?") || /\d+[.,]\d/.test(raw)) return null;
+  const tokens = t.split(" ");
+  if (tokens.length > 7 || BLOCK_RE.test(t)) return null;
+  const scored = arr(habits).filter((h) => h && !h.auto && !h.paused).map((habit) => {
+    const { strong, weak } = habitWords(habit);
+    let score = 0;
+    if (t.includes(plainText(habit.name))) score = 3;
+    for (const token of tokens) {
+      if (strong.includes(token)) score = Math.max(score, 2);
+      else if (token.length >= 5 && strong.some((w) => w.length >= 5 && w.slice(0, 5) === token.slice(0, 5))) score = Math.max(score, 1);
+      else if (tokens.length <= 3 && weak.includes(token)) score = Math.max(score, 1);
+    }
+    // "bebi 500ml", "tomei 1 litro": volume conta para o hábito de copos.
+    if (!score && habit.kind === "count" && /copo/.test(plainText(habit.unit)) && /\b\d{1,4}\s*(ml|l|litro|litros)\b/.test(t)) score = 1;
+    return { habit, score };
+  }).filter((s) => s.score > 0).sort((a, b) => b.score - a.score);
+  if (!scored.length || (scored[1] && scored[1].score === scored[0].score)) return null;
+  const habit = scored[0].habit;
+  let amount = 1;
+  if (habit.kind === "count") {
+    const num = t.match(/\b(\d{1,4})\s*(ml|l|litro|litros)?\b/);
+    const word = tokens.find((w) => NUMBER_WORDS[w]);
+    if (num) {
+      const n = Number(num[1]);
+      if (num[2] === "ml" && /copo/.test(plainText(habit.unit))) amount = Math.max(1, Math.round(n / 250));
+      else if (num[2] && num[2] !== "ml" && /copo/.test(plainText(habit.unit))) amount = Math.max(1, n * 4);
+      else amount = n;
+    } else if (word) amount = NUMBER_WORDS[word];
+    if (/\blitro\b/.test(t) && !num && /copo/.test(plainText(habit.unit))) amount = 4;
+    if (!(amount >= 1 && amount <= 50)) return null;
+  }
+  // "fiz academia ontem" marca ontem (até anteontem; mais que isso, só no app).
+  const offset = /\banteontem\b/.test(t) ? -2 : /\bontem\b/.test(t) ? -1 : 0;
+  return { habit, amount, offset };
+}

@@ -105,12 +105,12 @@ test("Pulsinho: balão com altura fixa (falas empilhadas), digitando e barrinhas
   assert.match(refine, /\.bd-chat-teaser\.is-paused \.bd-teaser-steps i\.is-active b \{ animation-play-state: paused; \}/);
 });
 
-test("Planner: sem botão flutuante, Desafios do mês, mês com agenda do dia", () => {
+test("Planner: sem botão flutuante, aba Hábitos, mês com agenda do dia", () => {
   assert.doesNotMatch(html, /id="plannerFab"/);
   assert.doesNotMatch(app, /#plannerFab/);
-  const focus = extractFunction("renderPlannerChallenges");
-  assert.match(focus, /class="dz/);
-  assert.match(focus, /Desafios de \$\{/);
+  const focus = extractFunction("renderPlannerHabits");
+  assert.match(focus, /class="hb-/);
+  assert.match(focus, /Para hoje/);
   assert.doesNotMatch(app, /plannerFocusWeekLabel|schedulePlannerFocusAdvance/);
   assert.match(html, /id="plannerMonthDay"/);
   assert.match(app, /function renderPlannerMonthDay\(\)/);

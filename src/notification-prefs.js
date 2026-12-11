@@ -1,13 +1,13 @@
 // Preferências de notificação (onboarding e Configurações).
 // Espelha api/_lib/notificationPrefs.js — manter as duas em sincronia.
-export const NOTIFICATION_PREF_KEYS = ["tasks", "agenda", "spending", "budgetPace", "monthlyReport", "dailySummary"];
+export const NOTIFICATION_PREF_KEYS = ["tasks", "agenda", "spending", "budgetPace", "monthlyReport", "dailySummary", "habits"];
 
 // "budgetPace" (ritmo do orçamento por categoria) é uma sub-opção de
 // "spending": desligar os alertas de gastos desliga os dois.
 export const NOTIFICATION_PREF_PARENT = { budgetPace: "spending" };
 
 export function defaultNotificationPrefs() {
-  return { tasks: true, agenda: true, spending: true, budgetPace: true, monthlyReport: true, dailySummary: true };
+  return { tasks: true, agenda: true, spending: true, budgetPace: true, monthlyReport: true, dailySummary: true, habits: true };
 }
 
 // Aceita qualquer coisa vinda do Firestore/cache e devolve sempre todas as
@@ -30,9 +30,8 @@ export function notificationCategory(key) {
   if (value.startsWith("finance")) return "spending";
   if (value.startsWith("budget")) return "budgetPace";
   if (value.startsWith("monthlyReport")) return "monthlyReport";
-  // Desafios: fechamento da semana (tarefas) e resumo do mês (relatório).
-  if (value === "challengeWeek") return "tasks";
-  if (value === "challengeMonth") return "monthlyReport";
+  // Hábitos: lembrete na hora de cada um, o que falta às 21h e o domingo.
+  if (value.startsWith("habit")) return "habits";
   return null;
 }
 

@@ -9,7 +9,8 @@
 //   budgetPace   → ritmo do orçamento por categoria; sub-opção de spending
 //   monthlyReport → relatório do mês (3 aprendizados), no começo do mês
 //   dailySummary → resumo diário da rotina ("Tarefas para hoje")
-const NOTIFICATION_PREF_KEYS = ["tasks", "agenda", "spending", "budgetPace", "monthlyReport", "dailySummary"];
+//   habits       → hábitos: lembrete de cada um, o que falta às 21h e o resumo de domingo
+const NOTIFICATION_PREF_KEYS = ["tasks", "agenda", "spending", "budgetPace", "monthlyReport", "dailySummary", "habits"];
 const NOTIFICATION_PREF_PARENT = { budgetPace: "spending" };
 
 function notificationCategory(key) {
@@ -21,9 +22,8 @@ function notificationCategory(key) {
   if (value.startsWith("finance")) return "spending";
   if (value.startsWith("budget")) return "budgetPace";
   if (value.startsWith("monthlyReport")) return "monthlyReport";
-  // Desafios: fechamento da semana (tarefas) e resumo do mês (relatório).
-  if (value === "challengeWeek") return "tasks";
-  if (value === "challengeMonth") return "monthlyReport";
+  // Hábitos: lembrete na hora de cada um, o que falta às 21h e o domingo.
+  if (value.startsWith("habit")) return "habits";
   return null;
 }
 

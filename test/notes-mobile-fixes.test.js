@@ -130,7 +130,7 @@ test("Metas: conclusão nova (anel + visto + faíscas), uma vez só, com Desfaze
   assert.match(app, /function celebrateGoal\(goalId, undo = \(\) => stepGoal\(goalId, -1\)\)/);
   assert.match(app, /showToast\("Meta concluída! Medalha desbloqueada\.", \{[^]*?actionLabel: "Desfazer",[^]*?undo\(\)/);
   // Desfazer volta exatamente a etapa tocada (painel "Metas com etapas";
-  // o antigo "Foco da semana" virou o cartão Desafios do mês).
+  // o antigo "Foco da semana" saiu do Planner).
   assert.equal((app.match(/celebrateGoal\((?:goalId|id), \(\) => toggleGoalMilestone\((?:goalId|id), msId\)\)/g) || []).length, 1);
   assert.doesNotMatch(app, /plannerFocusIndex|pinFocus/);
   // +1 numa meta não redesenha o app inteiro

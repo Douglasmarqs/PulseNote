@@ -69,7 +69,8 @@ const { parseTextIntent, parseDeterministicIntent, findBestMatch, findBestMatche
 const { buildPdfReportBuffer, buildTextPdfBuffer } = require("./_lib/buildPdfReport");
 const { getRuntimeConfig, assertFeatureEnabled } = require("./_lib/adminConfig");
 const { getUserEntitlements } = require("./_lib/admin");
-const { challengeLinesAfterSpend } = require("./_lib/challengeMessages");
+const { normalizeHabits, matchHabitCheckin, addDays: habitAddDays } = require("./_lib/habits");
+const { planHabitCheck, applyHabitOp } = require("./_lib/habitActions");
 const { listAutopilotSuggestions, executeAutopilotSuggestion } = require("./_lib/autopilotService");
 const { findSuggestion, formatSuggestionsForWhatsApp } = require("./_lib/autopilot");
 const { checkAutopilotAccess } = require("./_lib/autopilotAccess");
@@ -864,20 +865,7 @@ function matchClarificationReply(text, options, categories) {
 // metas e no detalhamento por categoria dentro do app.
 // `rawMessage`: o texto exatamente como a pessoa mandou (ou um marcador
 // pra lançamentos por foto) — guardado pra auditoria, nunca reescrito.
-// Desafios ficam no documento da pessoa; num espaço compartilhado os
-// lançamentos estão no documento do espaço — então lemos os desafios antes.
-async function loadOwnChallenges(fb, uid) {
-  try {
-    const snap = await fb.firestore().collection("userData").doc(uid).get();
-    const own = snap.exists ? snap.data()?.data || {} : {};
-    return Array.isArray(own.challenges) ? own.challenges : [];
-  } catch {
-    return [];
-  }
-}
-
 async function appendFinanceEntry(fb, uid, entry, rawMessage) {
-  const ownChallenges = currentWorkspace().shared ? await loadOwnChallenges(fb, uid) : null;
   return withFinanceData(fb, uid, (state, { inWs, workspace }) => {
     const finances = Array.isArray(state.finances) ? state.finances : (state.finances = []);
     // Como a pessoa já categorizou essa descrição antes vale mais que o
@@ -908,20 +896,7 @@ async function appendFinanceEntry(fb, uid, entry, rawMessage) {
         .reduce((sum, item) => sum + Number(item.amount || 0), 0);
       record.budgetUsagePercent = Math.round((spent / Number(categoryGoal.limit)) * 10000) / 100;
     }
-    // "⚠️ Desafio Delivery até R$ 300: você está em R$ 268…" — só na
-    // resposta (cópia do registro), nada disso é gravado no lançamento.
-    let challengeLines = [];
-    if (record.type === "despesa") {
-      try {
-        challengeLines = challengeLinesAfterSpend(state, {
-          workspaceId: workspace.id, categoryId: record.category, today: getTodayInBrazil(),
-          challenges: ownChallenges || state.challenges,
-        });
-      } catch {
-        challengeLines = [];
-      }
-    }
-    return challengeLines.length ? { ...record, challengeLines } : record;
+    return record;
   }, "append_finance");
 }
 
@@ -1044,14 +1019,9 @@ function formatWhatsAppFinanceConfirmation(record, entry, categories) {
   const heading = record?.type === "receita" ? "Nova Receita Registrada!" : "Novo Gasto Registrado!";
   const paymentMethod = typeof record?.paymentMethod === "string"
     ? record.paymentMethod : inferPaymentMethod(record?.whatsappRawMessage);
-  // Com um desafio na categoria, a linha dele já diz quanto falta (e é o
-  // mesmo limite) — não repete o "% do limite".
-  const challengeLines = Array.isArray(record?.challengeLines) ? record.challengeLines : [];
-  const budgetLine = challengeLines.length
-    ? `\n\n${challengeLines.join("\n")}`
-    : Number.isFinite(Number(record?.budgetUsagePercent))
-      ? `\n📣 Você já utilizou ${Number(record.budgetUsagePercent).toFixed(2)}% do seu limite mensal.`
-      : "";
+  const budgetLine = Number.isFinite(Number(record?.budgetUsagePercent))
+    ? `\n📣 Você já utilizou ${Number(record.budgetUsagePercent).toFixed(2)}% do seu limite mensal.`
+    : "";
   return [
     `✅ ${heading}`,
     `📝 Descrição: ${record?.description || entry.description}`,
@@ -1767,6 +1737,36 @@ function confirmationReply(norm) {
   return null;
 }
 
+// Check-in rápido de hábito ("fiz academia", "bebi 2 copos", "li ontem").
+// Devolve o texto da resposta, ou "" quando a mensagem não é um check-in.
+async function tryHabitCheckin(fb, uid, rawText, today) {
+  const text = String(rawText || "").trim();
+  if (!text || text.length > 80 || text.endsWith("?")) return "";
+  const state = await loadUserState(fb, uid);
+  const habits = normalizeHabits(state?.habits);
+  if (!habits.length) return "";
+  const match = matchHabitCheckin(text, habits);
+  if (!match) return "";
+  const date = habitAddDays(today, match.offset || 0);
+  let reply = "";
+  const saved = await withUserData(fb, uid, (data) => {
+    const list = Array.isArray(data.habits) ? data.habits : [];
+    const index = list.findIndex((item) => item?.id === match.habit.id);
+    if (index < 0) return undefined;
+    const habit = normalizeHabits([list[index]])[0];
+    if (!habit || habit.auto) return undefined;
+    const plan = planHabitCheck(habit, data, { date, today, done: true, amount: match.amount });
+    reply = plan.text;
+    if (!plan.changed) return undefined;
+    const next = applyHabitOp(list[index], plan.op);
+    if (!next) return undefined;
+    list[index] = next;
+    data.habits = list;
+    return { reply: plan.text };
+  }, "habit_checkin");
+  return saved?.reply || reply;
+}
+
 async function loadUserState(fb, uid) {
   const snapshot = await fb.firestore().collection("userData").doc(uid).get();
   return snapshot.exists ? snapshot.data()?.data || {} : {};
@@ -2092,6 +2092,10 @@ Pode falar comigo do seu jeito, como numa conversa normal — não precisa decor
 
 📅 *Agenda*
 "marca dentista quinta às 14h" · "o que tenho essa semana?"
+
+🌱 *Hábitos*
+"fiz academia" · "bebi 2 copos" · "li ontem" — marco na hora
+"cria o hábito meditar seg, qua e sex às 7h" · "como estão meus hábitos?"
 
 📝 *Notas*
 "anota: ideia do app de receitas" — salvo exatamente como você escreveu
@@ -2651,6 +2655,15 @@ module.exports = async (req, res) => {
             { id: `fin:cancel_delete:${entry.id}`, title: "Cancelar" },
           ], "Nada muda sem a sua confirmação.");
         }
+        return respondOk();
+      }
+
+      // Hábitos: "fiz academia", "bebi 2 copos" marcam na hora, sem IA e
+      // sem gastar mensagens do limite. Só frases curtas que batem com um
+      // hábito da pessoa; o resto segue para o Pulsinho.
+      const habitReply = await tryHabitCheckin(fb, uid, rawText, today);
+      if (habitReply) {
+        await sendWhatsAppMessage(fromPhone, habitReply);
         return respondOk();
       }
 

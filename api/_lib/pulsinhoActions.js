@@ -23,6 +23,7 @@ const { guessSpecificCategoryId } = require("./localTextFallback");
 const { learnedCategoryId } = require("./financeCategories");
 const { mentionsPriority, twinWithOtherPriority, priorityLabel } = require("./taskPriority");
 const { CHECKLIST_TYPES, normalizeChecklistAction } = require("./checklistActions");
+const { HABIT_TYPES, normalizeHabitAction, applyHabitOp } = require("./habitActions");
 
 // Categorias amplas que podem ser refinadas pelo que está escrito na
 // descrição (ex.: "alimentação" + "Mercado" → Mercado).
@@ -41,6 +42,7 @@ const ACTION_TYPES = [
   "update_goal", "complete_task", "edit_transaction",
   "delete_transaction", "delete_task", "delete_note", "delete_event",
   ...CHECKLIST_TYPES,
+  ...HABIT_TYPES,
 ];
 const DESTRUCTIVE_TYPES = new Set(["delete_transaction", "delete_task", "delete_note", "delete_event"]);
 const MAX_ACTIONS = 6;
@@ -207,6 +209,10 @@ function normalizeAction(raw, ctx) {
     return normalizeChecklistAction(type, raw, {
       state, today, makeId, origin, fromAudio: Boolean(ctx.fromAudio), resolveTarget, cleanText,
     });
+  }
+
+  if (HABIT_TYPES.includes(type)) {
+    return normalizeHabitAction(type, raw, { state, today, makeId, cleanText, fromAudio: Boolean(ctx.fromAudio) });
   }
 
   if (DESTRUCTIVE_TYPES.has(type) && ctx.fromAudio) {
@@ -449,6 +455,7 @@ const COLLECTION = {
   update_goal: "goals", complete_task: "tasks", edit_transaction: "finances",
   delete_transaction: "finances", delete_task: "tasks", delete_note: "notes", delete_event: "events",
   add_checklist: "notes", append_checklist_items: "notes", check_checklist_items: "notes", remove_checklist_items: "notes",
+  add_habit: "habits", check_habit: "habits",
 };
 
 function applyActionToState(state, action) {
@@ -468,6 +475,13 @@ function applyActionToState(state, action) {
     const [removed] = list.splice(index, 1);
     return { ok: true, record: removed };
   }
+  // Hábito: aplica só a operação (soma/marca) sobre o que está salvo agora.
+  if (action.type === "check_habit") {
+    const next = applyHabitOp(list[index], action.habitOp);
+    if (!next) return { ok: false };
+    list[index] = next;
+    return { ok: true, record: next };
+  }
   list[index] = { ...list[index], ...action.patch };
   return { ok: true, record: list[index] };
 }
@@ -482,6 +496,7 @@ function serializeAction(action) {
   if (action.lowConfidence) Object.assign(base, { lowConfidence: true, categoryAlternatives: action.categoryAlternatives || [] });
   if (action.askPriority) base.askPriority = true;
   if (action.twin) base.twin = action.twin;
+  if (action.habitOp) base.habitOp = action.habitOp;
   return base;
 }
 
