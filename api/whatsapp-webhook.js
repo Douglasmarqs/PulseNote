@@ -3140,4 +3140,5 @@ module.exports._test = {
   normalizeMetaDeliveryStatus, shouldApplyProviderStatus, recordMetaDeliveryStatuses,
   buildWelcomeMessages, HELP_MESSAGE,
   tryHabitWhatsApp, handleHabitButton, sendWhatsAppList,
+  getUserCategoriesAndContext, messageContext,
 };

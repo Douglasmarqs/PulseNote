@@ -82,12 +82,12 @@ test("conversa: sugestão 'O que você sabe fazer?' e hábitos na apresentação
 });
 
 test("versões de cache (hábitos premium)", () => {
-  assert.match(html, /\/src\/app\.js\?v=112/);
+  assert.match(html, /\/src\/app\.js\?v=114/);
   assert.match(html, /\/src\/planner-v2\.css\?v=11/);
   assert.match(html, /\/src\/push-notifications\.js\?v=36/);
   assert.match(html, /\/src\/refine\.css\?v=15/);
-  assert.match(read("src/sw.js"), /const CACHE_NAME = "pulsenote-v125";/);
-  for (const file of ["src/app/profile.js", "src/app/recurring.js", "src/app/xlsx-export.js"]) assert.match(read(file), /app\.js\?v=112/);
+  assert.match(read("src/sw.js"), /const CACHE_NAME = "pulsenote-v127";/);
+  for (const file of ["src/app/profile.js", "src/app/recurring.js", "src/app/xlsx-export.js"]) assert.match(read(file), /app\.js\?v=114/);
 });
 
 test("balão no visual do site: vidro índigo, borda em degradê, rabinho e batimento", () => {

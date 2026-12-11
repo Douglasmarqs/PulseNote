@@ -6,7 +6,7 @@ import {
   bdIcon, bdInitials, calculateStreak, calculateXpStats, currentUser, escapeHtml, finMonthLabel,
   formatCurrency, getAchievementsList, getSavedTheme, getUser, hbDoneDaysIn, openSettingsSection, safeFormatDate,
   setPlannerTab, setView, state, toLocalIso, todayIso,
-} from "../app.js?v=112";
+} from "../app.js?v=114";
 
 // ============================================================
 // PERFIL (NOVO) — avatar, nível/XP, sequência, estatísticas e
