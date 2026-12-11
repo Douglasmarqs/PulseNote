@@ -82,10 +82,10 @@ test("conversa: sugestão 'O que você sabe fazer?' e hábitos na apresentação
 });
 
 test("versões de cache do balão novo", () => {
-  assert.match(html, /\/src\/app\.js\?v=109/);
+  assert.match(html, /\/src\/app\.js\?v=110/);
   assert.match(html, /\/src\/refine\.css\?v=13/);
-  assert.match(read("src/sw.js"), /const CACHE_NAME = "pulsenote-v121";/);
-  for (const file of ["src/app/profile.js", "src/app/recurring.js", "src/app/xlsx-export.js"]) assert.match(read(file), /app\.js\?v=109/);
+  assert.match(read("src/sw.js"), /const CACHE_NAME = "pulsenote-v122";/);
+  for (const file of ["src/app/profile.js", "src/app/recurring.js", "src/app/xlsx-export.js"]) assert.match(read(file), /app\.js\?v=110/);
 });
 
 test("balão no visual do site: vidro índigo, borda em degradê, rabinho e batimento", () => {
@@ -111,4 +111,11 @@ test("balão no visual do site: vidro índigo, borda em degradê, rabinho e bati
   const active = fnSource("setPulsinhoTeaserActive");
   assert.match(active, /teaser\.classList\.add\("is-talking"\)/);
   assert.match(active, /pulsinhoTeaserTalkTimer = setTimeout\(\(\) => teaser\.classList\.remove\("is-talking"\)/);
+});
+
+test("Configurações: WhatsApp conectado mostra só o status, sem o número", () => {
+  const app = read("src/app.js");
+  assert.match(app, /setText\("stQuickWaSub", linked \? "Conectado" : "Anote gastos e tarefas por mensagem"\);/);
+  assert.match(app, /set\("stWaStatus", linked \? "Conectado" : "Desconectado"\);/);
+  assert.doesNotMatch(app, /Conectado • \+\$\{state\.whatsappLinkedPhone\}/);
 });
