@@ -4,14 +4,14 @@
 // instância do módulo. test/app-modules.test.js garante isso.
 import {
   bdIcon, bdInitials, calculateStreak, calculateXpStats, currentUser, escapeHtml, finMonthLabel,
-  formatCurrency, getAchievementsList, getSavedTheme, getUser, openSettingsSection, safeFormatDate,
-  setView, state, toLocalIso, todayIso,
-} from "../app.js?v=105";
+  formatCurrency, getAchievementsList, getSavedTheme, getUser, hbDoneDaysIn, openSettingsSection, safeFormatDate,
+  setPlannerTab, setView, state, toLocalIso, todayIso,
+} from "../app.js?v=106";
 
 // ============================================================
 // PERFIL (NOVO) — avatar, nível/XP, sequência, estatísticas e
 // conquistas. Reaproveita os mesmos cálculos usados no Início
-// (calculateXpStats, calculateStreak) e na tela antiga de Metas
+// (calculateXpStats, calculateStreak) e as regras de conquistas
 // (getAchievementsList) — nenhum número novo, só uma vitrine.
 // ============================================================
 const PF_ACH_ICON = { checkCircle: "check-circle", zap: "bolt", flame: "flame", trophy: "trophy", star: "star", notebook: "note", target: "target", flag: "flag", calendarCheck: "calendar", calendarWeek: "calendar-week", sparkle: "sparkle" };
@@ -185,6 +185,7 @@ function bindProfileV3() {
       const [target, section] = go.dataset.pfxGo.split(":");
       setView(target);
       if (target === "settings" && section) setTimeout(() => openSettingsSection(section), 0);
+      if (target === "planner" && section) setPlannerTab(section);
       return;
     }
     if (event.target.closest("[data-pfx-photo]")) return document.getElementById("settingsPhotoInput")?.click();
@@ -267,7 +268,12 @@ function renderProfile() {
   const balanceIn = (key) => (state.finances || [])
     .filter((f) => (f.workspaceId || "personal") === "personal" && String(f.date || "").startsWith(key))
     .reduce((sum, f) => sum + (f.type === "receita" ? 1 : -1) * (Number(f.amount) || 0), 0);
-  const goalsDone = (state.goals || []).filter((g) => g.current >= g.target).length;
+  // Dias de hábito feitos no mês (o mês atual conta até hoje).
+  const habitsIn = (key) => {
+    const [y, m] = key.split("-").map(Number);
+    const last = `${key}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
+    return hbDoneDaysIn(`${key}-01`, last < todayIso ? last : todayIso);
+  };
   const setDelta = (id, delta) => {
     const el = document.querySelector(id);
     if (!el) return;
@@ -279,8 +285,9 @@ function renderProfile() {
   const balanceNow = balanceIn(thisMonth);
   document.querySelector("#profileStatTasks").textContent = tasksNow.toLocaleString("pt-BR");
   setDelta("#profileDeltaTasks", pfxDelta(tasksNow, doneIn(lastMonth)));
-  document.querySelector("#profileStatGoals").textContent = goalsDone.toLocaleString("pt-BR");
-  setDelta("#profileDeltaGoals", { text: `de ${(state.goals || []).length} ${(state.goals || []).length === 1 ? "meta" : "metas"}`, tone: "" });
+  const habitsNow = habitsIn(thisMonth);
+  document.querySelector("#profileStatHabits").textContent = habitsNow.toLocaleString("pt-BR");
+  setDelta("#profileDeltaHabits", pfxDelta(habitsNow, habitsIn(lastMonth)));
   document.querySelector("#profileStatNotes").textContent = notesNow.toLocaleString("pt-BR");
   setDelta("#profileDeltaNotes", pfxDelta(notesNow, notesIn(lastMonth)));
   const balanceEl = document.querySelector("#profileStatBalance");

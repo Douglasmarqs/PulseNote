@@ -27,8 +27,3 @@ test("editor de nota mantém a criação limpa: sem 'Organizar', com pasta e che
   assert.match(html, /id="noteColor" type="hidden"/);
 });
 
-test("metas do planner viram trilho tocável no celular", () => {
-  assert.match(css, /#plannerView \.planner-goals-strip[\s\S]*grid-auto-flow: column/);
-  assert.match(css, /scroll-snap-type: x proximity/);
-  assert.match(css, /touch-action: pan-y/);
-});

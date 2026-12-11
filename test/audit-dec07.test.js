@@ -59,10 +59,10 @@ test("exclusão: janela de confirmação própria, acessível e com foco seguro"
 
 test("exclusão: todo dado permanente pede confirmação antes de sumir", () => {
   for (const signature of [
-    "async function deleteTask(", "async function deleteEvent(", "async function deleteGoal(",
+    "async function deleteTask(", "async function deleteEvent(",
     "async function deleteFinance(", "async function deleteCustomCategory(", "async function deleteFinGoal(",
     "async function deleteFinSavings(", "async function deleteFinRule(", "async function deleteSubtask(",
-    "async function deleteGoalMilestone(", "async function cancelFinScheduled(",
+    "async function cancelFinScheduled(",
     "async function archiveFinanceAccount(", "async function archiveCreditCard(",
   ]) {
     const fn = body(app, signature);

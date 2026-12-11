@@ -5,6 +5,8 @@
 //
 //  • add_habit    cria um hábito ("quero criar o hábito de ler", "academia 3x por semana")
 //  • check_habit  marca/soma/desmarca ("fiz academia", "bebi 2 copos", "desmarca a leitura")
+//  • edit_habit   muda ícone, cor, meta, dias ou lembrete ("põe o ícone 📚 na leitura",
+//                 "meta de água: 10 copos", "academia agora 4x por semana")
 //
 // check_habit não leva o log inteiro como patch: leva só a operação
 // (habitOp = { date, delta | value }). Quem aplica (servidor ou app) soma
@@ -12,7 +14,7 @@
 
 const H = require("./habits");
 
-const HABIT_TYPES = ["add_habit", "check_habit"];
+const HABIT_TYPES = ["add_habit", "check_habit", "edit_habit"];
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DAY_WORDS = [
   [0, ["dom", "domingo", "domingos"]],
@@ -161,6 +163,27 @@ function planHabitCheck(habit, state, { date, today, done = true, amount, absolu
   return { changed: true, op, log, text: [head, done ? tail : ""].filter(Boolean).join(" ") };
 }
 
+const ICON_HELP = "Pode mandar um emoji (📖, 🏃, 💧, 🌱) ou o nome: livro, caminhada, água, plantas, música, viagem, cofrinho…";
+
+// Ícone e cor pedidos pela pessoa (campos icon/tone da IA).
+function pickedIcon(raw) {
+  const asked = String(raw?.icon || "").trim();
+  return { asked, icon: asked ? H.resolveHabitIcon(asked) : "" };
+}
+function pickedTone(raw) {
+  const asked = String(raw?.tone || raw?.color || "").trim();
+  return { asked, tone: asked ? H.resolveHabitTone(asked) : "" };
+}
+function iconText(icon) {
+  return `ícone ${H.HABIT_EMOJI[icon] || "✅"} ${H.HABIT_ICON_LABELS[icon] || ""}`.trim();
+}
+function goalText(habit) {
+  if (habit.auto === "tasks") return `meta: ${habit.target} ${habit.target === 1 ? "tarefa" : "tarefas"} por dia`;
+  if (habit.auto === "save") return habit.target ? `meta: guardar R$ ${String(habit.target).replace(".", ",")} por dia` : "meta: guardar qualquer valor";
+  if (habit.kind === "count") return `meta: ${habit.target} ${habit.unit} por dia`;
+  return "";
+}
+
 // ctx: { state, today, makeId, cleanText, fromAudio }
 function normalizeHabitAction(type, raw, ctx) {
   const { state, today, makeId, cleanText } = ctx;
@@ -175,6 +198,10 @@ function normalizeHabitAction(type, raw, ctx) {
     const plainName = H.plainText(name);
     const preset = guessPreset(name);
     const nospend = NOSPEND_RE.test(plainName);
+    const chosen = pickedIcon(raw);
+    const color = pickedTone(raw);
+    // Ícone: o que a pessoa pediu > o do modelo pronto > um que combine com o nome.
+    const icon = chosen.icon || (nospend ? "fork" : preset?.icon || H.guessHabitIcon(name) || "check-circle");
     const target = Math.round(Number(raw.target ?? raw.amount) || 0);
     const unit = cleanText(raw.unit, 16);
     const count = !nospend && (target >= 2 || (preset?.kind === "count" && !(target === 1)));
@@ -190,8 +217,8 @@ function normalizeHabitAction(type, raw, ctx) {
     const record = H.normalizeHabit({
       id: makeId(),
       name: name.charAt(0).toLocaleUpperCase("pt-BR") + name.slice(1),
-      icon: nospend ? "fork" : preset?.icon || "check-circle",
-      tone: nospend ? "amber" : preset?.tone || H.HABIT_TONES[order % H.HABIT_TONES.length],
+      icon,
+      tone: color.tone || (chosen.icon ? H.HABIT_ICON_TONE[icon] : nospend ? "amber" : preset?.tone || (icon !== "check-circle" ? H.HABIT_ICON_TONE[icon] : H.HABIT_TONES[order % H.HABIT_TONES.length])),
       kind: count ? "count" : "check",
       target: count ? (target >= 2 ? target : preset?.target || 8) : 1,
       unit: count ? unit || preset?.unit || "vezes" : "",
@@ -209,11 +236,12 @@ function normalizeHabitAction(type, raw, ctx) {
     const how = record.auto
       ? "Marca sozinho: o dia conta se não tiver gasto com restaurante/delivery."
       : record.kind === "count" ? `Meta: ${record.target} ${record.unit} por dia.` : "";
+    const missed = chosen.asked && !chosen.icon ? ` (não achei o ícone “${cleanText(chosen.asked, 20)}”)` : "";
     return {
       ok: true,
       action: {
         type, risk: "auto", record,
-        summary: `🌱 Hábito “${record.name}” criado · ${scheduleText(record)}${how ? ` · ${how}` : ""}`,
+        summary: `🌱 Hábito “${record.name}” criado · ${scheduleText(record)}${how ? ` · ${how}` : ""} · ${iconText(record.icon)}${color.tone ? ` · cor ${H.HABIT_TONE_LABELS[color.tone].toLowerCase()}` : ""}${missed}`,
       },
     };
   }
@@ -243,6 +271,86 @@ function normalizeHabitAction(type, raw, ctx) {
       },
     };
   }
+  if (type === "edit_habit") {
+    if (!habits.length) return { ok: false, ask: "Você ainda não tem hábitos. Quer criar um? Ex.: “cria o hábito academia seg, qua e sex”." };
+    if (!String(raw.targetId || raw.query || raw.title || "").trim()) {
+      return { ok: false, ask: `Qual hábito você quer mudar? ${names(habits.slice(0, 8))}.` };
+    }
+    const found = findHabit(habits, raw);
+    if (found.status === "ambiguous") return { ok: false, ask: `Qual hábito? ${found.items.map((h, i) => `${i + 1}) ${h.name}`).join(" · ")}` };
+    if (found.status !== "unique") {
+      const label = cleanText(raw.query || raw.title, 40);
+      return { ok: false, ask: `Não achei o hábito${label ? ` “${label}”` : ""}. Seus hábitos: ${names(habits.filter((h) => !h.paused).slice(0, 8))}.` };
+    }
+    const habit = found.item;
+    const stored = arr(state?.habits).find((h) => h?.id === habit.id) || habit;
+    const patch = {};
+    const parts = [];
+    const chosen = pickedIcon(raw);
+    const color = pickedTone(raw);
+    if (chosen.asked && !chosen.icon) return { ok: false, ask: `Não achei um ícone para “${cleanText(chosen.asked, 20)}”. ${ICON_HELP}` };
+    if (raw.tone && !color.tone) return { ok: false, ask: "Essa cor eu não tenho 😅 As cores são: verde, azul, roxo, amarelo, rosa, verde-água, vermelho e laranja." };
+    if (chosen.icon && chosen.icon !== habit.icon) {
+      patch.icon = chosen.icon;
+      // A cor acompanha o ícone, a não ser que a pessoa já tivesse escolhido outra.
+      if (!color.tone && habit.tone === (H.HABIT_ICON_TONE[habit.icon] || habit.tone)) patch.tone = H.HABIT_ICON_TONE[chosen.icon];
+      parts.push(iconText(chosen.icon));
+    }
+    if (color.tone && color.tone !== habit.tone) { patch.tone = color.tone; parts.push(`cor ${H.HABIT_TONE_LABELS[color.tone].toLowerCase()}`); }
+    // Meta: quantidade por dia (hábito de contar) ou vezes por semana.
+    const hasTarget = raw.target !== undefined && raw.target !== null && raw.target !== "";
+    if (hasTarget) {
+      const target = Number(raw.target);
+      if (habit.auto === "nospend" || habit.auto === "journal") return { ok: false, ask: `“${habit.name}” marca sozinho e não tem meta de quantidade 😉` };
+      if (habit.auto === "tasks") {
+        const n = Math.round(target);
+        if (!(n >= 1 && n <= 20)) return { ok: false, ask: "A meta de tarefas por dia vai de 1 a 20. Quantas você quer?" };
+        if (n !== habit.target) Object.assign(patch, { target: n, name: H.habitTwin(habits, `Concluir ${n} ${n === 1 ? "tarefa" : "tarefas"}`, habit.id) ? habit.name : `Concluir ${n} ${n === 1 ? "tarefa" : "tarefas"}` });
+      } else if (habit.auto === "save") {
+        if (!(target >= 0 && target <= 1000000)) return { ok: false, ask: "Qual valor por dia você quer guardar?" };
+        if (target !== habit.target) patch.target = Math.round(target * 100) / 100;
+      } else {
+        const n = Math.round(target);
+        if (!(n >= 1 && n <= 999)) return { ok: false, ask: `Qual a meta por dia de “${habit.name}”? Ex.: 8 copos, 20 páginas.` };
+        const unit = cleanText(raw.unit, 16);
+        if (n >= 2) {
+          const nextUnit = unit || (habit.kind === "count" ? habit.unit : "") || "vezes";
+          if (habit.kind !== "count" || n !== habit.target || nextUnit !== habit.unit) Object.assign(patch, { kind: "count", target: n, unit: nextUnit });
+        } else if (habit.kind === "count") Object.assign(patch, { kind: "check", target: 1, unit: "" });
+      }
+    } else if (raw.unit && habit.kind === "count" && cleanText(raw.unit, 16) !== habit.unit) patch.unit = cleanText(raw.unit, 16);
+    const days = parseDays(raw.days);
+    const times = Math.round(Number(raw.timesPerWeek) || 0);
+    if (days.length && days.length < 7) patch.schedule = { type: "days", days, times: 0 };
+    else if (times >= 1 && times <= 6) patch.schedule = { type: "weekly", days: [], times };
+    else if (days.length === 7 || times >= 7) patch.schedule = { type: "daily", days: [], times: 0 };
+    if (patch.schedule && JSON.stringify(H.normalizeHabit({ ...stored, schedule: patch.schedule }).schedule) === JSON.stringify(habit.schedule)) delete patch.schedule;
+    if (TIME_RE.test(String(raw.time || "")) && raw.time !== habit.reminder && habit.auto !== "nospend") patch.reminder = raw.time;
+    if (!Object.keys(patch).length) {
+      return { ok: false, ask: `O que você quer mudar em “${habit.name}”? Dá para trocar o ícone, a cor, a meta, os dias ou o horário do lembrete.` };
+    }
+    const after = H.normalizeHabit({ ...stored, ...patch });
+    if (!after) return { ok: false, ask: "Não consegui mudar esse hábito. Tenta de novo?" };
+    const goal = goalText(after);
+    if ("target" in patch || "kind" in patch) parts.push(goal || "meta: marcar feito");
+    if (patch.schedule) parts.push(H.habitScheduleLabel(after));
+    if (patch.reminder) parts.push(`lembrete às ${patch.reminder}`);
+    if (patch.name) parts.unshift(`agora “${patch.name}”`);
+    const previous = {};
+    for (const key of Object.keys(patch)) previous[key] = stored[key] ?? null;
+    const fullPatch = {};
+    for (const key of Object.keys(patch)) fullPatch[key] = after[key];
+    fullPatch.updatedAt = new Date().toISOString();
+    return {
+      ok: true,
+      action: {
+        type, risk: "auto", targetId: habit.id, targetTitle: habit.name,
+        patch: fullPatch, previous,
+        summary: `✏️ Hábito “${habit.name}” atualizado · ${parts.join(" · ")}`,
+      },
+    };
+  }
+
   return { ok: false };
 }
 

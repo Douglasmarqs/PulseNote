@@ -244,25 +244,6 @@ function checkEventNotifications() {
   });
 }
 
-// Metas perto do prazo ou quase completas (incentivo, não cobrança)
-function checkGoalNotifications() {
-  if (!window.PulseNoteState.goals || !notificationPrefEnabled("tasks") || !digestWindowOpen()) return;
-
-  window.PulseNoteState.goals.forEach((goal) => {
-    const percent = goal.target > 0 ? (goal.current / goal.target) * 100 : 0;
-    // Uma vez por meta ao chegar perto do alvo (antes: todo dia).
-    if (percent >= 80 && percent < 100 && !alreadyNotifiedFor(`goal_${goal.id}_almost`, `target_${goal.target}`)) {
-      fireNotification(
-        "Quase lá!",
-        `"${goal.title}" está ${Math.round(percent)}% completa. Falta pouco!`,
-        `goal-${goal.id}`,
-        "planner",
-        goal.id
-      );
-    }
-  });
-}
-
 // Resumo financeiro: avisa quando o usuário já gastou uma fatia grande
 // das receitas do mês (ajuda a evitar surpresa no fim do mês)
 function checkFinanceNotifications() {
@@ -306,7 +287,6 @@ function runAllNotificationChecks() {
   if (pushNotificationsAreRegistered()) return;
   checkTaskNotifications();
   checkEventNotifications();
-  checkGoalNotifications();
   checkFinanceNotifications();
 }
 

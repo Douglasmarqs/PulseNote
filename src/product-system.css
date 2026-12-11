@@ -101,7 +101,7 @@ button { touch-action: manipulation; }
 /* Planner */
 .planner-tabs { padding: 4px; background: color-mix(in srgb, var(--surface) 88%, transparent); }
 .planner-tabs button { min-height: 42px; font-size: .8125rem; }
-.planner-goals-panel { padding: 22px; }
+
 .planner-subview { min-width: 0; }
 .planner-month-scroll { overflow-x: auto; padding-bottom: 4px; }
 .planner-month-weekdays, .planner-month-grid { min-width: 760px; }
@@ -191,7 +191,7 @@ button { touch-action: manipulation; }
   .pulse-forecast-visual { min-height: 240px; }
   .planner-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
   .planner-tabs button { min-width: 0; padding-inline: 4px; font-size: .75rem; }
-  .planner-goals-panel { padding: 18px; }
+
   .planner-month-scroll { overflow: visible; }
   .planner-month-weekdays, .planner-month-grid { min-width: 0; gap: 4px; }
   .planner-month-weekdays { font-size: .6875rem; }
@@ -451,10 +451,7 @@ button, a, [role="button"], summary, .tab, .chip {
   background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent2) 72%, var(--accent)));
   box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 24%, transparent);
 }
-#plannerView .planner-goals-panel {
-  border-color: var(--glass-border);
-  background: var(--glass-subtle);
-}
+
 #plannerView .planner-month-cell {
   border: 1px solid color-mix(in srgb, var(--product-border) 78%, transparent);
   background: color-mix(in srgb, var(--surface) 92%, transparent);
@@ -469,21 +466,8 @@ button, a, [role="button"], summary, .tab, .chip {
 @media (max-width: 720px) {
   #plannerView .planner-tabs { padding: 4px; }
   #plannerView .planner-tabs button { min-height: 46px; }
-  #plannerView .planner-goals-panel { padding: 16px; }
-  #plannerView .planner-goals-strip {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: min(82vw, 340px);
-    grid-template-columns: none;
-    gap: 10px;
-    margin-inline: -4px;
-    padding: 2px 4px 8px;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    scrollbar-width: none;
-    touch-action: pan-y;
-  }
-  #plannerView .planner-goals-strip::-webkit-scrollbar { display: none; }
+
+
   #plannerView .planner-month-cell { min-height: 66px; }
 }
 
@@ -568,7 +552,7 @@ p { line-height: var(--leading-body); }
 .pulse-timeline-item { padding-block: var(--space-3); }
 
 /* Planner: metadados quebram abaixo do titulo, nunca por cima das acoes. */
-.planner-goals-panel { padding: var(--space-6); }
+
 
 /* Notas: campos, filtros, cartoes e rodape seguem uma coluna de leitura. */
 
@@ -578,7 +562,7 @@ p { line-height: var(--leading-body); }
 @media (max-width: 720px) {
   .panel-header { margin-bottom: var(--space-4); }
   .panel { padding: var(--space-4); }
-  #plannerView .planner-goals-panel { padding: var(--space-4); }
+
 }
 
 @media (max-width: 380px) {

@@ -4,8 +4,8 @@
 // Cloud API, da Meta) — o Pulsinho do outro lado da linha: a pessoa
 // manda uma mensagem em linguagem natural pro número do PulseNote e
 // este webhook entende a intenção e age sozinho: lança gasto/receita,
-// cria/conclui/apaga tarefa, cria/busca/apaga anotação, cria/atualiza
-// meta, marca compromisso, edita ou busca lançamentos, gera relatório
+// cria/conclui/apaga tarefa, cria/busca/apaga anotação, marca hábito,
+// marca compromisso, edita ou busca lançamentos, gera relatório
 // e estatísticas, e responde confirmando cada ação.
 //
 // Status: os fluxos de ponta a ponta (vínculo, lançamento por texto e
@@ -45,7 +45,7 @@
 //   Tarefas   — criar, concluir, apagar; consultar (hoje/atrasadas/semana)
 //   Notas     — criar (conteúdo salvo EXATAMENTE como escrito — ver
 //               stripNoteCommandPrefix), buscar, apagar
-//   Metas     — criar, atualizar progresso
+//   Hábitos   — marcar ("fiz academia"), criar, consultar
 //   Agenda    — marcar compromisso; consultar compromissos
 //   Utilidade — "vincular 123456", "apagar último" (finanças), "ajuda"
 //
@@ -354,7 +354,7 @@ async function findUidForPhone(fb, phone) {
 // lê o doc inteiro, muda só os campos relevantes, escreve o "data"
 // inteiro de volta com merge:true — pra nunca apagar campos que essa
 // função nem carregou). Esse helper existe pra não repetir esse padrão
-// em cada handler (lançar/editar/apagar finança, tarefa, nota, meta,
+// em cada handler (lançar/editar/apagar finança, tarefa, nota, hábito,
 // compromisso) — reduz o risco de um deles divergir e introduzir um bug
 // sutil de concorrência.
 //
@@ -776,9 +776,6 @@ async function applyPendingAssistantAction(fb, uid, pending) {
     } else if (pending.type === "create_note") {
       state.notes = Array.isArray(state.notes) ? state.notes : [];
       state.notes.unshift({ id, title, description: String(payload.description || "").slice(0, 3000), category: String(payload.category || "Geral").slice(0, 60), folder: "Entrada", tags: [], priority: "Media", checklist: [], attachments: [], goal: "", observations: "", color: "blue", textColor: "", favorite: false, createdAt: getTodayInBrazil(), convertedToTaskId: "" });
-    } else if (pending.type === "create_goal") {
-      state.goals = Array.isArray(state.goals) ? state.goals : [];
-      state.goals.unshift({ id, title, target: Math.max(1, Number(payload.target) || 100), current: Math.max(0, Number(payload.current) || 0), milestones: [] });
     } else if (pending.type === "create_transaction") {
       const amount = Math.round(Math.abs(Number(payload.amount) || 0) * 100) / 100;
       if (!amount) return undefined;
@@ -1673,37 +1670,6 @@ async function deleteNoteByQuery(fb, uid, query) {
   }, "delete_note");
 }
 
-// ── Metas ───────────────────────────────────────────────────────
-async function createGoalFromWhatsApp(fb, uid, { title, target }, rawMessage) {
-  return withUserData(fb, uid, (state) => {
-    const goals = Array.isArray(state.goals) ? state.goals : (state.goals = []);
-    const goal = {
-      id: crypto.randomUUID(),
-      title,
-      target,
-      current: 0,
-      milestones: [],
-      source: "whatsapp",
-      whatsappRawMessage: rawMessage || "",
-    };
-    goals.unshift(goal);
-    return goal;
-  }, "create_goal");
-}
-
-async function updateGoalProgress(fb, uid, { query, mode, value }) {
-  return withUserData(fb, uid, (state) => {
-    const goals = Array.isArray(state.goals) ? state.goals : [];
-    const match = findBestMatch(query, goals, "title");
-    if (!match) return undefined;
-    const idx = goals.findIndex((g) => g.id === match.id);
-    const base = Number(goals[idx].current) || 0;
-    const newCurrent = mode === "absolute" ? value : base + value;
-    goals[idx] = { ...goals[idx], current: Math.max(0, newCurrent) };
-    return goals[idx];
-  }, "update_goal");
-}
-
 // ── Compromissos ────────────────────────────────────────────────
 async function createEventFromWhatsApp(fb, uid, { title, date, time, reminder, location }, rawMessage) {
   return withUserData(fb, uid, (state) => {
@@ -2096,6 +2062,9 @@ Pode falar comigo do seu jeito, como numa conversa normal — não precisa decor
 🌱 *Hábitos*
 "fiz academia" · "bebi 2 copos" · "li ontem" — marco na hora
 "cria o hábito meditar seg, qua e sex às 7h" · "como estão meus hábitos?"
+"põe o ícone 📚 na leitura" · "deixa a academia azul" — escolho o ícone e a cor
+"minha meta de água agora é 10 copos" · "academia agora 4x por semana" — mudo a meta
+"quais ícones tem?" — mostro as opções
 
 📝 *Notas*
 "anota: ideia do app de receitas" — salvo exatamente como você escreveu
@@ -2111,9 +2080,6 @@ Pode falar comigo do seu jeito, como numa conversa normal — não precisa decor
 "transforma minha nota da viagem em PDF" · "faz um PDF com essa lista" — te mando o arquivo aqui
 (imagens e planilhas eu ainda não gero — te mostro em texto ou em PDF)
 
-🎯 *Metas*
-"criar meta de juntar 5000 pra viagem" · "guardei mais 200 pra viagem"
-
 🌐 *Internet*
 "quais as notícias de hoje?" · "quanto tá o dólar?" — pesquiso e cito as fontes
 
@@ -2121,6 +2087,8 @@ Pode falar comigo do seu jeito, como numa conversa normal — não precisa decor
 
 🔐 Exclusões sempre pedem sua confirmação (e nunca por áudio). Tudo fica sincronizado com o app.
 ✨ "sugestões" — mostra o que dá para resolver agora (tarefas atrasadas, notas, assinaturas).`;
+
+const GOAL_RETIRED_MESSAGE = "As metas com etapas saíram do PulseNote 🙂\n• Meta de dinheiro (juntar pra viagem, reserva): crie em *Finanças → Controle → Metas financeiras*.\n• Algo que você quer repetir (ler, treinar, beber água): vira um hábito — mande, por exemplo, \"cria o hábito ler 10 minutos\".";
 
 // Boas-vindas depois de vincular, em três partes curtas:
 // (1) confirmação + exemplos prontos para copiar; (2) modo em uso, ajuda e
@@ -2143,10 +2111,13 @@ Eu sou o *Pulsinho*, seu assistente. O que você me mandar aqui entra direto no 
 ✅ tarefa: enviar o relatório sexta
 📅 o que tenho amanhã?
 ☑️ lista de mercado: 2 leite, pão e café
+🌱 cria o hábito beber 8 copos de água por dia
 💬 como estão minhas finanças?
 
 🎙️ Pode mandar *áudio* e 📷 *foto* de comprovante ou boleto que eu leio e registro.`,
     `📂 Estou lançando em *${workspaceLabel}*, o mesmo modo escolhido em Finanças no app. Para trocar, mande *modo pessoal*, *modo casal*, *modo família* ou *modo empresa*.
+
+🌱 *Hábitos:* é só me contar (*fiz academia*, *bebi 2 copos*) que eu marco. Também escolho o ícone e a meta: *põe o ícone 📚 na leitura*, *minha meta de água agora é 10 copos*.
 
 📋 *ajuda* mostra tudo o que eu faço · *saldo* mostra como está o mês.
 🔐 Nada é apagado sem a sua confirmação. Como cuido dos seus dados: ${PRIVACY_URL}`,
@@ -2413,7 +2384,7 @@ module.exports = async (req, res) => {
     const today = getTodayInBrazil();
 
     // Voz usa o mesmo roteador de intenções do texto. Assim tarefas, notas,
-    // metas e compromissos ditados não ficam presos ao caminho de finanças.
+    // hábitos e compromissos ditados não ficam presos ao caminho de finanças.
     if (message.type === "audio") {
       if (!aiEnabled || !mediaRecognitionEnabled) {
         await sendWhatsAppMessage(fromPhone, "A leitura de áudio está pausada no seu plano. Envie seu comando em texto por enquanto.");
@@ -2852,20 +2823,10 @@ module.exports = async (req, res) => {
         return respondOk();
       }
 
+      // "Metas com etapas" saíram do app. Quem ainda pedir uma meta recebe
+      // o caminho certo em vez de um lançamento ou tarefa por engano.
       if (result.ok && result.intent === "goal_action") {
-        const { action } = result.goal;
-        if (action === "create") {
-          const goal = await createGoalFromWhatsApp(fb, uid, result.goal, rawText);
-          await sendWhatsAppMessage(fromPhone, `✅ 🎯 Meta criada: "${goal.title}" (alvo: ${goal.target}).`);
-        } else {
-          const goal = await updateGoalProgress(fb, uid, result.goal);
-          if (!goal) {
-            await sendWhatsAppMessage(fromPhone, `Não achei nenhuma meta parecida com "${result.goal.query}" 🤔`);
-          } else {
-            const pct = goal.target > 0 ? Math.round((goal.current / goal.target) * 100) : 0;
-            await sendWhatsAppMessage(fromPhone, `✅ 🎯 Atualizei "${goal.title}": agora está em ${goal.current}/${goal.target} (${pct}%)${pct >= 100 ? " — meta batida! 🏆" : ""}.`);
-          }
-        }
+        await sendWhatsAppMessage(fromPhone, GOAL_RETIRED_MESSAGE);
         return respondOk();
       }
 

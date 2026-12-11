@@ -182,8 +182,8 @@ test("Pulsinho: add_habit monta o hábito pelo jeito de falar", () => {
   const med = add({ title: "Meditar", days: ["seg", "qua", "sex"], time: "07:00" }).action;
   assert.deepEqual(med.record.schedule, { type: "days", days: [1, 3, 5], times: 0 });
   assert.equal(med.record.reminder, "07:00");
-  assert.equal(med.record.icon, "leaf");
-  assert.equal(med.summary, "🌱 Hábito “Meditar” criado · seg · qua · sex · lembrete às 07:00");
+  assert.equal(med.record.icon, "lotus");
+  assert.equal(med.summary, "🌱 Hábito “Meditar” criado · seg · qua · sex · lembrete às 07:00 · ícone 🧘 Meditação");
   assert.deepEqual(add({ title: "Correr", timesPerWeek: 3 }).action.record.schedule, { type: "weekly", days: [], times: 3 });
   const pages = add({ title: "Ler páginas", target: 20, unit: "páginas" }).action.record;
   assert.equal(pages.kind, "count");
@@ -204,7 +204,7 @@ test("Pulsinho: contexto, regras e capacidades falam de hábitos", () => {
   ] };
   const ctx = buildBrainContext(state, { now: { today: TODAY, weekday: "sexta-feira", time: "10:00" }, workspaceId: "personal" });
   assert.equal(ctx.desafiosDoMes, undefined);
-  assert.deepEqual(ctx.habitos.lista[0], { id: "gym", nome: "Academia", tipo: "marcar feito", quando: "todo dia", lembrete: "18:30", hoje: "falta", sequencia: "3 dias", semana: "3 de 7 dias" });
+  assert.deepEqual(ctx.habitos.lista[0], { id: "gym", nome: "Academia", icone: "🏋️ Academia", tipo: "marcar feito", quando: "todo dia", lembrete: "18:30", hoje: "falta", sequencia: "3 dias", semana: "3 de 7 dias" });
   assert.match(ctx.habitos.lista[1].tipo, /^automático/);
   assert.equal(ctx.habitos.hoje, "1 de 2 feitos");
   const prompt = buildSystemPrompt({ name: "Ana", now: { today: TODAY, weekday: "sexta-feira", time: "10:00" }, channel: "whatsapp", context: ctx, categories: [] });
@@ -298,4 +298,120 @@ test("Plano de gastos: 'Quanto entra por mês' com uma borda só no foco", () =>
   const fin = read("src/finance-v2.css");
   assert.match(fin, /\.bb-b-money:focus-within \{ border-color: var\(--bd-primary\); box-shadow: 0 0 0 3px var\(--bd-focus\); \}/);
   assert.match(fin, /\.bb-b-money input,\n\.bb-b-money input:focus \{[^}]*border: 0 !important;[^}]*box-shadow: none !important;[^}]*background: transparent !important;/);
+});
+
+test("ícones: o '+' abre todos os ícones em grupos, com cor e nome falado", () => {
+  const { HABIT_ICON_GROUPS, HABIT_ICONS, HABIT_EMOJI, normalizeHabit } = require("../api/_lib/habits.js");
+  const html = read("src/index.html");
+  assert.equal(HABIT_ICON_GROUPS.length, 5);
+  for (const group of HABIT_ICON_GROUPS) assert.equal(group.icons.length, 12, `${group.label}: duas linhas cheias de 6`);
+  assert.equal(new Set(HABIT_ICONS).size, HABIT_ICONS.length, "sem ícone repetido");
+  const { HABIT_ICON_TONE, HABIT_ICON_LABELS } = require("../api/_lib/habits.js");
+  for (const icon of HABIT_ICONS) {
+    assert.ok(html.includes(`<symbol id="i-${icon}" `), `desenho i-${icon} no sprite`);
+    assert.ok(HABIT_EMOJI[icon], `emoji de ${icon} (WhatsApp)`);
+    assert.ok(HABIT_ICON_TONE[icon], `cor sugerida de ${icon}`);
+    assert.ok(HABIT_ICON_LABELS[icon], `nome falado de ${icon}`);
+  }
+  // Ícones antigos seguem válidos (hábitos já salvos não mudam).
+  for (const icon of ["leaf", "sun", "clock", "dumbbell"]) assert.equal(normalizeHabit({ id: "a", name: "Teste", icon }).icon, icon);
+  assert.equal(normalizeHabit({ id: "a", name: "Teste", icon: "nao-existe" }).icon, "check-circle");
+});
+
+test("janela do hábito: 6 ícones rápidos + botão '+'; o seletor troca ícone e cor sem perder o formulário", () => {
+  const form = extractFunction("hbFormHtml");
+  assert.match(form, /\.slice\(0, HB_QUICK_COUNT\)/);
+  assert.match(form, /data-hb-more aria-haspopup="dialog" aria-label="Mais ícones e cores"/);
+  const picker = extractFunction("hbPickerHtml");
+  assert.match(picker, /HABIT_TONES\.map/);
+  assert.match(picker, /HABIT_ICON_GROUPS\.map/);
+  assert.match(picker, /role="radiogroup"/);
+  const sheet = extractFunction("openHabitSheet");
+  // A cor acompanha o ícone até a pessoa escolher uma cor.
+  assert.match(sheet, /draft\.toneSet = Boolean\(existing\) && existing\.tone !== /);
+  assert.match(sheet, /if \(!draft\.toneSet\) draft\.tone = HB_ICON_TONE\[draft\.icon\]/);
+  // Esc fecha só o seletor; ao voltar, o formulário é remontado com o que já foi digitado.
+  assert.match(sheet, /if \(picker\) \{ event\.stopPropagation\(\); closePicker\(\); return; \}/);
+  assert.match(sheet, /const openPicker = \(\) => \{\n    sync\(\);/);
+  assert.match(css, /\.hb-sheet\.is-picking > \.modal-header, \.hb-sheet\.is-picking > \.modal-body \{ display: none; \}/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.hb-picker \{ animation: none; \} \}/);
+});
+
+test("Pulsinho: escolhe ícone e cor ao criar e muda ícone, cor, meta, dias e lembrete com edit_habit", () => {
+  const H = require("../api/_lib/habits.js");
+  assert.equal(H.resolveHabitIcon("📚"), "book");
+  assert.equal(H.resolveHabitIcon("ícone de planta"), "sprout");
+  assert.equal(H.resolveHabitIcon("🏃‍♂️"), "walk");
+  assert.equal(H.resolveHabitIcon("bicicleta"), "bike");
+  assert.equal(H.resolveHabitIcon("dinossauro"), "");
+  assert.equal(H.guessHabitIcon("Regar as plantas"), "sprout");
+  assert.equal(H.resolveHabitTone("verde-água"), "teal");
+  assert.equal(H.resolveHabitTone("verde"), "green");
+  assert.equal(H.resolveHabitTone("cinza"), "");
+  // "muda o ícone da academia" não pode virar "fiz academia".
+  assert.equal(H.matchHabitCheckin("muda o ícone da academia", [habit({ id: "gym" })]), null);
+  assert.equal(H.matchHabitCheckin("meta da academia 4x", [habit({ id: "gym" })]), null);
+
+  const water = { id: "w", name: "Beber água", icon: "droplet", tone: "blue", kind: "count", target: 8, unit: "copos", schedule: { type: "daily" }, log: { [TODAY]: 3 }, createdAt: "2026-12-01", order: 2 };
+  const state = { habits: [habit({ id: "gym", tone: "green", log: logOf(days(3)) }), water] };
+  let n = 0;
+  const ctx = { state, today: TODAY, makeId: () => `id${++n}`, channel: "whatsapp" };
+  const run = (raw) => normalizeAction(raw, ctx);
+
+  const read = run({ type: "add_habit", title: "Ler", icon: "📚", tone: "rosa" }).action;
+  assert.equal(read.record.icon, "book");
+  assert.equal(read.record.tone, "pink");
+  assert.match(read.summary, /ícone 📖 Leitura · cor rosa$/);
+  const plants = run({ type: "add_habit", title: "Regar as plantas" }).action.record;
+  assert.equal(plants.icon, "sprout", "sem pedido, um ícone que combina com o nome");
+  assert.equal(plants.tone, "green");
+  assert.match(run({ type: "add_habit", title: "Tocar violão", icon: "dinossauro" }).action.summary, /não achei o ícone “dinossauro”/);
+
+  const icon = run({ type: "edit_habit", query: "academia", icon: "🚴" }).action;
+  assert.deepEqual({ icon: icon.patch.icon, tone: icon.patch.tone }, { icon: "bike", tone: "orange" });
+  assert.deepEqual(icon.previous, { icon: "dumbbell", tone: "green" });
+  assert.equal(icon.summary, "✏️ Hábito “Academia” atualizado · ícone 🚴 Bicicleta");
+  const tone = run({ type: "edit_habit", query: "academia", tone: "azul" }).action;
+  assert.deepEqual(Object.keys(tone.patch).sort(), ["tone", "updatedAt"]);
+  const goal = run({ type: "edit_habit", query: "água", target: 10 }).action;
+  assert.equal(goal.patch.target, 10);
+  assert.equal(goal.summary, "✏️ Hábito “Beber água” atualizado · meta: 10 copos por dia");
+  const pages = run({ type: "edit_habit", query: "academia", target: 3, unit: "séries" }).action.patch;
+  assert.deepEqual({ kind: pages.kind, target: pages.target, unit: pages.unit }, { kind: "count", target: 3, unit: "séries" });
+  assert.equal(run({ type: "edit_habit", query: "água", target: 1 }).action.patch.kind, "check");
+  const plan = run({ type: "edit_habit", query: "academia", timesPerWeek: 4, time: "18:30" }).action;
+  assert.deepEqual(plan.patch.schedule, { type: "weekly", days: [], times: 4 });
+  assert.equal(plan.patch.reminder, "18:30");
+  assert.match(run({ type: "edit_habit", query: "academia" }).ask, /O que você quer mudar em “Academia”/);
+  assert.match(run({ type: "edit_habit", query: "academia", icon: "xyz" }).ask, /Não achei um ícone para “xyz”/);
+  assert.match(run({ type: "edit_habit", query: "academia", tone: "cinza" }).ask, /verde, azul, roxo/);
+  assert.match(run({ type: "edit_habit", query: "natação", icon: "💧" }).ask, /Não achei o hábito “natação”/);
+
+  // Aplicar muda só os campos pedidos; o histórico (log) continua.
+  const target = JSON.parse(JSON.stringify(state));
+  assert.equal(applyActionToState(target, icon).ok, true);
+  assert.equal(target.habits[0].icon, "bike");
+  assert.deepEqual(target.habits[0].log, state.habits[0].log);
+  assert.equal(target.habits[0].name, "Academia");
+});
+
+test("WhatsApp e Pulsinho contam que dá para escolher ícone e meta", () => {
+  const { buildWelcomeMessages, HELP_MESSAGE } = require("../api/whatsapp-webhook")._test;
+  const [hello, closing] = buildWelcomeMessages("Ana Souza").messages;
+  assert.match(hello, /🌱 cria o hábito beber 8 copos de água por dia/);
+  assert.match(closing, /\*Hábitos:\*.*\*fiz academia\*.*ícone e a meta: \*põe o ícone 📚 na leitura\*, \*minha meta de água agora é 10 copos\*/);
+  assert.match(HELP_MESSAGE, /"põe o ícone 📚 na leitura" · "deixa a academia azul"/);
+  assert.match(HELP_MESSAGE, /"minha meta de água agora é 10 copos"/);
+  const brain = read("api/_lib/pulsinhoBrain.js");
+  assert.match(brain, /– edit_habit: mudar um hábito que EXISTE em habitos\.lista/);
+  assert.match(brain, /icon: \{ type: "string" \}, tone: \{ type: "string" \}/);
+  assert.match(brain, /troco o ícone ou a meta deles/);
+  assert.match(app, /add_habit: "habits", check_habit: "habits", edit_habit: "habits"/);
+});
+
+test("edit_habit: cor escolhida antes fica ao trocar só o ícone", () => {
+  const state = { habits: [habit({ id: "gym", tone: "pink" })] };
+  const action = normalizeAction({ type: "edit_habit", query: "academia", icon: "bicicleta" }, { state, today: TODAY, makeId: () => "x", channel: "app" }).action;
+  assert.equal(action.patch.icon, "bike");
+  assert.equal("tone" in action.patch, false);
 });

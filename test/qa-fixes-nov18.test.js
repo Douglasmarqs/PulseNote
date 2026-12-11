@@ -64,17 +64,6 @@ test("P2: 'mercado' explícito vence a categoria ampla 'alimentação'", () => {
   assert.equal(result.actions[0].record.category, "mercado");
 });
 
-test("P2: nomear etapas mantém o progresso numérico", () => {
-  const make = new Function("crypto", `${fn("syncGoalFromMilestones")}\n${fn("addNamedGoalMilestone")}; return addNamedGoalMilestone;`);
-  let n = 0;
-  const add = make({ randomUUID: () => `id${n++}` });
-  const goal = { target: 3, current: 1 };
-  add(goal, "Validar telas principais");
-  assert.equal(goal.target, 3);
-  assert.equal(goal.current, 1);
-  assert.equal(goal.milestones[1].title, "Validar telas principais");
-});
-
 test("P2: plano gratuito, a11y dos temas e do botão flutuante, fechamento confirmado", () => {
   assert.match(app, /Plano gratuito ativo/);
   assert.match(app, /setAttribute\("aria-checked", String\(on\)\)/);

@@ -11,6 +11,7 @@ const baseState = () => ({
   events: [],
   notes: [{ id: "n1", title: "Senha do wifi", description: "abc123" }],
   goals: [{ id: "g1", title: "Viagem para o Chile", current: 1000, target: 5000 }],
+  habits: [{ id: "h1", name: "Academia", icon: "dumbbell", createdAt: "2026-01-01", log: {} }],
   finances: [],
 });
 const quiet = () => {
@@ -143,7 +144,7 @@ test("exclusão pedida em conversa sempre pede confirmação e só apaga com o '
   } finally { restore(); }
 });
 
-test("concluir tarefa e avançar meta por conversa", async () => {
+test("concluir tarefa e marcar hábito por conversa (meta antiga fica intocada)", async () => {
   const restore = quiet();
   try {
     const sim = createSimulator({
@@ -152,16 +153,19 @@ test("concluir tarefa e avançar meta por conversa", async () => {
         reply: "Mandou bem! 🎉",
         actions: [
           { type: "complete_task", targetId: "t1" },
+          { type: "check_habit", query: "academia" },
           { type: "update_goal", query: "chile", value: 500, mode: "delta" },
         ],
       }),
     });
-    const { replies } = await sim.say("já mandei a proposta pro cliente e guardei 500 pra viagem do Chile");
+    const { replies } = await sim.say("já mandei a proposta pro cliente e fiz academia");
     assert.match(replies[0].text, /✅ Tarefa concluída: “Enviar proposta”/);
-    assert.match(replies[0].text, /🎯 Meta “Viagem para o Chile”: 1\.500\/5\.000 \(30%\)/);
+    assert.match(replies[0].text, /Academia: feito!/);
+    assert.doesNotMatch(replies[0].text, /🎯 Meta/);
     const state = sim.state();
     assert.equal(state.tasks.find((t) => t.id === "t1").status, "Concluida");
-    assert.equal(state.goals[0].current, 1500);
+    assert.equal(Object.keys(state.habits[0].log).length, 1);
+    assert.equal(state.goals[0].current, 1000, "dados antigos de meta não mudam");
   } finally { restore(); }
 });
 

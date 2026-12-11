@@ -91,7 +91,6 @@ body,
 
   /* ---------- Planner ---------- */
   #plannerView,
-#plannerView .planner-goals-panel,
 #plannerView .planner-subview {
     min-width: 0;
   }
@@ -140,19 +139,6 @@ body,
     white-space: nowrap;
   }
 
-  #plannerView .planner-goals-panel {
-    padding: 11px;
-    border-radius: var(--mobile-radius);
-  }
-
-  #plannerView .planner-goals-panel .panel-header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 7px;
-    padding-bottom: 7px;
-  }
 
   #plannerView #plannerNewGoalBtn {
     width: auto;
@@ -162,21 +148,6 @@ body,
     white-space: nowrap;
   }
 
-  #plannerView .planner-goals-strip {
-    gap: 7px;
-  }
-
-  #plannerView .planner-goal-chip-top {
-    min-width: 0;
-    align-items: flex-start;
-  }
-
-  #plannerView .planner-goal-chip-top strong {
-    min-width: 0;
-    line-height: 1.25;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
 
   #plannerView .planner-month-scroll {
     width: 100%;

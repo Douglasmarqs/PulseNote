@@ -181,7 +181,7 @@ export async function previewRequest(action, body, query = {}) {
       const history = [...audit.filter((e) => e.target === user.uid), ...seeded.map((e, i) => ({ id: `h-${i}`, actorEmail: adm[i % 2], ...e }))]
         .sort((a, b) => String(b.at).localeCompare(String(a.at)));
       return { user: clone(user), entitlement: user.planId ? { planId: user.planId, status: user.status, source: user.source, validUntil: user.validUntil, trialStartedAt: user.source === "trial" ? user.createdAt : undefined } : null,
-        activity: { tasks: Math.round(r() * 90), notes: Math.round(r() * 40), events: Math.round(r() * 25), goals: Math.round(r() * 6), finances: Math.round(r() * 160) },
+        activity: { tasks: Math.round(r() * 90), notes: Math.round(r() * 40), events: Math.round(r() * 25), habits: Math.round(r() * 6), finances: Math.round(r() * 160) },
         whatsappLinked: r() < 0.5, whatsappReminderEnabled: r() < 0.4, pushEnabled: r() < 0.6, lastActiveAt: user.lastActiveAt, lastArea: ["dashboard", "finances", "planner", "notes"][Math.floor(r() * 4)],
         aiToday: Math.round(r() * 12), history: clone(history), charges: clone(charges.filter((c) => c.uid === user.uid)) };
     }

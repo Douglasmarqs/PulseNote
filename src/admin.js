@@ -1137,7 +1137,7 @@ function drawerSummary(user, detail) {
   const channel = (on, iconName, text) => `<span class="pf-channel ${on ? "is-on" : ""}">${icon(iconName)}${escapeHtml(text)}<i>${on ? "ligado" : "desligado"}</i></span>`;
   return `${drawerPlanCard(user, detail)}${drawerActions(user)}
     <div class="pf-block" style="--i:2"><div class="pf-block-head"><span>Uso no app</span><small>Só totais · conteúdo pessoal fica privado</small></div>
-      <div class="pf-stats">${stat("check-circle", activity.tasks, "Tarefas")}${stat("note", activity.notes, "Notas")}${stat("calendar", activity.events, "Compromissos")}${stat("trend", activity.goals, "Metas")}${stat("wallet", activity.finances, "Lançamentos")}${stat("sparkle", aiToday, "Conversas IA hoje")}</div>
+      <div class="pf-stats">${stat("check-circle", activity.tasks, "Tarefas")}${stat("note", activity.notes, "Notas")}${stat("calendar", activity.events, "Compromissos")}${stat("repeat", activity.habits, "Hábitos")}${stat("wallet", activity.finances, "Lançamentos")}${stat("sparkle", aiToday, "Conversas IA hoje")}</div>
       <div class="pf-ai"><div><strong>Pulsinho hoje</strong><small>${aiLimit ? `${aiToday.toLocaleString("pt-BR")} de ${aiLimit.toLocaleString("pt-BR")} conversas` : `${aiToday.toLocaleString("pt-BR")} conversas · sem limite`}</small></div><div class="pf-meter ${aiPct >= 90 ? "is-hot" : ""}"><i style="--to:${aiLimit ? aiPct : 4}%"></i></div></div>
     </div>
     <div class="pf-block" style="--i:3"><div class="pf-block-head"><span>Linha da conta</span><small>${escapeHtml(tenureText(user.createdAt))}</small></div>
