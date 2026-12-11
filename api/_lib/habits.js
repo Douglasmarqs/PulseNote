@@ -54,6 +54,31 @@ function formatHabitAmount(value, unit = "") {
   }
   return `${text} ${u}`;
 }
+// Texto do lembrete de um hábito (push e WhatsApp); o formulário do app
+// mostra a mesma prévia. "plain" entra no modelo do WhatsApp: uma linha só,
+// sem emoji, continuando a frase do modelo.
+function habitReminderText(habit, value = 0) {
+  const title = `${habitEmoji(habit)} ${habit.name}`;
+  if (habit.kind === "count") {
+    const goal = formatHabitAmount(habit.target, habit.unit);
+    const left = formatHabitAmount(Math.max(0, habit.target - value), habit.unit);
+    const step = formatHabitAmount(habit.step, habit.unit);
+    const quick = habitQuickAmounts(habit);
+    const example = formatHabitAmount(quick.find((n) => n > habit.step) || habit.step * 2, habit.unit);
+    const so = value > 0 ? `${Math.round(value).toLocaleString("pt-BR")} de ${goal} até agora, faltam ${left}` : `meta de hoje: ${goal}`;
+    return {
+      title,
+      body: `${so.charAt(0).toUpperCase()}${so.slice(1)}. Toque para somar ${step}.`,
+      plain: `hora de "${habit.name}": ${so}. Responda "feito" para somar ${step} ou mande a quantidade (ex.: ${example}).`,
+    };
+  }
+  return {
+    title,
+    body: "Hora do seu hábito. Já fez? Toque para marcar.",
+    plain: `hora de "${habit.name}". Quando fizer, responda "feito" que eu marco. Se hoje não der, responda "pular" e a sequência continua.`,
+  };
+}
+
 const WEEKDAY_SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
@@ -724,4 +749,4 @@ function matchHabitSkip(text, habits) {
   return { habit: scored[0].habit, offset };
 }
 
-module.exports = { HABIT_TONES, HABIT_ICON_GROUPS, HABIT_ICONS, HABIT_AUTO_KINDS, HABIT_LIMIT, HABIT_REMINDER_LIMIT, HABIT_COUNT_MAX, HABIT_UNITS, habitUnitPreset, habitQuickAmounts, formatHabitAmount, WEEKDAY_SHORT, WEEK_ORDER, HABIT_EMOJI, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, resolveHabitIcon, guessHabitIcon, resolveHabitTone, HABIT_PRESETS, HABIT_AUTO_PRESETS, isIsoDay, addDays, weekdayOf, weekStartOf, plainText, normalizeSchedule, normalizeHabit, normalizeReminders, normalizeHabits, habitIndex, habitDayValue, isScheduledOn, habitDayState, habitWeekCount, habitDoneDays, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitsWeekReport, habitNoSpendWeek, applyHabitCheck, applyHabitSkip, habitScheduleLabel, habitEmoji, habitPreset, habitTwin, matchHabitCheckin, matchHabitSkip };
+module.exports = { HABIT_TONES, HABIT_ICON_GROUPS, HABIT_ICONS, HABIT_AUTO_KINDS, HABIT_LIMIT, HABIT_REMINDER_LIMIT, HABIT_COUNT_MAX, HABIT_UNITS, habitUnitPreset, habitQuickAmounts, formatHabitAmount, habitReminderText, WEEKDAY_SHORT, WEEK_ORDER, HABIT_EMOJI, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, resolveHabitIcon, guessHabitIcon, resolveHabitTone, HABIT_PRESETS, HABIT_AUTO_PRESETS, isIsoDay, addDays, weekdayOf, weekStartOf, plainText, normalizeSchedule, normalizeHabit, normalizeReminders, normalizeHabits, habitIndex, habitDayValue, isScheduledOn, habitDayState, habitWeekCount, habitDoneDays, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitsWeekReport, habitNoSpendWeek, applyHabitCheck, applyHabitSkip, habitScheduleLabel, habitEmoji, habitPreset, habitTwin, matchHabitCheckin, matchHabitSkip };

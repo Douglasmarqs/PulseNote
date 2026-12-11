@@ -67,6 +67,31 @@ export function formatHabitAmount(value, unit = "") {
   }
   return `${text} ${u}`;
 }
+// Texto do lembrete de um hábito (push e WhatsApp); o formulário do app
+// mostra a mesma prévia. "plain" entra no modelo do WhatsApp: uma linha só,
+// sem emoji, continuando a frase do modelo.
+export function habitReminderText(habit, value = 0) {
+  const title = `${habitEmoji(habit)} ${habit.name}`;
+  if (habit.kind === "count") {
+    const goal = formatHabitAmount(habit.target, habit.unit);
+    const left = formatHabitAmount(Math.max(0, habit.target - value), habit.unit);
+    const step = formatHabitAmount(habit.step, habit.unit);
+    const quick = habitQuickAmounts(habit);
+    const example = formatHabitAmount(quick.find((n) => n > habit.step) || habit.step * 2, habit.unit);
+    const so = value > 0 ? `${Math.round(value).toLocaleString("pt-BR")} de ${goal} até agora, faltam ${left}` : `meta de hoje: ${goal}`;
+    return {
+      title,
+      body: `${so.charAt(0).toUpperCase()}${so.slice(1)}. Toque para somar ${step}.`,
+      plain: `hora de "${habit.name}": ${so}. Responda "feito" para somar ${step} ou mande a quantidade (ex.: ${example}).`,
+    };
+  }
+  return {
+    title,
+    body: "Hora do seu hábito. Já fez? Toque para marcar.",
+    plain: `hora de "${habit.name}". Quando fizer, responda "feito" que eu marco. Se hoje não der, responda "pular" e a sequência continua.`,
+  };
+}
+
 export const WEEKDAY_SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 

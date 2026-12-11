@@ -269,10 +269,12 @@ test("app: aba Hábitos, tela, detalhe e janela de criar", () => {
   assert.doesNotMatch(html, /data-planner-tab="challenges"/);
   const render = extractFunction("renderPlannerHabits");
   assert.match(render, /Pequenos hábitos/);
-  assert.match(render, /Para hoje <span>esta semana<\/span>/);
-  assert.match(render, /Outros dias/);
+  assert.match(render, /isToday \? "Para hoje" : "Neste dia"/);
+  assert.match(render, /due\.length \? "Outros" : "Seus hábitos"/);
+  // atualiza por cima (sem trocar a tela inteira: nada treme ao marcar)
+  assert.match(render, /hbPatch\(root, html\)/);
   assert.match(extractFunction("hbTapCheck"), /actionLabel: "Desfazer"/);
-  assert.match(extractFunction("hbTapCheck"), /celebrate\("Tudo feito hoje! 🎉"\)/);
+  assert.match(extractFunction("hbTapCheck"), /showToast\("Tudo feito hoje! 🎉"/);
   assert.match(extractFunction("hbDetailBodyHtml"), /Últimas 5 semanas/);
   assert.match(extractFunction("hbDetailBodyHtml"), /Toque num dia para corrigir\./);
   const sheet = extractFunction("openHabitSheet");
@@ -284,12 +286,12 @@ test("app: aba Hábitos, tela, detalhe e janela de criar", () => {
   // remédio e sono já vêm com lembrete
   assert.equal(H.habitPreset("meds").reminder, "08:00");
   assert.equal(H.habitPreset("sleep").reminder, "22:30");
-  assert.match(app, /reminder: p\.reminder \|\| "",/);
+  assert.match(app, /reminders: p\.reminder \? \[p\.reminder\] : \[\],/);
 });
 
 test("CSS dos hábitos: fora do orçamento, acessível e sem resto dos desafios", () => {
   assert.doesNotMatch(css, /\.dz[-\s.{]|has-alert/);
-  for (const rule of [/\.hb-ring/, /\.hb-check\.is-on/, /\.hb-check--count/, /\.hb-cal-grid/, /\.hb-cal-title/, /\.hb-rem input\[type="time"\] \{ grid-column: 2 \/ -1;/]) assert.match(css, rule);
+  for (const rule of [/\.hb-ring/, /\.hb-check\.is-on/, /\.hb-check--count/, /\.hb-cal-grid/, /\.hb-cal-title/, /\.hb-rem-item input\[type="time"\]/, /\.hb-strip/, /\.hb-bar i/, /\.hb-amt-big/]) assert.match(css, rule);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(css, /\.hb-label \{ display: flex; align-items: center; justify-content: flex-start;/);
 });
