@@ -69,6 +69,7 @@ const { parseTextIntent, parseDeterministicIntent, findBestMatch, findBestMatche
 const { buildPdfReportBuffer, buildTextPdfBuffer } = require("./_lib/buildPdfReport");
 const { getRuntimeConfig, assertFeatureEnabled } = require("./_lib/adminConfig");
 const { getUserEntitlements } = require("./_lib/admin");
+const { cleanFinanceEmoji, guessFinanceEmoji, categoryEmoji, financeEmoji } = require("./_lib/financeEmoji");
 const { normalizeHabits, matchHabitCheckin, matchHabitSkip, habitDayValue, formatHabitAmount, addDays: habitAddDays } = require("./_lib/habits");
 const { planHabitCheck, planHabitSkip, applyHabitOp } = require("./_lib/habitActions");
 const { pendingHabitReminders } = require("./_lib/habitMessages");
@@ -909,6 +910,10 @@ async function appendFinanceEntry(fb, uid, entry, rawMessage) {
       paymentMethod: paymentMethodForEntry(entry, rawMessage),
       ...(workspace.id !== "personal" ? { workspaceId: workspace.id, addedBy: uid } : {}),
     };
+    // Emoji do que foi comprado (o da IA ou pelas palavras); sem pista,
+    // a confirmação usa o emoji da categoria.
+    const emoji = cleanFinanceEmoji(entry.emoji) || guessFinanceEmoji(entry.description, entry.type) || guessFinanceEmoji(rawMessage, entry.type);
+    if (emoji) record.emoji = emoji;
     finances.unshift(record);
     const categoryGoal = (state.finGoals || []).find((goal) => inWs(goal) && goal.categoryId === entry.categoryId && Number(goal.limit) > 0);
     if (entry.type === "despesa" && categoryGoal) {
@@ -1037,6 +1042,11 @@ function formatWhatsAppFinanceConfirmation(record, entry, categories) {
   const categoryId = record?.category || entry.categoryId;
   const categoryLabel = categories.find((c) => c.id === categoryId)?.label || "";
   const categoryName = categoryNameForWhatsApp(categoryLabel, categoryId || "Outros");
+  const type = record?.type || entry.type;
+  // O emoji fala do que foi comprado (⛽, 🍕, 💊); a categoria usa o dela.
+  const itemEmoji = financeEmoji({ emoji: record?.emoji, description: record?.description || entry.description, type, categoryLabel });
+  const ownEmoji = categoryEmoji(categoryLabel);
+  const groupEmoji = ownEmoji && ownEmoji !== itemEmoji ? ownEmoji : "🗂️";
   const reference = String(record?.id || "").replace(/^wa_/, "").slice(-6) || "novo";
   const heading = record?.type === "receita" ? "Nova Receita Registrada!" : "Novo Gasto Registrado!";
   const paymentMethod = typeof record?.paymentMethod === "string"
@@ -1046,8 +1056,8 @@ function formatWhatsAppFinanceConfirmation(record, entry, categories) {
     : "";
   return [
     `✅ ${heading}`,
-    `📝 Descrição: ${record?.description || entry.description}`,
-    `🗂️ Categoria: ${categoryName}`,
+    `${itemEmoji} Descrição: ${record?.description || entry.description}`,
+    `${groupEmoji} Categoria: ${categoryName}`,
     `💸 Valor: R$ ${formatWhatsAppAmount(record?.amount ?? entry.amount)}`,
     `📅 Data: ${formatDateBr(record?.date || entry.date, { includeYear: true })}`,
     `⚙️ ID: #${reference}`,
@@ -1216,6 +1226,12 @@ async function getWhatsAppEntryById(fb, uid, recordId) {
   return finances.find((item) => item.id === recordId && item.source === "whatsapp") || null;
 }
 
+// Descrição nova → emoji novo (o antigo era do que estava escrito antes).
+function editedEmoji(entry, patch) {
+  if (!patch.description || patch.description === entry.description) return {};
+  return { emoji: guessFinanceEmoji(patch.description, entry.type) || "" };
+}
+
 async function editWhatsAppEntryById(fb, uid, recordId, patch) {
   // Lançamento de espaço compartilhado: edita lá e limpa a pendência no
   // documento da pessoa (o documento do espaço só guarda finanças).
@@ -1230,6 +1246,7 @@ async function editWhatsAppEntryById(fb, uid, recordId, patch) {
         description: patch.description || finances[idx].description,
         category: patch.categoryId || finances[idx].category,
         date: patch.date || finances[idx].date,
+        ...editedEmoji(finances[idx], patch),
       };
       return finances[idx];
     }, "edit_finance_by_id_space");
@@ -1248,6 +1265,7 @@ async function editWhatsAppEntryById(fb, uid, recordId, patch) {
       description: patch.description || finances[idx].description,
       category: patch.categoryId || finances[idx].category,
       date: patch.date || finances[idx].date,
+      ...editedEmoji(finances[idx], patch),
     };
     finances[idx] = updated;
     state.whatsappPendingFinanceEdit = null;
@@ -2003,7 +2021,7 @@ async function handleBrainMessage({ fb, uid, phone, rawText, history, categories
     const r = single.record;
     const options = [r.category, ...single.categoryAlternatives].slice(0, 4);
     await saveWhatsAppPendingClarification(fb, uid, {
-      entry: { type: r.type, amount: r.amount, categoryId: r.category, description: r.description, date: r.date },
+      entry: { type: r.type, amount: r.amount, categoryId: r.category, description: r.description, date: r.date, ...(r.emoji ? { emoji: r.emoji } : {}) },
       options,
     });
     const list = options.map((id, i) => `${i + 1}) ${categories.find((c) => c.id === id)?.label || id}`).join("\n");

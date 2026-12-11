@@ -151,7 +151,7 @@ test("WhatsApp mantém dois centavos e responde com ações de edição/exclusã
     whatsappRawMessage: "gastei 10,90 com pão no pix",
   }, parsed.entry, categories);
   assert.match(confirmation, /✅ Novo Gasto Registrado!/);
-  assert.match(confirmation, /🗂️ Categoria: Alimentação/);
+  assert.match(confirmation, /🥖 Descrição: Pão\n🍔 Categoria: Alimentação/);
   assert.match(confirmation, /💸 Valor: R\$ 10,90/);
   assert.match(confirmation, /📅 Data: 13\/10\/2026/);
   assert.match(confirmation, /💳 Pagamento: Pix/);
