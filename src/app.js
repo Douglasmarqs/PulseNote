@@ -4,7 +4,7 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
-import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=107";
+import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=109";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
@@ -30,16 +30,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=107";
+} from "./app/profile.js?v=109";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=107";
+} from "./app/xlsx-export.js?v=109";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=107";
-import { normalizeMoneyWords } from "./app/money-words.js?v=107";
+} from "./app/recurring.js?v=109";
+import { normalizeMoneyWords } from "./app/money-words.js?v=109";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -3629,6 +3629,7 @@ const PULSINHO_TEASER_TYPING_MS = 620;
 const PULSINHO_TEASER_WORD_MS = 34;
 let pulsinhoTeaserTypingTimer = 0;
 let pulsinhoTeaserSettleTimer = 0;
+let pulsinhoTeaserTalkTimer = 0;
 
 function paintPulsinhoTeaserSlides() {
   const stack = document.querySelector("#bdChatTeaserText");
@@ -3681,8 +3682,18 @@ function setPulsinhoTeaserActive(index, { animate = true } = {}) {
   if (current) { void current.offsetWidth; current.classList.add("is-active"); }
   // Terminada a entrada das palavras, a fala vira texto parado (no iPhone,
   // uma palavra animada às vezes ficava presa meio apagada).
+  teaser.classList.remove("is-talking");
+  clearTimeout(pulsinhoTeaserTalkTimer);
   if (animate) {
     const words = Number(teaser.querySelector(`.bd-teaser-slide[data-slide="${index}"]`)?.style.getPropertyValue("--n")) || 0;
+    // Balão cresce com uma mola suave a partir do rabinho e a boquinha do
+    // Pulsinho mexe enquanto as palavras chegam.
+    teaser.querySelector(".bd-teaser-bubble")?.animate?.(
+      [{ transform: "scale(.955)" }, { transform: "scale(1.012)", offset: 0.55 }, { transform: "none" }],
+      { duration: 460, easing: "cubic-bezier(.2,.9,.3,1)" },
+    );
+    teaser.classList.add("is-talking");
+    pulsinhoTeaserTalkTimer = setTimeout(() => teaser.classList.remove("is-talking"), 260 + words * PULSINHO_TEASER_WORD_MS);
     pulsinhoTeaserSettleTimer = setTimeout(() => {
       teaser.querySelector(`.bd-teaser-slide[data-slide="${index}"]`)?.classList.add("is-settled");
       teaser.classList.add("is-still");
@@ -3707,6 +3718,11 @@ function goToPulsinhoTeaser(index, { back = false } = {}) {
     return;
   }
   teaser.classList.add("is-typing");
+  // A fala anterior "murcha" antes do Pulsinho começar a digitar.
+  teaser.querySelector(".bd-teaser-bubble")?.animate?.(
+    [{ transform: "none" }, { transform: "scale(.97)" }, { transform: "none" }],
+    { duration: 300, easing: "ease-out" },
+  );
   teaser.querySelector(".bd-teaser-mascot")?.animate?.(
     [{ transform: "none" }, { transform: "translateY(-3px) rotate(-7deg)" }, { transform: "translateY(0) rotate(3deg)" }, { transform: "none" }],
     { duration: 620, easing: "cubic-bezier(.3,.7,.3,1)" },
