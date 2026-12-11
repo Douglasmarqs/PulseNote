@@ -82,8 +82,25 @@ test("conversa: sugestão 'O que você sabe fazer?' e hábitos na apresentação
 });
 
 test("versões de cache do balão novo", () => {
-  assert.match(html, /\/src\/app\.js\?v=107/);
-  assert.match(html, /\/src\/refine\.css\?v=11/);
-  assert.match(read("src/sw.js"), /const CACHE_NAME = "pulsenote-v119";/);
-  for (const file of ["src/app/profile.js", "src/app/recurring.js", "src/app/xlsx-export.js"]) assert.match(read(file), /app\.js\?v=107/);
+  assert.match(html, /\/src\/app\.js\?v=108/);
+  assert.match(html, /\/src\/refine\.css\?v=12/);
+  assert.match(read("src/sw.js"), /const CACHE_NAME = "pulsenote-v120";/);
+  for (const file of ["src/app/profile.js", "src/app/recurring.js", "src/app/xlsx-export.js"]) assert.match(read(file), /app\.js\?v=108/);
+});
+
+test("balão de quadrinhos: rabinho, contorno de tinta e boquinha falando", () => {
+  // Rabinho preso na parte reta da borda: papel cobre a borda e a tinta só faz os dois lados.
+  assert.match(html, /<svg class="bd-teaser-tail" viewBox="0 0 30 40" aria-hidden="true"><path class="bd-tail-paper" d="M29 21 L20 21 [^"]+Z"\/><path class="bd-tail-ink" d="M21\.2 21 [^"]+ 21\.2 37"\/><\/svg>/);
+  assert.match(html, /<span class="bd-teaser-body">\s*<span class="bd-teaser-name">/);
+  assert.match(css, /\.bd-teaser-bubble \{[^}]*border: 2\.5px solid var\(--comic-ink\);[^}]*filter: drop-shadow\(3px 4px 0 var\(--comic-shadow\)\);/);
+  assert.match(css, /\.bd-teaser-tail \{ position: absolute; left: -22\.5px; top: -2\.5px;/);
+  // Papel claro também no tema escuro; tópicos com cores fortes no papel.
+  assert.match(css, /:root\[data-theme="aurora"\] \.bd-chat-teaser, :root\[data-theme="eclipse"\] \.bd-chat-teaser \{\s*--comic-paper: #f7f5ff;/);
+  assert.match(css, /\.bd-teaser-bubble \.bd-teaser-topic\.tone-amber \{ color: #9a5600;/);
+  // Boquinha mexe só enquanto as palavras chegam; para com movimento reduzido.
+  assert.match(css, /\.bd-chat-teaser\.is-talking \.bd-teaser-mascot \.bd-mascot__pulse \{ animation: pnMouth/);
+  assert.match(css, /prefers-reduced-motion[\s\S]*\.bd-teaser-mascot \.bd-mascot__pulse \{ animation: none !important; \}|\.bd-teaser-chip, \.bd-teaser-mascot \.bd-mascot__pulse \{ animation: none !important; \}/);
+  const active = fnSource("setPulsinhoTeaserActive");
+  assert.match(active, /teaser\.classList\.add\("is-talking"\)/);
+  assert.match(active, /pulsinhoTeaserTalkTimer = setTimeout\(\(\) => teaser\.classList\.remove\("is-talking"\)/);
 });

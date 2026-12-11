@@ -170,7 +170,7 @@
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
     <link rel="stylesheet" href="/src/boards.css?v=40" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
-    <link rel="stylesheet" href="/src/refine.css?v=11" />
+    <link rel="stylesheet" href="/src/refine.css?v=12" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
     <link rel="stylesheet" href="/src/finance-v2.css?v=18" />
     <!-- Perfil v3 -->
@@ -539,9 +539,13 @@
                     <span class="bd-mascot bd-teaser-mascot"><span class="bd-mascot__eyes"><i></i><i></i></span><svg class="bd-mascot__pulse" viewBox="0 0 120 26"><path d="M0,13 L28,13 L36,3 L44,23 L52,13 L64,13 L70,6 L76,20 L82,13 L120,13"/></svg></span>
                     <i class="bd-teaser-online"></i>
                   </span>
-                  <span class="bd-teaser-bubble">
+                  <span class="bd-teaser-body">
                     <span class="bd-teaser-name">Pulsinho <span class="bd-badge">IA</span><span class="bd-teaser-count" id="bdChatTeaserCount" aria-hidden="true"></span><span class="bd-teaser-steps" id="bdChatTeaserSteps" aria-hidden="true"></span></span>
-                    <span class="bd-teaser-text" id="bdChatTeaserText"><span class="bd-teaser-slide is-active is-settled"><span class="bd-teaser-line">Oi! Me conta um gasto, peça um lembrete ou pergunte do seu dia.</span></span></span>
+                    <!-- Balão de fala de quadrinhos: o rabinho aponta para a boca do Pulsinho. -->
+                    <span class="bd-teaser-bubble">
+                      <svg class="bd-teaser-tail" viewBox="0 0 30 40" aria-hidden="true"><path class="bd-tail-paper" d="M29 21 L20 21 Q10 14 1.5 5 Q7 26 20 37 L29 37 Z"/><path class="bd-tail-ink" d="M21.2 21 Q10 14 1.5 5 Q7 26 21.2 37"/></svg>
+                      <span class="bd-teaser-text" id="bdChatTeaserText"><span class="bd-teaser-slide is-active is-settled"><span class="bd-teaser-line">Oi! Me conta um gasto, peça um lembrete ou pergunte do seu dia.</span></span></span>
+                    </span>
                   </span>
                 </button>
                 <div class="bd-teaser-actions" id="bdChatTeaserActions" role="group" aria-label="Responder ao Pulsinho"></div>
@@ -2148,7 +2152,7 @@
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=37" defer></script>
     <script src="/src/web-motion.js?v=32" defer></script>
-    <script type="module" src="/src/app.js?v=107"></script>
+    <script type="module" src="/src/app.js?v=108"></script>
     <script type="module" src="/src/push-notifications.js?v=35"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>
