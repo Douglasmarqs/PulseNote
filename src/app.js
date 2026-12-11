@@ -4,7 +4,7 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
-import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=110";
+import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=111";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
@@ -30,16 +30,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=110";
+} from "./app/profile.js?v=111";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=110";
+} from "./app/xlsx-export.js?v=111";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=110";
-import { normalizeMoneyWords } from "./app/money-words.js?v=110";
+} from "./app/recurring.js?v=111";
+import { normalizeMoneyWords } from "./app/money-words.js?v=111";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -3943,6 +3943,44 @@ function pulsinhoClipFor(rect, box, radius = 20) {
   return `inset(${t.toFixed(1)}px ${r.toFixed(1)}px ${b.toFixed(1)}px ${l.toFixed(1)}px round ${radius}px)`;
 }
 
+// "Pele" do balão para a transição balão ↔ conversa: uma camada com as
+// cores do balão por cima da conversa e uma cópia da fala no lugar exato
+// em que ela está na página. Na abertura a tela cresce a partir do balão e
+// a pele se desfaz revelando as mensagens; no fechamento ela volta a cobrir
+// a conversa e o recorte encolhe até o balão — o encaixe é perfeito porque
+// a última imagem é o próprio balão.
+function pulsinhoMorphSkin(chat, bubbleRect, box) {
+  const layer = document.createElement("div");
+  layer.className = "bd-chat-skin";
+  layer.setAttribute("aria-hidden", "true");
+  const left = bubbleRect.left - box.left;
+  const top = bubbleRect.top - box.top;
+  layer.style.setProperty("--sx", `${(left + bubbleRect.width / 2).toFixed(1)}px`);
+  layer.style.setProperty("--sy", `${(top + bubbleRect.height / 2).toFixed(1)}px`);
+  const source = document.querySelector("#bdChatPlaceholder .bd-teaser-bubble") || document.querySelector("#bdChatTeaser .bd-teaser-bubble");
+  const copy = source?.cloneNode(true) || null;
+  if (copy) {
+    copy.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+    copy.querySelectorAll(".bd-teaser-slide.is-active").forEach((slide) => slide.classList.add("is-settled"));
+    Object.assign(copy.style, { left: `${left.toFixed(1)}px`, top: `${top.toFixed(1)}px`, width: `${bubbleRect.width.toFixed(1)}px`, height: `${bubbleRect.height.toFixed(1)}px` });
+    layer.append(copy);
+  }
+  chat.querySelectorAll(":scope > .bd-chat-skin").forEach((old) => old.remove());
+  chat.append(layer);
+  return { layer, copy };
+}
+
+// Itens da conversa que estão à vista (mensagens, confirmação, digitando).
+function pulsinhoVisibleItems(chat) {
+  const view = chat.querySelector(".bd-chat-body")?.getBoundingClientRect() || chat.getBoundingClientRect();
+  return [...chat.querySelectorAll("#pulseCommandResponse > *")].filter((el) => {
+    const rect = el.getBoundingClientRect();
+    return rect.height > 0 && rect.bottom > view.top && rect.top < view.bottom;
+  });
+}
+
+const PULSINHO_MORPH_OPEN_MS = 540;
+const PULSINHO_MORPH_CLOSE_MS = 460;
 let pulsinhoClosing = false;
 
 function openPulsinhoConvo() {
@@ -3950,6 +3988,8 @@ function openPulsinhoConvo() {
   if (!chat || pulsinhoClosing || isPulsinhoConvo() || !chatIsMobile() || !document.querySelector("#dashboardView")?.contains(chat)) return;
   const teaser = pulsinhoTeaserMode();
   const from = chat.getBoundingClientRect();
+  // A conversa nasce do balão de fala em si (não do cartão inteiro).
+  const bubbleFrom = teaser ? chat.querySelector("#bdChatTeaser .bd-teaser-bubble")?.getBoundingClientRect() : null;
   // Onde está o Pulsinho do balão agora: ele "voa" daqui até o cabeçalho.
   const teaserMascot = teaser ? chat.querySelector(".bd-teaser-mascot") : null;
   const mascotFrom = teaserMascot?.getBoundingClientRect() || null;
@@ -4001,14 +4041,25 @@ function openPulsinhoConvo() {
     if (!teaser) backdrop.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
     if (teaser) {
       // O balão "se abre" até virar a tela de conversa: o recorte começa
-      // exatamente onde o balão estava e cresce até a tela inteira.
+      // exatamente no balão de fala e cresce até a tela inteira, coberto
+      // pela pele do balão (mesmas cores e a mesma fala). A fala sobe e se
+      // dissolve, a pele se desfaz e as mensagens surgem por baixo.
+      const origin = bubbleFrom?.width ? bubbleFrom : from;
       chat.animate([
-        { clipPath: pulsinhoClipFor(from, to, 22) },
+        { clipPath: pulsinhoClipFor(origin, to, 20) },
         { clipPath: "inset(0px 0px 0px 0px round 22px)" },
-      ], { duration: 420, easing: "cubic-bezier(.32,.72,0,1)" });
-      // A tela de conversa "nasce" do balão: começa transparente sobre ele
-      // e fica sólida no primeiro terço do crescimento (troca cruzada).
-      chat.animate([{ opacity: 0 }, { opacity: 1, offset: 0.42 }, { opacity: 1 }], { duration: 420, easing: "linear" });
+      ], { duration: PULSINHO_MORPH_OPEN_MS, easing: "cubic-bezier(.3,.75,.12,1)" });
+      const skin = pulsinhoMorphSkin(chat, origin, to);
+      const dropSkin = () => skin.layer.remove();
+      skin.layer.animate(
+        [{ opacity: 1 }, { opacity: 1, offset: 0.2 }, { opacity: 0, offset: 0.7 }, { opacity: 0 }],
+        { duration: PULSINHO_MORPH_OPEN_MS, easing: "linear", fill: "forwards" },
+      ).finished.then(dropSkin, dropSkin);
+      skin.copy?.animate([
+        { opacity: 1, transform: "none", easing: "cubic-bezier(.4,0,.2,1)" },
+        { opacity: 0, transform: "translateY(-16px) scale(1.06)", offset: 0.5 },
+        { opacity: 0, transform: "translateY(-16px) scale(1.06)" },
+      ], { duration: PULSINHO_MORPH_OPEN_MS, easing: "linear", fill: "forwards" });
       playPulsinhoOpenChoreography(chat, from, to, { backdrop, teaserMascot, mascotFrom });
       return;
     }
@@ -4023,11 +4074,12 @@ function openPulsinhoConvo() {
 }
 
 // Abertura da conversa (celular) — transição de "elemento compartilhado":
-// 1. o escurecido do fundo se espalha em círculo a partir do balão;
+// 1. o balão de fala cresce até virar a tela (pele do balão por cima) e a
+//    fala sobe e se dissolve;
 // 2. o Pulsinho do balão VOA em arco até o cabeçalho enquanto a tela cresce
 //    em volta dele, pousa com um leve amassar e a linha de pulso se desenha;
-// 3. nome e "Online agora" deslizam, mensagens entram em cascata do lado de
-//    quem falou, a confirmação e o campo sobem e a borda do campo acende.
+// 3. nome e "Online agora" deslizam, as mensagens surgem de baixo para cima
+//    com o mesmo "pop" da conversa e o campo sobe.
 let pulsinhoMascotOffset = null;
 function pulsinhoFlyMascot(source, fromRect, toRect, { duration = 620, delay = 0, back = false } = {}) {
   if (!source || !fromRect || !toRect || !fromRect.width || !toRect.width) return null;
@@ -4061,9 +4113,9 @@ function clearPulsinhoScriptedAnimations(chat) {
 }
 
 function playPulsinhoOpenChoreography(chat, from, to, { backdrop, teaserMascot, mascotFrom } = {}) {
-  // Curta e leve (~420 ms, como as folhas dos apps nativos): o conteúdo já
-  // aparece enquanto a tela cresce — nada de folha vazia — e só se animam
-  // transform/opacity (desfoque animado pesava no celular).
+  // Curta e leve (~540 ms): o conteúdo já aparece enquanto a tela cresce —
+  // nada de folha vazia — e só se animam transform/opacity/recorte
+  // (desfoque animado pesava no celular).
   const ease = "cubic-bezier(.32,.72,0,1)";
   clearPulsinhoScriptedAnimations(chat.querySelector(".bd-chat-head"));
   // 1. Fundo escurece num fade simples.
@@ -4092,22 +4144,24 @@ function playPulsinhoOpenChoreography(chat, from, to, { backdrop, teaserMascot, 
   }
   // 3. Cabeçalho, mensagens, confirmação e campo entram juntos com a tela.
   chat.querySelectorAll(".bd-chat-head h3, #bdChatStatus").forEach((el, index) => {
-    el.animate([{ opacity: 0, transform: "translateX(-8px)" }, { opacity: 1, transform: "none" }], { duration: 300, delay: 120 + index * 50, easing: ease, fill: "backwards" });
+    el.animate([{ opacity: 0, transform: "translateX(-8px)" }, { opacity: 1, transform: "none" }], { duration: 320, delay: 190 + index * 50, easing: ease, fill: "backwards" });
   });
   chat.querySelectorAll(".bd-chat-head > .bd-icon-btn:not([hidden]), .bd-chat-head > .bd-chat-menu-wrap").forEach((el, index) => {
-    el.animate([{ opacity: 0, transform: "scale(.85)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: 160 + index * 40, easing: ease, fill: "backwards" });
+    el.animate([{ opacity: 0, transform: "scale(.85)" }, { opacity: 1, transform: "none" }], { duration: 280, delay: 230 + index * 40, easing: ease, fill: "backwards" });
   });
-  const messages = [...chat.querySelectorAll("#pulseCommandResponse > .bd-msg")].slice(-6);
-  messages.forEach((msg, index) => {
-    const user = msg.classList.contains("bd-msg--user");
-    msg.animate([
-      { opacity: 0, transform: `translate(${user ? 10 : -10}px, 8px)` },
-      { opacity: 1, transform: "none" },
-    ], { duration: 320, delay: 60 + index * 35, easing: ease, fill: "backwards" });
+  // As mensagens surgem como surgem durante a conversa (mesmo "pop" a
+  // partir do rabinho de quem falou), de baixo para cima: a mais recente
+  // primeiro, logo que a pele do balão começa a se desfazer.
+  pulsinhoVisibleItems(chat).reverse().forEach((item, order) => {
+    const user = item.classList.contains("bd-msg--user");
+    const origin = user ? "100% 100%" : "0% 100%";
+    item.animate([
+      { opacity: 0, transform: "translateY(12px) scale(.92)", transformOrigin: origin },
+      { opacity: 1, transform: "none", transformOrigin: origin },
+    ], { duration: 380, delay: 170 + order * 55, easing: "cubic-bezier(.2,.9,.3,1.15)", fill: "backwards" });
   });
-  chat.querySelector("#pulseCommandResponse .bd-confirm")?.animate([{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 320, delay: 120 + messages.length * 35, easing: ease, fill: "backwards" });
-  chat.querySelector(":scope > .bd-chat-suggest:not([hidden])")?.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 300, delay: 160, easing: ease, fill: "backwards" });
-  chat.querySelector(":scope > .bd-chat-form")?.animate([{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "none" }], { duration: 340, delay: 60, easing: ease, fill: "backwards" });
+  chat.querySelector(":scope > .bd-chat-suggest:not([hidden])")?.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 300, delay: 240, easing: ease, fill: "backwards" });
+  chat.querySelector(":scope > .bd-chat-form")?.animate([{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "none" }], { duration: 360, delay: 120, easing: ease, fill: "backwards" });
 }
 
 function finishClosePulsinhoConvo(chat) {
@@ -4135,7 +4189,8 @@ function closePulsinhoConvo() {
   const hideBackdrop = () => { if (backdrop) backdrop.hidden = true; };
   if (backdrop && !backdrop.hidden) {
     if (reduce || typeof backdrop.animate !== "function") hideBackdrop();
-    else backdrop.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: "ease-out" }).finished.then(hideBackdrop, hideBackdrop);
+    // Do balão, o escurecido acompanha o recolhimento (mais longo).
+    else backdrop.animate([{ opacity: 1 }, { opacity: 0 }], { duration: chat.classList.contains("from-teaser") ? 340 : 240, easing: "ease-out" }).finished.then(hideBackdrop, hideBackdrop);
   }
   const placeholder = document.querySelector("#bdChatPlaceholder");
   // Modo balão: a tela de conversa "se fecha" de volta para dentro do balão.
@@ -4148,33 +4203,68 @@ function closePulsinhoConvo() {
     const off = pulsinhoMascotOffset;
     if (headMascot && off) {
       const mascotTo = { left: target.left + off.x, top: target.top + off.y, width: off.w, height: off.h };
-      const back = pulsinhoFlyMascot(headMascot, headMascot.getBoundingClientRect(), mascotTo, { duration: 340, back: true });
+      // Pousa junto com o fim do recolhimento (um pouco depois, para nunca
+      // haver um quadro sem Pulsinho no balão).
+      const back = pulsinhoFlyMascot(headMascot, headMascot.getBoundingClientRect(), mascotTo, { duration: PULSINHO_MORPH_CLOSE_MS + 30, back: true });
       // Sem "fill: forwards": um efeito preso no fim deixava o Pulsinho do
       // cabeçalho invisível para sempre (sumia na próxima abertura).
-      if (back) chat.querySelector("#bdChatAvatar")?.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 380, id: "pn-avatar-hide" });
+      if (back) chat.querySelector("#bdChatAvatar")?.animate([{ opacity: 0 }, { opacity: 0 }], { duration: PULSINHO_MORPH_CLOSE_MS + 40, id: "pn-avatar-hide" });
     }
-    // Fecha "recolhendo": o conteúdo desce e some, o campo de digitar
-    // afunda, e o recorte volta para dentro do balão.
-    chat.querySelectorAll(":scope > .bd-chat-head, :scope > .bd-chat-stage, :scope > .bd-chat-suggest").forEach((part) => {
-      part.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(8px) scale(.98)" }], { duration: 180, easing: "ease-in", fill: "forwards" });
+    // Fecha "recolhendo", o inverso da abertura: as mensagens à vista se
+    // recolhem para o rabinho de quem falou (de cima para baixo), a pele do
+    // balão volta a cobrir a tela com a fala aparecendo no lugar dela e o
+    // recorte encolhe até o balão de fala — que é o que fica na página.
+    pulsinhoVisibleItems(chat).forEach((item, order) => {
+      const origin = item.classList.contains("bd-msg--user") ? "100% 100%" : "0% 100%";
+      item.animate([
+        { opacity: 1, transform: "none", transformOrigin: origin },
+        { opacity: 0, transform: "translateY(8px) scale(.9)", transformOrigin: origin },
+      ], { duration: 170, delay: order * 18, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" });
     });
-    chat.querySelector(":scope > .bd-chat-form")?.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(18px)" }], { duration: 200, easing: "ease-in", fill: "forwards" });
+    chat.querySelectorAll(":scope > .bd-chat-head, :scope > .bd-chat-suggest").forEach((part) => {
+      part.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-6px)" }], { duration: 200, easing: "ease-in", fill: "forwards" });
+    });
+    chat.querySelector(":scope > .bd-chat-form")?.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(18px)" }], { duration: 220, easing: "ease-in", fill: "forwards" });
+    const bubbleTo = placeholder.querySelector(".bd-teaser-bubble")?.getBoundingClientRect();
+    const landing = bubbleTo?.width ? bubbleTo : target;
+    const skin = pulsinhoMorphSkin(chat, landing, box);
+    skin.layer.style.opacity = "0";
+    skin.layer.animate(
+      [{ opacity: 0 }, { opacity: 0, offset: 0.08 }, { opacity: 1, offset: 0.5 }, { opacity: 1 }],
+      { duration: PULSINHO_MORPH_CLOSE_MS, easing: "linear", fill: "forwards" },
+    );
+    skin.copy?.animate([
+      { opacity: 0, transform: "translateY(-16px) scale(1.06)" },
+      // A curva vale só para o trecho em que a fala aparece (depois que as
+      // mensagens já sumiram), não para a animação inteira.
+      { opacity: 0, transform: "translateY(-16px) scale(1.06)", offset: 0.4, easing: "cubic-bezier(.2,.8,.2,1)" },
+      { opacity: 1, transform: "none", offset: 0.88 },
+      { opacity: 1, transform: "none" },
+    ], { duration: PULSINHO_MORPH_CLOSE_MS, easing: "linear", fill: "forwards" });
     const animation = chat.animate([
       { clipPath: "inset(0px 0px 0px 0px round 22px)" },
-      { clipPath: pulsinhoClipFor(target, box, 22) },
-    ], { duration: 300, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
-    // No fim do recolhimento a tela se dissolve e revela o balão por baixo.
-    chat.animate([{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], { duration: 300, easing: "ease-in", fill: "forwards" });
+      { clipPath: pulsinhoClipFor(landing, box, 20) },
+    ], { duration: PULSINHO_MORPH_CLOSE_MS, easing: "cubic-bezier(.45,0,.15,1)", fill: "forwards" });
     const done = () => {
       pulsinhoClosing = false;
+      skin.layer.remove();
       chat.getAnimations?.().forEach((item) => item.cancel());
       chat.querySelectorAll(":scope > *").forEach((part) => part.getAnimations?.().forEach((item) => item.cancel()));
       clearPulsinhoScriptedAnimations(chat);
       finishClosePulsinhoConvo(chat);
-      // O balão "recebe" a conversa de volta: encolhe e volta com mola, e o
-      // Pulsinho do balão dá um pulinho.
-      // O balão já estava à vista por baixo; só o Pulsinho dá um pulinho
-      // ao pousar de volta.
+      // O balão "recebe" a conversa de volta: respira uma vez, o pulso do
+      // canto bate e o Pulsinho dá um pulinho ao pousar.
+      const teaserEl = chat.querySelector("#bdChatTeaser");
+      teaserEl?.querySelector(".bd-teaser-bubble")?.animate?.([
+        { transform: "none" },
+        { transform: "scale(1.018)", offset: 0.4 },
+        { transform: "none" },
+      ], { duration: 420, easing: "cubic-bezier(.3,.7,.3,1)" });
+      if (teaserEl) {
+        teaserEl.classList.add("is-talking");
+        clearTimeout(pulsinhoTeaserTalkTimer);
+        pulsinhoTeaserTalkTimer = setTimeout(() => teaserEl.classList.remove("is-talking"), 1100);
+      }
       chat.querySelector(".bd-teaser-mascot")?.animate?.([
         { transform: "none" },
         { transform: "translateY(-6px) rotate(-8deg) scale(1.08)", offset: 0.45 },

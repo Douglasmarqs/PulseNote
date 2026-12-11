@@ -86,7 +86,7 @@ test("Pulsinho: balão com chamada própria, sem a mãozinha, abre a conversa", 
   assert.match(html, /id="bdChatTeaserActions"/);
   assert.match(app, /function pulsinhoTeaserCalls\(\)/);
   assert.match(app, /function bindPulsinhoTeaser\(\)/);
-  assert.match(app, /clipPath: pulsinhoClipFor\(from, to, 22\)/, "o balão se abre até virar a tela de conversa");
+  assert.match(app, /clipPath: pulsinhoClipFor\(origin, to, 20\)/, "o balão se abre até virar a tela de conversa");
   assert.match(app, /if \(pulsinhoIntroState === "pending"\) playPulsinhoIntro\(\);/);
   assert.match(refine, /#dashboardView \.bd-chat:not\(\.is-convo\) > :not\(\.bd-chat-teaser\) \{ display: none !important; \}/);
   assert.doesNotMatch(html, /bd-chat-wave/, "a mãozinha saiu de vez (e a regra que a escondia também)");
