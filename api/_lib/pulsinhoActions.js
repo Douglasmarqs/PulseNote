@@ -38,8 +38,8 @@ const BROAD_TO_SPECIFIC = {
 const BROAD_CATEGORY_IDS = new Set(Object.keys(BROAD_TO_SPECIFIC));
 
 const ACTION_TYPES = [
-  "add_transaction", "add_task", "add_event", "add_note", "add_goal",
-  "update_goal", "complete_task", "edit_transaction",
+  "add_transaction", "add_task", "add_event", "add_note",
+  "complete_task", "edit_transaction",
   "delete_transaction", "delete_task", "delete_note", "delete_event",
   ...CHECKLIST_TYPES,
   ...HABIT_TYPES,
@@ -142,11 +142,10 @@ function categoryLabel(categories, id) {
   return asArray(categories).find((c) => c.id === id)?.label || id || "Outros";
 }
 
-// ── Resolução de alvos (tarefa/meta/nota/compromisso/lançamento) ──
+// ── Resolução de alvos (tarefa/nota/compromisso/lançamento) ──
 const POOLS = {
   task: { key: "tasks", title: "title" },
   note: { key: "notes", title: "title", fallback: "description" },
-  goal: { key: "goals", title: "title" },
   event: { key: "events", title: "title" },
   finance: { key: "finances", title: "description" },
 };
@@ -179,7 +178,6 @@ function itemTitle(kind, item) {
 const AMBIGUITY = {
   task: "Encontrei mais de uma tarefa parecida. Qual delas?",
   note: "Encontrei mais de uma nota parecida. Qual delas?",
-  goal: "Encontrei mais de uma meta parecida. Qual delas?",
   event: "Encontrei mais de um compromisso parecido. Qual deles?",
   finance: "Encontrei mais de um lançamento parecido. Qual deles?",
 };
@@ -332,36 +330,6 @@ function normalizeAction(raw, ctx) {
     return { ok: true, action: { type, risk: "auto", record, summary: `📝 Nota “${title}”` } };
   }
 
-  if (type === "add_goal") {
-    const title = cleanText(raw.title, 120);
-    const target = parseAmount(raw.target ?? raw.amount ?? raw.value);
-    if (!title) return { ok: false, ask: "Qual é a meta?" };
-    if (!target) return { ok: false, ask: `Qual é o alvo da meta “${title}”? (por exemplo, 5000 ou 12 livros)` };
-    const record = { id: makeId(), title, target, current: 0, milestones: [], ...origin };
-    return { ok: true, action: { type, risk: "auto", record, summary: `🎯 Meta “${title}” (alvo ${target.toLocaleString("pt-BR")})` } };
-  }
-
-  if (type === "update_goal") {
-    const value = parseAmount(raw.value ?? raw.amount);
-    if (!value && raw.mode !== "absolute") return { ok: false, ask: "Quanto você avançou nessa meta?" };
-    const found = resolveTarget("goal", raw, state);
-    if (found.status === "ambiguous") return { ok: false, ask: ambiguityQuestion("uma meta", found.items, "goal") };
-    if (found.status !== "unique") return { ok: false, ask: "Não achei essa meta. Qual é o nome dela?" };
-    const goal = found.item;
-    const mode = raw.mode === "absolute" ? "absolute" : "delta";
-    const next = Math.max(0, mode === "absolute" ? value : (Number(goal.current) || 0) + value);
-    const target = Number(goal.target) || 0;
-    const pct = target > 0 ? Math.round((next / target) * 100) : 0;
-    return {
-      ok: true,
-      action: {
-        type, risk: "auto", targetId: goal.id, targetTitle: itemTitle("goal", goal),
-        patch: { current: next }, previous: { current: Number(goal.current) || 0 },
-        summary: `🎯 Meta “${itemTitle("goal", goal)}”: ${next.toLocaleString("pt-BR")}/${target.toLocaleString("pt-BR")} (${pct}%)${pct >= 100 ? " — meta batida! 🏆" : ""}`,
-      },
-    };
-  }
-
   if (type === "complete_task") {
     const found = resolveTarget("task", raw, state, { onlyOpen: true });
     if (found.status === "ambiguous") return { ok: false, ask: ambiguityQuestion("uma tarefa", found.items, "task") };
@@ -451,8 +419,8 @@ function normalizeActions(rawActions, ctx) {
 
 // ── Aplicação no estado (servidor/WhatsApp) ──
 const COLLECTION = {
-  add_transaction: "finances", add_task: "tasks", add_event: "events", add_note: "notes", add_goal: "goals",
-  update_goal: "goals", complete_task: "tasks", edit_transaction: "finances",
+  add_transaction: "finances", add_task: "tasks", add_event: "events", add_note: "notes",
+  complete_task: "tasks", edit_transaction: "finances",
   delete_transaction: "finances", delete_task: "tasks", delete_note: "notes", delete_event: "events",
   add_checklist: "notes", append_checklist_items: "notes", check_checklist_items: "notes", remove_checklist_items: "notes",
   add_habit: "habits", check_habit: "habits",
@@ -503,7 +471,7 @@ function serializeAction(action) {
 // Compatibilidade com a confirmação antiga (proposedAction único).
 function toLegacyProposedAction(action) {
   if (!action) return null;
-  const map = { add_task: "create_task", add_event: "create_event", add_note: "create_note", add_goal: "create_goal", add_transaction: "create_transaction" };
+  const map = { add_task: "create_task", add_event: "create_event", add_note: "create_note", add_transaction: "create_transaction" };
   const legacyType = map[action.type];
   if (!legacyType || !action.record) return null;
   const r = action.record;
@@ -511,8 +479,7 @@ function toLegacyProposedAction(action) {
     ? { title: r.description, amount: r.amount, type: r.type, category: r.category, date: r.date }
     : action.type === "add_task" ? { title: r.title, dueDate: r.dueDate, dueTime: r.dueTime, reminder: r.reminder, priority: r.priority }
       : action.type === "add_event" ? { title: r.title, date: r.date, time: r.time, location: r.location, reminder: r.reminder }
-        : action.type === "add_note" ? { title: r.title, description: r.description }
-          : { title: r.title, target: r.target };
+        : { title: r.title, description: r.description };
   return { type: legacyType, label: "Confirmar", summary: action.summary, payload, requiresConfirmation: true };
 }
 

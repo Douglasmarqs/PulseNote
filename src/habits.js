@@ -13,7 +13,16 @@
 //  • Semana começa na segunda (como o resto do Planner).
 
 export const HABIT_TONES = ["green", "blue", "violet", "amber", "pink", "teal", "red", "orange"];
-export const HABIT_ICONS = ["dumbbell", "droplet", "book", "pill", "leaf", "sun", "graduation", "clock", "tooth", "heart", "bike", "music", "coffee", "paw", "smartphone", "pencil", "star", "check-circle", "fork", "piggy", "note", "task-check"];
+// Ícones que a pessoa pode escolher, em grupos (o botão "+" da janela).
+// Todos existem no sprite do app (src/index.html, "i-<nome>").
+export const HABIT_ICON_GROUPS = [
+  { key: "body", label: "Corpo e saúde", icons: ["dumbbell", "walk", "bike", "heart", "pill", "tooth", "droplet", "apple", "salad", "bed", "moon", "no-smoke"] },
+  { key: "mind", label: "Mente e estudo", icons: ["book", "lotus", "bulb", "graduation", "pencil", "note", "smile", "sun", "sunrise", "globe", "briefcase", "chat"] },
+  { key: "home", label: "Casa e rotina", icons: ["house", "broom", "clock", "sprout", "leaf", "paw", "car", "family", "cart", "shirt", "task-check", "check-circle"] },
+  { key: "money", label: "Dinheiro", icons: ["piggy", "coin", "wallet", "card", "bank", "trend-up", "target", "receipt", "bag", "fork", "coffee", "gift"] },
+  { key: "fun", label: "Lazer e criatividade", icons: ["music", "camera", "paint", "film", "gamepad", "plane", "code", "laptop", "smartphone", "star", "flame", "trophy"] },
+];
+export const HABIT_ICONS = HABIT_ICON_GROUPS.flatMap((group) => group.icons);
 export const HABIT_AUTO_KINDS = ["nospend", "save", "journal", "tasks"];
 export const HABIT_LIMIT = 20;
 export const WEEKDAY_SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
@@ -23,6 +32,11 @@ export const HABIT_EMOJI = {
   dumbbell: "🏋️", droplet: "💧", book: "📖", pill: "💊", leaf: "🧘", sun: "🚶", graduation: "📚", clock: "😴",
   tooth: "🦷", heart: "❤️", bike: "🚴", music: "🎵", coffee: "☕", paw: "🐾", smartphone: "📵", pencil: "✍️",
   star: "⭐", "check-circle": "✅", fork: "🍔", piggy: "🐷", note: "📝", "task-check": "✅",
+  walk: "🚶", apple: "🍎", salad: "🥗", bed: "🛏️", moon: "😴", "no-smoke": "🚭", lotus: "🧘", bulb: "💡",
+  smile: "🙂", sunrise: "🌅", globe: "🌍", briefcase: "💼", chat: "💬", house: "🏠", broom: "🧹", sprout: "🌱",
+  car: "🚗", card: "💳", "trend-up": "📈", target: "🎯", bag: "🛍️", family: "👨‍👩‍👧", cart: "🛒", shirt: "👕", coin: "🪙", wallet: "👛", bank: "🏦", receipt: "🧾",
+  gift: "🎁", camera: "📷", paint: "🎨", film: "🎬", gamepad: "🎮", plane: "✈️", code: "💻", laptop: "💻",
+  flame: "🔥", trophy: "🏆",
 };
 
 // Modelos. "words" são as palavras que, numa mensagem curta, marcam o
@@ -32,10 +46,10 @@ export const HABIT_PRESETS = [
   { key: "water", name: "Beber água", icon: "droplet", tone: "blue", kind: "count", target: 8, unit: "copos", words: ["agua", "copo", "copos", "garrafa", "garrafinha", "garrafas"] },
   { key: "read", name: "Ler 10 minutos", icon: "book", tone: "violet", words: ["leitura", "livro", "lendo", "paginas", "capitulo"], weak: ["li", "ler"] },
   { key: "meds", name: "Tomar remédio", icon: "pill", tone: "pink", reminder: "08:00", words: ["remedio", "remedios", "vitamina", "vitaminas", "comprimido", "suplemento", "medicamento", "anticoncepcional"] },
-  { key: "meditate", name: "Meditar", icon: "leaf", tone: "teal", words: ["meditei", "meditar", "meditacao", "respiracao"] },
-  { key: "walk", name: "Caminhar", icon: "sun", tone: "amber", words: ["caminhei", "caminhar", "caminhada", "andei", "corri", "corrida"] },
+  { key: "meditate", name: "Meditar", icon: "lotus", tone: "teal", words: ["meditei", "meditar", "meditacao", "respiracao"] },
+  { key: "walk", name: "Caminhar", icon: "walk", tone: "amber", words: ["caminhei", "caminhar", "caminhada", "andei", "corri", "corrida"] },
   { key: "study", name: "Estudar", icon: "graduation", tone: "blue", words: ["estudei", "estudar", "estudo", "estudos"] },
-  { key: "sleep", name: "Dormir antes das 23h", icon: "clock", tone: "violet", reminder: "22:30", words: ["dormi", "dormir", "deitei"] },
+  { key: "sleep", name: "Dormir antes das 23h", icon: "moon", tone: "violet", reminder: "22:30", words: ["dormi", "dormir", "deitei"] },
   { key: "floss", name: "Fio dental", icon: "tooth", tone: "teal", words: ["fio", "dental"] },
 ];
 
@@ -224,6 +238,19 @@ export function habitWeekCount(habit, weekStart, until, index) {
     const iso = addDays(weekStart, i);
     if (iso > until) break;
     if (isDone(habitDayState(habit, iso, until, index))) n += 1;
+  }
+  return n;
+}
+
+// Dias feitos num intervalo (mesmo critério das bolinhas). Sem início,
+// conta desde a criação do hábito (no máximo 400 dias para trás).
+export function habitDoneDays(habit, from, until, index) {
+  const x = ix(index);
+  let iso = from || habit.createdAt || addDays(until, -399);
+  if (daysBetween(iso, until) > 399) iso = addDays(until, -399);
+  let n = 0;
+  for (; iso <= until; iso = addDays(iso, 1)) {
+    if (isDone(habitDayState(habit, iso, until, x))) n += 1;
   }
   return n;
 }

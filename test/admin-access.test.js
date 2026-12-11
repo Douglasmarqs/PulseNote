@@ -136,12 +136,12 @@ test("planos antigos herdam capacidades já implícitas sem reabrir recursos des
 test("resumo administrativo expõe somente totais e estados operacionais", () => {
   const snapshot = { exists: true, data: () => ({ updatedAt: "2026-10-20T12:00:00.000Z", data: {
     tasks: [{ reminder: 30 }, { title: "privado" }], notes: [{ description: "segredo" }],
-    events: [{ reminder: 10 }], goals: [{ reminder: false }], finances: [{ amount: 99 }],
+    events: [{ reminder: 10 }], habits: [{ reminder: "07:30" }, { reminder: "" }], finances: [{ amount: 99 }],
     whatsappLinkedPhone: "5531999999999", whatsappReminderOptIn: true,
     appReminderOptIn: true, fcmTokens: ["token"], timeZone: "America/Sao_Paulo",
   } }) };
   const result = summarizeUserState(snapshot);
-  assert.deepEqual(result.activity, { tasks: 2, notes: 1, events: 1, goals: 1, finances: 1, reminderItems: 2 });
+  assert.deepEqual(result.activity, { tasks: 2, notes: 1, events: 1, habits: 2, finances: 1, reminderItems: 3 });
   assert.equal(result.whatsappLinked, true);
   assert.equal(result.pushEnabled, true);
   assert.equal(JSON.stringify(result).includes("segredo"), false);

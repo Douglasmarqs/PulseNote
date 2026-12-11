@@ -4,7 +4,7 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
-import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitPreset, habitTwin, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=105";
+import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=106";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
@@ -30,16 +30,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=105";
+} from "./app/profile.js?v=106";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=105";
+} from "./app/xlsx-export.js?v=106";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=105";
-import { normalizeMoneyWords } from "./app/money-words.js?v=105";
+} from "./app/recurring.js?v=106";
+import { normalizeMoneyWords } from "./app/money-words.js?v=106";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -747,7 +747,6 @@ let plannerDayDate = todayIso;
 let plannerWeekAnchor = todayIso; // qualquer data dentro da semana ativa
 let plannerMonthAnchor = todayIso; // qualquer data dentro do mês ativo
 let plannerMonthSelected = todayIso; // dia tocado no calendário do mês (mostra a agenda dele embaixo)
-let plannerExpandedGoals = new Set();
 let plannerExpandedTaskDetails = new Set(); // ids de tarefas com a checklist aberta — sem isso, qualquer alteração num item (concluir/excluir/adicionar) recriava a linha do zero e fechava a checklist na cara do usuário
 let plannerEditingEventId = null;
 let notesFolderFilter = "all"; // filtro de pasta ativo na biblioteca de Notas
@@ -924,7 +923,7 @@ const yieldToBrowser = () => (globalThis.scheduler?.yield ? globalThis.scheduler
 // não engasga nem em celular simples.
 async function renderAllInSteps() {
   setDefaultDates();
-  const steps = [renderDashboard, renderPlanner, renderNotes, renderTasks, renderCalendar, renderGoals, renderFinances, renderProfile, renderSettings, refreshProfileAvatar];
+  const steps = [renderDashboard, renderPlanner, renderNotes, renderTasks, renderCalendar, renderFinances, renderProfile, renderSettings, refreshProfileAvatar];
   for (const step of steps) {
     step();
     await yieldToBrowser();
@@ -1465,7 +1464,7 @@ function bindSettingsQuick() {
 // "O que avisar" (Configurações › Notificações): liga/desliga cada tipo
 // de aviso. O ritmo do orçamento é sub-opção dos alertas de gastos.
 const ST_NOTIF_PREFS = [
-  { key: "tasks", icon: "bell", label: "Lembretes de tarefas", hint: "Tarefas com hora, atrasadas e metas perto do alvo." },
+  { key: "tasks", icon: "bell", label: "Lembretes de tarefas", hint: "Tarefas com hora e tarefas atrasadas." },
   { key: "agenda", icon: "calendar", label: "Compromissos da agenda", hint: "Na antecedência escolhida em cada compromisso." },
   { key: "dailySummary", icon: "star", label: "Resumo do dia", hint: "O que vence hoje, entre 8h e 22h." },
   { key: "habits", icon: "check-circle", label: "Hábitos", hint: "Lembrete na hora de cada hábito, o que faltou às 21h e o resumo de domingo." },
@@ -2759,13 +2758,7 @@ function createDesignPreviewState(mode = "1") {
       { id: "preview-note-7", title: "Mercado da semana", description: "", descriptionHtml: "", category: "Casa", folder: "Pessoal", tags: [], priority: "Media", color: "blue", favorite: false, createdAt: offsetDate(-1), attachments: [], goal: "", observations: "",
         checklist: [{ id: "pn7-1", text: "Leite integral", done: false, qty: 2 }, { id: "pn7-2", text: "Pão francês", done: false, qty: 10 }, { id: "pn7-3", text: "Ovos", done: false }, { id: "pn7-4", text: "Arroz 5 kg", done: true }, { id: "pn7-5", text: "Detergente", done: true, qty: 3 }] },
     ],
-    goals: [{ id: "preview-goal-1", title: "Concluir o relatório mensal e planejar fevereiro.", current: 72, target: 100, milestones: [
-      { id: "ms-1", title: "Coletar dados", done: true },
-      { id: "ms-2", title: "Analisar resultados", done: true },
-      { id: "ms-3", title: "Redigir relatório", done: true },
-      { id: "ms-4", title: "Revisar com o time", done: true },
-      { id: "ms-5", title: "Finalizar e enviar", done: false },
-    ] }],
+    goals: [],
     finances: [
       // Mês atual: receitas 8.500, gastos 3.280
       { id: "preview-fin-1", type: "receita", amount: 8500, category: "salario", description: "Salário", date: dateForDay(22), accountId: "preview-acc-itau" },
@@ -2916,7 +2909,6 @@ function createDesignPreviewState(mode = "1") {
     notes: "",
     reminderMinutes: 1440,
   });
-  preview.goals.unshift({ id: "preview-goal-worst", title: "Concluir a reserva de emergência da família antes da mudança internacional", current: 999999, target: 1000000, milestones: [] });
   preview.finances.unshift({ id: "preview-fin-worst", type: "despesa", amount: 999999.99, category: "outros", description: "Transferência internacional extraordinária", date: todayIso });
   return normalizeState(preview);
 }
@@ -3048,8 +3040,8 @@ function bindNavigation() {
       if (plannerFocus === "tasks") setPlannerTab("list");
       // "Seus compromissos de hoje" → a lente Dia, já em hoje (é o mesmo recorte).
       if (plannerFocus === "agenda") { plannerDayDate = todayIso; setPlannerTab("day"); }
-      // "Metas" do Início → a lista com o painel de metas aberto.
-      if (plannerFocus === "goals") { setPlannerTab("list"); openPlannerGoalsModal(); return; }
+      // Atalhos antigos de "Metas" (painel retirado) abrem os Hábitos.
+      if (plannerFocus === "goals") setPlannerTab("habits");
       const target = document.querySelector("#plannerView");
       requestAnimationFrame(() => target?.scrollIntoView({ behavior: "smooth", block: "start" }));
     });
@@ -4161,8 +4153,8 @@ function retryPulsinhoQuestion() {
 }
 
 const PULSINHO_COLLECTIONS = {
-  add_transaction: "finances", add_task: "tasks", add_event: "events", add_note: "notes", add_goal: "goals",
-  update_goal: "goals", complete_task: "tasks", edit_transaction: "finances",
+  add_transaction: "finances", add_task: "tasks", add_event: "events", add_note: "notes",
+  complete_task: "tasks", edit_transaction: "finances",
   delete_transaction: "finances", delete_task: "tasks", delete_note: "notes", delete_event: "events",
   add_checklist: "notes", append_checklist_items: "notes", check_checklist_items: "notes", remove_checklist_items: "notes",
   add_habit: "habits", check_habit: "habits",
@@ -4383,8 +4375,6 @@ function confirmPulsinhoAction() {
     state.events.push({ id: crypto.randomUUID(), title, date: validPulsinhoDate(payload.date), time: String(payload.time || "").slice(0, 5), location: String(payload.location || "Sem local").slice(0, 120), reminder: normalizeReminderValue(payload.reminder), notes: String(payload.notes || "").slice(0, 500) });
   } else if (action.type === "create_note") {
     state.notes.unshift({ id: crypto.randomUUID(), title, description: String(payload.description || "").slice(0, 3000), category: String(payload.category || "Geral").slice(0, 60), folder: "Entrada", tags: [], priority: "Media", checklist: [], attachments: [], goal: "", observations: "", color: "blue", textColor: "", favorite: false, createdAt: todayIso, convertedToTaskId: "" });
-  } else if (action.type === "create_goal") {
-    state.goals.unshift({ id: crypto.randomUUID(), title, target: Math.max(1, Number(payload.target) || 100), current: Math.max(0, Number(payload.current) || 0), milestones: [] });
   } else if (action.type === "create_transaction") {
     const amount = Math.round(Math.abs(Number(payload.amount) || 0) * 100) / 100;
     if (!amount) { showToast("Não foi possível confirmar: informe um valor válido."); return; }
@@ -4957,7 +4947,6 @@ function bindForms() {
   // segurança, caso algum dia voltem a existir num contexto diferente.
   document.querySelector("#taskForm")?.addEventListener("submit", saveTask);
   document.querySelector("#eventForm")?.addEventListener("submit", saveEvent);
-  document.querySelector("#goalForm")?.addEventListener("submit", saveGoal);
   // A busca global disparava renderAll() (redesenha TODAS as views —
   // Dashboard, Planner, Notas, Tarefas, Calendário, Metas, Finanças,
   // Perfil e Configurações, mesmo as que nem usam o termo buscado) a
@@ -5097,9 +5086,9 @@ function searchEverything(query) {
       results.push({ type: "finances", icon: bdIcon("wallet"), title: f.description, sub: `Finanças · ${formatCurrency(f.amount)}`, id: f.id });
     }
   });
-  (state.goals || []).forEach((g) => {
-    if (g.title.toLowerCase().includes(q)) {
-      results.push({ type: "goals", icon: bdIcon("target"), title: g.title, sub: "Meta", id: g.id });
+  hbList().forEach((h) => {
+    if (h.name.toLowerCase().includes(q)) {
+      results.push({ type: "habits", icon: bdIcon(h.icon), title: h.name, sub: `Hábito · ${habitScheduleLabel(h)}`, id: `habit:${h.id}` });
     }
   });
 
@@ -5111,7 +5100,7 @@ function renderPaletteResults(query) {
   if (!el) return;
   const results = searchEverything(query);
   if (!query.trim()) {
-    el.innerHTML = `<div class="empty-state">Digite pra buscar em notas, tarefas, agenda, metas e finanças.</div>`;
+    el.innerHTML = `<div class="empty-state">Digite pra buscar em notas, tarefas, agenda, hábitos e finanças.</div>`;
     return;
   }
   if (!results.length) {
@@ -5131,7 +5120,7 @@ function renderPaletteResults(query) {
 
 // Tarefas, Agenda e Metas moram todas dentro da view "planner" — não têm
 // view própria. searchEverything() mantém o "type" original (tasks/
-// calendar/goals) porque é útil pra distinguir o resultado, mas a
+// calendar/habits) porque é útil pra distinguir o resultado, mas a
 // navegação precisa ir pra view que existe de verdade (mesma causa raiz
 // dos atalhos do início que apontavam pra "calendar"/"tasks"/"goals").
 const PALETTE_TYPE_TO_VIEW = {
@@ -5146,6 +5135,7 @@ function openPaletteResult(i) {
   const r = window.__paletteResults?.[i];
   if (!r) return;
   document.querySelector("#globalPaletteModal").hidden = true;
+  if (r.type === "habits") { highlightItem(r.id); return; }
   setView(PALETTE_TYPE_TO_VIEW[r.type] || r.type);
 }
 
@@ -5545,89 +5535,6 @@ async function saveEvent(event) {
   saveState();
   renderAll();
   showToast("Compromisso salvo com lembrete.");
-}
-
-function saveGoal(event) {
-  event.preventDefault();
-  state.goals.unshift({
-    id: crypto.randomUUID(),
-    title: valueOf("#goalTitle"),
-    target: Number(valueOf("#goalTarget") || 1),
-    current: 0,
-    milestones: [],
-  });
-  event.target.reset();
-  document.querySelector("#goalTarget").value = 5;
-  saveState();
-  renderAll();
-  showToast("Meta criada.");
-}
-
-// ── Marcos/checkpoints de uma meta (ex.: "Correr 10km" → 3 marcos) ──
-function addGoalMilestone(id, event) {
-  event?.stopPropagation();
-  const title = prompt("Nome do marco (ex.: “Primeiros 3km”):");
-  if (!title || !title.trim()) return;
-  const goal = state.goals.find((g) => g.id === id);
-  if (!goal) return;
-  addNamedGoalMilestone(goal, title.trim());
-  saveState();
-  renderGoals();
-  renderPlannerGoalsStrip();
-}
-
-// QA 18/11: nomear a primeira etapa de uma meta numérica (ex.: 1/3) trocava
-// tudo por uma lista nova de 1 etapa e o progresso ia a 0/1. Agora as etapas
-// numéricas viram etapas "Etapa N" (as já concluídas continuam marcadas) e o
-// nome digitado preenche a próxima etapa pendente — o progresso é mantido.
-function addNamedGoalMilestone(goal, title) {
-  if (!goal.milestones) goal.milestones = [];
-  if (!goal.milestones.length) {
-    const total = Math.max(0, Math.round(Number(goal.target) || 0));
-    const done = Math.min(total, Math.max(0, Math.round(Number(goal.current) || 0)));
-    if (total > 1 || done > 0) {
-      goal.milestones = Array.from({ length: total }, (_, index) => ({
-        id: crypto.randomUUID(), title: `Etapa ${index + 1}`, done: index < done, placeholder: true,
-      }));
-    }
-  }
-  const slot = goal.milestones.find((m) => m.placeholder && !m.done) || null;
-  if (slot) { slot.title = title; delete slot.placeholder; }
-  else goal.milestones.push({ id: crypto.randomUUID(), title, done: false });
-  syncGoalFromMilestones(goal);
-  return Boolean(slot);
-}
-
-// Com etapas nomeadas, o contador da meta acompanha as etapas marcadas
-// (assim conquistas e "meta concluída" valem para os dois jeitos).
-function syncGoalFromMilestones(goal) {
-  const list = goal?.milestones || [];
-  if (!list.length) return;
-  goal.target = list.length;
-  goal.current = list.filter((m) => m.done).length;
-}
-
-function toggleGoalMilestone(goalId, msId, event) {
-  event?.stopPropagation();
-  const goal = state.goals.find((g) => g.id === goalId);
-  if (!goal) return;
-  goal.milestones = (goal.milestones || []).map((m) => (m.id === msId ? { ...m, done: !m.done } : m));
-  syncGoalFromMilestones(goal);
-  saveState();
-  renderGoals();
-  renderPlannerGoalsStrip();
-}
-
-async function deleteGoalMilestone(goalId, msId, event) {
-  event?.stopPropagation();
-  const goal = state.goals.find((g) => g.id === goalId);
-  if (!goal) return;
-  if (!(await confirmDelete("a etapa", (goal.milestones || []).find((m) => m.id === msId)?.title))) return;
-  goal.milestones = (goal.milestones || []).filter((m) => m.id !== msId);
-  syncGoalFromMilestones(goal);
-  saveState();
-  renderGoals();
-  renderPlannerGoalsStrip();
 }
 
 function valueOf(selector) {
@@ -6138,7 +6045,6 @@ function renderAll() {
   renderNotes();
   renderTasks();
   renderCalendar();
-  renderGoals();
   renderFinances();
   renderProfile();
   renderSettings();
@@ -6204,7 +6110,10 @@ function queryFilter(items, fields) {
 // aqui pra não duplicar a fórmula em dois lugares. ──
 function calculateXpStats() {
   const doneTotal = state.tasks.filter((task) => task.status === "Concluida").length;
-  const score = doneTotal * 25 + state.goals.reduce((sum, goal) => sum + goal.current * 10, 0);
+  // Cada dia de hábito feito vale 10 XP. As etapas das antigas metas
+  // (painel retirado) continuam somando, para ninguém perder nível.
+  const legacyGoalSteps = (state.goals || []).reduce((sum, goal) => sum + (Number(goal?.current) || 0), 0);
+  const score = doneTotal * 25 + (hbDoneDaysIn("", todayIso) + legacyGoalSteps) * 10;
   const xpPerLevel = 150;
   const level = Math.max(1, Math.floor(score / xpPerLevel) + 1);
   const xpIntoLevel = score % xpPerLevel;
@@ -6212,12 +6121,11 @@ function calculateXpStats() {
   return { score, level, levelProgress, xpIntoLevel, xpPerLevel };
 }
 
-// ── Conquistas: lista única de regras, reaproveitada pela tela antiga
-// de Metas e pelo novo Perfil. ──
+// ── Conquistas: lista única de regras, usada pelo Perfil. ──
 function getAchievementsList() {
   const done = state.tasks.filter((task) => task.status === "Concluida").length;
   const favorites = state.notes.filter((note) => note.favorite).length;
-  const completedGoals = state.goals.filter((goal) => goal.current >= goal.target).length;
+  const habitBest = hbBestDailyStreak();
   const streak = calculateStreak();
   const { level } = calculateXpStats();
   return [
@@ -6227,8 +6135,8 @@ function getAchievementsList() {
     { title: "Centena", detail: "Concluir cem tarefas", iconName: "trophy", current: done, target: 100, unlocked: done >= 100 },
     { title: "Biblioteca viva", detail: "Favoritar uma anotação", iconName: "star", current: favorites, target: 1, unlocked: favorites >= 1 },
     { title: "Colecionador de ideias", detail: "Ter dez anotações", iconName: "notebook", current: state.notes.length, target: 10, unlocked: state.notes.length >= 10 },
-    { title: "Meta batida", detail: "Completar uma meta", iconName: "target", current: completedGoals, target: 1, unlocked: completedGoals >= 1 },
-    { title: "Trilha de metas", detail: "Completar três metas", iconName: "flag", current: completedGoals, target: 3, unlocked: completedGoals >= 3 },
+    { title: "Hábito firme", detail: "7 dias seguidos num hábito", iconName: "target", current: habitBest, target: 7, unlocked: habitBest >= 7 },
+    { title: "Mês de constância", detail: "30 dias seguidos num hábito", iconName: "flag", current: habitBest, target: 30, unlocked: habitBest >= 30 },
     { title: "Constância", detail: "Sequência de 3 dias", iconName: "calendarCheck", current: streak, target: 3, unlocked: streak >= 3 },
     { title: "Semana cheia", detail: "Sequência de 7 dias", iconName: "flame", current: streak, target: 7, unlocked: streak >= 7 },
     { title: "Organizador", detail: "Ter cinco compromissos", iconName: "calendarWeek", current: state.events.length, target: 5, unlocked: state.events.length >= 5 },
@@ -6391,7 +6299,7 @@ function applyViewHeading(view) {
   const compact = window.matchMedia("(max-width: 760px)").matches; // textos curtos do quadro mobile
   const headings = {
     dashboard: [`${greeting}, ${first}!`, compact ? "Seu panorama de hoje." : "Aqui está o seu panorama de hoje."],
-    planner: ["Planner", "Organize suas tarefas, compromissos e metas."],
+    planner: ["Planner", "Organize suas tarefas, compromissos e hábitos."],
     notes: [`Notas, ${first}!`, compact ? "Capture ideias, organize e aja." : "Capture ideias, organize informações e transforme em ação."],
     finances: ["Finanças", "Organize, acompanhe e evolua suas finanças."],
     profile: ["Perfil", "Seu progresso, conquistas e estatísticas"],
@@ -7370,10 +7278,6 @@ function notificationCenterItems() {
     const pct = Math.round((spent / income) * 100);
     items.push({ key: `budget:${monthKey}:${pct >= 90 ? 90 : 70}`, group: "attention", icon: "wallet", tone: pct >= 90 ? "red" : "amber", title: pct >= 90 ? "Orçamento no limite" : "Atenção ao orçamento", body: `Você já usou ${pct}% das receitas deste mês.`, view: "finances", sort: "05" });
   }
-  for (const goal of state.goals || []) {
-    const pct = Number(goal?.target) > 0 ? (Number(goal.current) / Number(goal.target)) * 100 : 0;
-    if (pct >= 80 && pct < 100) items.push({ key: `goal:${goal.id}:80`, group: "soon", icon: "target", tone: "green", title: `Quase lá: ${goal.title}`, body: `Meta ${Math.round(pct)}% completa. Falta pouco!`, view: "planner", focus: "goals", sort: "4" });
-  }
   return items.sort((a, b) => a.sort.localeCompare(b.sort));
 }
 
@@ -7783,7 +7687,6 @@ function renderDashboard() {
   const monthSaldo = getCarryOverBalance(monthKey, activeWorkspaceId) + monthReceitas - monthDespesas;
   const upcomingSorted = [...state.events].filter((e) => e.date >= todayIso).sort(sortEvent);
   const nextEvent = upcomingSorted[0];
-  const topGoal = [...state.goals].filter((g) => g.current < g.target).sort((a, b) => (b.current / b.target) - (a.current / a.target))[0];
 
   const pendingEl = document.querySelector("#summaryTasksPending");
   if (pendingEl) pendingEl.textContent = pendingTasks;
@@ -7792,8 +7695,6 @@ function renderDashboard() {
   fitCurrencyValues("summaryFinSaldo");
   const eventEl = document.querySelector("#summaryNextEvent");
   if (eventEl) eventEl.textContent = nextEvent ? `${nextEvent.title} · ${formatDate(nextEvent.date)}` : "Nenhum";
-  const goalEl = document.querySelector("#summaryTopGoal");
-  if (goalEl) goalEl.textContent = topGoal ? `${topGoal.title} (${Math.round((topGoal.current / topGoal.target) * 100)}%)` : "Nenhuma";
 
   // "Tarefas concluídas hoje" virou o detalhe do card de "Tarefas pendentes"
   // em vez de um card próprio — evita repetir a mesma ideia de tarefas
@@ -7814,7 +7715,6 @@ function renderDashboard() {
   renderList("#todayTasks", state.tasks.filter((task) => task.status !== "Concluida" && task.status !== "Cancelada").slice(0, 5), renderTaskRow, "Nenhuma tarefa pendente.", "empty-state-compact");
   renderList("#upcomingEvents", nextEvents.sort(sortEvent).slice(0, 5), renderEventRow, "Nenhum compromisso nos proximos dias.", "empty-state-compact");
   renderChart();
-  renderGoalSummary();
   renderDashFinance();
   renderBoardsDashboard();
   renderPremiumDashboard({
@@ -8146,25 +8046,12 @@ function renderChart() {
     .join("");
 }
 
-function renderGoalSummary() {
-  renderList(
-    "#goalSummary",
-    state.goals.slice(0, 4),
-    (goal) => {
-      const percent = Math.min(100, Math.round((goal.current / goal.target) * 100));
-      return `<div class="goal-row"><div><strong>${escapeHtml(goal.title)}</strong><div class="task-meta">${goal.current}/${goal.target}</div></div><span class="pill">${percent}%</span></div>`;
-    },
-    "Crie sua primeira meta.",
-    "empty-state-compact"
-  );
-}
-
 // ============================================================
 // PLANNER (NOVO) — hub unificado inspirado no app Calendars.
 // Não cria nenhum dado novo: só lê/escreve nos mesmos arrays de
-// sempre (state.tasks, state.events, state.goals) através das
+// sempre (state.tasks, state.events) através das
 // MESMAS funções já usadas pelas telas antigas (toggleTask,
-// deleteTask, deleteEvent, changeGoal, createTask...), então o
+// deleteTask, deleteEvent, createTask...), então o
 // comportamento e os dados salvos continuam idênticos — muda
 // só a apresentação.
 // ============================================================
@@ -8256,7 +8143,7 @@ function emptyStateCompactHtml({ iconName = "sparkle", text, tone = "accent" }) 
 }
 
 // ── Planner (visual dos quadros) ────────────────────────────
-// Lista = metas em foco + tarefas por grupo + compromissos da semana por hora
+// Lista = tarefas por grupo + compromissos da semana por hora
 // + agenda do dia. Dia / Semana / Mês continuam existindo, com o mesmo visual.
 const plannerCollapsedGroups = new Set();
 let plannerGroupsInitialised = false;
@@ -8287,90 +8174,40 @@ function plannerEventStyle(ev) {
   return { tone: ["blue", "green", "purple", "amber"][hash % 4], icon: "calendar" };
 }
 
-// Progresso de uma meta. Com etapas nomeadas, elas mandam no progresso;
-// sem etapas, vale o número de etapas escolhido ao criar (target).
-function goalStats(goal) {
-  const milestones = goal?.milestones || [];
-  const named = milestones.length > 0;
-  const total = named ? milestones.length : Math.max(1, Number(goal?.target) || 1);
-  const done = named ? milestones.filter((m) => m.done).length : Math.min(total, Math.max(0, Number(goal?.current) || 0));
-  const percent = Math.round((done / total) * 100);
-  return { milestones, named, total, done, percent, remaining: total - done, complete: done >= total };
-}
-
-// Anel de progresso (SVG) usado no Foco e na lista de metas.
-function goalRingHtml(stats, size = "lg") {
-  const id = `gr${Math.random().toString(36).slice(2, 8)}`;
-  return `<span class="pf-ring pf-ring--${size}${stats.complete ? " is-complete" : ""}" role="img" aria-label="${stats.percent}% concluído">
-    <svg viewBox="0 0 64 64" aria-hidden="true">
-      <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${stats.complete ? "#2fcf8b" : "#8b7bff"}"/><stop offset="1" stop-color="${stats.complete ? "#22c3a6" : "#22c3e6"}"/></linearGradient></defs>
-      <circle class="pf-ring-track" cx="32" cy="32" r="26"/>
-      <circle class="pf-ring-bar" cx="32" cy="32" r="26" pathLength="100" stroke="url(#${id})" style="--p:${stats.percent}"/>
-    </svg>
-    <span class="pf-ring-label">${stats.complete ? bdIcon("check") : `<b>${stats.percent}</b><small>%</small>`}</span>
-  </span>`;
-}
-
-// Etapas: com nome viram chips marcáveis; sem nome, uma trilha de
-// segmentos — tocar no 3º segmento marca "3 etapas feitas".
-function goalStepsHtml(goal, stats, scope) {
-  // No painel de metas as etapas nomeadas aparecem na lista expansível;
-  // aqui fica só a trilha de progresso, para não repetir.
-  if (stats.named && scope === "goal") {
-    return `<div class="pf-segs is-static" role="img" aria-label="${stats.done} de ${stats.total} etapas">${stats.milestones.map((m) => `<span class="pf-seg${m.done ? " is-done" : ""}"></span>`).join("")}</div>`;
-  }
-  if (stats.named) {
-    return `<ol class="pf-chips">${stats.milestones.map((m) => `<li><button type="button" class="pf-chip${m.done ? " is-done" : ""}" data-${scope}-action="toggle-ms" data-goal-id="${goal.id}" data-ms-id="${m.id}" aria-pressed="${m.done}">
-      <i>${m.done ? bdIcon("check") : ""}</i><span>${escapeHtml(m.title)}</span></button></li>`).join("")}</ol>`;
-  }
-  if (stats.total > 14) {
-    return `<div class="pf-track" role="img" aria-label="${stats.done} de ${stats.total} etapas"><i style="width:${stats.percent}%"></i></div>`;
-  }
-  return `<div class="pf-segs" role="group" aria-label="Etapas de ${escapeHtml(goal.title)}">${Array.from({ length: stats.total }, (_, i) => `<button type="button" class="pf-seg${i < stats.done ? " is-done" : ""}${i === stats.done ? " is-next" : ""}" data-${scope}-action="set-step" data-goal-id="${goal.id}" data-step="${i + 1}" aria-label="Etapa ${i + 1}${i < stats.done ? " (feita)" : ""}"></button>`).join("")}</div>`;
-}
-
-// Avança/volta uma etapa (marca o próximo marco ou soma no contador).
-function stepGoal(goalId, delta) {
-  const goal = state.goals.find((g) => g.id === goalId);
-  if (!goal) return;
-  const before = goalStats(goal);
-  if (before.named) {
-    const list = goal.milestones;
-    const target = delta > 0 ? list.find((m) => !m.done) : [...list].reverse().find((m) => m.done);
-    if (!target) return;
-    toggleGoalMilestone(goalId, target.id);
-  } else {
-    changeGoal(goalId, delta);
-  }
-  // (sem etapas nomeadas, changeGoal já comemora sozinho)
-  if (before.named && delta > 0 && !before.complete && goalStats(state.goals.find((g) => g.id === goalId)).complete) {
-    celebrateGoal(goalId);
-  }
-}
-
-function setGoalStep(goalId, step) {
-  const goal = state.goals.find((g) => g.id === goalId);
-  if (!goal) return;
-  const stats = goalStats(goal);
-  // Tocar na última etapa feita desfaz ela (fica fácil corrigir um toque).
-  const next = step === stats.done ? step - 1 : step;
-  updateGoalProgress(goalId, next);
-  renderPlannerGoalsStrip();
-  if (next >= stats.total && !stats.complete) celebrateGoal(goalId);
-}
-
 // ── Hábitos (aba própria do Planner) ───────────────────────────────
 // Um toque por dia (ou um contador, como copos de água). Alguns marcam
 // sozinhos com o que a pessoa já registra: nenhum gasto numa categoria,
 // dinheiro numa caixinha, uma nota escrita ou tarefas concluídas. O cálculo
 // (sequência, semana, recorde) mora em src/habits.js, o mesmo do servidor:
 // o Pulsinho e o WhatsApp marcam e respondem com os mesmos números.
+// Cor que cada ícone sugere (a pessoa pode trocar no seletor do "+").
 const HB_ICON_TONE = {
-  dumbbell: "green", droplet: "blue", book: "violet", pill: "pink", leaf: "teal", sun: "amber", graduation: "blue",
-  clock: "violet", tooth: "teal", heart: "red", bike: "orange", music: "pink", coffee: "orange", paw: "amber",
-  smartphone: "red", pencil: "violet", star: "amber", "check-circle": "green",
+  dumbbell: "green", walk: "amber", bike: "orange", heart: "red", pill: "pink", tooth: "teal", droplet: "blue", apple: "red",
+  salad: "green", bed: "violet", moon: "violet", "no-smoke": "red",
+  book: "violet", lotus: "teal", bulb: "amber", graduation: "blue", pencil: "violet", note: "violet", smile: "amber",
+  sun: "amber", sunrise: "orange", globe: "blue", briefcase: "blue", chat: "teal",
+  house: "orange", broom: "teal", clock: "violet", sprout: "green", leaf: "teal", paw: "amber", car: "blue",
+  family: "orange", cart: "green", shirt: "blue", "task-check": "green", "check-circle": "green",
+  piggy: "pink", coin: "amber", wallet: "green", card: "violet", bank: "blue", "trend-up": "green", target: "red", bag: "orange", receipt: "teal", fork: "amber", coffee: "orange", gift: "pink",
+  music: "pink", camera: "blue", paint: "pink", film: "red", gamepad: "violet", plane: "blue", code: "teal",
+  laptop: "blue", smartphone: "red", star: "amber", flame: "orange", trophy: "amber",
 };
-const HB_PICK_ICONS = Object.keys(HB_ICON_TONE);
+// Nome falado (leitor de tela e dica ao passar o mouse).
+const HB_ICON_LABEL = {
+  dumbbell: "Academia", walk: "Caminhada", bike: "Bicicleta", heart: "Coração", pill: "Remédio", tooth: "Dentes", droplet: "Água",
+  apple: "Fruta", salad: "Comida saudável", bed: "Cama", moon: "Sono", "no-smoke": "Sem cigarro",
+  book: "Leitura", lotus: "Meditação", bulb: "Ideia", graduation: "Estudo", pencil: "Escrita", note: "Diário", smile: "Humor",
+  sun: "Sol", sunrise: "Manhã", globe: "Idioma", briefcase: "Trabalho", chat: "Conversa",
+  house: "Casa", broom: "Limpeza", clock: "Horário", sprout: "Plantas", leaf: "Natureza", paw: "Pet", car: "Carro",
+  family: "Família", cart: "Compras", shirt: "Roupas", "task-check": "Tarefas", "check-circle": "Feito",
+  piggy: "Cofrinho", coin: "Moeda", wallet: "Carteira", card: "Cartão", bank: "Banco", "trend-up": "Investimento", target: "Objetivo", bag: "Sacola", receipt: "Contas", fork: "Refeição", coffee: "Café", gift: "Presente",
+  music: "Música", camera: "Foto", paint: "Arte", film: "Filme", gamepad: "Jogos", plane: "Viagem", code: "Programação",
+  laptop: "Computador", smartphone: "Celular", star: "Estrela", flame: "Foguinho", trophy: "Troféu",
+};
+const HB_TONE_LABEL = { green: "Verde", blue: "Azul", violet: "Roxo", amber: "Amarelo", pink: "Rosa", teal: "Verde-água", red: "Vermelho", orange: "Laranja" };
+// Linha rápida da janela: o ícone escolhido primeiro, depois estes; o "+" abre todos.
+const HB_QUICK_ICONS = ["dumbbell", "droplet", "book", "lotus", "walk", "moon", "pill", "heart"];
+const HB_QUICK_COUNT = 6;
 const HB_WEEK_LETTERS = ["S", "T", "Q", "Q", "S", "S", "D"];
 const HB_WEEKDAY_LONG = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 const HB_STATE_LABEL = { done: "feito", sofar: "sem gasto até agora", extra: "feito (dia extra)", missed: "não feito", open: "em aberto", rest: "livre", off: "folga", future: "", before: "" };
@@ -8384,6 +8221,20 @@ function hbFind(id) {
 }
 function hbIndex() {
   return habitIndex({ finances: state.finances, notes: state.notes, tasks: state.tasks, savingsGoals: state.savingsGoals });
+}
+// Dias de hábito feitos num intervalo (XP e "Seu mês" do Perfil).
+function hbDoneDaysIn(from, until) {
+  const list = hbList();
+  if (!list.length) return 0;
+  const index = hbIndex();
+  return list.reduce((sum, h) => sum + habitDoneDays(h, from, until, index), 0);
+}
+// Maior sequência de dias entre os hábitos diários (conquistas).
+function hbBestDailyStreak() {
+  const list = hbList().filter((h) => h.schedule.type !== "weekly");
+  if (!list.length) return 0;
+  const index = hbIndex();
+  return Math.max(0, ...list.map((h) => habitBestStreak(h, todayIso, index)));
 }
 function hbMoney(value) {
   return formatCurrency(value).replace(/,00$/, "");
@@ -8525,8 +8376,6 @@ function renderPlannerHabits() {
   const root = document.querySelector("#plannerHabits");
   if (!root) return;
   const list = hbList();
-  const goals = (state.goals || []).length;
-  const metas = `<button type="button" class="hb-link" data-hb-action="metas">${bdIcon("list-num")}<span>Metas com etapas${goals ? ` (${goals})` : ""}</span>${bdIcon("chev-right")}</button>`;
   if (!list.length) {
     hbRingShown = null;
     root.innerHTML = `<div class="hb hb--empty">
@@ -8540,7 +8389,6 @@ function renderPlannerHabits() {
       <h3 class="hb-label">${bdIcon("bolt")} Marcam sozinhos</h3>
       <div class="hb-chips">${HABIT_AUTO_PRESETS.map((p) => hbPresetChip(p)).join("")}</div>
       <button type="button" class="hb-own" data-hb-action="new">${bdIcon("plus")}<span>Criar do meu jeito</span></button>
-      <footer class="hb-foot">${metas}</footer>
     </div>`;
     return;
   }
@@ -8561,7 +8409,6 @@ function renderPlannerHabits() {
     ${rest.length ? `<h3 class="hb-label">${today.length ? "Outros dias" : "Seus hábitos"}</h3><ul class="hb-list" role="list">${rest.map((h) => hbRowHtml(h, itemFor(h), x)).join("")}</ul>` : ""}
     ${hbInsightHtml(list, x)}
     ${hbTipHtml()}
-    <footer class="hb-foot">${metas}</footer>
   </div>`;
   const fg = root.querySelector(".hb-ring .fg");
   if (fg && fg.getAttribute("stroke-dashoffset") !== fg.dataset.to) {
@@ -8762,7 +8609,9 @@ function hbFormHtml(d, existing) {
   const seg = (name, value, options) => `<div class="hb-seg" role="radiogroup" aria-label="${name}">${options.map(([v, label]) => `<button type="button" role="radio" aria-checked="${v === value}" data-hb-seg="${name}" data-value="${v}">${label}</button>`).join("")}</div>`;
   const stepper = (name, value, min, max, label) => `<div class="hb-stepper" role="group" aria-label="${label}"><button type="button" data-hb-num="${name}" data-d="-1" aria-label="Menos">${bdIcon("minus")}</button><output data-hb-out="${name}">${value}</output><button type="button" data-hb-num="${name}" data-d="1" aria-label="Mais">${bdIcon("plus")}</button><input type="hidden" name="${name}" value="${value}" data-min="${min}" data-max="${max}" /></div>`;
   const days = WEEK_ORDER.map((wd, i) => `<button type="button" role="checkbox" aria-checked="${d.schedule.days.includes(wd)}" data-hb-wd="${wd}" aria-label="${HB_WEEKDAY_LONG[wd]}">${HB_WEEK_LETTERS[i]}</button>`).join("");
-  const icons = HB_PICK_ICONS.map((icon) => `<button type="button" role="radio" class="tone-${HB_ICON_TONE[icon]}" aria-checked="${icon === d.icon}" data-hb-icon="${icon}" aria-label="Ícone ${icon}">${bdIcon(icon)}</button>`).join("");
+  const quick = [d.icon, ...HB_QUICK_ICONS.filter((icon) => icon !== d.icon)].slice(0, HB_QUICK_COUNT);
+  const icons = quick.map((icon) => `<button type="button" role="radio" class="tone-${icon === d.icon ? d.tone : HB_ICON_TONE[icon] || "violet"}" aria-checked="${icon === d.icon}" data-hb-icon="${icon}" aria-label="${escapeHtml(HB_ICON_LABEL[icon] || icon)}">${bdIcon(icon)}</button>`).join("")
+    + `<button type="button" class="hb-icon-more" data-hb-more aria-haspopup="dialog" aria-label="Mais ícones e cores" title="Mais ícones e cores">${bdIcon("plus")}</button>`;
   let specific = "";
   if (auto === "nospend") {
     specific = `<label class="hb-field"><span>Sem gastar com</span><select name="categoryId">${getAllCategories("despesa").map((c) => `<option value="${escapeHtml(c.id)}"${c.id === d.categoryId ? " selected" : ""}>${escapeHtml(finCatName(c.id))}</option>`).join("")}</select></label>`;
@@ -8794,11 +8643,34 @@ function hbFormHtml(d, existing) {
   </form>`;
 }
 
+// Seletor do "+": todos os ícones em grupos e as 8 cores. Escolher já vale;
+// "Pronto" só volta para o formulário.
+function hbPickerPreview(d) {
+  return `<span class="hb-ico" aria-hidden="true">${bdIcon(d.icon)}</span><div><b>${escapeHtml(d.name.trim() || "Seu hábito")}</b><small>${escapeHtml(HB_ICON_LABEL[d.icon] || "")} · ${escapeHtml(HB_TONE_LABEL[d.tone] || "")}</small></div>`;
+}
+function hbPickerHtml(d) {
+  const tones = HABIT_TONES.map((tone) => `<button type="button" role="radio" class="tone-${tone}" aria-checked="${tone === d.tone}" data-hb-pick-tone="${tone}" aria-label="${HB_TONE_LABEL[tone]}" title="${HB_TONE_LABEL[tone]}"><i></i></button>`).join("");
+  const groups = HABIT_ICON_GROUPS.map((group) => `<section class="hb-pick-group"><h4 id="hbPick-${group.key}">${escapeHtml(group.label)}</h4><div class="hb-pick-grid" role="radiogroup" aria-labelledby="hbPick-${group.key}">${group.icons.map((icon) => `<button type="button" role="radio" aria-checked="${icon === d.icon}" data-hb-pick-icon="${icon}" aria-label="${escapeHtml(HB_ICON_LABEL[icon] || icon)}" title="${escapeHtml(HB_ICON_LABEL[icon] || icon)}">${bdIcon(icon)}</button>`).join("")}</div></section>`).join("");
+  return `<div class="hb-picker tone-${d.tone}" role="group" aria-labelledby="hbPickerTitle">
+    <div class="hb-picker-head">
+      <button type="button" class="icon-button" data-hb-pick-done aria-label="Voltar ao hábito">${bdIcon("chev-left")}</button>
+      <h3 id="hbPickerTitle">Ícone e cor</h3>
+      <button type="button" class="hb-picker-done" data-hb-pick-done>Pronto</button>
+    </div>
+    <div class="hb-picker-preview" aria-live="polite">${hbPickerPreview(d)}</div>
+    <div class="hb-pick-group"><h4 id="hbPickTone">Cor</h4><div class="hb-pick-tones" role="radiogroup" aria-labelledby="hbPickTone">${tones}</div></div>
+    ${groups}
+  </div>`;
+}
+
 function openHabitSheet({ id = "", preset = "" } = {}) {
   document.querySelector("#hbSheet")?.remove();
   const existing = id ? hbFind(id) : null;
   let draft = existing ? JSON.parse(JSON.stringify(existing)) : preset && habitPreset(preset) ? hbDraftFromPreset(habitPreset(preset)) : hbEmptyDraft();
   let nameTouched = Boolean(existing);
+  // A cor acompanha o ícone até a pessoa escolher uma cor de propósito.
+  draft.toneSet = Boolean(existing) && existing.tone !== (HB_ICON_TONE[existing.icon] || "violet");
+  let picker = null; // { scroll } enquanto o seletor do "+" está aberto
   const sheet = document.createElement("div");
   sheet.id = "hbSheet";
   sheet.className = "modal-backdrop";
@@ -8814,7 +8686,11 @@ function openHabitSheet({ id = "", preset = "" } = {}) {
   document.body.appendChild(sheet);
   const slot = sheet.querySelector(".hb-form-slot");
   const close = () => { sheet.remove(); document.removeEventListener("keydown", onKey); };
-  const onKey = (event) => { if (event.key === "Escape") close(); };
+  const onKey = (event) => {
+    if (event.key !== "Escape") return;
+    if (picker) { event.stopPropagation(); closePicker(); return; }
+    close();
+  };
   document.addEventListener("keydown", onKey);
 
   // Lê o formulário para o rascunho (antes de redesenhar uma parte).
@@ -8855,6 +8731,37 @@ function openHabitSheet({ id = "", preset = "" } = {}) {
     form.addEventListener("submit", (event) => { event.preventDefault(); submit(form); });
     if (scroll) requestAnimationFrame(() => form.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" }));
     if (focusName) requestAnimationFrame(() => form.elements.name.focus({ preventScroll: true }));
+  };
+  const card = sheet.querySelector(".hb-sheet");
+  // O seletor ocupa a janela no lugar do formulário (com a mesma altura, sem
+  // pulo) e, ao voltar, o formulário reaparece onde estava.
+  const openPicker = () => {
+    sync();
+    picker = { scroll: card.scrollTop };
+    card.style.minHeight = `${card.offsetHeight}px`;
+    card.insertAdjacentHTML("beforeend", hbPickerHtml(draft));
+    card.classList.add("is-picking");
+    card.scrollTop = 0;
+    requestAnimationFrame(() => card.querySelector(".hb-picker [data-hb-pick-icon][aria-checked=\"true\"]")?.focus({ preventScroll: true }));
+  };
+  const closePicker = () => {
+    if (!picker) return;
+    const { scroll } = picker;
+    picker = null;
+    card.querySelector(".hb-picker")?.remove();
+    card.classList.remove("is-picking");
+    card.style.minHeight = "";
+    mount();
+    card.scrollTop = scroll;
+    requestAnimationFrame(() => slot.querySelector("[data-hb-more]")?.focus({ preventScroll: true }));
+  };
+  const paintPicker = () => {
+    const box = card.querySelector(".hb-picker");
+    if (!box) return;
+    box.className = `hb-picker tone-${draft.tone}`;
+    box.querySelector(".hb-picker-preview").innerHTML = hbPickerPreview(draft);
+    box.querySelectorAll("[data-hb-pick-icon]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.hbPickIcon === draft.icon)));
+    box.querySelectorAll("[data-hb-pick-tone]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.hbPickTone === draft.tone)));
   };
 
   const submit = (form) => {
@@ -8899,6 +8806,21 @@ function openHabitSheet({ id = "", preset = "" } = {}) {
 
   sheet.addEventListener("click", (event) => {
     if (event.target === sheet || event.target.closest("[data-close]")) return close();
+    if (picker) {
+      const pickIcon = event.target.closest("[data-hb-pick-icon]");
+      const pickTone = event.target.closest("[data-hb-pick-tone]");
+      if (pickIcon) {
+        draft.icon = pickIcon.dataset.hbPickIcon;
+        if (!draft.toneSet) draft.tone = HB_ICON_TONE[draft.icon] || "violet";
+        paintPicker();
+      } else if (pickTone) {
+        draft.tone = pickTone.dataset.hbPickTone;
+        draft.toneSet = true;
+        paintPicker();
+      } else if (event.target.closest("[data-hb-pick-done]")) closePicker();
+      return;
+    }
+    if (event.target.closest("[data-hb-more]")) return openPicker();
     const pick = event.target.closest("[data-hb-preset]");
     if (pick) {
       const p = habitPreset(pick.dataset.hbPreset);
@@ -8936,9 +8858,12 @@ function openHabitSheet({ id = "", preset = "" } = {}) {
     }
     const icon = event.target.closest("[data-hb-icon]");
     if (icon) {
-      form.querySelectorAll("[data-hb-icon]").forEach((b) => b.setAttribute("aria-checked", String(b === icon)));
       draft.icon = icon.dataset.hbIcon;
-      draft.tone = HB_ICON_TONE[draft.icon] || "violet";
+      if (!draft.toneSet) draft.tone = HB_ICON_TONE[draft.icon] || "violet";
+      form.querySelectorAll("[data-hb-icon]").forEach((b) => {
+        b.setAttribute("aria-checked", String(b === icon));
+        b.className = `tone-${b === icon ? draft.tone : HB_ICON_TONE[b.dataset.hbIcon] || "violet"}`;
+      });
       return;
     }
     const num = event.target.closest("[data-hb-num]");
@@ -8960,7 +8885,6 @@ function openHabitSheet({ id = "", preset = "" } = {}) {
     }
   });
   mount({ focusName: Boolean(existing) });
-  const card = sheet.querySelector(".hb-sheet");
   if (!existing) requestAnimationFrame(() => card.focus({ preventScroll: true }));
 }
 
@@ -9412,7 +9336,6 @@ function renderPlannerAgenda() {
 }
 
 function renderPlanner() {
-  renderPlannerGoalsStrip();
   if (plannerActiveTab === "habits") renderPlannerHabits();
   else if (plannerActiveTab === "list") {
     renderPlannerList();
@@ -9536,7 +9459,6 @@ function bindPlannerNav() {
     void section?.offsetWidth;
     section?.classList.add("is-flash");
   });
-  document.querySelector("#plannerNewGoalBtn")?.addEventListener("click", () => { closePlannerGoalsModal(); openPlannerQuickAdd("goal"); });
   document.querySelector("#plannerNewTaskBtn")?.addEventListener("click", () => {
     if (plannerActiveTab === "habits") openHabitSheet();
     else openPlannerQuickAdd("task");
@@ -9556,7 +9478,7 @@ function bindPlannerNav() {
     renderPlannerList();
   });
 
-  // Hábitos: marcar, abrir o detalhe, criar e ir às metas com etapas
+  // Hábitos: marcar, abrir o detalhe e criar
   document.querySelector("#plannerHabits")?.addEventListener("click", (event) => {
     const check = event.target.closest("[data-hb-check]");
     if (check) { hbTapCheck(check.dataset.hbCheck); return; }
@@ -9568,50 +9490,7 @@ function bindPlannerNav() {
     if (preset) { openHabitSheet({ preset: preset.dataset.hbPreset }); return; }
     const action = event.target.closest("[data-hb-action]")?.dataset.hbAction;
     if (action === "new") openHabitSheet();
-    else if (action === "metas") openPlannerGoalsModal();
   });
-  // Painel "Metas": ações dos cartões
-  document.querySelector("#plannerGoalsStrip")?.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-goal-action]");
-    if (!button) return;
-    const id = button.dataset.goalId;
-    const action = button.dataset.goalAction;
-    if (action === "toggle-ms") {
-      const before = goalStats(state.goals.find((g) => g.id === id));
-      toggleGoalMilestone(id, button.dataset.msId, event);
-      // Só a etapa tocada "pula" (as já feitas não repetem a animação).
-      document.querySelector(`#plannerGoalsStrip .pf-chip.is-done[data-goal-id="${id}"][data-ms-id="${button.dataset.msId}"]`)?.classList.add("is-popping");
-      if (!before.complete && goalStats(state.goals.find((g) => g.id === id)).complete) {
-        const msId = button.dataset.msId;
-        celebrateGoal(id, () => toggleGoalMilestone(id, msId));
-      }
-    } else if (action === "del-ms") deleteGoalMilestone(id, button.dataset.msId, event);
-    else if (action === "step") stepGoal(id, Number(button.dataset.delta) || 0);
-    else if (action === "set-step") setGoalStep(id, Number(button.dataset.step) || 0);
-    else if (action === "expand") {
-      togglePlannerGoalExpand(id, event);
-      if (plannerExpandedGoals.has(id)) requestAnimationFrame(() => document.querySelector(`#plannerGoalsStrip [data-goal-id="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
-    } else if (action === "delete") {
-      deleteGoal(id).then((deleted) => {
-        if (!deleted) return;
-        renderPlannerGoalsStrip();
-      });
-    }
-  });
-  document.querySelector("#plannerGoalsClose")?.addEventListener("click", closePlannerGoalsModal);
-  document.querySelector("#plannerGoalsModal")?.addEventListener("click", (event) => { if (event.target.id === "plannerGoalsModal") closePlannerGoalsModal(); });
-}
-
-function openPlannerGoalsModal() {
-  const modal = document.querySelector("#plannerGoalsModal");
-  if (!modal) return;
-  modal.hidden = false;
-  renderPlannerGoalsStrip();
-}
-
-function closePlannerGoalsModal() {
-  const modal = document.querySelector("#plannerGoalsModal");
-  if (modal) modal.hidden = true;
 }
 
 // ── Cor determinística por item (mesma paleta pastel das notas) —
@@ -9643,100 +9522,6 @@ function noteColorTone(note) {
     teal:   { bg: "var(--note-teal)", border: "var(--note-teal-border)" },
   };
   return tones[note?.color] || plannerColorTone(note?.id);
-}
-
-// ── Metas: fita horizontal compacta, sempre visível no topo do
-// Planner, com marcos expansíveis (toque no card pra abrir/fechar) ──
-function togglePlannerGoalExpand(id, event) {
-  event?.stopPropagation();
-  if (plannerExpandedGoals.has(id)) plannerExpandedGoals.delete(id);
-  else plannerExpandedGoals.add(id);
-  renderPlannerGoalsStrip();
-}
-
-function renderPlannerGoalsStrip() {
-  const root = document.querySelector("#plannerGoalsStrip");
-  if (!root) return;
-  const goals = state.goals;
-  if (!goals.length) {
-    // Sem botão aqui de propósito: o cabeçalho deste painel já tem um
-    // "Nova meta" fixo logo acima — repetir o mesmo botão dentro do
-    // estado vazio era redundante (dois botões idênticos, um em cima
-    // do outro, fazendo exatamente a mesma coisa).
-    root.innerHTML = emptyStateHtml({
-      iconName: "target",
-      title: "Defina sua primeira meta",
-      desc: "Metas ficam fixadas aqui em cima, com marcos que você vai riscando conforme avança. Toque em \"Nova meta\" ali em cima pra criar a primeira.",
-      mascot: true,
-      mascotBadgeIcon: "target",
-    });
-    return;
-  }
-  root.innerHTML = goals.map((goal) => goalManageCardHtml(goal)).join("");
-}
-
-// Cartão de meta no painel "Metas": anel, trilha de etapas, controles
-// grandes ao toque e as etapas nomeadas (expansíveis) com campo para
-// adicionar mais. Sem prompt() nativo — não funciona no PWA do iPhone.
-function goalManageCardHtml(goal) {
-  const stats = goalStats(goal);
-  const expanded = plannerExpandedGoals.has(goal.id);
-  const steps = expanded
-    ? `<div class="gm-steps">
-        ${stats.milestones.length
-          ? `<ul class="gm-ms">${stats.milestones.map((m) => `<li class="${m.done ? "is-done" : ""}">
-              <button type="button" class="gm-ms-check" data-goal-action="toggle-ms" data-goal-id="${goal.id}" data-ms-id="${m.id}" aria-pressed="${m.done}" aria-label="${m.done ? "Desmarcar" : "Concluir"} etapa: ${escapeHtml(m.title)}">${m.done ? bdIcon("check") : ""}</button>
-              <span>${escapeHtml(m.title)}</span>
-              <button type="button" class="gm-ms-del" data-goal-action="del-ms" data-goal-id="${goal.id}" data-ms-id="${m.id}" aria-label="Remover etapa ${escapeHtml(m.title)}">${bdIcon("x")}</button>
-            </li>`).join("")}</ul>`
-          : `<p class="gm-ms-empty">Dê nome às etapas para marcar uma a uma (ex.: “Capítulo 1”, “Primeiros 5 km”).</p>`}
-        <form class="gm-add" onsubmit="return submitGoalMilestoneForm('${goal.id}', event)">
-          <input type="text" maxlength="60" placeholder="Nova etapa…" autocomplete="off" enterkeyhint="done" aria-label="Nome da nova etapa" />
-          <button type="submit" class="bd-btn bd-btn--primary" aria-label="Adicionar etapa">${bdIcon("plus")}</button>
-        </form>
-      </div>`
-    : "";
-  return `<article class="gm-card${stats.complete ? " is-complete" : ""}${expanded ? " is-expanded" : ""}" data-goal-id="${goal.id}">
-    <div class="gm-top">
-      ${goalRingHtml(stats, "sm")}
-      <div class="gm-main">
-        <strong>${escapeHtml(goal.title)}</strong>
-        <small>${stats.complete ? "Concluída" : `${stats.done} de ${stats.total} etapa${stats.total === 1 ? "" : "s"}`}</small>
-      </div>
-      <button type="button" class="gm-icon gm-del" data-goal-action="delete" data-goal-id="${goal.id}" aria-label="Excluir meta ${escapeHtml(goal.title)}">${bdIcon("trash")}</button>
-    </div>
-    ${goalStepsHtml(goal, stats, "goal")}
-    <div class="gm-controls">
-      <div class="gm-stepper" role="group" aria-label="Ajustar progresso">
-        <button type="button" data-goal-action="step" data-goal-id="${goal.id}" data-delta="-1" aria-label="Voltar uma etapa"${stats.done ? "" : " disabled"}>−</button>
-        <span>${stats.done}/${stats.total}</span>
-        <button type="button" data-goal-action="step" data-goal-id="${goal.id}" data-delta="1" aria-label="Avançar uma etapa"${stats.complete ? " disabled" : ""}>+</button>
-      </div>
-      <button type="button" class="gm-toggle" data-goal-action="expand" data-goal-id="${goal.id}" aria-expanded="${expanded}">${bdIcon("flag")}<span>${stats.named ? "Etapas" : "Nomear etapas"}</span>${bdIcon("chev-down")}</button>
-    </div>
-    ${steps}
-  </article>`;
-}
-
-// Cria um marco a partir do input do próprio card (sem prompt() nativo —
-// ver comentário acima). Mantém o goal expandido e devolve o foco ao
-// campo pra permitir adicionar vários marcos em sequência rapidamente.
-function submitGoalMilestoneForm(id, event) {
-  event.preventDefault();
-  const input = event.target.querySelector("input");
-  const title = (input?.value || "").trim();
-  if (!title) return false;
-  const goal = state.goals.find((g) => g.id === id);
-  if (!goal) return false;
-  const hadNoNames = !(goal.milestones || []).length && ((Number(goal.target) || 0) > 1 || (Number(goal.current) || 0) > 0);
-  addNamedGoalMilestone(goal, title);
-  saveState();
-  if (hadNoNames) showToast(`Etapas nomeadas. Seu progresso (${goal.current}/${goal.target}) foi mantido.`, { tone: "success" });
-  renderPlannerGoalsStrip();
-  renderGoals();
-  const freshInput = document.querySelector(`[data-goal-id="${id}"] .gm-add input, [data-goal-id="${id}"] .planner-inline-add-form input`);
-  freshInput?.focus();
-  return false;
 }
 
 // ── Dia: navegador de data + checklist do dia + timeline por hora ──
@@ -10307,7 +10092,7 @@ function bindPlannerMonth() {
   });
 }
 
-// ── Adicionar rápido (Tarefa / Compromisso / Meta) num único modal ──
+// ── Adicionar rápido (Tarefa / Compromisso) num único modal ──
 function openPlannerQuickAdd(type) {
   const pqaDel = document.querySelector("#pqaDelete");
   if (pqaDel) pqaDel.hidden = true;
@@ -10365,11 +10150,10 @@ function setPlannerQuickAddType(type) {
   document.querySelectorAll("#plannerQuickAddType button").forEach((b) => b.classList.toggle("active", b.dataset.quickType === type));
   document.querySelector("#pqaTaskFields").style.display = type === "task" ? "grid" : "none";
   document.querySelector("#pqaEventFields").style.display = type === "event" ? "block" : "none";
-  document.querySelector("#pqaGoalFields").style.display = type === "goal" ? "block" : "none";
   const form = document.querySelector("#plannerQuickAddForm");
   form.dataset.type = type;
   const title = document.querySelector("#pqaTitle");
-  if (title) title.placeholder = { task: "O que precisa ser feito?", event: "Nome do compromisso", goal: "Qual é a sua meta?" }[type] || "Título";
+  if (title) title.placeholder = { task: "O que precisa ser feito?", event: "Nome do compromisso" }[type] || "Título";
   const referenceDate = plannerActiveTab === "day" ? plannerDayDate : plannerActiveTab === "month" && activeView === "planner" ? plannerMonthSelected : todayIso;
   if (type === "task") {
     document.querySelector("#pqaTaskDue").value ||= referenceDate;
@@ -10449,10 +10233,6 @@ function submitPlannerQuickAdd(event) {
       state.events.push(eventRecord);
       showToast("Compromisso salvo.");
     }
-  } else if (type === "goal") {
-    const target = Number(document.querySelector("#pqaGoalTarget").value || 1);
-    state.goals.unshift({ id: crypto.randomUUID(), title, target, current: 0, milestones: [] });
-    showToast("Meta criada.");
   }
 
   saveState();
@@ -12685,7 +12465,7 @@ function updateTaskStatus(id, status, { smooth = false } = {}) {
   if (smooth) {
     // Só o Planner agora (a linha desliza); o resto depois da animação.
     renderPlanner();
-    renderRestLater([renderDashboard, renderTasks, renderCalendar, renderGoals, renderProfile]);
+    renderRestLater([renderDashboard, renderTasks, renderCalendar, renderProfile]);
   } else {
     renderAll();
   }
@@ -13038,76 +12818,6 @@ async function deleteEvent(id) {
   return true;
 }
 
-function renderGoals() {
-  if (!document.querySelector("#goalsList")) return; // tela antiga de Metas removida — Planner + Perfil cobrem isso agora
-  const goals = queryFilter(state.goals, ["title"]);
-  renderList(
-    "#goalsList",
-    goals,
-    (goal) => {
-      const percent = Math.min(100, Math.round((goal.current / goal.target) * 100));
-      const isComplete = goal.current >= goal.target;
-      const milestones = goal.milestones || [];
-      const msDone = milestones.filter((m) => m.done).length;
-      const milestonesHtml = milestones.length
-        ? `<div class="goal-milestones">
-            ${milestones.map((m) => `
-              <div class="goal-milestone-row">
-                <button class="goal-milestone-check ${m.done ? "done" : ""}" onclick="toggleGoalMilestone('${goal.id}','${m.id}', event)">${m.done ? bdIcon("check") : ""}</button>
-                <span class="${m.done ? "done" : ""}">${escapeHtml(m.title)}</span>
-                <button class="mini-button" onclick="deleteGoalMilestone('${goal.id}','${m.id}', event)" style="padding:0;width:20px;height:20px;margin-left:auto" aria-label="Remover marco">${bdIcon("x")}</button>
-              </div>`).join("")}
-          </div>`
-        : "";
-      return `
-        <article class="goal-card" data-goal-id="${goal.id}" style="${isComplete ? "border-color:var(--green);background:var(--green-soft);" : ""}">
-          <div>
-            <h2>${escapeHtml(goal.title)}</h2>
-            <div class="task-meta">${goal.current}/${goal.target} etapas${isComplete ? " · concluída" : ""}${milestones.length ? ` · ${msDone}/${milestones.length} marcos` : ""}</div>
-          </div>
-          <div class="progress-track"><div style="width:${percent}%;background:${isComplete ? "var(--green)" : "linear-gradient(90deg,var(--accent),var(--purple))"}"></div></div>
-          ${milestonesHtml}
-          <div class="goal-controls">
-            <button class="mini-button" onclick="changeGoal('${goal.id}', -1)">−</button>
-            <span class="pill" style="${isComplete ? "background:var(--green);color:#fff;border-color:var(--green);" : ""}">${percent}%</span>
-            <button class="mini-button" onclick="changeGoal('${goal.id}', 1)">+</button>
-            <button class="mini-button" onclick="addGoalMilestone('${goal.id}', event)" title="Adicionar marco" aria-label="Adicionar marco">${bdIcon("flag")}</button>
-            <button class="mini-button" onclick="deleteGoal('${goal.id}')" style="margin-left:auto" aria-label="Excluir meta">${bdIcon("trash")}</button>
-          </div>
-        </article>
-      `;
-    },
-    elements.globalSearch.value.trim() ? "Nenhuma meta encontrada para essa busca." : "Nenhuma meta criada. Defina seu foco."
-  );
-  renderAchievements();
-}
-
-function changeGoal(id, delta) {
-  const previous = state.goals.find((goal) => goal.id === id);
-  state.goals = state.goals.map((goal) =>
-    goal.id === id ? { ...goal, current: Math.max(0, Math.min(goal.target, goal.current + delta)) } : goal
-  );
-  saveState();
-  // Só o que está à vista agora; o resto depois (antes: renderAll a cada +1).
-  renderPlannerGoalsStrip();
-  renderGoals();
-  renderRestLater([renderDashboard, renderProfile]);
-  const updated = state.goals.find((goal) => goal.id === id);
-  if (delta > 0 && previous && updated && previous.current < previous.target && updated.current >= updated.target) {
-    celebrateGoal(id);
-  }
-}
-
-async function deleteGoal(id) {
-  const goal = state.goals.find((item) => item.id === id);
-  if (!goal || !(await confirmDelete("a meta", goal.title))) return false;
-  state.goals = state.goals.filter((item) => item.id !== id);
-  saveState();
-  renderAll();
-  showToast("Meta excluída.");
-  return true;
-}
-
 function renderAchievements() {
   const achievements = getAchievementsList();
   document.querySelector("#achievementCount").textContent = `${achievements.filter((item) => item.unlocked).length}/${achievements.length}`;
@@ -13339,26 +13049,6 @@ function renderRestLater(fns, delay = 340) {
   window.setTimeout(next, delay);
 }
 
-// Meta concluída — uma vez só (vários caminhos chegam aqui no mesmo toque):
-// faíscas saindo do anel, aviso com "Desfazer" que volta a etapa que concluiu.
-const goalCelebratedAt = new Map();
-function celebrateGoal(goalId, undo = () => stepGoal(goalId, -1)) {
-  const now = Date.now();
-  if (now - (goalCelebratedAt.get(goalId) || 0) < 1500) return;
-  goalCelebratedAt.set(goalId, now);
-  // O anel que está à vista no painel "Metas com etapas".
-  const ring = [...document.querySelectorAll(`[data-goal-id="${goalId}"] .pf-ring`)].find((el) => el.getClientRects().length);
-  if (ring && !prefersReducedMotion()) {
-    if (ring.classList.contains("pf-ring")) ring.classList.add("is-popping");
-    window.setTimeout(() => plannerCheckSparks(ring, { count: 10, dist: 30 }), 320);
-  }
-  showToast("Meta concluída! Medalha desbloqueada.", {
-    tone: "success",
-    actionLabel: "Desfazer",
-    onAction: () => { goalCelebratedAt.delete(goalId); undo(); },
-  });
-}
-
 // ============================================================
 //  FINANCES MODULE
 // ============================================================
@@ -13578,29 +13268,6 @@ function bindFinanceMonthControls() {
     });
   });
 
-}
-
-function updateGoalProgress(id, value, event) {
-  event?.stopPropagation();
-  const goal = state.goals.find((item) => item.id === id);
-  if (!goal) return;
-  const next = Math.max(0, Math.min(Number(goal.target) || 1, Number(value) || 0));
-  const wasComplete = goal.current >= goal.target;
-  goal.current = next;
-  saveState();
-  const percent = Math.min(100, Math.round((next / Math.max(1, Number(goal.target) || 1)) * 100));
-  document.querySelectorAll(`[data-goal-id="${id}"]`).forEach((card) => {
-    card.querySelectorAll("input").forEach((input) => {
-      if (document.activeElement !== input) input.value = next;
-    });
-    const pill = card.querySelector(".planner-goal-chip-top .pill");
-    if (pill) pill.textContent = `${percent}%`;
-    const fill = card.querySelector(".progress-track > div");
-    if (fill) fill.style.width = `${percent}%`;
-    card.classList.toggle("is-complete", next >= goal.target);
-  });
-  renderGoals();
-  if (!wasComplete && next >= goal.target) celebrateGoal(id);
 }
 
 // ── Lançamento por texto (heurística local — sem IA externa) ───
@@ -18950,11 +18617,6 @@ window.toggleSubtask = toggleSubtask;
 window.deleteSubtask = deleteSubtask;
 window.filterEventsByDate = filterEventsByDate;
 window.deleteEvent = deleteEvent;
-window.changeGoal = changeGoal;
-window.deleteGoal = deleteGoal;
-window.addGoalMilestone = addGoalMilestone;
-window.toggleGoalMilestone = toggleGoalMilestone;
-window.deleteGoalMilestone = deleteGoalMilestone;
 window.deleteFinance = deleteFinance;
 window.editFinance = editFinance;
 window.filterFinByDate = filterFinByDate;
@@ -18977,12 +18639,9 @@ window.openPlannerQuickAdd = openPlannerQuickAdd;
 window.openPlannerEventEditor = openPlannerEventEditor;
 window.jumpPlannerToDay = jumpPlannerToDay;
 window.selectPlannerDay = selectPlannerDay;
-window.togglePlannerGoalExpand = togglePlannerGoalExpand;
 window.openPlannerTaskActions = openPlannerTaskActions;
 window.openPlannerEventActions = openPlannerEventActions;
-window.submitGoalMilestoneForm = submitGoalMilestoneForm;
 window.submitSubtaskForm = submitSubtaskForm;
-window.updateGoalProgress = updateGoalProgress;
 
 // Mesma causa raiz, encontrada durante a auditoria fora do Planner —
 // corrigidas de brinde por serem idênticas e triviais (uma linha cada):
@@ -19007,7 +18666,7 @@ export {
   canEditFinanceWorkspace, confirmAction, currentUser, escapeHtml, finActiveMonth, finCatName, finLogActivity,
   finMonthLabel, finUpcomingItems, findCategory, formatCurrency, formatDate, getAchievementsList,
   getAllCategories, getCarryOverBalance, getSavedTheme, getUser, isMonthClosed,
-  openSettingsSection, parseFinanceText, renderFinRecurrents, renderFinances, renderRecurringSuggestions,
-  requireFinanceWorkspaceEdit, safeFormatDate, saveState, setView, showToast, state, toLocalIso,
+  hbDoneDaysIn, openSettingsSection, parseFinanceText, renderFinRecurrents, renderFinances, renderRecurringSuggestions,
+  requireFinanceWorkspaceEdit, safeFormatDate, saveState, setPlannerTab, setView, showToast, state, toLocalIso,
   todayIso,
 };

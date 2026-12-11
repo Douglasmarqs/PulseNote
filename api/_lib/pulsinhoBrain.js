@@ -11,7 +11,7 @@
 //  2. Conversa com IA (Vercel AI Gateway → Gemini como reserva): entende
 //     qualquer forma de falar, conversa sobre qualquer assunto e devolve,
 //     junto com a resposta, AÇÕES tipadas (gasto, receita, tarefa,
-//     lembrete, compromisso, nota, meta...). Várias ações por mensagem.
+//     lembrete, compromisso, nota, hábito...). Várias ações por mensagem.
 //  3. As ações passam por pulsinhoActions.js, que revalida tudo com
 //     regras fixas antes de qualquer gravação.
 // ============================================================
@@ -167,7 +167,7 @@ function greetingLine(kind, name, seed) {
   return `${seededPick(["Oi", "Olá", "E aí"], seed)}${who}! ${GREETING_EMOJI.hi}`;
 }
 
-const CAPABILITIES = "Pode falar do seu jeito: eu registro gastos e receitas (“gastei 32 no almoço”), crio tarefas e lembretes (“me lembra de pagar a luz sexta às 9h”), marco compromissos, anoto ideias, monto e marco checklists (“lista de mercado: leite e pão”, “peguei o leite”), acompanho seus hábitos (“fiz academia”, “bebi 2 copos”), acompanho metas, respondo dúvidas sobre suas finanças e sua agenda e, pelo WhatsApp, te mando relatórios e documentos em PDF na hora. E também dá pra só conversar 😉";
+const CAPABILITIES = "Pode falar do seu jeito: eu registro gastos e receitas (“gastei 32 no almoço”), crio tarefas e lembretes (“me lembra de pagar a luz sexta às 9h”), marco compromissos, anoto ideias, monto e marco checklists (“lista de mercado: leite e pão”, “peguei o leite”), acompanho seus hábitos (“fiz academia”, “bebi 2 copos”), respondo dúvidas sobre suas finanças e sua agenda e, pelo WhatsApp, te mando relatórios e documentos em PDF na hora. E também dá pra só conversar 😉";
 
 function buildSmallTalkReply(small, { name, state, now, channel, seed }) {
   const n = firstName(name);
@@ -368,6 +368,9 @@ function buildBrainContext(state, { now, workspaceId, workspaceName = "", lastFi
       lancamentosDoMes: monthEntries.slice(0, 80).map(({ id, date, description, amount, type, category }) => ({ id, date, description, amount, type, category })),
       ultimosLancamentos: finances.slice(0, 8).map(({ id, date, description, amount, type, category }) => ({ id, date, description, amount, type, category })),
       historicoMensal: monthlyHistory(finances, today),
+      // Metas financeiras (Finanças → Controle → Metas financeiras).
+      metasFinanceiras: asArray(state?.savingsGoals).filter((g) => g && (g.workspaceId || "personal") === ws).slice(0, 10)
+        .map((g) => ({ nome: String(g.name || "").slice(0, 80), guardado: Math.round((Number(g.saved) || 0) * 100) / 100, alvo: Math.round((Number(g.target) || 0) * 100) / 100 })),
       // Como a pessoa costuma categorizar — imitar ao escolher categoryId.
       categoriasHabituais: categoryHabits(state, 30),
       lancamentoRecenteNaConversa: recentFinance,
@@ -379,7 +382,6 @@ function buildBrainContext(state, { now, workspaceId, workspaceName = "", lastFi
       .sort((a, b) => `${a.date}${a.time || ""}`.localeCompare(`${b.date}${b.time || ""}`))
       .slice(0, 25)
       .map(({ id, title, date, time, location }) => ({ id, title: String(title || "").slice(0, 100), date, time: time || "", location: location && location !== "Sem local" ? location : "" })),
-    metas: asArray(state?.goals).slice(0, 12).map(({ id, title, current, target }) => ({ id, title: String(title || "").slice(0, 100), current, target })),
     habitos: habitsForContext(state, today),
     leituraDasNotas: state?.aiReadNotes === false ? "desativada pela pessoa (só títulos)" : "permitida",
     notas: notesForContext(state, message),
@@ -420,7 +422,7 @@ QUANDO CRIAR AÇÕES
 • add_task: algo a fazer ou lembrar ("me lembra de...", "preciso...", "tenho que...", "cria uma tarefa"). Um "lembrete" é uma tarefa com data/hora: se a pessoa disser "me lembra às 15h", use time "15:00" e reminderMinutes 0 (avisar na hora). Sem pedido de antecedência, reminderMinutes 15.
 • add_event: compromisso com dia marcado (reunião, consulta, aniversário, viagem, aula). Sem data clara, pergunte a data em vez de criar.
 • add_note: guardar uma informação/ideia ("anota que...", "anota: ...", "salva isso", "guarda essa ideia"). Em "content" coloque o texto que a pessoa quer guardar exatamente com as palavras dela (sem o "anota:"); em "title", um rótulo curto de 2 a 6 palavras.
-• add_goal / update_goal: criar meta (precisa de alvo numérico) ou registrar avanço ("avancei 200 na meta X" → mode "delta"; "já estou em 3 livros" → mode "absolute").
+• METAS: o app não tem mais "metas com etapas". Meta de dinheiro ("juntar 5 mil pra viagem", "quanto falta da minha meta?") fica em Finanças → Controle → Metas financeiras: responda por financas.metasFinanceiras e, para criar uma nova, diga que é por lá (você não cria). Meta de algo que se repete ("ler mais", "treinar 3x por semana", "beber mais água") vira hábito: ofereça ou crie add_habit.
 • HÁBITOS (Planner → Hábitos; estão em "habitos" do CONTEXTO):
   – check_habit: a pessoa conta que fez um hábito que EXISTE em habitos.lista ("fiz academia", "bebi 2 copos de água", "li hoje", "meditei ontem"). query = nome do hábito (ou targetId); amount = quantidade nos hábitos de contar ("bebi 500ml" num hábito de copos = 2); date = o dia, se não for hoje; done false para "desmarca a academia". Hábitos "automático" marcam sozinhos — explique isso em vez de criar ação.
   – add_habit: "quero criar o hábito de ler", "academia seg, qua e sex às 18h", "beber 8 copos de água por dia", "meditar 3x por semana", "ficar sem delivery". title = nome curto ("Ler 10 minutos", "Beber água"); days = dias certos ("seg","qua","sex"); timesPerWeek = vezes por semana; target + unit para hábitos de contar (8, "copos"); time = horário do lembrete só se a pessoa disser.
@@ -437,7 +439,7 @@ QUANDO CRIAR AÇÕES
 • edit_transaction: correção de um lançamento ("errei, foi 40", "na verdade foi ontem", "muda a categoria pra mercado"). Sem alvo claro, é o lançamento mais recente da conversa.
 • delete_task / delete_note / delete_event / delete_transaction: pedidos de excluir. Use o id do CONTEXTO quando der. O sistema SEMPRE pede confirmação antes de excluir.
 • Se a pessoa confirmar algo que você mesmo sugeriu na mensagem anterior ("sim", "pode", "bora", "faz isso"), crie a ação correspondente.
-• Faltou informação essencial (valor de um gasto, dia de um compromisso, alvo de uma meta)? NÃO invente: não crie a ação e faça UMA pergunta curta em "reply".
+• Faltou informação essencial (valor de um gasto, dia de um compromisso)? NÃO invente: não crie a ação e faça UMA pergunta curta em "reply".
 
 CAMPOS DAS AÇÕES (use só os que se aplicam)
 type: ${ACTION_TYPES.join(" | ")}
@@ -456,13 +458,13 @@ time: HH:MM em 24h
 reminderMinutes: minutos de antecedência do aviso (0 = na hora)
 priority: "Baixa" | "Media" | "Alta"
 location: local do compromisso
-target: alvo numérico da meta
+target: quantidade por dia de um hábito de contar (8 copos)
 items: lista de itens da checklist (um texto por item)
 days: dias da semana do hábito ("seg","qua","sex"); timesPerWeek: vezes por semana; unit: unidade do hábito de contar ("copos", "páginas")
 done: true marca, false desmarca (check_checklist_items)
 all: true para "marca tudo" ou "limpa os marcados"
-value: número do avanço da meta; mode: "delta" | "absolute"
-targetId: id de um item existente do CONTEXTO (tarefa, meta, nota, compromisso ou lançamento)
+value + mode "absolute": total do dia num hábito de contar ("já bebi 6 copos hoje" → value 6); mode "delta" soma (padrão)
+targetId: id de um item existente do CONTEXTO (tarefa, hábito, nota, compromisso ou lançamento)
 query: palavras que identificam o item existente quando não houver id
 
 ${filesRule}

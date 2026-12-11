@@ -10,7 +10,7 @@ const app = appSource();
 const css = source("styles.css");
 
 test("dashboard panels stay open without expand or collapse controls", () => {
-  for (const id of ["tasks", "chart", "events", "goals", "finance-mini", "whatsapp"]) {
+  for (const id of ["tasks", "chart", "events", "finance-mini", "whatsapp"]) {
     assert.match(html, new RegExp(`data-panel-id="${id}"`));
   }
   assert.match(html, /id="weeklySummary"/);
@@ -23,7 +23,8 @@ test("dashboard panels stay open without expand or collapse controls", () => {
 test("dashboard shortcuts still open their matching areas", () => {
   assert.match(html, /data-view-shortcut="planner" data-planner-focus="tasks" title="Ver tarefas"/);
   assert.match(html, /data-view-shortcut="planner" data-planner-focus="agenda" title="Ver agenda"/);
-  assert.match(html, /data-view-shortcut="planner" data-planner-focus="goals" title="Ver metas"/);
+  // "Metas com etapas" saiu do app: nenhum atalho leva mais a ela.
+  assert.doesNotMatch(html, /data-planner-focus="goals"/);
   assert.match(html, /data-view-shortcut="finances" title="Ver finanças"/);
   assert.match(app, /document\.querySelectorAll\("\[data-view-shortcut\]"\)/);
 });

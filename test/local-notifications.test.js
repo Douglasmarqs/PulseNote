@@ -162,7 +162,7 @@ test("resumo de tarefas usa o dia local, não a data UTC", async () => {
   assert.deepEqual(app.shown.map((item) => item.tag), ["tasks-today"]);
 });
 
-test("anti-spam: resumos ficam quietos de madrugada e metas/orçamento não repetem", async () => {
+test("anti-spam: resumos ficam quietos de madrugada e orçamento não repete", async () => {
   const state = {
     tasks: [{ id: "t1", title: "Hoje", status: "Pendente", dueDate: "2026-09-10", dueTime: "" }],
     events: [],
@@ -181,7 +181,7 @@ test("anti-spam: resumos ficam quietos de madrugada e metas/orçamento não repe
   day.window.runAllNotificationChecks();
   await new Promise((resolve) => setImmediate(resolve));
   const tags = day.shown.map((item) => item.tag).sort();
-  assert.deepEqual(tags, ["finance-warning", "goal-g1", "tasks-today"], "cada aviso uma única vez");
+  assert.deepEqual(tags, ["finance-warning", "tasks-today"], "cada aviso uma única vez; metas antigas não avisam mais");
 });
 
 test("anti-spam: com push registrado, o navegador não duplica os avisos do servidor", async () => {

@@ -12,7 +12,7 @@
 import { NOTIFICATION_PREF_KEYS, normalizeNotificationPrefs } from "./notification-prefs.js";
 
 export const ONBOARDING_SPACES = [
-  { id: "personal", label: "Pessoal", icon: "user", description: "Organize sua rotina, metas e finanças individuais." },
+  { id: "personal", label: "Pessoal", icon: "user", description: "Organize sua rotina, hábitos e finanças individuais." },
   { id: "family", label: "Família", icon: "users", description: "Planeje a rotina, despesas e compromissos em conjunto." },
   { id: "business", label: "Empresa", icon: "briefcase", description: "Gerencie tarefas, projetos e finanças do seu negócio." },
 ];
@@ -29,7 +29,7 @@ const STEP_LABELS = ["Espaço", "WhatsApp", "Notificações"];
 // Quem já usa o app (tem qualquer dado) nunca deve ver a configuração inicial.
 export function hasUserData(state) {
   if (!state || typeof state !== "object") return false;
-  const lists = ["tasks", "notes", "events", "goals", "finances", "financeAccounts", "finRecurrents"];
+  const lists = ["tasks", "notes", "events", "habits", "goals", "finances", "financeAccounts", "finRecurrents"];
   return lists.some((key) => Array.isArray(state[key]) && state[key].length > 0) || Boolean(state.whatsappLinkedPhone);
 }
 

@@ -86,21 +86,19 @@ async function verifiedReminderWhatsAppPhone(db, uid, phone) {
 // "orçamento" a cada 6 h e "meta quase lá" a cada 12 h — em push E WhatsApp.
 // Agora cada aviso tem uma "ocorrência" (dia, mês ou alvo da meta) e sai UMA
 // vez por ocorrência: resumo de tarefas 1x por dia, orçamento 1x por mês por
-// nível, meta 1x ao chegar perto do alvo. Lembretes com hora marcada
+// nível, hábito 1x por dia. Lembretes com hora marcada
 // (tarefa/compromisso) continuam exatamente como a pessoa configurou.
 const COOLDOWN_HOURS = {
   tasksOverdue: 0,
   tasksToday: 0,
   event: 0,
-  goalAlmost: 0,
   financeWarning: 0,
   financeCritical: 0,
 };
 
 function cooldownHoursFor(key) {
-  if (key.startsWith("task_") || key.startsWith("goalDue_") || key.startsWith("budget") || key === "monthlyReport" || key.startsWith("habit")) return 0;
+  if (key.startsWith("task_") || key.startsWith("budget") || key === "monthlyReport" || key.startsWith("habit")) return 0;
   if (key.startsWith("event_")) return COOLDOWN_HOURS.event;
-  if (key.startsWith("goal_")) return COOLDOWN_HOURS.goalAlmost;
   return COOLDOWN_HOURS[key] ?? 24;
 }
 
@@ -109,7 +107,7 @@ function cooldownHoursFor(key) {
 const DIGEST_START_HOUR = 8;
 const DIGEST_END_HOUR = 22;
 function isTimedReminder(key) {
-  return /^(task_|event_|goalDue_|habit_)/.test(String(key || ""));
+  return /^(task_|event_|habit_)/.test(String(key || ""));
 }
 function digestWindowOpen(now, timeZone) {
   const { hour } = partsInTimeZone(now, timeZone);
@@ -316,23 +314,6 @@ function buildNotifications(state, todayIso, now, timeZone = DEFAULT_TIME_ZONE) 
         tag: `event-${event.id}`,
         view: "planner",
         itemId: event.id,
-      });
-    }
-  });
-
-  (Array.isArray(state.goals) ? state.goals : []).forEach((goal) => {
-    if (!goal) return;
-    const percent = goal.target > 0 ? (goal.current / goal.target) * 100 : 0;
-    if (percent >= 80 && percent < 100) {
-      results.push({
-        key: `goal_${goal.id}_almost`,
-        occurrence: `target_${goal.target}`,
-        title: "Quase lá!",
-        body: `"${goal.title}" está ${Math.round(percent)}% completa. Falta pouco!`,
-        plain: `sua meta "${goal.title}" está ${Math.round(percent)}% completa. Falta pouco!`,
-        tag: `goal-${goal.id}`,
-        view: "planner",
-        itemId: goal.id,
       });
     }
   });

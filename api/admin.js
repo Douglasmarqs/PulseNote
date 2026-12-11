@@ -55,8 +55,9 @@ function summarizeUserState(snapshot) {
   const count = (key) => Array.isArray(state[key]) ? state[key].length : 0;
   const tasks = Array.isArray(state.tasks) ? state.tasks : [];
   const events = Array.isArray(state.events) ? state.events : [];
-  const goals = Array.isArray(state.goals) ? state.goals : [];
-  const reminderItems = [...tasks, ...events, ...goals].filter((item) => item?.reminder !== undefined && item?.reminder !== null && item.reminder !== false && item.reminder !== "none");
+  const habits = Array.isArray(state.habits) ? state.habits : [];
+  const reminderItems = [...tasks, ...events].filter((item) => item?.reminder !== undefined && item?.reminder !== null && item.reminder !== false && item.reminder !== "none")
+    .concat(habits.filter((habit) => /^\d{2}:\d{2}$/.test(String(habit?.reminder || ""))));
   const tokens = Array.isArray(state.fcmTokens) ? state.fcmTokens.filter(Boolean) : [];
   return {
     lastDataUpdateAt: timestampValue(document.updatedAt),
@@ -68,7 +69,7 @@ function summarizeUserState(snapshot) {
       tasks: count("tasks"),
       notes: count("notes"),
       events: count("events"),
-      goals: count("goals"),
+      habits: count("habits"),
       finances: count("finances"),
       reminderItems: reminderItems.length,
     },

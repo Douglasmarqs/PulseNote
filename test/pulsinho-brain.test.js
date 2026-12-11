@@ -85,10 +85,10 @@ test("lembrete sem dia com horário que já passou vai para amanhã; áudio nunc
 
 test("aplicar ações altera só o necessário e respeita ids", () => {
   const state = { goals: [{ id: "g1", title: "Reserva", current: 100, target: 1000 }], tasks: [] };
-  const goal = normalizeAction({ type: "update_goal", targetId: "g1", value: 250 }, ctx(state)).action;
-  assert.match(goal.summary, /350\/1\.000 \(35%\)/);
-  assert.equal(applyActionToState(state, goal).ok, true);
-  assert.equal(state.goals[0].current, 350);
+  // "Metas com etapas" saíram: a ação antiga não existe mais e os dados ficam como estão.
+  assert.equal(normalizeAction({ type: "update_goal", targetId: "g1", value: 250 }, ctx(state)).ok, false);
+  assert.equal(normalizeAction({ type: "add_goal", title: "Viagem", target: 5000 }, ctx(state)).ok, false);
+  assert.equal(state.goals[0].current, 100);
   const task = normalizeAction({ type: "add_task", title: "Revisar" }, ctx(state)).action;
   applyActionToState(state, task);
   applyActionToState(state, task);

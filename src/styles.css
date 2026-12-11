@@ -950,10 +950,9 @@ button.overview-card-action {
 
 /* ---------- TASK ROWS ---------- */
 .compact-list,
-.event-list,
-.goal-stack { display: grid; gap: 8px; }
+.event-list { display: grid; gap: 8px; }
 
-.task-row, .event-row, .goal-row {
+.task-row, .event-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1199,10 +1198,7 @@ button.overview-card-action {
 .bar:hover { opacity: 1; }
 
 /* ---------- GOAL SUMMARY ---------- */
-.goal-row {
-  gap: 10px;
-  align-items: center;
-}
+
 
 /* ---------- CONNECTOR GRID ---------- */
 .connector-row {
@@ -1570,7 +1566,6 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
 
 .event-row { flex-wrap: wrap; }
 /* ---------- GOALS VIEW ---------- */
-
 
 
 .achievement {
@@ -2880,21 +2875,7 @@ mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border
    e exigia rolagem lateral pouco óbvia. Uma grade de largura total
    (1 coluna no celular, várias em telas largas) é o padrão mais
    comum nos apps de produtividade e não deixa "buraco" nenhum. */
-.planner-goals-strip {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-}
-@media (min-width: 640px) {
-  .planner-goals-strip { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
-}
-.planner-goal-chip-top {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-}
-.planner-goal-chip-top strong {
-  font-size: 0.92rem; font-weight: 700; color: var(--text);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
+
 
 /* ---------- Sub-visões (Lista / Dia / Semana / Mês / Notas) ---------- */
 .planner-subview { display: none; }
@@ -3035,7 +3016,7 @@ mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border
 .empty-state-compact-pro .tone-accent { color: var(--accent); display: flex; }
 
 /* ---------- Metas: card expansível com marcos ---------- */
-.planner-goal-chip-top { cursor: pointer; }
+
 /* ---------- Linhas: micro polimento + feedback de toque ---------- */
 
 .mini-button:active,
@@ -3396,21 +3377,13 @@ mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border
    uma caixa branca estourada no Aurora/Eclipse. As misturas usam os tokens
    do tema ativo; por isso claro, Aurora, Eclipse e automático preservam
    contraste sem duplicar uma paleta para cada tema. */
-#plannerView .planner-goals-panel {
-  border-color: color-mix(in srgb, var(--accent) 15%, var(--line));
-  background: linear-gradient(150deg, var(--surface), color-mix(in srgb, var(--surface) 90%, var(--accent-soft)));
-}
-#plannerView .planner-goals-panel .panel-header {
-  padding-bottom: 10px;
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 10%, var(--line));
-}
+
 
 /* Planner mobile: uma hierarquia curta e previsível. O desktop continua
    usando a composição horizontal; abaixo de 720px, cada região recebe um
    lugar fixo para que textos longos, metas e ações nunca disputem largura. */
 @media (max-width: 720px) {
   #plannerView,
-#plannerView .planner-goals-panel,
 #plannerView .planner-subview { min-width: 0; }
   #plannerView #plannerNewTaskBtn {
     width: 100%;
@@ -3449,19 +3422,7 @@ mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border
     white-space: nowrap;
   }
 
-  #plannerView .planner-goals-panel {
-    padding: 12px;
-    border-radius: 17px;
-  }
-  #plannerView .planner-goals-panel .panel-header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
-    padding-bottom: 8px;
-  }
-  #plannerView .planner-goals-panel .panel-header h2 { font-size: .92rem; }
+
   #plannerView #plannerNewGoalBtn {
     width: auto;
     min-width: 0;
@@ -3470,16 +3431,8 @@ mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border
     flex: none;
     white-space: nowrap;
   }
-  #plannerView .planner-goals-strip { gap: 8px; }
-  #plannerView .planner-goal-chip-top { min-width: 0; align-items: flex-start; }
-  #plannerView .planner-goal-chip-top strong {
-    min-width: 0;
-    white-space: normal;
-    line-height: 1.25;
-    overflow-wrap: anywhere;
-  }
-  #plannerView .planner-goal-chip-top .pill { flex: 0 0 auto; }
-  #plannerView .planner-goals-strip > .empty-state-pro { padding: 24px 12px; }
+
+
   #plannerView .task-subtasks { min-width: 0; }
   #plannerView .task-subtask-row { min-width: 0; }
   #plannerView .task-subtask-row > span {
@@ -3497,7 +3450,7 @@ mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border
 @media (max-width: 360px) {
   #plannerView .planner-tabs.segmented button { font-size: .63rem; }
   #plannerView .planner-tabs.segmented button svg { width: 13px; height: 13px; }
-  #plannerView .planner-goals-panel { padding: 10px; }
+
   #plannerView #plannerNewGoalBtn { padding-inline: 8px; font-size: .72rem; }
 }
 

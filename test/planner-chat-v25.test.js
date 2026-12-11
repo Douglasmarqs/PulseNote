@@ -63,18 +63,6 @@ test("nota aberta redesenhada: status, etiquetas, barra completa e contagem", ()
   assert.match(css, /\.bn-tool-row > button\[aria-pressed="true"\]/);
 });
 
-test("Metas com etapas: anel, etapas tocáveis e desfazer", () => {
-  assert.match(app, /function goalStats\(goal\)/);
-  assert.match(app, /function goalRingHtml\(stats, size = "lg"\)/);
-  assert.match(app, /function stepGoal\(goalId, delta\)/);
-  assert.match(app, /function syncGoalFromMilestones\(goal\)/);
-  assert.match(app, /function goalManageCardHtml\(goal\)/);
-  assert.doesNotMatch(app, /planner-goal-progress-control/, "slider antigo removido");
-  assert.match(app, /actionLabel: "Desfazer"/);
-  assert.match(css, /\.pf-ring > svg \{/);
-  assert.match(html, /Etapas até concluir/);
-});
-
 test("admin: engajamento e manutenção cabem na tela do celular", () => {
   assert.match(adminCss, /\.ad-flow-divider \{ margin: 16px 0 12px !important;/);
   assert.match(adminCss, /grid-template-areas: "txt txt" "pill btn";/);

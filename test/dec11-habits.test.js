@@ -182,7 +182,7 @@ test("Pulsinho: add_habit monta o hábito pelo jeito de falar", () => {
   const med = add({ title: "Meditar", days: ["seg", "qua", "sex"], time: "07:00" }).action;
   assert.deepEqual(med.record.schedule, { type: "days", days: [1, 3, 5], times: 0 });
   assert.equal(med.record.reminder, "07:00");
-  assert.equal(med.record.icon, "leaf");
+  assert.equal(med.record.icon, "lotus");
   assert.equal(med.summary, "🌱 Hábito “Meditar” criado · seg · qua · sex · lembrete às 07:00");
   assert.deepEqual(add({ title: "Correr", timesPerWeek: 3 }).action.record.schedule, { type: "weekly", days: [], times: 3 });
   const pages = add({ title: "Ler páginas", target: 20, unit: "páginas" }).action.record;
@@ -298,4 +298,43 @@ test("Plano de gastos: 'Quanto entra por mês' com uma borda só no foco", () =>
   const fin = read("src/finance-v2.css");
   assert.match(fin, /\.bb-b-money:focus-within \{ border-color: var\(--bd-primary\); box-shadow: 0 0 0 3px var\(--bd-focus\); \}/);
   assert.match(fin, /\.bb-b-money input,\n\.bb-b-money input:focus \{[^}]*border: 0 !important;[^}]*box-shadow: none !important;[^}]*background: transparent !important;/);
+});
+
+test("ícones: o '+' abre todos os ícones em grupos, com cor e nome falado", () => {
+  const { HABIT_ICON_GROUPS, HABIT_ICONS, HABIT_EMOJI, normalizeHabit } = require("../api/_lib/habits.js");
+  const html = read("src/index.html");
+  assert.equal(HABIT_ICON_GROUPS.length, 5);
+  for (const group of HABIT_ICON_GROUPS) assert.equal(group.icons.length, 12, `${group.label}: duas linhas cheias de 6`);
+  assert.equal(new Set(HABIT_ICONS).size, HABIT_ICONS.length, "sem ícone repetido");
+  const tones = app.match(/const HB_ICON_TONE = \{[\s\S]*?\n\};/)[0];
+  const labels = app.match(/const HB_ICON_LABEL = \{[\s\S]*?\n\};/)[0];
+  for (const icon of HABIT_ICONS) {
+    assert.ok(html.includes(`<symbol id="i-${icon}" `), `desenho i-${icon} no sprite`);
+    assert.ok(HABIT_EMOJI[icon], `emoji de ${icon} (WhatsApp)`);
+    const key = new RegExp(`(^|[\\s{,])"?${icon.replace("-", "\\-")}"?:`);
+    assert.match(tones, key, `cor sugerida de ${icon}`);
+    assert.match(labels, key, `nome falado de ${icon}`);
+  }
+  // Ícones antigos seguem válidos (hábitos já salvos não mudam).
+  for (const icon of ["leaf", "sun", "clock", "dumbbell"]) assert.equal(normalizeHabit({ id: "a", name: "Teste", icon }).icon, icon);
+  assert.equal(normalizeHabit({ id: "a", name: "Teste", icon: "nao-existe" }).icon, "check-circle");
+});
+
+test("janela do hábito: 6 ícones rápidos + botão '+'; o seletor troca ícone e cor sem perder o formulário", () => {
+  const form = extractFunction("hbFormHtml");
+  assert.match(form, /\.slice\(0, HB_QUICK_COUNT\)/);
+  assert.match(form, /data-hb-more aria-haspopup="dialog" aria-label="Mais ícones e cores"/);
+  const picker = extractFunction("hbPickerHtml");
+  assert.match(picker, /HABIT_TONES\.map/);
+  assert.match(picker, /HABIT_ICON_GROUPS\.map/);
+  assert.match(picker, /role="radiogroup"/);
+  const sheet = extractFunction("openHabitSheet");
+  // A cor acompanha o ícone até a pessoa escolher uma cor.
+  assert.match(sheet, /draft\.toneSet = Boolean\(existing\) && existing\.tone !== /);
+  assert.match(sheet, /if \(!draft\.toneSet\) draft\.tone = HB_ICON_TONE\[draft\.icon\]/);
+  // Esc fecha só o seletor; ao voltar, o formulário é remontado com o que já foi digitado.
+  assert.match(sheet, /if \(picker\) \{ event\.stopPropagation\(\); closePicker\(\); return; \}/);
+  assert.match(sheet, /const openPicker = \(\) => \{\n    sync\(\);/);
+  assert.match(css, /\.hb-sheet\.is-picking > \.modal-header, \.hb-sheet\.is-picking > \.modal-body \{ display: none; \}/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.hb-picker \{ animation: none; \} \}/);
 });

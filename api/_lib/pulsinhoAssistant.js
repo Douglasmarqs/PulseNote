@@ -4,6 +4,7 @@ const { converse, detectSmallTalk, buildSmallTalkReply, brazilNow } = require(".
 const { serializeAction, toLegacyProposedAction, normalizeActions } = require("./pulsinhoActions");
 const { parseDeterministicIntent } = require("./parseCommandIntent");
 const { buildCategoryList } = require("./financeCategories");
+const { normalizeHabits } = require("./habits");
 
 function asArray(value) {
   return Array.isArray(value) ? value : [];
@@ -55,7 +56,9 @@ function buildAssistantContext(state, forecast) {
     .sort((a, b) => `${a.date}${a.time || ""}`.localeCompare(`${b.date}${b.time || ""}`))
     .slice(0, 8)
     .map(({ id, title, date, time, location }) => ({ id, title, date, time, location }));
-  const goals = asArray(state.goals).slice(0, 8).map(({ id, title, current, target }) => ({ id, title, current, target }));
+  const habits = normalizeHabits(state.habits).filter((h) => !h.paused).slice(0, 8).map(({ id, name }) => ({ id, title: name }));
+  const savings = asArray(state.savingsGoals).filter((g) => g && (g.workspaceId || "personal") === workspaceId).slice(0, 6)
+    .map((g) => ({ title: String(g.name || "").slice(0, 80), saved: Number(g.saved) || 0, target: Number(g.target) || 0 }));
 
   return {
     date: forecast.today,
@@ -72,14 +75,15 @@ function buildAssistantContext(state, forecast) {
       categoryTotals: categoryTotals(state, workspaceId, monthKey),
     },
     planner: { pendingTasks, upcomingEvents },
-    goals,
+    habits,
+    savings,
     noteTitles: asArray(state.notes).slice(0, 12).map((item) => String(item.title || "Nota sem título").slice(0, 80)),
   };
 }
 
 function sanitizeProposedAction(action) {
   if (!action || typeof action !== "object") return null;
-  const allowedTypes = new Set(["create_task", "create_event", "create_note", "create_goal", "create_transaction", "navigate"]);
+  const allowedTypes = new Set(["create_task", "create_event", "create_note", "create_transaction", "navigate"]);
   const type = String(action.type || "").trim();
   if (!allowedTypes.has(type)) return null;
   const payload = action.payload && typeof action.payload === "object" ? action.payload : {};
@@ -118,7 +122,8 @@ function buildLocalAssistantAnswer(question, context, forecast, { fallback = fal
   const finance = context.finances;
   const tasks = context.planner.pendingTasks;
   const events = context.planner.upcomingEvents;
-  const goals = context.goals;
+  const habits = context.habits;
+  const savings = context.savings;
   const busy = reason === "ai_rate_limited";
   // Quando a IA falhou, a resposta pronta avisa — antes ela chegava sem
   // explicação e parecia que o Pulsinho tinha "perdido o modo IA".
@@ -192,12 +197,22 @@ function buildLocalAssistantAnswer(question, context, forecast, { fallback = fal
     };
   }
 
-  if (/(metas|objetivos|progresso)/.test(text)) {
-    const names = listNames(goals);
+  if (/(habito|habitos)/.test(text)) {
+    const names = listNames(habits);
     return {
-      reply: `${prefix}${goals.length ? `Você acompanha ${goals.length} meta${goals.length === 1 ? "" : "s"}: ${names}.` : "Você ainda não cadastrou metas."}`,
+      reply: `${prefix}${habits.length ? `Você acompanha ${habits.length} hábito${habits.length === 1 ? "" : "s"}: ${names}.` : "Você ainda não criou hábitos. Dá pra criar no Planner → Hábitos."}`,
       navigationTarget: "planner",
-      followUps: ["Abrir minhas metas", "Mostrar tarefas pendentes", "Como estão minhas finanças?"],
+      followUps: ["Mostrar tarefas pendentes", "Como estão minhas finanças?"],
+      provider: "pulse-engine",
+    };
+  }
+
+  if (/(metas|objetivos)/.test(text)) {
+    const list = savings.slice(0, 3).map((g) => `${g.title} (${money(g.saved)} de ${money(g.target)})`).join(", ");
+    return {
+      reply: `${prefix}${savings.length ? `Suas metas financeiras: ${list}.` : "Você ainda não tem metas financeiras. Crie em Finanças → Controle → Metas financeiras."}`,
+      navigationTarget: "finances",
+      followUps: ["Como estão minhas finanças?", "Mostrar tarefas pendentes"],
       provider: "pulse-engine",
     };
   }

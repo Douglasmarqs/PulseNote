@@ -140,7 +140,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .pulse-kicker { margin: 0; color: var(--accent); font-size: .68rem; font-weight: 850; letter-spacing: .1em; text-transform: uppercase; }
 
 
-
 .pulse-forecast-visual { position: relative; min-width: 0; }
 .pulse-timeline-item { position: relative; display: grid; grid-template-columns: 48px 11px minmax(0, 1fr); gap: 10px; min-width: 0; padding: 12px 0; }
 .pulse-timeline-item + .pulse-timeline-item { border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
@@ -165,7 +164,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 /* Shared material language for the rest of the existing application. */
 .panel,
-.planner-goals-panel,
 .settings-card {
   border-color: var(--pulse-glass-border);
   background: var(--pulse-glass-subtle);
@@ -181,7 +179,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 /* Planner — one calm control surface, not a pile of unrelated cards. */
 #plannerView .planner-tabs { padding: 4px; border: 1px solid var(--pulse-glass-border); border-radius: 14px; background: color-mix(in srgb, var(--surface2) 62%, transparent); }
 #plannerView .planner-tabs button { min-height: 38px; padding-inline: 13px; border-radius: 10px; }
-#plannerView .planner-goals-panel { padding: 18px; border-radius: 22px; }
+
 #plannerView .planner-month-scroll { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 #plannerView .planner-month-weekdays, #plannerView .planner-month-grid { min-width: 700px; }
 #plannerView .planner-month-cell {
@@ -229,7 +227,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   #plannerView #plannerNewTaskBtn { width: 100%; min-height: 42px; justify-content: center; }
   #plannerView .planner-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; overflow: visible; }
   #plannerView .planner-tabs button { min-width: 0; padding-inline: 5px; }
-  #plannerView .planner-goals-panel { padding: 15px; }
+
   #plannerView .planner-month-scroll { overflow: hidden; }
   #plannerView .planner-month-weekdays, #plannerView .planner-month-grid { min-width: 0; }
   #plannerView .planner-month-weekdays { gap: 3px; font-size: .58rem; }

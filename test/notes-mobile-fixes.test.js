@@ -103,7 +103,7 @@ test("Planner: check rápido, desmarcar sem redesenhar o app e aviso curto", () 
   // janela da tarefa: mesmo caminho (sem festa em tela cheia)
   assert.match(app, /updateTaskStatus\(task\.id, "Concluida", \{ smooth: true \}\); renderTaskSheet\(\); \}, 220\);/);
   // demais telas uma por vez depois da animação
-  assert.match(app, /renderRestLater\(\[renderDashboard, renderTasks, renderCalendar, renderGoals, renderProfile\]\);/);
+  assert.match(app, /renderRestLater\(\[renderDashboard, renderTasks, renderCalendar, renderProfile\]\);/);
   // aviso com Desfazer: 3 s; entrada/saída rápidas
   assert.match(app, /options\.actionLabel \? 3000 :/);
   assert.match(fin, /--toast-open: 220ms;\s*--toast-close: 160ms;/);
@@ -115,28 +115,14 @@ test("Planner: check rápido, desmarcar sem redesenhar o app e aviso curto", () 
   assert.doesNotMatch(outside, /:hover/);
 });
 
-test("Metas: conclusão nova (anel + visto + faíscas), uma vez só, com Desfazer", () => {
+test("conclusões: festa antiga em tela cheia e o foco antigo não voltam", () => {
   const app = read("src/app.js");
   const refine = read("src/refine.css");
   const styles = read("src/styles.css");
-  const boards = read("src/boards.css");
-  // festa antiga em tela cheia (mascote + confete) saiu do app
   assert.doesNotMatch(app, /celebration-burst/);
   assert.doesNotMatch(styles, /celebration-burst|confettiBurst/);
   assert.match(app, /function celebrate\(message\) \{\s*showToast\(message, \{ tone: "success" \}\);\s*\}/);
-  // todas as conclusões de meta passam por celebrateGoal (sem aviso duplo nem "concluida")
-  assert.doesNotMatch(app, /celebrate\("Meta conclu/);
-  assert.match(app, /if \(now - \(goalCelebratedAt\.get\(goalId\) \|\| 0\) < 1500\) return;/);
-  assert.match(app, /function celebrateGoal\(goalId, undo = \(\) => stepGoal\(goalId, -1\)\)/);
-  assert.match(app, /showToast\("Meta concluída! Medalha desbloqueada\.", \{[^]*?actionLabel: "Desfazer",[^]*?undo\(\)/);
-  // Desfazer volta exatamente a etapa tocada (painel "Metas com etapas";
-  // o antigo "Foco da semana" saiu do Planner).
-  assert.equal((app.match(/celebrateGoal\((?:goalId|id), \(\) => toggleGoalMilestone\((?:goalId|id), msId\)\)/g) || []).length, 1);
   assert.doesNotMatch(app, /plannerFocusIndex|pinFocus/);
-  // +1 numa meta não redesenha o app inteiro
-  assert.match(app, /renderPlannerGoalsStrip\(\);\s*renderGoals\(\);\s*renderRestLater\(\[renderDashboard, renderProfile\]\);/);
-  // o CSS do antigo foco (.wf) saiu junto com ele
   assert.doesNotMatch(refine, /\.wf[-\s.{]/);
-  assert.match(boards, /\.pf-ring\.is-popping \{ animation: pfPop/);
-  assert.doesNotMatch(boards, /\.pf-ring\.is-complete \{ animation/);
 });
+

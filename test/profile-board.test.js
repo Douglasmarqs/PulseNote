@@ -8,7 +8,7 @@ const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8")
 
 test("perfil mantém os IDs usados pelo app e ganha a nova estrutura", () => {
   const html = read("src/index.html");
-  for (const id of ["profileAvatarPreview", "profileNameLabel", "profileEmailLabel", "profileLevelLabel", "profileLevelBadge", "profileLevelBar", "profileLevelXpLabel", "profileStatStreak", "profileStatTasks", "profileStatGoals", "profileStatNotes", "profileAchievementCount", "profileAchievements", "profileNextAchievement", "profilePlanChip"]) {
+  for (const id of ["profileAvatarPreview", "profileNameLabel", "profileEmailLabel", "profileLevelLabel", "profileLevelBadge", "profileLevelBar", "profileLevelXpLabel", "profileStatStreak", "profileStatTasks", "profileStatHabits", "profileStatNotes", "profileAchievementCount", "profileAchievements", "profileNextAchievement", "profilePlanChip"]) {
     assert.match(html, new RegExp(`id="${id}"`), `faltou #${id}`);
   }
   assert.match(html, /data-pf-filter="unlocked"/);
