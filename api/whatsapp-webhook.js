@@ -2066,6 +2066,11 @@ Pode falar comigo do seu jeito, como numa conversa normal — não precisa decor
 "qual a senha do wifi que anotei?" — respondo com base nas suas notas
 📷 foto com legenda "nota" — transcrevo e salvo com sua confirmação
 
+☑️ *Checklists*
+"lista de mercado: 2 leite, pão e café" — crio a lista com quantidades
+"põe ovos na lista do mercado" · "peguei o leite e o pão" (marco) · "desmarca o pão"
+"o que falta na lista do mercado?" · "limpa o carrinho" (tiro os marcados, com sua confirmação)
+
 📄 *PDF na hora*
 "transforma minha nota da viagem em PDF" · "faz um PDF com essa lista" — te mando o arquivo aqui
 (imagens e planilhas eu ainda não gero — te mostro em texto ou em PDF)
@@ -2101,6 +2106,7 @@ Eu sou o *Pulsinho*, seu assistente. O que você me mandar aqui entra direto no 
 ⏰ me lembra de pagar o aluguel dia 5 às 9h
 ✅ tarefa: enviar o relatório sexta
 📅 o que tenho amanhã?
+☑️ lista de mercado: 2 leite, pão e café
 💬 como estão minhas finanças?
 
 🎙️ Pode mandar *áudio* e 📷 *foto* de comprovante ou boleto que eu leio e registro.`,

@@ -166,7 +166,7 @@ function greetingLine(kind, name, seed) {
   return `${seededPick(["Oi", "Olá", "E aí"], seed)}${who}! ${GREETING_EMOJI.hi}`;
 }
 
-const CAPABILITIES = "Pode falar do seu jeito: eu registro gastos e receitas (“gastei 32 no almoço”), crio tarefas e lembretes (“me lembra de pagar a luz sexta às 9h”), marco compromissos, anoto ideias, acompanho metas, respondo dúvidas sobre suas finanças e sua agenda e, pelo WhatsApp, te mando relatórios e documentos em PDF na hora. E também dá pra só conversar 😉";
+const CAPABILITIES = "Pode falar do seu jeito: eu registro gastos e receitas (“gastei 32 no almoço”), crio tarefas e lembretes (“me lembra de pagar a luz sexta às 9h”), marco compromissos, anoto ideias, monto e marco checklists (“lista de mercado: leite e pão”, “peguei o leite”), acompanho metas, respondo dúvidas sobre suas finanças e sua agenda e, pelo WhatsApp, te mando relatórios e documentos em PDF na hora. E também dá pra só conversar 😉";
 
 function buildSmallTalkReply(small, { name, state, now, channel, seed }) {
   const n = firstName(name);
@@ -248,7 +248,10 @@ function notesForContext(state, message) {
     const limit = position < 4 ? 900 : 240;
     const content = budget > 0 ? full.slice(0, Math.min(limit, budget)) : "";
     budget -= content.length;
-    const checklist = asArray(note.checklist).slice(0, 12).map((item) => `${item?.done ? "[x]" : "[ ]"} ${String(item?.text || item?.title || "").slice(0, 80)}`).filter((line) => line.length > 4);
+    const checklist = asArray(note.checklist).slice(0, position < 3 ? 40 : 12).map((item) => {
+      const qty = Math.round(Number(item?.qty) || 1);
+      return `${item?.done ? "[x]" : "[ ]"} ${qty > 1 ? `${qty}× ` : ""}${String(item?.text || item?.title || "").slice(0, 80)}`;
+    }).filter((line) => line.length > 4);
     return {
       id: note.id,
       title: String(note.title || "Nota sem título").slice(0, 80),
@@ -385,6 +388,13 @@ QUANDO CRIAR AÇÕES
 • add_note: guardar uma informação/ideia ("anota que...", "anota: ...", "salva isso", "guarda essa ideia"). Em "content" coloque o texto que a pessoa quer guardar exatamente com as palavras dela (sem o "anota:"); em "title", um rótulo curto de 2 a 6 palavras.
 • add_goal / update_goal: criar meta (precisa de alvo numérico) ou registrar avanço ("avancei 200 na meta X" → mode "delta"; "já estou em 3 livros" → mode "absolute").
 • complete_task: "terminei/concluí/já fiz X".
+• CHECKLIST (lista de compras, de tarefas, de mala, de mudança… é uma nota com itens marcáveis):
+  – add_checklist: "faz uma lista de mercado: leite, pão e café", "cria um checklist da viagem com…". title = nome curto da lista; items = cada item separado, como a pessoa escreveu (quantidade na frente: "2 leite").
+  – append_checklist_items: "põe café na lista do mercado", "adiciona protetor na lista da viagem". query = nome da lista; items = os itens novos. Se a lista não existir, o sistema cria.
+  – check_checklist_items: "peguei o leite e o pão", "comprei o café", "marca a passagem como feita" (done true); "desmarca o pão" (done false); "marca tudo" (all true). query = nome da lista quando a pessoa disser; sem nome, o sistema acha a lista que tem o item.
+  – remove_checklist_items: "tira o leite da lista" (items) ou "limpa os itens marcados / limpa o carrinho" (all true). Sempre pede confirmação.
+  – "o que falta na lista do mercado?" é consulta: responda pela checklist da nota no CONTEXTO ([ ] falta, [x] feito).
+  – Uma lista de itens NÃO é add_note nem várias add_task.
 • edit_transaction: correção de um lançamento ("errei, foi 40", "na verdade foi ontem", "muda a categoria pra mercado"). Sem alvo claro, é o lançamento mais recente da conversa.
 • delete_task / delete_note / delete_event / delete_transaction: pedidos de excluir. Use o id do CONTEXTO quando der. O sistema SEMPRE pede confirmação antes de excluir.
 • Se a pessoa confirmar algo que você mesmo sugeriu na mensagem anterior ("sim", "pode", "bora", "faz isso"), crie a ação correspondente.
@@ -408,6 +418,9 @@ reminderMinutes: minutos de antecedência do aviso (0 = na hora)
 priority: "Baixa" | "Media" | "Alta"
 location: local do compromisso
 target: alvo numérico da meta
+items: lista de itens da checklist (um texto por item)
+done: true marca, false desmarca (check_checklist_items)
+all: true para "marca tudo" ou "limpa os marcados"
 value: número do avanço da meta; mode: "delta" | "absolute"
 targetId: id de um item existente do CONTEXTO (tarefa, meta, nota, compromisso ou lançamento)
 query: palavras que identificam o item existente quando não houver id
@@ -460,6 +473,7 @@ const GEMINI_SCHEMA = {
           priority: { type: "string", enum: ["Baixa", "Media", "Alta"] }, location: { type: "string" },
           target: { type: "number" }, value: { type: "number" }, mode: { type: "string", enum: ["delta", "absolute"] },
           targetId: { type: "string" }, query: { type: "string" },
+          items: { type: "array", items: { type: "string" } }, done: { type: "boolean" }, all: { type: "boolean" },
         },
         required: ["type"],
       },
