@@ -101,24 +101,24 @@
   /* Balão de fala do Pulsinho no visual do PulseNote: vidro índigo com
      borda em degradê (as cores do próprio Pulsinho), brilho suave e um
      rabinho curvo que sai da borda até a boca dele. */
-  .bd-chat-teaser {
+  .bd-chat-teaser, .bd-chat-skin {
     --pb-a: #f1eeff; --pb-b: #f6f4ff; --pb-c: #fbf4ff;
     --pb-edge: #8f80ff; --pb-edge-mid: rgba(143, 128, 255, .34); --pb-edge-end: rgba(192, 125, 255, .62);
-    --pb-text: #1d1842; --pb-hl: #4a3df0; --pb-mark: rgba(124, 108, 255, .2);
+    --pb-text: #262150; --pb-hl: #4f43e6; --pb-mark: rgba(106, 92, 255, .55);
     --pb-glow: rgba(83, 72, 253, .16); --pb-shine: rgba(255, 255, 255, .9); --pb-ecg: rgba(106, 92, 255, .22);
   }
-  :root[data-theme="dark"] .bd-chat-teaser, :root[data-theme="aurora"] .bd-chat-teaser, :root[data-theme="eclipse"] .bd-chat-teaser {
+  :root[data-theme="dark"] :is(.bd-chat-teaser, .bd-chat-skin), :root[data-theme="aurora"] :is(.bd-chat-teaser, .bd-chat-skin), :root[data-theme="eclipse"] :is(.bd-chat-teaser, .bd-chat-skin) {
     --pb-a: color-mix(in srgb, #6a5cff 30%, var(--bd-card)); --pb-b: color-mix(in srgb, #5348fd 17%, var(--bd-card)); --pb-c: color-mix(in srgb, #c07dff 17%, var(--bd-card));
     --pb-edge: #9488ff; --pb-edge-mid: rgba(148, 136, 255, .22); --pb-edge-end: rgba(192, 125, 255, .55);
-    --pb-text: #f3f1ff; --pb-hl: #ffffff; --pb-mark: rgba(139, 120, 255, .5);
-    --pb-glow: rgba(77, 64, 249, .42); --pb-shine: rgba(255, 255, 255, .12); --pb-ecg: rgba(169, 158, 255, .26);
+    --pb-text: #e9e6ff; --pb-hl: #cdc4ff; --pb-mark: rgba(176, 160, 255, .6);
+    --pb-glow: rgba(77, 64, 249, .42); --pb-shine: rgba(255, 255, 255, .12); --pb-ecg: rgba(169, 158, 255, .26); --pb-sheen: rgba(190, 180, 255, .1);
   }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) .bd-chat-teaser {
+    :root:not([data-theme="light"]) :is(.bd-chat-teaser, .bd-chat-skin) {
       --pb-a: color-mix(in srgb, #6a5cff 30%, var(--bd-card)); --pb-b: color-mix(in srgb, #5348fd 17%, var(--bd-card)); --pb-c: color-mix(in srgb, #c07dff 17%, var(--bd-card));
       --pb-edge: #9488ff; --pb-edge-mid: rgba(148, 136, 255, .22); --pb-edge-end: rgba(192, 125, 255, .55);
-      --pb-text: #f3f1ff; --pb-hl: #ffffff; --pb-mark: rgba(139, 120, 255, .5);
-      --pb-glow: rgba(77, 64, 249, .42); --pb-shine: rgba(255, 255, 255, .12); --pb-ecg: rgba(169, 158, 255, .26);
+      --pb-text: #e9e6ff; --pb-hl: #cdc4ff; --pb-mark: rgba(176, 160, 255, .6);
+      --pb-glow: rgba(77, 64, 249, .42); --pb-shine: rgba(255, 255, 255, .12); --pb-ecg: rgba(169, 158, 255, .26); --pb-sheen: rgba(190, 180, 255, .1);
     }
   }
   .bd-teaser-body { display: grid; gap: 7px; min-width: 0; }
@@ -138,6 +138,11 @@
     transition: transform .26s cubic-bezier(.2,.9,.3,1);
     touch-action: pan-y; transform-origin: 0% 30%;
   }
+  /* Reflexo de vidro no alto do balão (atrás do texto). */
+  .bd-teaser-bubble::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+    background: radial-gradient(120% 90% at 0% 0%, var(--pb-sheen, rgba(255, 255, 255, .55)), transparent 58%);
+  }
   .bd-teaser-bubble.is-dragging { transition: none; }
   /* Rabinho preso na parte reta da borda esquerda (abaixo do canto). */
   .bd-teaser-tail { position: absolute; left: -21.5px; top: -1.5px; width: 30px; height: 40px; overflow: visible; pointer-events: none; z-index: 1; }
@@ -153,7 +158,7 @@
   @keyframes pnEcg { 0% { stroke-dashoffset: 16; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { stroke-dashoffset: -96; opacity: 0; } }
   .bd-teaser-open:active .bd-teaser-bubble:not(.is-dragging) { transform: scale(.985); }
   .bd-teaser-open:focus-visible .bd-teaser-bubble { outline: 2px solid var(--bd-primary-2); outline-offset: 3px; }
-  .bd-teaser-text { font-size: 15.5px; line-height: 1.42; font-weight: 600; color: var(--pb-text); text-wrap: pretty; }
+  .bd-teaser-text { font-size: 15px; line-height: 1.46; font-weight: 500; letter-spacing: -.003em; color: var(--pb-text); text-wrap: pretty; }
   /* Tópico da fala: pílula translúcida na cor do assunto, como os selos do app. */
   .bd-teaser-bubble .bd-teaser-topic {
     height: 22px; color: var(--tc); background: color-mix(in srgb, var(--tc) 14%, transparent);
@@ -195,17 +200,17 @@
   .bd-teaser-slide.is-active .bd-teaser-topic { animation: pnTopicIn .42s cubic-bezier(.2,.9,.3,1.2) both; }
   .bd-teaser-slide.is-active .bd-tw { animation: pnWordIn .4s cubic-bezier(.2,.8,.25,1) both; animation-delay: calc(120ms + var(--w) * 34ms); }
   @keyframes pnTopicIn { from { opacity: 0; transform: translateY(4px) scale(.86); } }
-  @keyframes pnWordIn { 0% { opacity: 0; transform: translateY(.3em) scale(.55); } 60% { opacity: 1; transform: scale(1.08); } 100% { opacity: 1; transform: none; } }
-  /* Trecho em destaque: negrito e um marca-texto nas cores do Pulsinho que
-     passa por baixo logo depois que as palavras chegam. */
+  @keyframes pnWordIn { 0% { opacity: 0; transform: translateY(.42em) scale(.9); } 70% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+  /* Trecho em destaque: discreto — só um tom lilás, um pouco mais de peso
+     e um traço fino por baixo que se desenha depois que as palavras chegam. */
   .bd-teaser-hl {
-    font-weight: 800; color: var(--pb-hl);
-    background-image: linear-gradient(90deg, var(--pb-mark), color-mix(in srgb, #c07dff 40%, var(--pb-mark)));
-    background-repeat: no-repeat; background-position: 0 90%; background-size: 100% .4em; border-radius: 3px;
+    font-weight: 620; color: var(--pb-hl);
+    background-image: linear-gradient(90deg, var(--pb-mark), color-mix(in srgb, #c07dff 70%, transparent));
+    background-repeat: no-repeat; background-position: 0 100%; background-size: 100% 1.5px;
     -webkit-box-decoration-break: clone; box-decoration-break: clone;
   }
-  .bd-teaser-slide.is-active .bd-teaser-hl { animation: pnHl .5s cubic-bezier(.4,0,.2,1) both; animation-delay: calc(220ms + var(--w) * 34ms); }
-  @keyframes pnHl { from { background-size: 0% .4em; } }
+  .bd-teaser-slide.is-active .bd-teaser-hl { animation: pnHl .55s cubic-bezier(.4,0,.2,1) both; animation-delay: calc(220ms + var(--w) * 34ms); }
+  @keyframes pnHl { from { background-size: 0% 1.5px; } }
   /* Enquanto as palavras chegam, a boquinha (o traço do batimento) mexe. */
   .bd-chat-teaser.is-talking .bd-teaser-mascot .bd-mascot__pulse { animation: pnMouth .2s ease-in-out infinite alternate; transform-origin: 50% 50%; }
   @keyframes pnMouth { from { transform: scaleY(.7); } to { transform: scaleY(2.1); } }
@@ -227,7 +232,9 @@
   /* Atalhos numa linha só (desliza para o lado se não couber), até a borda do cartão. */
   .bd-teaser-actions { margin-right: -14px; padding-left: 60px; min-width: 0; }
   .bd-teaser-set {
-    display: flex; gap: 8px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding-right: 14px;
+    display: flex; gap: 8px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+    /* Folga em volta para a sombra do atalho principal não ser cortada pela faixa rolável. */
+    padding: 4px 14px 14px 8px; margin: -4px 0 -14px -8px;
     opacity: 0; visibility: hidden; transition: opacity .18s ease, visibility 0s linear .18s;
   }
   .bd-teaser-set.is-active { opacity: 1; visibility: visible; transition: none; }
@@ -252,7 +259,7 @@
   @media (max-width: 359px) { .bd-chat-teaser.is-tour .bd-teaser-count { display: none; } .bd-chat-teaser.is-tour .bd-teaser-steps { margin-left: auto; } }
 
   .bd-teaser-chip {
-    display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; height: 34px; padding: 0 14px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; height: 34px; padding: 0 14px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
     border: 1px solid color-mix(in srgb, var(--bd-primary) 32%, var(--bd-line)); background: color-mix(in srgb, var(--bd-primary) 8%, var(--bd-card));
     color: var(--bd-primary-ink); transition: transform .12s ease, background .15s ease;
   }
@@ -270,6 +277,16 @@
   .bd-chat-ghost { pointer-events: none; }
   .bd-chat-ghost .bd-teaser-mascot, .bd-chat-ghost .bd-teaser-online { visibility: hidden; }
   .bd-chat-ghost *, .bd-chat-ghost *::after { animation: none !important; }
+
+  /* "Pele" do balão na transição: por cima da conversa, com as cores do
+     balão e uma cópia da fala no lugar exato dela. A tela cresce a partir
+     do balão (e se fecha de volta nele) sem troca brusca de cor. */
+  .bd-chat-skin {
+    position: absolute; inset: 0; z-index: 40; pointer-events: none; border-radius: inherit; overflow: hidden;
+    background: radial-gradient(150% 75% at var(--sx, 30%) var(--sy, 30%), var(--pb-a) 0%, var(--pb-b) 50%, var(--pb-c) 100%);
+  }
+  .bd-chat-skin .bd-teaser-bubble { position: absolute; margin: 0; filter: none; transition: none; will-change: transform, opacity; }
+  .bd-chat-skin *, .bd-chat-skin *::after { animation: none !important; }
 
   /* Conversa aberta a partir do balão: tela cheia, como um app de mensagens. */
   .bd-chat.is-convo.from-teaser { left: 8px; right: 8px; border-radius: 22px !important; }

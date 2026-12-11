@@ -82,10 +82,10 @@ test("conversa: sugestão 'O que você sabe fazer?' e hábitos na apresentação
 });
 
 test("versões de cache do balão novo", () => {
-  assert.match(html, /\/src\/app\.js\?v=110/);
-  assert.match(html, /\/src\/refine\.css\?v=14/);
-  assert.match(read("src/sw.js"), /const CACHE_NAME = "pulsenote-v123";/);
-  for (const file of ["src/app/profile.js", "src/app/recurring.js", "src/app/xlsx-export.js"]) assert.match(read(file), /app\.js\?v=110/);
+  assert.match(html, /\/src\/app\.js\?v=111/);
+  assert.match(html, /\/src\/refine\.css\?v=15/);
+  assert.match(read("src/sw.js"), /const CACHE_NAME = "pulsenote-v124";/);
+  for (const file of ["src/app/profile.js", "src/app/recurring.js", "src/app/xlsx-export.js"]) assert.match(read(file), /app\.js\?v=111/);
 });
 
 test("balão no visual do site: vidro índigo, borda em degradê, rabinho e batimento", () => {
@@ -98,8 +98,8 @@ test("balão no visual do site: vidro índigo, borda em degradê, rabinho e bati
   assert.match(css, /\.bd-teaser-tail \{ position: absolute; left: -21\.5px; top: -1\.5px;/);
   assert.match(css, /\.bd-tail-paper \{ fill: var\(--pb-a\); \}/);
   // Tema escuro: índigo misturado à cor do cartão (manual e pelo sistema).
-  assert.match(css, /:root\[data-theme="dark"\] \.bd-chat-teaser, :root\[data-theme="aurora"\] \.bd-chat-teaser, :root\[data-theme="eclipse"\] \.bd-chat-teaser \{\s*--pb-a: color-mix\(in srgb, #6a5cff 30%, var\(--bd-card\)\);/);
-  assert.match(css, /:root:not\(\[data-theme="light"\]\) \.bd-chat-teaser \{\s*--pb-a: color-mix/);
+  assert.match(css, /:root\[data-theme="dark"\] :is\(\.bd-chat-teaser, \.bd-chat-skin\), :root\[data-theme="aurora"\] :is\(\.bd-chat-teaser, \.bd-chat-skin\), :root\[data-theme="eclipse"\] :is\(\.bd-chat-teaser, \.bd-chat-skin\) \{\s*--pb-a: color-mix\(in srgb, #6a5cff 30%, var\(--bd-card\)\);/);
+  assert.match(css, /:root:not\(\[data-theme="light"\]\) :is\(\.bd-chat-teaser, \.bd-chat-skin\) \{\s*--pb-a: color-mix/);
   assert.match(css, /\.bd-teaser-topic\.tone-amber \{ --tc: #9a5600; \}/);
   assert.match(css, /:root:not\(\[data-theme="light"\]\) \.bd-teaser-topic\.tone-amber \{ --tc: #ffc86b; \}/);
   // Pulso de luz no batimento enquanto ele fala.
@@ -118,4 +118,31 @@ test("Configurações: WhatsApp conectado mostra só o status, sem o número", (
   assert.match(app, /setText\("stQuickWaSub", linked \? "Conectado" : "Anote gastos e tarefas por mensagem"\);/);
   assert.match(app, /set\("stWaStatus", linked \? "Conectado" : "Desconectado"\);/);
   assert.doesNotMatch(app, /Conectado • \+\$\{state\.whatsappLinkedPhone\}/);
+});
+
+test("letras do balão mais leves: destaque discreto (tom lilás e traço fino)", () => {
+  assert.match(css, /\.bd-teaser-text \{ font-size: 15px; line-height: 1\.46; font-weight: 500;/);
+  const hl = css.slice(css.indexOf("  .bd-teaser-hl {"), css.indexOf("}", css.indexOf("  .bd-teaser-hl {")));
+  assert.match(hl, /font-weight: 620;/);
+  assert.match(hl, /background-position: 0 100%; background-size: 100% 1\.5px;/);
+  assert.doesNotMatch(hl, /font-weight: 800|\.4em/, "nada de negrito pesado nem marca-texto grosso");
+  assert.match(css, /@keyframes pnHl \{ from \{ background-size: 0% 1\.5px; \} \}/);
+  // Escuro: lilás em vez de branco puro.
+  assert.match(css, /--pb-text: #e9e6ff; --pb-hl: #cdc4ff;/);
+  // A sombra do atalho principal não é cortada pela faixa rolável.
+  assert.match(css, /padding: 4px 14px 14px 8px; margin: -4px 0 -14px -8px;/);
+});
+
+test("transição balão ↔ conversa: a tela nasce do balão de fala e volta para ele", () => {
+  const app = read("src/app.js");
+  assert.match(app, /function pulsinhoMorphSkin\(chat, bubbleRect, box\)/);
+  assert.match(app, /const bubbleFrom = teaser \? chat\.querySelector\("#bdChatTeaser \.bd-teaser-bubble"\)\?\.getBoundingClientRect\(\) : null;/);
+  assert.match(app, /clipPath: pulsinhoClipFor\(landing, box, 20\)/, "fecha no balão de fala, não no cartão inteiro");
+  // Mensagens surgem com o mesmo "pop" da conversa, a partir do rabinho de quem falou.
+  assert.match(app, /pulsinhoVisibleItems\(chat\)\.reverse\(\)\.forEach/);
+  assert.match(app, /transform: "translateY\(12px\) scale\(\.92\)", transformOrigin: origin/);
+  // O Pulsinho pousa depois do recolhimento: nunca falta no balão.
+  assert.match(app, /duration: PULSINHO_MORPH_CLOSE_MS \+ 30, back: true/);
+  assert.match(css, /\.bd-chat-skin \{[^}]*position: absolute; inset: 0;[^}]*pointer-events: none;/);
+  assert.match(css, /:root:not\(\[data-theme="light"\]\) :is\(\.bd-chat-teaser, \.bd-chat-skin\)/);
 });

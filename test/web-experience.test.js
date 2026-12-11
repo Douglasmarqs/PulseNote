@@ -263,10 +263,11 @@ test("Pulsinho: abertura e fechamento com coreografia", () => {
   assert.match(app, /pulsinhoFlyMascot\(teaserMascot, mascotFrom, landAt/);
   assert.match(app, /pulsinhoFlyMascot\(headMascot, headMascot\.getBoundingClientRect\(\), mascotTo/);
   // a tela cresce a partir do balão; pulso desenhado ao pousar
-  assert.match(app, /\], \{ duration: 420, easing: "cubic-bezier\(\.32,\.72,0,1\)" \}\);[\s\S]{0,400}?playPulsinhoOpenChoreography/);
-  // Troca cruzada: o balão fica por baixo (cópia inerte) e a conversa nasce dele.
+  assert.match(app, /\], \{ duration: PULSINHO_MORPH_OPEN_MS, easing: "cubic-bezier\(\.3,\.75,\.12,1\)" \}\);[\s\S]{0,1400}?playPulsinhoOpenChoreography/);
+  // O balão fica por baixo (cópia inerte) e a conversa nasce dele: a pele do
+  // balão (mesmas cores e a mesma fala) cobre a tela e se desfaz.
   assert.match(app, /placeholder\.classList\.add\("bd-chat-ghost"\)/);
-  assert.match(app, /chat\.animate\(\[\{ opacity: 0 \}, \{ opacity: 1, offset: 0\.42 \}, \{ opacity: 1 \}\]/);
+  assert.match(app, /const skin = pulsinhoMorphSkin\(chat, origin, to\);/);
   assert.match(app, /strokeDashoffset: `\$\{len\}`/);
 });
 

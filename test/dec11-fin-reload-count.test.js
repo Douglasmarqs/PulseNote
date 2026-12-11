@@ -24,5 +24,5 @@ test("320px: Automação, topo de Finanças e Membros sem cortes", () => {
   assert.match(block, /\.bf-auto, \.bf-auto-nav \{ grid-template-columns: minmax\(0, 1fr\); \}/);
   assert.match(block, /#finWorkspaceSelect \{ padding: 0 24px 0 10px;/);
   assert.match(block, /\.bf-members \.bf-head-btn span \{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset\(50%\);/);
-  assert.match(html, /\/src\/refine\.css\?v=14/);
+  assert.match(html, /\/src\/refine\.css\?v=15/);
 });
