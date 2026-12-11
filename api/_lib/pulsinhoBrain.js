@@ -21,8 +21,7 @@ const { fetchGeminiJson, fetchGeminiGrounded, geminiAllowedForPersonalText, GEMI
 const { buildFinanceForecast } = require("./financeForecast");
 const { normalizeActions, ACTION_TYPES, formatWhen, money, addDays } = require("./pulsinhoActions");
 const { categoryHabits } = require("./financeCategories");
-const { challengeProgress } = require("./challenges");
-const { activeChallenges, challengeTitle } = require("./challengeMessages");
+const H = require("./habits");
 
 const TIME_ZONE = "America/Sao_Paulo";
 const NAVIGATION_TARGETS = new Set(["dashboard", "finances", "planner", "notes", "settings", "profile"]);
@@ -168,7 +167,7 @@ function greetingLine(kind, name, seed) {
   return `${seededPick(["Oi", "Olá", "E aí"], seed)}${who}! ${GREETING_EMOJI.hi}`;
 }
 
-const CAPABILITIES = "Pode falar do seu jeito: eu registro gastos e receitas (“gastei 32 no almoço”), crio tarefas e lembretes (“me lembra de pagar a luz sexta às 9h”), marco compromissos, anoto ideias, monto e marco checklists (“lista de mercado: leite e pão”, “peguei o leite”), acompanho metas, respondo dúvidas sobre suas finanças e sua agenda e, pelo WhatsApp, te mando relatórios e documentos em PDF na hora. E também dá pra só conversar 😉";
+const CAPABILITIES = "Pode falar do seu jeito: eu registro gastos e receitas (“gastei 32 no almoço”), crio tarefas e lembretes (“me lembra de pagar a luz sexta às 9h”), marco compromissos, anoto ideias, monto e marco checklists (“lista de mercado: leite e pão”, “peguei o leite”), acompanho seus hábitos (“fiz academia”, “bebi 2 copos”), acompanho metas, respondo dúvidas sobre suas finanças e sua agenda e, pelo WhatsApp, te mando relatórios e documentos em PDF na hora. E também dá pra só conversar 😉";
 
 function buildSmallTalkReply(small, { name, state, now, channel, seed }) {
   const n = firstName(name);
@@ -295,35 +294,36 @@ function monthlyHistory(finances, today) {
   }).filter(Boolean);
 }
 
-// Desafios do mês (Planner): o mesmo cálculo da tela, para o Pulsinho
-// responder "como estou no desafio do mercado?" com os números certos.
-// Gasto com categoria usa o Limite da categoria (fonte da verdade).
-function challengesForContext(state, ws, today) {
-  return activeChallenges(state)
-    .filter((ch) => ch.kind === "tasks" || ch.workspaceId === ws)
-    .slice(0, 8)
-    .map((ch) => {
-      const p = challengeProgress(ch, {
-        finances: state?.finances, tasks: state?.tasks, savingsGoals: state?.savingsGoals, scheduledFinances: state?.scheduledFinances,
-      }, today);
-      const tipo = {
-        spend: "gastar no máximo",
-        save: ch.savingsId ? "guardar na caixinha até a data" : "sobrar no mês",
-        nospend: "dias sem gastar",
-        tasks: "tarefas concluídas na semana",
-        bills: "contas pagas até o vencimento",
-      }[ch.kind];
-      return {
-        id: ch.id, tipo, titulo: challengeTitle(state, ch), categoria: ch.categoryId || "",
-        alvo: ch.kind === "bills" ? p.total : ch.target, atual: p.value,
-        situacao: { ok: "no ritmo", warn: "atenção", over: ch.kind === "bills" ? "conta paga com atraso" : "passou do limite", done: "concluído", lost: "caixinha excluída" }[p.status] || p.status,
-        diasRestantes: p.daysLeft, sequencia: p.streak || 0, // meses seguidos (tarefas: semanas)
-        ...(p.remaining !== undefined ? { falta: p.remaining } : {}),
-        ...(p.perDay ? { porDia: p.perDay } : {}),
-        ...(ch.kind === "save" && ch.savingsId ? { caixinha: p.savingsName || "", prazo: p.deadline } : {}),
-        ...(ch.kind === "bills" && p.next ? { proximaConta: `${p.next.description} em ${p.next.due}` } : {}),
-      };
-    });
+// Hábitos (Planner → Hábitos): o mesmo cálculo da tela, para o Pulsinho
+// responder "como estão meus hábitos?" e marcar pelo nome certo.
+const HABIT_STATE_TEXT = {
+  done: "feito", extra: "feito (dia extra)", sofar: "até agora sem gasto", open: "falta", missed: "não feito",
+  off: "folga hoje", rest: "meta da semana já batida", before: "criado depois", future: "—",
+};
+function habitsForContext(state, today) {
+  const habits = H.normalizeHabits(state?.habits);
+  if (!habits.length) return { lista: [], hoje: "nenhum hábito criado" };
+  const index = H.habitIndex(state || {});
+  const t = H.habitsToday(habits, today, index);
+  const lista = habits.slice(0, 20).map((habit) => {
+    const item = t.items.find((i) => i.habit.id === habit.id);
+    const streak = H.habitStreak(habit, today, index);
+    const week = H.habitWeek(habit, today, index);
+    const weekDone = week.filter((d) => ["done", "extra", "sofar"].includes(d.state)).length;
+    const weekPlanned = habit.schedule.type === "weekly" ? habit.schedule.times : week.filter((d) => !["off", "before", "extra"].includes(d.state)).length;
+    const autoText = { nospend: "automático: dia sem gasto com restaurante/delivery", save: "automático: guardar dinheiro numa caixinha", journal: "automático: escrever uma nota", tasks: `automático: concluir ${habit.target} tarefas` }[habit.auto];
+    return {
+      id: habit.id,
+      nome: habit.name,
+      tipo: autoText || (habit.kind === "count" ? `contar (${habit.target} ${habit.unit} por dia)` : "marcar feito"),
+      quando: H.habitScheduleLabel(habit),
+      ...(habit.reminder ? { lembrete: habit.reminder } : {}),
+      hoje: habit.paused ? "pausado" : habit.kind === "count" ? `${item?.value || 0} de ${habit.target} ${habit.unit}` : HABIT_STATE_TEXT[item?.state] || "",
+      sequencia: `${streak.count} ${streak.unit === "semana" ? (streak.count === 1 ? "semana" : "semanas") : (streak.count === 1 ? "dia" : "dias")}`,
+      semana: habit.schedule.type === "weekly" ? `${H.habitWeekCount(habit, H.weekStartOf(today), today, index)} de ${weekPlanned} vezes` : `${weekDone} de ${weekPlanned} dias`,
+    };
+  });
+  return { lista, hoje: t.due ? `${t.done} de ${t.due} feitos` : "nenhum previsto para hoje" };
 }
 
 function buildBrainContext(state, { now, workspaceId, workspaceName = "", lastFinanceEntry, message = "" } = {}) {
@@ -380,7 +380,7 @@ function buildBrainContext(state, { now, workspaceId, workspaceName = "", lastFi
       .slice(0, 25)
       .map(({ id, title, date, time, location }) => ({ id, title: String(title || "").slice(0, 100), date, time: time || "", location: location && location !== "Sem local" ? location : "" })),
     metas: asArray(state?.goals).slice(0, 12).map(({ id, title, current, target }) => ({ id, title: String(title || "").slice(0, 100), current, target })),
-    desafiosDoMes: challengesForContext(state, ws, today),
+    habitos: habitsForContext(state, today),
     leituraDasNotas: state?.aiReadNotes === false ? "desativada pela pessoa (só títulos)" : "permitida",
     notas: notesForContext(state, message),
   };
@@ -421,7 +421,11 @@ QUANDO CRIAR AÇÕES
 • add_event: compromisso com dia marcado (reunião, consulta, aniversário, viagem, aula). Sem data clara, pergunte a data em vez de criar.
 • add_note: guardar uma informação/ideia ("anota que...", "anota: ...", "salva isso", "guarda essa ideia"). Em "content" coloque o texto que a pessoa quer guardar exatamente com as palavras dela (sem o "anota:"); em "title", um rótulo curto de 2 a 6 palavras.
 • add_goal / update_goal: criar meta (precisa de alvo numérico) ou registrar avanço ("avancei 200 na meta X" → mode "delta"; "já estou em 3 livros" → mode "absolute").
-• DESAFIOS do mês ("como estou no desafio do mercado?", "vou bater o desafio?"): responda com os números de "desafiosDoMes" do CONTEXTO (atual x alvo, falta, porDia, situação, dias restantes). Eles são calculados sozinhos pelos lançamentos, caixinhas, contas a pagar e tarefas — não existe ação para avançar um desafio; para criar ou mudar um, oriente: Planner → Desafios.
+• HÁBITOS (Planner → Hábitos; estão em "habitos" do CONTEXTO):
+  – check_habit: a pessoa conta que fez um hábito que EXISTE em habitos.lista ("fiz academia", "bebi 2 copos de água", "li hoje", "meditei ontem"). query = nome do hábito (ou targetId); amount = quantidade nos hábitos de contar ("bebi 500ml" num hábito de copos = 2); date = o dia, se não for hoje; done false para "desmarca a academia". Hábitos "automático" marcam sozinhos — explique isso em vez de criar ação.
+  – add_habit: "quero criar o hábito de ler", "academia seg, qua e sex às 18h", "beber 8 copos de água por dia", "meditar 3x por semana", "ficar sem delivery". title = nome curto ("Ler 10 minutos", "Beber água"); days = dias certos ("seg","qua","sex"); timesPerWeek = vezes por semana; target + unit para hábitos de contar (8, "copos"); time = horário do lembrete só se a pessoa disser.
+  – "como estão meus hábitos?", "quantos dias seguidos de academia?" são consultas: responda por habitos (hoje, sequencia, semana).
+  – Tarefa ≠ hábito: "terminei o relatório" é complete_task; hábito é o que se repete.
 • complete_task: "terminei/concluí/já fiz X".
 • CHECKLIST (lista de compras, de tarefas, de mala, de mudança… é uma nota com itens marcáveis):
   – add_checklist: "faz uma lista de mercado: leite, pão e café", "cria um checklist da viagem com…". title = nome curto da lista; items = cada item separado, como a pessoa escreveu (quantidade na frente: "2 leite").
@@ -454,6 +458,7 @@ priority: "Baixa" | "Media" | "Alta"
 location: local do compromisso
 target: alvo numérico da meta
 items: lista de itens da checklist (um texto por item)
+days: dias da semana do hábito ("seg","qua","sex"); timesPerWeek: vezes por semana; unit: unidade do hábito de contar ("copos", "páginas")
 done: true marca, false desmarca (check_checklist_items)
 all: true para "marca tudo" ou "limpa os marcados"
 value: número do avanço da meta; mode: "delta" | "absolute"
@@ -509,6 +514,7 @@ const GEMINI_SCHEMA = {
           target: { type: "number" }, value: { type: "number" }, mode: { type: "string", enum: ["delta", "absolute"] },
           targetId: { type: "string" }, query: { type: "string" },
           items: { type: "array", items: { type: "string" } }, done: { type: "boolean" }, all: { type: "boolean" },
+          days: { type: "array", items: { type: "string" } }, timesPerWeek: { type: "integer" }, unit: { type: "string" },
         },
         required: ["type"],
       },

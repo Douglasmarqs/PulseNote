@@ -4,7 +4,7 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
-import { challengeProgress, challengeHistoryAverage, normalizeChallenge, monthInfo } from "./challenges.js?v=104";
+import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitPreset, habitTwin, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=105";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
@@ -30,16 +30,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=104";
+} from "./app/profile.js?v=105";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=104";
+} from "./app/xlsx-export.js?v=105";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=104";
-import { normalizeMoneyWords } from "./app/money-words.js?v=104";
+} from "./app/recurring.js?v=105";
+import { normalizeMoneyWords } from "./app/money-words.js?v=105";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -742,7 +742,7 @@ let activeView = "dashboard";
 let calendarMode = "month";
 let draggedTaskId = null;
 // ── Planner (NOVO, hub unificado) ──────────────────────────────
-let plannerActiveTab = "list"; // "list" | "day" | "week" | "month" | "challenges"
+let plannerActiveTab = "list"; // "list" | "day" | "week" | "month" | "habits"
 let plannerDayDate = todayIso;
 let plannerWeekAnchor = todayIso; // qualquer data dentro da semana ativa
 let plannerMonthAnchor = todayIso; // qualquer data dentro do mês ativo
@@ -1468,6 +1468,7 @@ const ST_NOTIF_PREFS = [
   { key: "tasks", icon: "bell", label: "Lembretes de tarefas", hint: "Tarefas com hora, atrasadas e metas perto do alvo." },
   { key: "agenda", icon: "calendar", label: "Compromissos da agenda", hint: "Na antecedência escolhida em cada compromisso." },
   { key: "dailySummary", icon: "star", label: "Resumo do dia", hint: "O que vence hoje, entre 8h e 22h." },
+  { key: "habits", icon: "check-circle", label: "Hábitos", hint: "Lembrete na hora de cada hábito, o que faltou às 21h e o resumo de domingo." },
   { key: "monthlyReport", icon: "sparkle", label: "Relatório do mês", hint: "No dia 1, os 3 aprendizados do mês que acabou." },
   { key: "spending", icon: "wallet", label: "Alertas de gastos", hint: "Quando as despesas passam de 70% e 90% das receitas do mês." },
   { key: "budgetPace", parent: "spending", icon: "trend-up", label: "Ritmo do orçamento", hint: "Quando uma categoria sai do ritmo, chega a 90% ou passa do limite — no máximo um aviso por etapa no mês." },
@@ -2624,7 +2625,7 @@ function normalizeState(parsed) {
   if (!parsed.creditCards) parsed.creditCards = [];
   if (!parsed.scheduledFinances) parsed.scheduledFinances = [];
   if (!Array.isArray(parsed.savingsGoals)) parsed.savingsGoals = [];
-  if (!Array.isArray(parsed.challenges)) parsed.challenges = [];
+  if (!Array.isArray(parsed.habits)) parsed.habits = [];
   if (!Array.isArray(parsed.finRules)) parsed.finRules = [];
   if (!Array.isArray(parsed.finActivity)) parsed.finActivity = [];
   if (!parsed.financialSettings || typeof parsed.financialSettings !== "object") parsed.financialSettings = { safetyReserve: 0 };
@@ -2690,7 +2691,7 @@ function loadDefaultState() {
     creditCards: [],
     scheduledFinances: [],
     savingsGoals: [],
-    challenges: [],
+    habits: [],
     finRules: [],
     finActivity: [],
     financeAccounts: [],
@@ -2769,7 +2770,7 @@ function createDesignPreviewState(mode = "1") {
       // Mês atual: receitas 8.500, gastos 3.280
       { id: "preview-fin-1", type: "receita", amount: 8500, category: "salario", description: "Salário", date: dateForDay(22), accountId: "preview-acc-itau" },
       { id: "preview-fin-2", type: "despesa", amount: 1345, category: "moradia", description: "Condomínio e taxas", date: dateForDay(5) },
-      { id: "preview-fin-3", type: "despesa", amount: 420.9, category: "alimentacao", description: "Supermercado", date: dateForDay(Math.min(day, 23)), accountId: "preview-acc-nubank" },
+      { id: "preview-fin-3", type: "despesa", amount: 420.9, category: "mercado", description: "Supermercado", date: dateForDay(Math.min(day, 23)), accountId: "preview-acc-nubank" },
       { id: "preview-fin-4", type: "despesa", amount: 32, category: "alimentacao", description: "Almoço no restaurante", date: dateForDay(Math.min(day, 24)), accountId: "preview-acc-nubank" },
       { id: "preview-fin-5", type: "despesa", amount: 203.1, category: "alimentacao", description: "Feira e padaria", date: dateForDay(12) },
       { id: "preview-fin-6", type: "despesa", amount: 459, category: "transporte", description: "Combustível e transporte", date: dateForDay(10) },
@@ -2822,14 +2823,6 @@ function createDesignPreviewState(mode = "1") {
       { id: "preview-goal-assinaturas", categoryId: "assinaturas", limit: 280, workspaceId: "personal" },
       { id: "preview-goal-outros", categoryId: "outros", limit: 320, workspaceId: "personal" },
     ],
-    // Desafios do mês (Planner) — o de alimentação usa o Limite acima
-    challenges: [
-      { id: "preview-dz-food", kind: "spend", categoryId: "alimentacao", target: 1000, workspaceId: "personal", createdAt: dayOf(prevPrevKey, 1) },
-      { id: "preview-dz-save", kind: "save", target: 500, savingsId: "preview-save-emergency", baseline: 11650, deadline: dayOf(monthKey, new Date(Number(monthKey.slice(0, 4)), Number(monthKey.slice(5, 7)), 0).getDate()), workspaceId: "personal", createdAt: dayOf(monthKey, 1) },
-      { id: "preview-dz-tasks", kind: "tasks", target: 5, workspaceId: "personal", createdAt: dayOf(prevPrevKey, 1) },
-      { id: "preview-dz-casal", kind: "spend", categoryId: "mercado", target: 1200, workspaceId: "preview-space-casal", createdAt: dayOf(prevKey, 1) },
-      { id: "preview-dz-bills", kind: "bills", target: 0, workspaceId: "personal", createdAt: dayOf(prevPrevKey, 1) },
-    ],
     savingsGoals: [
       { id: "preview-save-trip", name: "Viagem de férias", target: 6000, saved: 3200, icon: "plane", workspaceId: "personal" },
       { id: "preview-save-emergency", name: "Reserva de emergência", target: 15000, saved: 12000, icon: "piggy", workspaceId: "personal" },
@@ -2877,34 +2870,32 @@ function createDesignPreviewState(mode = "1") {
       requiresConfirmation: true,
     };
   }
-  // Desafios: mercado do casal (quem lançou), contas pagas em dia e
-  // tarefas concluídas nesta semana — como no quadro da proposta.
-  const casal = "preview-space-casal";
-  preview.finances.push(
-    { id: "preview-casal-1", type: "despesa", amount: 260, category: "mercado", description: "Mercado do mês", date: dateForDay(Math.max(1, day - 6)), workspaceId: casal, addedBy: "local-design-preview" },
-    { id: "preview-casal-2", type: "despesa", amount: 160, category: "mercado", description: "Hortifruti", date: dateForDay(Math.max(1, day - 2)), workspaceId: casal, addedBy: "local-design-preview" },
-    { id: "preview-casal-3", type: "despesa", amount: 310, category: "mercado", description: "Atacadão", date: dateForDay(Math.max(1, day - 4)), workspaceId: casal, addedBy: "preview-ana" },
-    { id: "preview-bill-paid-1", type: "despesa", amount: 189.9, category: "contas", description: "Luz", date: dateForDay(Math.max(1, day - 5)), workspaceId: "personal", scheduledId: "preview-sched-luz" },
-    { id: "preview-bill-paid-2", type: "despesa", amount: 119.9, category: "contas", description: "Internet", date: dateForDay(Math.max(1, day - 3)), workspaceId: "personal", scheduledId: "preview-sched-net" },
-    ...[prevKey, prevPrevKey].map((key, i) => ({ id: `preview-bill-old-${i}`, type: "despesa", amount: 189.9, category: "contas", description: "Luz", date: dayOf(key, 8), workspaceId: "personal", scheduledId: `preview-sched-old-${i}` })),
-  );
-  preview.scheduledFinances.push(
-    { id: "preview-sched-luz", description: "Luz", amount: 189.9, type: "despesa", categoryId: "contas", date: dateForDay(Math.max(1, day - 4)), status: "paid", workspaceId: "personal" },
-    { id: "preview-sched-net", description: "Internet", amount: 119.9, type: "despesa", categoryId: "contas", date: dateForDay(Math.max(1, day - 1)), status: "paid", workspaceId: "personal" },
-    { id: "preview-sched-agua", description: "Água", amount: 96.4, type: "despesa", categoryId: "contas", date: dateForDay(Math.min(28, day + 6)), status: "scheduled", workspaceId: "personal" },
-    ...[prevKey, prevPrevKey].map((key, i) => ({ id: `preview-sched-old-${i}`, description: "Luz", amount: 189.9, type: "despesa", categoryId: "contas", date: dayOf(key, 10), status: "paid", workspaceId: "personal" })),
-  );
-  const monday = new Date(`${todayIso}T12:00:00`);
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-  const doneDays = [0, 1, 3].map((offset) => { const d = new Date(monday); d.setDate(d.getDate() + offset); return toLocalIso(d); }).filter((iso) => iso <= todayIso);
-  doneDays.forEach((iso, i) => preview.tasks.push({ ...createTask(["Treino de pernas", "Pagar o IPVA", "Organizar a mesa"][i], "Concluida", "Media", iso, iso), id: `preview-task-week-${i}` }));
-  for (let w = 1; w <= 3; w += 1) {
-    for (let k = 0; k < 5; k += 1) {
-      const d = new Date(monday); d.setDate(d.getDate() - 7 * w + k);
-      const iso = toLocalIso(d);
-      preview.tasks.push({ ...createTask(`Tarefa da semana ${w}.${k + 1}`, "Concluida", "Baixa", iso, iso), id: `preview-task-past-${w}-${k}` });
-    }
-  }
+  // Hábitos (Planner): 5 semanas de histórico para a aba mostrar sequência,
+  // semana, recorde e o calendário do detalhe. "Sem delivery" e "Guardar"
+  // marcam sozinhos pelos lançamentos e pelas caixinhas de exemplo.
+  const back = (n) => habitAddDays(todayIso, -n);
+  const logOf = (fn) => {
+    const log = {};
+    for (let n = 0; n <= 34; n += 1) { const value = fn(n, weekdayOf(back(n))); if (value) log[back(n)] = value; }
+    return log;
+  };
+  preview.finances.push(...[9, 13, 16, 20, 23, 27, 30, 34, 37, 41, 44, 48, 51, 55].map((n, i) => ({
+    id: `preview-delivery-${i}`, type: "despesa", amount: [38.9, 52, 44.5, 61][i % 4], category: "alimentacao", description: i % 2 ? "iFood" : "Pizza", date: back(n), workspaceId: "personal",
+  })));
+  const emergency = preview.savingsGoals.find((goal) => goal.id === "preview-save-emergency");
+  if (emergency) emergency.deposits = [0, 1, 2, 4, 5, 6, 8, 9].map((n) => ({ d: back(n), a: 10 }));
+  preview.habits = [
+    { id: "preview-hb-gym", preset: "gym", name: "Academia", icon: "dumbbell", tone: "green", kind: "check", schedule: { type: "days", days: [1, 3, 5] }, reminder: "18:30", createdAt: back(34), order: 1,
+      log: logOf((n, wd) => ([1, 3, 5].includes(wd) && n !== 23 ? 1 : 0)) },
+    { id: "preview-hb-water", preset: "water", name: "Beber água", icon: "droplet", tone: "blue", kind: "count", target: 8, unit: "copos", createdAt: back(30), order: 2,
+      log: logOf((n) => (n === 0 ? 5 : n % 6 === 0 ? 6 : 8)) },
+    { id: "preview-hb-read", preset: "read", name: "Ler 10 minutos", icon: "book", tone: "violet", kind: "check", reminder: "21:00", createdAt: back(20), order: 3,
+      log: logOf((n) => (n > 0 && n % 5 !== 0 ? 1 : 0)) },
+    { id: "preview-hb-nodelivery", preset: "nodelivery", name: "Sem delivery", icon: "fork", tone: "amber", auto: "nospend", categoryId: "alimentacao", createdAt: back(20), order: 4 },
+    { id: "preview-hb-save", preset: "save", name: "Guardar R$ 10", icon: "piggy", tone: "pink", auto: "save", target: 10, createdAt: back(15), order: 5 },
+    { id: "preview-hb-meditate", preset: "meditate", name: "Meditar", icon: "leaf", tone: "teal", kind: "check", schedule: { type: "weekly", times: 3 }, createdAt: back(28), order: 6,
+      log: logOf((n, wd) => (n > 0 && [2, 4, 6].includes(wd) ? 1 : 0)) },
+  ];
   if (mode !== "worst") return preview;
   preview.tasks.unshift({
     id: "preview-task-worst",
@@ -2992,7 +2983,7 @@ function setReminderChoice(selectSelector, customSelector, wrapSelector, value) 
 }
 
 // Nos espaços compartilhados (Casal/Família/Empresa) o lançamento guarda o
-// uid de quem lançou — é o que permite os desafios mostrarem "Você · Ana".
+// uid de quem lançou — assim dá para saber quem lançou cada gasto ("Você · Ana").
 function addedByStamp(workspaceId) {
   return workspaceId && workspaceId !== "personal" && currentUser?.uid ? { addedBy: currentUser.uid } : {};
 }
@@ -3057,8 +3048,8 @@ function bindNavigation() {
       if (plannerFocus === "tasks") setPlannerTab("list");
       // "Seus compromissos de hoje" → a lente Dia, já em hoje (é o mesmo recorte).
       if (plannerFocus === "agenda") { plannerDayDate = todayIso; setPlannerTab("day"); }
-      // "Metas" do Início → a aba Desafios.
-      if (plannerFocus === "goals") setPlannerTab("challenges");
+      // "Metas" do Início → a lista com o painel de metas aberto.
+      if (plannerFocus === "goals") { setPlannerTab("list"); openPlannerGoalsModal(); return; }
       const target = document.querySelector("#plannerView");
       requestAnimationFrame(() => target?.scrollIntoView({ behavior: "smooth", block: "start" }));
     });
@@ -4174,6 +4165,7 @@ const PULSINHO_COLLECTIONS = {
   update_goal: "goals", complete_task: "tasks", edit_transaction: "finances",
   delete_transaction: "finances", delete_task: "tasks", delete_note: "notes", delete_event: "events",
   add_checklist: "notes", append_checklist_items: "notes", check_checklist_items: "notes", remove_checklist_items: "notes",
+  add_habit: "habits", check_habit: "habits",
 };
 
 // Aplica uma ação já validada pelo servidor. Criações chegam com o
@@ -4202,7 +4194,13 @@ function applyPulsinhoAction(action) {
     };
   }
   const before = { ...list[index] };
-  list[index] = { ...list[index], ...(action.patch || {}) };
+  // Hábito: soma/marca sobre o que está no aparelho agora (não sobre a
+  // cópia que o servidor leu), para não apagar um toque feito há pouco.
+  if (action.type === "check_habit") {
+    const habit = normalizeHabit(list[index]);
+    if (!habit || habit.auto || !action.habitOp?.date) return null;
+    list[index] = { ...list[index], log: applyHabitCheck(habit, action.habitOp), updatedAt: new Date().toISOString() };
+  } else list[index] = { ...list[index], ...(action.patch || {}) };
   return {
     summary: action.summary,
     undo: () => {
@@ -6120,8 +6118,7 @@ function refreshTimeSensitiveViews() {
   applyViewHeading(activeView); // saudação acompanha a hora
   if (activeView === "dashboard") renderBoardsToday();
   if (activeView === "planner") {
-    if (plannerActiveTab === "challenges") renderPlannerChallenges();
-    else renderChallengesTabBadge();
+    if (plannerActiveTab === "habits") renderPlannerHabits();
     if (plannerActiveTab === "list") renderPlannerAgenda();
   }
 }
@@ -8259,7 +8256,7 @@ function emptyStateCompactHtml({ iconName = "sparkle", text, tone = "accent" }) 
 }
 
 // ── Planner (visual dos quadros) ────────────────────────────
-// Lista = desafios do mês + tarefas por grupo + compromissos da semana por hora
+// Lista = metas em foco + tarefas por grupo + compromissos da semana por hora
 // + agenda do dia. Dia / Semana / Mês continuam existindo, com o mesmo visual.
 const plannerCollapsedGroups = new Set();
 let plannerGroupsInitialised = false;
@@ -8362,534 +8359,609 @@ function setGoalStep(goalId, step) {
   if (next >= stats.total && !stats.complete) celebrateGoal(goalId);
 }
 
-// ── Desafios (aba própria do Planner) ───────────────────────────────
-// O progresso anda sozinho com o que a pessoa já registra: lançamentos,
-// caixinhas, contas a pagar e tarefas concluídas (cálculo em
-// src/challenges.js, o mesmo do servidor). "Gastar menos com…" usa o MESMO
-// limite de Finanças › Controle (um só número). As metas antigas (com
-// etapas, progresso manual) continuam no painel "Metas com etapas".
-const DZ_TEMPLATES = [
-  { kind: "spend", icon: "wallet", tone: "amber", label: "Gastar menos com…", hint: "Limite por categoria (delivery, Uber, compras)" },
-  { kind: "save", icon: "piggy", tone: "pink", label: "Guardar dinheiro", hint: "Valor e data · lê a caixinha escolhida" },
-  { kind: "nospend", icon: "flag", tone: "red", label: "Dias sem gastar com…", hint: "Ex.: 20 dias sem delivery no mês" },
-  { kind: "tasks", icon: "task-check", tone: "green", label: "Tarefas por semana", hint: "Conta as tarefas que você concluir" },
-  { kind: "bills", icon: "receipt", tone: "blue", label: "Contas em dia", hint: "Nenhuma conta paga depois do vencimento" },
-];
-const DZ_STATUS_LABEL = { ok: "No ritmo", warn: "Atenção", over: "Passou", done: "Cumprido", lost: "Sem caixinha" };
-const DZ_WEEK_LETTERS = ["S", "T", "Q", "Q", "S", "S", "D"];
-const DZ_WEEKDAY_NAMES = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
-const DZ_SPACES = [
-  { id: "personal", label: "Pessoal" },
-  { id: "couple", label: "Casal" },
-  { id: "family", label: "Família" },
-  { id: "business", label: "Empresa" },
-];
+// ── Hábitos (aba própria do Planner) ───────────────────────────────
+// Um toque por dia (ou um contador, como copos de água). Alguns marcam
+// sozinhos com o que a pessoa já registra: nenhum gasto numa categoria,
+// dinheiro numa caixinha, uma nota escrita ou tarefas concluídas. O cálculo
+// (sequência, semana, recorde) mora em src/habits.js, o mesmo do servidor:
+// o Pulsinho e o WhatsApp marcam e respondem com os mesmos números.
+const HB_ICON_TONE = {
+  dumbbell: "green", droplet: "blue", book: "violet", pill: "pink", leaf: "teal", sun: "amber", graduation: "blue",
+  clock: "violet", tooth: "teal", heart: "red", bike: "orange", music: "pink", coffee: "orange", paw: "amber",
+  smartphone: "red", pencil: "violet", star: "amber", "check-circle": "green",
+};
+const HB_PICK_ICONS = Object.keys(HB_ICON_TONE);
+const HB_WEEK_LETTERS = ["S", "T", "Q", "Q", "S", "S", "D"];
+const HB_WEEKDAY_LONG = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+const HB_STATE_LABEL = { done: "feito", sofar: "sem gasto até agora", extra: "feito (dia extra)", missed: "não feito", open: "em aberto", rest: "livre", off: "folga", future: "", before: "" };
+let hbRingShown = null; // valor do anel na última pintura (para animar a mudança)
 
-// Limite de Finanças (finGoals) do mesmo espaço + categoria, se houver.
-function dzLinkedLimit(ch) {
-  if (ch.kind !== "spend" || !ch.categoryId) return null;
-  return (state.finGoals || []).find((g) => g.categoryId === ch.categoryId && (g.workspaceId || "personal") === (ch.workspaceId || "personal") && Number(g.limit) > 0) || null;
+function hbList() {
+  return normalizeHabits(state.habits);
 }
-
-function dzChallenge(raw) {
-  const ch = normalizeChallenge(raw);
-  if (!ch) return null;
-  const linked = dzLinkedLimit(ch);
-  return linked ? { ...ch, target: Number(linked.limit) } : ch;
+function hbFind(id) {
+  return hbList().find((h) => h.id === id) || null;
 }
-
-function dzList() {
-  return (state.challenges || []).map(dzChallenge).filter(Boolean);
+function hbIndex() {
+  return habitIndex({ finances: state.finances, notes: state.notes, tasks: state.tasks, savingsGoals: state.savingsGoals });
 }
-
-function dzData() {
-  return { finances: state.finances || [], tasks: state.tasks || [], savingsGoals: state.savingsGoals || [], scheduledFinances: state.scheduledFinances || [] };
-}
-
-function dzProgress(ch) {
-  return challengeProgress(ch, dzData(), todayIso);
-}
-
-function dzCatName(categoryId) {
-  return categoryId ? finCatName(categoryId) : "";
-}
-
-function dzMoney(value) {
+function hbMoney(value) {
   return formatCurrency(value).replace(/,00$/, "");
 }
-
-function dzShortDate(iso) {
-  return iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "";
+function hbPlural(n, one, many) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+function hbNames(list) {
+  const names = list.map((h) => `<b>${escapeHtml(h.name)}</b>`);
+  if (names.length <= 1) return names.join("");
+  if (names.length === 2) return `${names[0]} e ${names[1]}`;
+  return `${names.slice(0, 2).join(", ")} e mais ${list.length - 2}`;
 }
 
-// Tipo do espaço (os compartilhados também são Casal/Família/Empresa).
-function dzSpaceKind(workspaceId) {
-  const shared = sharedFinanceSpace(workspaceId);
-  if (shared) return ["couple", "family", "business"].includes(shared.type) ? shared.type : "shared";
-  return workspaceId || "personal";
-}
-
-function dzSpaceName(workspaceId) {
-  const kind = dzSpaceKind(workspaceId);
-  if (kind === "shared") return sharedFinanceSpace(workspaceId)?.name || "Compartilhado";
-  return DZ_SPACES.find((s) => s.id === kind)?.label || "Pessoal";
-}
-
-function dzSavings(ch) {
-  return ch.savingsId ? (state.savingsGoals || []).find((g) => g.id === ch.savingsId) || null : null;
-}
-
-function dzTitle(ch) {
-  const money = dzMoney(ch.target);
-  if (ch.kind === "spend") {
-    const owner = { couple: "do casal", family: "da família", business: "da empresa" }[dzSpaceKind(ch.workspaceId)];
-    if (owner && ch.categoryId) return `${dzCatName(ch.categoryId)} ${owner} até ${money}`;
-    return ch.categoryId ? `${dzCatName(ch.categoryId)} até ${money}` : `Gastos do mês até ${money}`;
+// Linha de apoio do hábito: o que vale hoje, em poucas palavras.
+function hbSubtitle(h, item, x) {
+  if (h.paused) return "pausado";
+  const value = habitDayValue(h, todayIso, x);
+  if (h.auto) {
+    const auto = `<span class="hb-auto-tag">${bdIcon("bolt")}Automático</span>`;
+    let text = "";
+    if (h.auto === "nospend") text = value.value ? `${escapeHtml(hbMoney(value.spent))} em ${escapeHtml(finCatName(h.categoryId).toLowerCase())} hoje` : `nenhum gasto em ${escapeHtml(finCatName(h.categoryId).toLowerCase())} hoje`;
+    else if (h.auto === "save") text = value.value ? `${escapeHtml(hbMoney(value.value))} guardados hoje` : h.target ? `guarde ${escapeHtml(hbMoney(h.target))} numa caixinha` : "guarde algo numa caixinha";
+    else if (h.auto === "journal") text = value.value ? "nota escrita hoje" : "escreva uma nota hoje";
+    else if (h.auto === "tasks") text = `${Math.min(value.value, h.target)} de ${hbPlural(h.target, "tarefa", "tarefas")} hoje`;
+    return `${auto} · ${text}`;
   }
-  if (ch.kind === "save") return ch.savingsId ? `Guardar ${money} até ${dzShortDate(ch.deadline || dzMonthEnd())}` : `Sobrar ${money} no mês`;
-  if (ch.kind === "nospend") return `${ch.target} dias sem ${ch.categoryId ? dzCatName(ch.categoryId).toLowerCase() : "gastar"}`;
-  if (ch.kind === "bills") return "Pagar todas as contas em dia";
-  return `Concluir ${ch.target} tarefa${ch.target === 1 ? "" : "s"} por semana`;
+  const when = habitScheduleLabel(h);
+  if (item.state === "off") return `folga hoje · ${escapeHtml(when)}`;
+  const parts = [];
+  if (h.schedule.type === "weekly") parts.push(`${Math.min(item.weekDone, h.schedule.times)} de ${h.schedule.times} na semana`);
+  else if (h.kind === "count") parts.push(`${h.target} ${escapeHtml(h.unit)} por dia`);
+  else parts.push(escapeHtml(when));
+  if (h.reminder) parts.push(`${bdIcon("bell")}${h.reminder}`);
+  return parts.join(" · ");
 }
 
-function dzSource(ch) {
-  const ws = ch.workspaceId || "personal";
-  const space = ws !== "personal" ? `modo ${dzSpaceName(ws)} · ` : "";
-  if (ch.kind === "spend") return `${space}${ch.categoryId ? (space ? dzCatName(ch.categoryId) : `categoria ${dzCatName(ch.categoryId)}`) : "todas as despesas"}`;
-  if (ch.kind === "save") return ch.savingsId ? `caixinha ${dzSavings(ch)?.name || "excluída"}` : `${space}receitas − despesas`;
-  if (ch.kind === "nospend") return `${space}${ch.categoryId ? `gastos com ${dzCatName(ch.categoryId)}` : "todos os gastos"}`;
-  if (ch.kind === "bills") return `${space}contas a pagar`;
-  return "tarefas concluídas";
+function hbWeekHtml(h, x) {
+  const week = habitWeek(h, todayIso, x);
+  const done = week.filter((d) => ["done", "sofar", "extra"].includes(d.state)).length;
+  return `<span class="hb-week" role="img" aria-label="Esta semana: ${done} ${done === 1 ? "dia feito" : "dias feitos"}">${week.map((d, i) => `<i class="d-${d.state}${d.today ? " is-today" : ""}" title="${HB_WEEK_LETTERS[i]} · ${HB_STATE_LABEL[d.state] || ""}"></i>`).join("")}</span>`;
 }
 
-function dzTemplate(kind) {
-  return DZ_TEMPLATES.find((t) => t.kind === kind) || DZ_TEMPLATES[0];
+function hbStreakHtml(h, x) {
+  const s = habitStreak(h, todayIso, x);
+  if (s.count < 2) return "";
+  const unit = s.unit === "semana" ? (s.count === 1 ? "semana seguida" : "semanas seguidas") : "dias seguidos";
+  return `<span class="hb-streak" aria-label="${s.count} ${unit}">${bdIcon("flame")}${s.count}</span>`;
 }
 
-function dzIcon(ch) {
-  if (ch.kind === "spend" && ch.categoryId) return finCategoryIconAny(ch.categoryId);
-  if (ch.kind === "save" && dzSavings(ch)?.icon) return dzSavings(ch).icon;
-  return dzTemplate(ch.kind).icon;
-}
-
-function dzStreakHtml(ch, p) {
-  if (!p.streak) return "";
-  const weekly = ch.kind === "tasks";
-  const unit = weekly ? (p.streak === 1 ? "semana seguida" : "semanas seguidas") : (p.streak === 1 ? "mês seguido" : "meses seguidos");
-  return ` · <span class="dzc-streak">${bdIcon("flame")}${p.streak} ${unit}</span>`;
-}
-
-function dzDaysLeftText(daysLeft) {
-  return daysLeft <= 1 ? "último dia" : `faltam ${daysLeft} dias`;
-}
-
-// Linha de números (esquerda: valor; direita: prazo ou %). Tarefas e
-// contas não têm: a semana e a frase já dizem tudo.
-function dzNumbersHtml(ch, p) {
-  if (ch.kind === "tasks" || ch.kind === "bills") return "";
-  let left;
-  let right;
-  if (ch.kind === "spend") { left = `<b>${escapeHtml(dzMoney(p.value))}</b> de ${escapeHtml(dzMoney(p.target))}`; right = dzDaysLeftText(p.daysLeft); }
-  else if (ch.kind === "save" && ch.savingsId) { left = `<b>${escapeHtml(dzMoney(p.value))}</b> de ${escapeHtml(dzMoney(p.target))}`; right = `${Math.min(100, Math.round(p.pct * 100))}%`; }
-  else if (ch.kind === "save") { left = `<b>${escapeHtml(p.value < 0 ? `−${dzMoney(Math.abs(p.value))}` : dzMoney(p.value))}</b> de ${escapeHtml(dzMoney(p.target))}`; right = dzDaysLeftText(p.daysLeft); }
-  else { left = `<b>${p.value}</b> de ${p.target} dias`; right = dzDaysLeftText(p.daysLeft); }
-  return `<span class="dzc-nums"><span>${left}</span><span>${escapeHtml(right)}</span></span>`;
-}
-
-function dzHint(ch, p) {
-  const cat = ch.categoryId ? dzCatName(ch.categoryId).toLowerCase() : "";
-  if (ch.kind === "spend") {
-    if (p.status === "over") return `Passou ${formatCurrency(p.value - p.target)} do limite este mês.`;
-    if (p.status === "warn") return `No ritmo atual você fecha o mês em ~${dzMoney(Math.round(p.projected))}. Para caber: até ${formatCurrency(p.perDay)} por dia.`;
-    return `Sobram ${formatCurrency(p.remaining)} · até ${formatCurrency(p.perDay)} por dia.`;
+function hbCheckHtml(h, item) {
+  const label = escapeHtml(h.name);
+  if (h.paused) return `<span class="hb-check is-paused" aria-hidden="true">${bdIcon("pause")}</span>`;
+  if (h.auto) {
+    const on = item.done;
+    return `<button type="button" class="hb-check hb-check--auto${on ? " is-on" : ""}${item.state === "sofar" ? " is-sofar" : ""}${item.state === "missed" ? " is-missed" : ""}" data-hb-auto="${escapeHtml(h.id)}" aria-label="${label}: ${on ? (item.state === "sofar" ? "sem gasto até agora" : "feito hoje") : item.state === "missed" ? "não deu hoje" : "ainda não"} (marca sozinho)">${bdIcon(item.state === "missed" ? "x" : "check")}</button>`;
   }
-  if (ch.kind === "save" && ch.savingsId) {
-    if (p.status === "lost") return "A caixinha deste desafio foi excluída. Toque para escolher outra.";
-    if (p.status === "done") return `Alvo batido: ${formatCurrency(p.value)} guardados!`;
-    if (p.ended) return `Prazo encerrado em ${dzShortDate(p.deadline)} com ${formatCurrency(p.value)} guardados.`;
-    return p.daysLeft > 7
-      ? `Faltam ${formatCurrency(p.remaining)} · guarde ${formatCurrency(p.perDay)} por dia ou ${dzMoney(p.perWeek)} por semana`
-      : `Faltam ${formatCurrency(p.remaining)} · guarde ${formatCurrency(p.perDay)} por dia até ${dzShortDate(p.deadline)}`;
+  if (h.kind === "count") {
+    const value = Number(h.log[todayIso]) || 0;
+    const pct = Math.min(1, value / h.target);
+    return `<button type="button" class="hb-check hb-check--count${value >= h.target ? " is-on" : ""}" data-hb-check="${escapeHtml(h.id)}" style="--p:${pct.toFixed(3)}" aria-label="${label}: ${value} de ${h.target} ${escapeHtml(h.unit)}. Somar 1">${value >= h.target ? bdIcon("check") : `<b>${value}</b><em>/${h.target}</em>`}<span class="hb-plus" aria-hidden="true">${bdIcon("plus")}</span></button>`;
   }
-  if (ch.kind === "save") {
-    if (p.status === "done") return "Alvo batido! É só manter até o fim do mês.";
-    if (p.value < 0) return "Por enquanto os gastos do mês passaram das receitas.";
-    return `Faltam ${formatCurrency(p.remaining)} para o alvo.`;
-  }
-  if (ch.kind === "nospend") {
-    if (p.status === "done") return "Desafio cumprido este mês!";
-    if (p.status === "over") return "Este mês não dá mais — no mês que vem começa de novo.";
-    const slack = p.slack === 1 ? "1 dia" : `${p.slack} dias`;
-    return `Ainda dá para ter gasto${cat ? ` com ${cat}` : ""} em ${slack} até o fim do mês.${p.spentToday ? " Hoje já teve." : ""}`;
-  }
-  if (ch.kind === "bills") {
-    if (!p.total) return "Nenhuma conta a pagar agendada neste mês. Agende em Finanças › Contas a pagar.";
-    if (p.late) return `${p.lateNames.slice(0, 2).join(" e ")}${p.late > 2 ? ` e mais ${p.late - 2}` : ""} ${p.late === 1 ? "passou" : "passaram"} do vencimento.`;
-    if (p.status === "done") return `${p.value} de ${p.total} pagas antes do vencimento`;
-    return `${p.value} de ${p.total} pagas em dia${p.next ? ` · próxima: ${p.next.description} em ${dzShortDate(p.next.due)}` : ""}`;
-  }
-  const weekday = DZ_WEEKDAY_NAMES[p.week.findIndex((d) => d.iso === todayIso)] || "";
-  if (p.status === "done") return "Semana fechada!";
-  return `Hoje é ${weekday} · falta${p.remaining === 1 ? "" : "m"} ${p.remaining} até domingo`;
+  const on = item.done;
+  return `<button type="button" class="hb-check${on ? " is-on" : ""}" data-hb-check="${escapeHtml(h.id)}" aria-pressed="${on}" aria-label="${on ? "Desmarcar" : "Marcar"} ${label} hoje">${bdIcon("check")}</button>`;
 }
 
-function dzPill(ch, p) {
-  if (ch.kind === "tasks") return { text: `${p.value}/${p.target}`, tone: p.status };
-  if (ch.kind === "bills") {
-    if (!p.total) return { text: "Sem contas", tone: "idle" };
-    if (p.late) return { text: "Atrasou", tone: "over" };
-    if (p.streak) return { text: BD_MONTHS_LONG[(Number(todayIso.slice(5, 7)) + 10) % 12], tone: "trophy" };
-    return { text: p.status === "done" ? "Tudo pago" : "Em dia", tone: p.status === "done" ? "done" : "ok" };
+function hbCalRange(start) {
+  const end = habitAddDays(start, 34);
+  const fmt = (iso) => `${Number(iso.slice(8, 10))} ${BD_MONTHS[Number(iso.slice(5, 7)) - 1]}`;
+  return `${fmt(start)} – ${fmt(end)}`;
+}
+
+function hbRowHtml(h, item, x) {
+  const cls = [`tone-${h.tone}`, item.done ? "is-done" : "", item.state === "off" ? "is-off" : "", h.paused ? "is-paused" : "", h.auto ? "is-auto" : ""].filter(Boolean).join(" ");
+  return `<li class="hb-row ${cls}" data-hb-row="${escapeHtml(h.id)}">
+    <button type="button" class="hb-main" data-hb-open="${escapeHtml(h.id)}" aria-label="${escapeHtml(h.name)}: ver detalhes">
+      <span class="hb-ico" aria-hidden="true">${bdIcon(h.icon)}</span>
+      <span class="hb-copy"><strong>${escapeHtml(h.name)}</strong><small>${hbSubtitle(h, item, x)}</small>
+        ${h.paused ? "" : `<span class="hb-meta">${hbWeekHtml(h, x)}${hbStreakHtml(h, x)}</span>`}</span>
+    </button>
+    ${hbCheckHtml(h, item)}
+  </li>`;
+}
+
+function hbRingHtml(done, due) {
+  const r = 27;
+  const c = 2 * Math.PI * r;
+  const target = due ? done / due : 0;
+  const from = hbRingShown === null ? target : hbRingShown;
+  hbRingShown = target;
+  return `<span class="hb-ring${due && done === due ? " is-full" : ""}" role="img" aria-label="${due ? `${done} de ${due} hábitos de hoje feitos` : "Sem hábitos para hoje"}">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="bg" cx="32" cy="32" r="${r}"/><circle class="fg" cx="32" cy="32" r="${r}" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - from)).toFixed(2)}" data-to="${(c * (1 - target)).toFixed(2)}"/></svg>
+    <b>${due ? `${done}<i>/${due}</i>` : bdIcon("sun")}</b>
+  </span>`;
+}
+
+function hbTopText(sum, compare, list) {
+  if (!sum.due) return list.some((h) => !h.paused) ? "Nenhum hábito combinado para hoje. Dia de folga 😌" : "Todos os hábitos estão pausados.";
+  if (sum.done === sum.due) return "Tudo feito hoje! 🎉 As sequências estão garantidas.";
+  const open = sum.items.filter((i) => i.due && i.state === "open").map((i) => i.habit);
+  let text = open.length ? `${open.length === 1 ? "Falta" : "Faltam"} ${hbNames(open)}.` : "O que dava para fazer hoje já foi.";
+  if (compare.now !== null && compare.prev !== null) {
+    if (compare.now >= compare.prev + 0.05) text += " Você está indo melhor que na semana passada.";
+    else if (compare.now + 0.1 < compare.prev) text += " Semana mais puxada que a passada: um hábito de cada vez.";
   }
-  if (ch.kind === "save" && p.ended && p.status === "over") return { text: "Encerrado", tone: "idle" };
-  if (ch.kind === "nospend" && p.status === "over") return { text: "Não deu", tone: "over" };
-  if (p.status === "done") return { text: "Cumprido", tone: "trophy" };
-  return { text: DZ_STATUS_LABEL[p.status] || "No ritmo", tone: p.status };
+  return text;
 }
 
-// "Você R$ 420 · Ana R$ 310" nos espaços compartilhados.
-function dzPeopleHtml(ch, p) {
-  if (!p.byMember?.length) return "";
-  const space = sharedFinanceSpace(ch.workspaceId);
-  const people = p.byMember.slice(0, 4).map((m, index) => {
-    const member = space?.members?.find((x) => x.uid === m.uid);
-    const me = m.uid === currentUser?.uid;
-    const name = me ? "Você" : String(member?.name || member?.email || "Alguém").split(/\s+/)[0];
-    const initial = (me ? currentUser?.displayName || "V" : name).trim().charAt(0).toUpperCase() || "?";
-    return `<span class="dzc-person"><i class="tone-${index % 2 ? "pink" : "violet"}" aria-hidden="true">${escapeHtml(initial)}</i>${escapeHtml(name)} <b>${escapeHtml(dzMoney(m.value))}</b></span>`;
-  });
-  return `<span class="dzc-people">${people.join("")}</span>`;
-}
-
-function dzCardHtml(ch) {
-  const p = dzProgress(ch);
-  const pill = dzPill(ch, p);
-  const tone = dzTemplate(ch.kind).tone;
-  const pct = Math.max(0, Math.min(100, Math.round(p.pct * 100)));
-  let meter = "";
-  if (ch.kind === "tasks") {
-    meter = `<span class="dzc-week" aria-hidden="true">${p.week.map((d, i) => `<i class="${d.done ? "is-done" : ""}${d.iso === todayIso ? " is-today" : ""}${d.future ? " is-future" : ""}">${DZ_WEEK_LETTERS[i]}</i>`).join("")}</span>`;
-  } else if (ch.kind !== "bills" && p.status !== "lost") {
-    const showPace = !(ch.kind === "save" && p.ended) && p.status !== "done";
-    meter = `<span class="dzc-bar" aria-hidden="true"><i style="width:${pct}%"></i>${showPace ? `<em style="left:${Math.round(Math.min(1, p.pace) * 100)}%"></em>` : ""}</span>`;
+// Um destaque por vez: economia do "sem gastar" ou um recorde batido.
+function hbInsightHtml(list, x) {
+  for (const h of list.filter((item) => item.auto === "nospend" && !item.paused)) {
+    const w = habitNoSpendWeek(h, todayIso, x);
+    if (w && w.days >= 2 && w.saved >= 20) {
+      return `<div class="hb-insight tone-${h.tone}"><span class="hb-ico" aria-hidden="true">${bdIcon("trend-down")}</span><p><b>${escapeHtml(h.name)}: ${hbPlural(w.days, "dia", "dias")} esta semana.</b> Isso dá uns <b>${escapeHtml(hbMoney(w.saved))} a menos</b> do que a sua média com ${escapeHtml(finCatName(h.categoryId).toLowerCase())}.</p></div>`;
+    }
   }
-  const hint = escapeHtml(dzHint(ch, p)) + dzStreakHtml(ch, p);
-  return `<li><button type="button" class="dzc is-${p.status} tone-${tone}" data-dz-action="open" data-dz-id="${escapeHtml(ch.id)}" aria-label="${escapeHtml(`${dzTitle(ch)} — ${pill.text}. ${dzHint(ch, p)}`)}">
-    <span class="dzc-ico" aria-hidden="true">${bdIcon(dzIcon(ch))}</span>
-    <span class="dzc-copy"><strong>${escapeHtml(dzTitle(ch))}</strong><small data-money><b>Automático</b> · ${escapeHtml(dzSource(ch))}</small></span>
-    <span class="dzc-pill is-${pill.tone}">${pill.tone === "trophy" ? bdIcon("trophy") : ""}${escapeHtml(pill.text)}</span>
-    ${meter}
-    ${dzNumbersHtml(ch, p)}
-    <span class="dzc-hint" data-money>${hint}</span>
-    ${ch.kind === "spend" ? dzPeopleHtml(ch, p) : ""}
-  </button></li>`;
+  for (const h of list.filter((item) => !item.paused)) {
+    const s = habitStreak(h, todayIso, x);
+    if (s.count >= 5 && s.count >= habitBestStreak(h, todayIso, x)) {
+      const unit = s.unit === "semana" ? "semanas seguidas" : "dias seguidos";
+      return `<div class="hb-insight tone-amber"><span class="hb-ico" aria-hidden="true">${bdIcon("flame")}</span><p><b>${escapeHtml(h.name)}: ${s.count} ${unit}.</b> É o seu recorde, continue assim!</p></div>`;
+    }
+  }
+  return "";
 }
 
-function dzNeedsAttention() {
-  return dzList().some((ch) => {
-    const status = dzProgress(ch).status;
-    return status === "warn" || status === "over" || status === "lost";
-  });
+function hbTipHtml() {
+  if (state.whatsappLinkedPhone) {
+    return `<p class="hb-tip">${bdIcon("whatsapp")}<span>Marque pelo WhatsApp: mande <b>“fiz academia”</b> ou <b>“bebi 2 copos”</b>. Os <b>automáticos</b> marcam sozinhos com o que você já lança no app.</span></p>`;
+  }
+  return `<p class="hb-tip">${bdIcon("sparkle")}<span>Peça ao Pulsinho: <b>“bebi 2 copos”</b> ou <b>“fiz academia”</b>. Os <b>automáticos</b> marcam sozinhos com o que você já lança no app.</span></p>`;
 }
 
-// Bolinha âmbar na aba quando algum desafio pede atenção.
-function renderChallengesTabBadge() {
-  const tab = document.querySelector('#plannerView .planner-tabs [data-planner-tab="challenges"]');
-  if (!tab) return;
-  const on = dzNeedsAttention();
-  tab.classList.toggle("has-alert", on);
-  tab.setAttribute("aria-label", on ? "Desafios (algum pede atenção)" : "Desafios");
+function hbPresetChip(p, { attr = "data-hb-preset" } = {}) {
+  return `<button type="button" class="hb-chip tone-${p.tone}" ${attr}="${p.key}"><span class="hb-ico" aria-hidden="true">${bdIcon(p.icon)}</span><span>${escapeHtml(p.name)}</span>${p.hint ? `<small>${escapeHtml(p.hint)}</small>` : ""}</button>`;
 }
 
-function renderPlannerChallenges() {
-  renderChallengesTabBadge();
-  const root = document.querySelector("#plannerChallenges");
+function renderPlannerHabits() {
+  const root = document.querySelector("#plannerHabits");
   if (!root) return;
-  const month = BD_MONTHS_LONG[Number(todayIso.slice(5, 7)) - 1].toLowerCase();
-  const list = dzList();
+  const list = hbList();
   const goals = (state.goals || []).length;
-  const metas = `<button type="button" class="dz-link" data-dz-action="metas">${bdIcon("list-num")}<span>Metas com etapas${goals ? ` (${goals})` : ""}</span>${bdIcon("chev-right")}</button>`;
+  const metas = `<button type="button" class="hb-link" data-hb-action="metas">${bdIcon("list-num")}<span>Metas com etapas${goals ? ` (${goals})` : ""}</span>${bdIcon("chev-right")}</button>`;
   if (!list.length) {
-    root.innerHTML = `<div class="dz dz--empty">
-      <header class="dz-head"><div><h2>Desafios de ${escapeHtml(month)}</h2><p>Nada de marcar progresso todo dia: cada desafio lê o que você já registra.</p></div></header>
-      <ul class="dz-picklist" role="list">${DZ_TEMPLATES.map((t) => `<li><button type="button" class="dz-pick-item tone-${t.tone}" data-dz-action="template" data-kind="${t.kind}"><span class="dzc-ico" aria-hidden="true">${bdIcon(t.icon)}</span><span><strong>${escapeHtml(t.label)}</strong><small>${escapeHtml(t.hint)}</small></span>${bdIcon("plus")}</button></li>`).join("")}</ul>
-      <footer class="dz-foot">${metas}</footer>
+    hbRingShown = null;
+    root.innerHTML = `<div class="hb hb--empty">
+      <div class="hb-hero">
+        <span class="hb-hero-art" aria-hidden="true"><i class="tone-green">${bdIcon("dumbbell")}</i><i class="tone-blue">${bdIcon("droplet")}</i><i class="tone-violet">${bdIcon("book")}</i></span>
+        <h2>Pequenos hábitos, semanas melhores</h2>
+        <p>Marque com um toque, aqui ou pelo WhatsApp. Alguns marcam sozinhos com o que você já lança no app.</p>
+      </div>
+      <h3 class="hb-label">Comece com um</h3>
+      <div class="hb-chips">${HABIT_PRESETS.slice(0, 6).map((p) => hbPresetChip(p)).join("")}</div>
+      <h3 class="hb-label">${bdIcon("bolt")} Marcam sozinhos</h3>
+      <div class="hb-chips">${HABIT_AUTO_PRESETS.map((p) => hbPresetChip(p)).join("")}</div>
+      <button type="button" class="hb-own" data-hb-action="new">${bdIcon("plus")}<span>Criar do meu jeito</span></button>
+      <footer class="hb-foot">${metas}</footer>
     </div>`;
     return;
   }
-  const active = list.length;
-  root.innerHTML = `<div class="dz">
-    <header class="dz-head">
-      <div><h2>Desafios de ${escapeHtml(month)}</h2><p>${active} ${active === 1 ? "ativo" : "ativos"} · atualizados agora</p></div>
-      <button type="button" class="dz-new" data-dz-action="new">${bdIcon("plus")}<span>Novo</span></button>
-    </header>
-    <ul class="dz-cards" role="list">${list.map(dzCardHtml).join("")}</ul>
-    <footer class="dz-foot">
-      <p class="dz-legend"><span><i class="dz-legend-pace" aria-hidden="true"></i>Linha cinza = onde você deveria estar hoje</span></p>
-      ${metas}
-    </footer>
+  const x = hbIndex();
+  const sum = habitsToday(list, todayIso, x);
+  const byId = new Map(sum.items.map((i) => [i.habit.id, i]));
+  const itemFor = (h) => byId.get(h.id) || { habit: h, state: "off", done: false, due: false, weekDone: 0 };
+  const today = list.filter((h) => !h.paused && itemFor(h).due);
+  const rest = list.filter((h) => !today.includes(h));
+  const weekday = HB_WEEKDAY_LONG[weekdayOf(todayIso)];
+  root.innerHTML = `<div class="hb">
+    <section class="hb-top" aria-label="Hábitos de hoje">
+      ${hbRingHtml(sum.done, sum.due)}
+      <div class="hb-top-copy"><h2>Hoje, ${weekday}</h2><p aria-live="polite">${hbTopText(sum, habitsWeekCompare(list, todayIso, x), list)}</p></div>
+      <button type="button" class="hb-new" data-hb-action="new" aria-label="Novo hábito">${bdIcon("plus")}</button>
+    </section>
+    ${today.length ? `<h3 class="hb-label">Para hoje <span>esta semana</span></h3><ul class="hb-list" role="list">${today.map((h) => hbRowHtml(h, itemFor(h), x)).join("")}</ul>` : ""}
+    ${rest.length ? `<h3 class="hb-label">${today.length ? "Outros dias" : "Seus hábitos"}</h3><ul class="hb-list" role="list">${rest.map((h) => hbRowHtml(h, itemFor(h), x)).join("")}</ul>` : ""}
+    ${hbInsightHtml(list, x)}
+    ${hbTipHtml()}
+    <footer class="hb-foot">${metas}</footer>
   </div>`;
-}
-
-function dzCategoryOptions(selected, { allLabel }) {
-  const cats = getAllCategories("despesa");
-  return `<option value="">${escapeHtml(allLabel)}</option>${cats.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === selected ? " selected" : ""}>${escapeHtml(finCatName(c.id))}</option>`).join("")}`;
-}
-
-function dzSpaceSegmentHtml(selected) {
-  const spaces = [...DZ_SPACES, ...sharedFinanceSpaces.map((space) => ({ id: space.id, label: space.name }))];
-  return `<div class="dz-seg" role="radiogroup" aria-label="Espaço">${spaces.map((s) => `<button type="button" role="radio" aria-checked="${s.id === selected}" data-dz-space="${escapeHtml(s.id)}">${escapeHtml(s.label)}</button>`).join("")}</div>`;
-}
-
-function dzSavingsOptions(selected, workspaceId) {
-  const goals = (state.savingsGoals || []).filter((g) => (g.workspaceId || "personal") === (workspaceId || "personal"));
-  return goals.map((g) => `<option value="${escapeHtml(g.id)}"${g.id === selected ? " selected" : ""}>${escapeHtml(g.name)}</option>`).join("");
-}
-
-function dzMonthEnd() {
-  return `${todayIso.slice(0, 7)}-${String(monthInfo(todayIso).daysInMonth).padStart(2, "0")}`;
-}
-
-// Formulário de um modelo (dentro da mesma janela, logo abaixo da lista).
-function dzFormHtml(current, existing) {
-  const k = current.kind;
-  const ws = current.workspaceId || "personal";
-  const finance = k !== "tasks";
-  const field = (label, control) => `<label class="dz-field"><span>${label}</span>${control}</label>`;
-  const amount = (name, value, placeholder, suffix, { money = true, max = "" } = {}) => `<span class="dz-amount">${money ? "<em>R$</em>" : ""}<input name="${name}" type="text" inputmode="${money ? "decimal" : "numeric"}" autocomplete="off" placeholder="${placeholder}"${max ? ` data-max="${max}"` : ""} value="${value ? escapeHtml(money ? Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) : String(value)) : ""}" aria-describedby="dzError" /><small>${suffix}</small></span>`;
-  let fields = "";
-  if (k === "spend") {
-    fields = field("Categoria", `<select name="categoryId">${dzCategoryOptions(current.categoryId, { allLabel: "Todas as despesas" })}</select>`)
-      + field("Limite", amount("target", current.target, "300", "por mês"));
-  } else if (k === "save") {
-    const options = dzSavingsOptions(current.savingsId, ws);
-    fields = options
-      ? field("Caixinha", `<select name="savingsId">${options}</select>`)
-        + `<div class="dz-two">${field("Guardar", amount("target", current.target, "500", ""))}${field("Até", `<input name="deadline" type="date" min="${todayIso}" value="${escapeHtml(current.deadline || dzMonthEnd())}" />`)}</div>`
-      : `<div class="dz-empty-note"><p>Você ainda não tem uma caixinha${ws !== "personal" ? ` em ${escapeHtml(dzSpaceName(ws))}` : ""}. Crie uma em Finanças e volte aqui — o desafio lê o que entra nela.</p><button type="button" class="bd-btn" data-dz-new-savings>${bdIcon("piggy")}<span>Criar caixinha</span></button></div>`;
-  } else if (k === "nospend") {
-    fields = field("Categoria", `<select name="categoryId">${dzCategoryOptions(current.categoryId, { allLabel: "Qualquer gasto" })}</select>`)
-      + field("Meta", amount("target", current.target, "20", "dias no mês", { money: false, max: "31" }));
-  } else if (k === "tasks") {
-    fields = field("Concluir", amount("target", current.target, "5", "tarefas por semana", { money: false, max: "100" }));
+  const fg = root.querySelector(".hb-ring .fg");
+  if (fg && fg.getAttribute("stroke-dashoffset") !== fg.dataset.to) {
+    requestAnimationFrame(() => requestAnimationFrame(() => fg.setAttribute("stroke-dashoffset", fg.dataset.to)));
   }
-  return `<form class="dz-form" novalidate>
-    ${fields}
-    ${finance ? `<div class="dz-field"><span>Espaço</span>${dzSpaceSegmentHtml(ws)}</div>` : ""}
-    <p class="dz-insight" aria-live="polite" hidden></p>
-    <p class="dz-error" id="dzError" role="alert" hidden></p>
-    <div class="dz-actions">
-      ${existing ? `<button type="button" class="bf-danger-btn" data-dz-delete>${bdIcon("trash")}<span>Excluir</span></button>` : ""}
-      <button type="submit" class="primary-button">${existing ? `${bdIcon("check")}<span>Salvar</span>` : "<span>Começar desafio</span>"}</button>
+}
+
+function hbSaveLog(id, op) {
+  const index = (state.habits || []).findIndex((h) => h?.id === id);
+  if (index < 0) return null;
+  const habit = normalizeHabit(state.habits[index]);
+  if (!habit || habit.auto) return null;
+  const log = applyHabitCheck(habit, op);
+  state.habits[index] = { ...state.habits[index], log, updatedAt: new Date().toISOString() };
+  saveState();
+  return normalizeHabit(state.habits[index]);
+}
+
+// Toque no círculo: marca/desmarca (ou soma 1 no contador).
+function hbTapCheck(id) {
+  const before = hbFind(id);
+  if (!before || before.paused) return;
+  const x = hbIndex();
+  const wasAll = habitsToday(hbList(), todayIso, x);
+  const after = hbSaveLog(id, before.kind === "count" ? { date: todayIso, delta: 1 } : { date: todayIso });
+  if (!after) return;
+  renderPlannerHabits();
+  const done = habitDayValue(after, todayIso, x).done;
+  const wasDone = habitDayValue(before, todayIso, x).done;
+  const button = document.querySelector(`#plannerHabits [data-hb-check="${CSS.escape(id)}"]`);
+  if (done || after.kind === "count") {
+    button?.classList.add("is-pop");
+    try { navigator.vibrate?.(done && !wasDone ? [8, 40, 12] : 6); } catch { /* sem vibração */ }
+  }
+  const now = habitsToday(hbList(), todayIso, hbIndex());
+  if (now.due && now.done === now.due && wasAll.done < wasAll.due) {
+    celebrate("Tudo feito hoje! 🎉");
+    return;
+  }
+  if (done && !wasDone) {
+    const s = habitStreak(after, todayIso, hbIndex());
+    const streak = s.count >= 2 ? ` 🔥 ${s.count} ${s.unit === "semana" ? "semanas" : "dias"} seguidos.` : "";
+    showToast(`${after.name}: feito!${streak}`, { tone: "success", actionLabel: "Desfazer", onAction: () => { hbSaveLog(id, { date: todayIso, value: Number(before.log[todayIso]) || 0 }); renderPlannerHabits(); } });
+  }
+}
+
+function hbAutoExplain(h) {
+  if (h.auto === "nospend") return `Marca sozinho nos dias sem gasto em ${finCatName(h.categoryId)}. Se lançar um gasto nessa categoria, o dia não conta.`;
+  if (h.auto === "save") return `Marca sozinho quando você guarda ${h.target ? `pelo menos ${hbMoney(h.target)}` : "dinheiro"} numa caixinha (Finanças › Caixinhas) no dia.`;
+  if (h.auto === "journal") return "Marca sozinho no dia em que você escreve uma nota (no app ou pelo WhatsApp).";
+  return `Marca sozinho quando você conclui ${hbPlural(h.target, "tarefa", "tarefas")} no dia.`;
+}
+
+// ── Detalhe do hábito: números, calendário de 5 semanas e ações ──
+function hbStatHtml(label, value, sub = "") {
+  return `<div class="hb-stat"><small>${label}</small><b>${value}</b>${sub ? `<em>${sub}</em>` : ""}</div>`;
+}
+
+function hbDetailBodyHtml(h) {
+  const x = hbIndex();
+  const s = habitStreak(h, todayIso, x);
+  const best = habitBestStreak(h, todayIso, x);
+  const rate = habitRate(h, todayIso, x);
+  const unit = s.unit === "semana" ? (n) => (n === 1 ? "semana" : "semanas") : (n) => (n === 1 ? "dia" : "dias");
+  const value = habitDayValue(h, todayIso, x);
+  let todayBox = "";
+  if (h.paused) {
+    todayBox = `<p class="hb-note">${bdIcon("pause")}<span>Pausado: não aparece em “hoje” nem nos lembretes, e a sequência fica guardada.</span></p>`;
+  } else if (h.auto) {
+    const w = h.auto === "nospend" ? habitNoSpendWeek(h, todayIso, x) : null;
+    todayBox = `<p class="hb-note">${bdIcon("bolt")}<span>${escapeHtml(hbAutoExplain(h))}${w && w.saved >= 20 ? ` Esta semana: ${hbPlural(w.days, "dia", "dias")} sem gasto, uns <b>${escapeHtml(hbMoney(w.saved))} a menos</b> que a sua média.` : ""}</span></p>`;
+  } else if (h.kind === "count") {
+    todayBox = `<div class="hb-today"><span>Hoje</span><div class="hb-stepper" role="group" aria-label="${escapeHtml(h.unit)} hoje">
+      <button type="button" data-hb-step="-1" aria-label="Tirar 1"${value.value ? "" : " disabled"}>${bdIcon("minus")}</button>
+      <output><b>${value.value}</b> de ${h.target} ${escapeHtml(h.unit)}</output>
+      <button type="button" data-hb-step="1" aria-label="Somar 1">${bdIcon("plus")}</button></div></div>`;
+  } else {
+    todayBox = `<button type="button" class="hb-today-btn${value.done ? " is-on" : ""}" data-hb-today>${bdIcon(value.done ? "check" : "check-circle")}<span>${value.done ? "Feito hoje · toque para desfazer" : "Marcar como feito hoje"}</span></button>`;
+  }
+  // Calendário: 5 semanas (seg → dom) terminando nesta.
+  const start = habitAddDays(weekStartOf(todayIso), -28);
+  const editable = !h.auto;
+  let cells = "";
+  for (let i = 0; i < 35; i += 1) {
+    const iso = habitAddDays(start, i);
+    const st = habitDayState(h, iso, todayIso, x);
+    const day = Number(iso.slice(8, 10));
+    const canTap = editable && st !== "future" && st !== "before";
+    const label = `${day}/${iso.slice(5, 7)}: ${HB_STATE_LABEL[st] || "—"}`;
+    cells += canTap
+      ? `<button type="button" class="hb-day d-${st}${iso === todayIso ? " is-today" : ""}" data-hb-day="${iso}" aria-label="${label}. Tocar para ${["done", "extra"].includes(st) ? "desmarcar" : "marcar"}">${day}</button>`
+      : `<span class="hb-day d-${st}${iso === todayIso ? " is-today" : ""}" aria-label="${label}">${day}</span>`;
+  }
+  return `<div class="hb-stats">
+      ${hbStatHtml("Sequência", s.count, unit(s.count))}
+      ${hbStatHtml("Recorde", best, unit(best))}
+      ${hbStatHtml("Últimos 30 dias", rate === null ? "—" : `${rate}%`, rate === null ? "" : "do combinado")}
     </div>
+    ${todayBox}
+    <div class="hb-cal">
+      <p class="hb-cal-title"><b>Últimas 5 semanas</b><span>${hbCalRange(start)}</span></p>
+      <div class="hb-cal-head" aria-hidden="true">${HB_WEEK_LETTERS.map((l) => `<span>${l}</span>`).join("")}</div>
+      <div class="hb-cal-grid">${cells}</div>
+      <p class="hb-cal-legend"><span><i class="d-done"></i>feito</span><span><i class="d-missed"></i>não feito</span><span><i class="d-off"></i>folga</span>${editable ? "<em>Toque num dia para corrigir.</em>" : ""}</p>
+    </div>`;
+}
+
+function openHabitDetail(id) {
+  document.querySelector("#hbDetail")?.remove();
+  const habit = hbFind(id);
+  if (!habit) return;
+  const sheet = document.createElement("div");
+  sheet.id = "hbDetail";
+  sheet.className = "modal-backdrop";
+  const paint = () => {
+    const h = hbFind(id);
+    if (!h) { close(); return; }
+    sheet.innerHTML = `<div class="modal-card bf-modal hb-sheet hb-detail tone-${h.tone}" role="dialog" aria-modal="true" aria-labelledby="hbDetailTitle" tabindex="-1">
+      <div class="modal-header"><div class="hb-detail-head"><span class="hb-ico" aria-hidden="true">${bdIcon(h.icon)}</span><div><h2 id="hbDetailTitle">${escapeHtml(h.name)}</h2><p class="hb-sheet-sub">${h.auto ? "Automático" : escapeHtml(habitScheduleLabel(h))}${h.kind === "count" ? ` · ${h.target} ${escapeHtml(h.unit)} por dia` : ""}${h.reminder ? ` · lembrete às ${h.reminder}` : ""}</p></div></div><button type="button" class="icon-button" data-close aria-label="Fechar">${bdIcon("x")}</button></div>
+      <div class="modal-body">${hbDetailBodyHtml(h)}
+        <div class="hb-detail-actions">
+          <button type="button" class="bd-btn" data-hb-edit>${bdIcon("pencil")}<span>Editar</span></button>
+          <button type="button" class="bd-btn" data-hb-pause>${bdIcon(h.paused ? "play" : "pause")}<span>${h.paused ? "Retomar" : "Pausar"}</span></button>
+          <button type="button" class="bf-danger-btn" data-hb-delete>${bdIcon("trash")}<span>Excluir</span></button>
+        </div>
+      </div></div>`;
+  };
+  const close = () => { sheet.remove(); document.removeEventListener("keydown", onKey); };
+  const onKey = (event) => { if (event.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  sheet.addEventListener("click", async (event) => {
+    if (event.target === sheet || event.target.closest("[data-close]")) return close();
+    const h = hbFind(id);
+    if (!h) return close();
+    const day = event.target.closest("[data-hb-day]");
+    if (day) {
+      const iso = day.dataset.hbDay;
+      const cur = Number(h.log[iso]) || 0;
+      hbSaveLog(id, h.kind === "count" ? { date: iso, value: cur >= h.target ? 0 : h.target } : { date: iso });
+      paint();
+      renderPlannerHabits();
+      sheet.querySelector(`[data-hb-day="${iso}"]`)?.focus();
+      return;
+    }
+    const step = event.target.closest("[data-hb-step]");
+    if (step) {
+      hbSaveLog(id, { date: todayIso, delta: Number(step.dataset.hbStep) });
+      paint();
+      renderPlannerHabits();
+      sheet.querySelector(`[data-hb-step="${step.dataset.hbStep}"]`)?.focus();
+      return;
+    }
+    if (event.target.closest("[data-hb-today]")) {
+      hbSaveLog(id, { date: todayIso });
+      paint();
+      renderPlannerHabits();
+      sheet.querySelector("[data-hb-today]")?.focus();
+      return;
+    }
+    if (event.target.closest("[data-hb-edit]")) { close(); openHabitSheet({ id }); return; }
+    if (event.target.closest("[data-hb-pause]")) {
+      const index = state.habits.findIndex((item) => item?.id === id);
+      state.habits[index] = { ...state.habits[index], paused: !h.paused, updatedAt: new Date().toISOString() };
+      saveState();
+      paint();
+      renderPlannerHabits();
+      showToast(h.paused ? `${h.name}: de volta! 💪` : `${h.name} pausado. A sequência fica guardada.`);
+      return;
+    }
+    if (event.target.closest("[data-hb-delete]")) {
+      if (!(await confirmDelete("o hábito", h.name, "O histórico de dias marcados também será apagado."))) return;
+      state.habits = (state.habits || []).filter((item) => item?.id !== id);
+      saveState();
+      close();
+      renderPlannerHabits();
+      showToast("Hábito excluído.");
+    }
+  });
+  paint();
+  document.body.appendChild(sheet);
+  requestAnimationFrame(() => sheet.querySelector(".hb-detail")?.focus({ preventScroll: true }));
+}
+
+// ── Novo / editar hábito ───────────────────────────────────────
+function hbDraftFromPreset(p) {
+  return {
+    preset: p.key, name: p.name, icon: p.icon, tone: p.tone, auto: p.auto || "", categoryId: p.categoryId || "",
+    kind: p.kind === "count" ? "count" : "check", target: p.target || (p.kind === "count" ? 8 : 1), unit: p.unit || "",
+    schedule: p.schedule ? { ...p.schedule } : { type: "daily", days: [], times: 3 }, reminder: p.reminder || "",
+  };
+}
+function hbEmptyDraft() {
+  return { preset: "", name: "", icon: "check-circle", tone: "green", auto: "", categoryId: "", kind: "check", target: 1, unit: "", schedule: { type: "daily", days: [], times: 3 }, reminder: "" };
+}
+
+function hbFormHtml(d, existing) {
+  const auto = d.auto;
+  const seg = (name, value, options) => `<div class="hb-seg" role="radiogroup" aria-label="${name}">${options.map(([v, label]) => `<button type="button" role="radio" aria-checked="${v === value}" data-hb-seg="${name}" data-value="${v}">${label}</button>`).join("")}</div>`;
+  const stepper = (name, value, min, max, label) => `<div class="hb-stepper" role="group" aria-label="${label}"><button type="button" data-hb-num="${name}" data-d="-1" aria-label="Menos">${bdIcon("minus")}</button><output data-hb-out="${name}">${value}</output><button type="button" data-hb-num="${name}" data-d="1" aria-label="Mais">${bdIcon("plus")}</button><input type="hidden" name="${name}" value="${value}" data-min="${min}" data-max="${max}" /></div>`;
+  const days = WEEK_ORDER.map((wd, i) => `<button type="button" role="checkbox" aria-checked="${d.schedule.days.includes(wd)}" data-hb-wd="${wd}" aria-label="${HB_WEEKDAY_LONG[wd]}">${HB_WEEK_LETTERS[i]}</button>`).join("");
+  const icons = HB_PICK_ICONS.map((icon) => `<button type="button" role="radio" class="tone-${HB_ICON_TONE[icon]}" aria-checked="${icon === d.icon}" data-hb-icon="${icon}" aria-label="Ícone ${icon}">${bdIcon(icon)}</button>`).join("");
+  let specific = "";
+  if (auto === "nospend") {
+    specific = `<label class="hb-field"><span>Sem gastar com</span><select name="categoryId">${getAllCategories("despesa").map((c) => `<option value="${escapeHtml(c.id)}"${c.id === d.categoryId ? " selected" : ""}>${escapeHtml(finCatName(c.id))}</option>`).join("")}</select></label>`;
+  } else if (auto === "save") {
+    specific = `<label class="hb-field"><span>Valor mínimo por dia <i>(opcional)</i></span><span class="hb-money"><em>R$</em><input name="target" type="text" inputmode="decimal" autocomplete="off" placeholder="qualquer valor" value="${d.target ? escapeHtml(Number(d.target).toLocaleString("pt-BR", { maximumFractionDigits: 2 })) : ""}" /></span></label>`;
+  } else if (auto === "tasks") {
+    specific = `<div class="hb-field"><span>Tarefas por dia</span>${stepper("target", d.target || 3, 1, 20, "Tarefas por dia")}</div>`;
+  } else {
+    specific = `<div class="hb-field"><span>Como marcar</span>${seg("kind", d.kind, [["check", "Feito / não feito"], ["count", "Contar"]])}</div>
+      ${d.kind === "count" ? `<div class="hb-two"><div class="hb-field"><span>Meta por dia</span>${stepper("target", d.target >= 2 ? d.target : 8, 2, 50, "Meta por dia")}</div><label class="hb-field"><span>Unidade</span><input name="unit" type="text" maxlength="16" autocomplete="off" placeholder="copos" value="${escapeHtml(d.unit || "")}" /></label></div>` : ""}`;
+  }
+  const linked = Boolean(state.whatsappLinkedPhone);
+  return `<form class="hb-form" novalidate>
+    ${auto ? `<p class="hb-note">${bdIcon("bolt")}<span>${escapeHtml(hbAutoExplain(normalizeHabit({ ...d, id: "x", name: d.name || "x" })))}</span></p>` : ""}
+    <label class="hb-field"><span>Nome</span><input name="name" type="text" maxlength="40" autocomplete="off" placeholder="Ex.: Alongar 5 minutos" value="${escapeHtml(d.name)}" aria-describedby="hbError" /></label>
+    ${auto ? "" : `<div class="hb-field"><span>Ícone</span><div class="hb-icons" role="radiogroup" aria-label="Ícone">${icons}</div></div>`}
+    ${specific}
+    <div class="hb-field"><span>Quando</span>${seg("when", d.schedule.type, [["daily", "Todo dia"], ["days", "Dias certos"], ["weekly", "Vezes na semana"]])}</div>
+    ${d.schedule.type === "days" ? `<div class="hb-days" role="group" aria-label="Dias da semana">${days}</div>` : ""}
+    ${d.schedule.type === "weekly" ? `<div class="hb-field hb-inline"><span>Quantas vezes</span>${stepper("times", d.schedule.times || 3, 1, 6, "Vezes por semana")}</div>` : ""}
+    ${auto === "nospend" ? "" : `<div class="hb-rem">
+      ${bdIcon(linked ? "whatsapp" : "bell")}
+      <div><b>Lembrete</b><small>${linked ? "No celular e no WhatsApp, só se ainda não marcou." : "No celular, só se ainda não marcou."}</small></div>
+      <input type="time" name="reminder" value="${escapeHtml(d.reminder || "")}"${d.reminder ? "" : " hidden"} aria-label="Hora do lembrete" />
+      <button type="button" class="st-switch" role="switch" aria-checked="${Boolean(d.reminder)}" data-hb-rem aria-label="Lembrete"><i></i></button>
+    </div>`}
+    <p class="hb-error" id="hbError" role="alert" hidden></p>
+    <button type="submit" class="primary-button hb-submit">${existing ? `${bdIcon("check")}<span>Salvar</span>` : "<span>Criar hábito</span>"}</button>
   </form>`;
 }
 
-// Janela "Novo desafio": modelos em cima, formulário do escolhido logo
-// abaixo (3 toques: modelo → valor → Começar). Editando, só o formulário.
-function openChallengeSheet({ kind = "", id = "" } = {}) {
-  document.querySelector("#dzSheet")?.remove();
-  const existing = id ? dzList().find((c) => c.id === id) || null : null;
-  let current = existing ? { ...existing } : null;
-  const fresh = (k) => ({ kind: k, target: 0, categoryId: "", workspaceId: activeWorkspaceId || "personal", savingsId: "", deadline: "" });
-  if (!current && kind) current = fresh(kind);
+function openHabitSheet({ id = "", preset = "" } = {}) {
+  document.querySelector("#hbSheet")?.remove();
+  const existing = id ? hbFind(id) : null;
+  let draft = existing ? JSON.parse(JSON.stringify(existing)) : preset && habitPreset(preset) ? hbDraftFromPreset(habitPreset(preset)) : hbEmptyDraft();
+  let nameTouched = Boolean(existing);
   const sheet = document.createElement("div");
-  sheet.id = "dzSheet";
+  sheet.id = "hbSheet";
   sheet.className = "modal-backdrop";
-  sheet.innerHTML = `<div class="modal-card bf-modal dz-sheet" role="dialog" aria-modal="true" aria-labelledby="dzSheetTitle">
-    <div class="modal-header"><div><h2 id="dzSheetTitle">${existing ? "Ajustar desafio" : "Novo desafio"}</h2>${existing ? `<p class="dz-sheet-sub">${escapeHtml(dzTitle(existing))}</p>` : `<p class="dz-sheet-sub">Escolha um modelo. O app só pergunta o limite ou o alvo; o resto ele calcula.</p>`}</div><button type="button" class="icon-button" data-close aria-label="Fechar">${bdIcon("x")}</button></div>
+  sheet.innerHTML = `<div class="modal-card bf-modal hb-sheet" role="dialog" aria-modal="true" aria-labelledby="hbSheetTitle" tabindex="-1">
+    <div class="modal-header"><div><h2 id="hbSheetTitle">${existing ? "Editar hábito" : "Novo hábito"}</h2><p class="hb-sheet-sub">${existing ? escapeHtml(existing.name) : "Escolha um modelo ou escreva o seu."}</p></div><button type="button" class="icon-button" data-close aria-label="Fechar">${bdIcon("x")}</button></div>
     <div class="modal-body">
-      ${existing ? "" : `<div class="dz-picklist" role="radiogroup" aria-label="Modelo do desafio">${DZ_TEMPLATES.map((t) => `<button type="button" role="radio" class="dz-pick-item tone-${t.tone}" data-dz-pick="${t.kind}" aria-checked="false"><span class="dzc-ico" aria-hidden="true">${bdIcon(t.icon)}</span><span><strong>${escapeHtml(t.label)}</strong><small>${escapeHtml(t.hint)}</small></span></button>`).join("")}</div>
-      <button type="button" class="dz-manual" data-dz-pick="manual">Prefere marcar o progresso você mesmo? <b>Meta com etapas</b></button>`}
-      <div class="dz-form-slot"></div>
+      ${existing ? "" : `<h3 class="hb-label">Mais usados</h3>
+      <div class="hb-chips" role="radiogroup" aria-label="Modelos">${HABIT_PRESETS.map((p) => hbPresetChip(p)).join("")}</div>
+      <h3 class="hb-label">${bdIcon("bolt")} Marcam sozinhos</h3>
+      <div class="hb-chips" role="radiogroup" aria-label="Automáticos">${HABIT_AUTO_PRESETS.map((p) => hbPresetChip(p)).join("")}</div>`}
+      <div class="hb-form-slot"></div>
     </div></div>`;
   document.body.appendChild(sheet);
-  const slot = sheet.querySelector(".dz-form-slot");
+  const slot = sheet.querySelector(".hb-form-slot");
   const close = () => { sheet.remove(); document.removeEventListener("keydown", onKey); };
   const onKey = (event) => { if (event.key === "Escape") close(); };
   document.addEventListener("keydown", onKey);
 
-  const read = (form) => {
-    const num = (name) => {
-      const input = form.elements[name];
-      if (!input) return 0;
-      const raw = String(input.value || "").trim();
-      if (!input.closest(".dz-amount")?.querySelector("em")) return Number(raw.replace(/\D/g, "")) || 0;
-      // "1.200" (sem vírgula) é mil e duzentos, não 1,2.
-      return parseMoneyInput(/^\d{1,3}(\.\d{3})+$/.test(raw.replace(/\s/g, "")) ? raw.replace(/\./g, "") : raw) || 0;
-    };
-    const space = form.querySelector("[data-dz-space][aria-checked='true']")?.dataset.dzSpace || current.workspaceId || "personal";
-    return {
-      ...current,
-      target: current.kind === "bills" ? 0 : num("target"),
-      categoryId: form.elements.categoryId ? form.elements.categoryId.value : "",
-      workspaceId: current.kind === "tasks" ? "personal" : space,
-      savingsId: form.elements.savingsId ? form.elements.savingsId.value : "",
-      deadline: form.elements.deadline ? form.elements.deadline.value : "",
-    };
-  };
-
-  const paintInsight = (form) => {
-    const draft = read(form);
-    const insight = form.querySelector(".dz-insight");
-    const cat = draft.categoryId ? dzCatName(draft.categoryId).toLowerCase() : "";
-    const avg = challengeHistoryAverage(draft, dzData(), todayIso);
-    let html = "";
-    if (draft.kind === "spend" && avg !== null) {
-      html = avg === 0 ? `Nos últimos 3 meses não houve gasto${cat ? ` com ${escapeHtml(cat)}` : ""}.`
-        : `Seus últimos 3 meses: média de <b>${escapeHtml(dzMoney(Math.round(avg)))}</b>${cat ? ` com ${escapeHtml(cat)}` : ""}.`;
-      if (avg > 0 && draft.target > 0 && draft.target < avg) html += ` Com ${escapeHtml(dzMoney(draft.target))} você economiza <b>~${escapeHtml(dzMoney(Math.round(avg - draft.target)))}/mês</b>.`;
-      if (dzLinkedLimit(draft)) html += " É o mesmo limite de Finanças › Controle.";
-    } else if (draft.kind === "save" && draft.savingsId) {
-      const goal = (state.savingsGoals || []).find((g) => g.id === draft.savingsId);
-      const deadline = draft.deadline || dzMonthEnd();
-      const days = Math.max(1, Math.round((new Date(`${deadline}T12:00:00`) - new Date(`${todayIso}T12:00:00`)) / 86400000) + 1);
-      if (goal) html = `Na caixinha ${escapeHtml(goal.name)}: <b>${escapeHtml(dzMoney(goal.saved || 0))}</b>${Number(goal.target) > 0 ? ` de ${escapeHtml(dzMoney(goal.target))}` : ""}.`;
-      if (goal && draft.target > 0) html += ` Para guardar ${escapeHtml(dzMoney(draft.target))}: <b>${escapeHtml(formatCurrency(Math.round((draft.target / days) * 100) / 100))} por dia</b>${days > 7 ? ` ou ${escapeHtml(dzMoney(Math.round(draft.target / (days / 7))))} por semana` : ""}.`;
-    } else if (draft.kind === "nospend" && avg !== null) {
-      html = `Nos últimos meses: em média <b>${Math.round(avg)} dias</b> sem ${escapeHtml(cat || "gastar")}.`;
-    } else if (draft.kind === "tasks" && avg !== null) {
-      html = `Nas últimas 4 semanas: em média <b>${Math.round(avg)} tarefa${Math.round(avg) === 1 ? "" : "s"}</b> por semana.`;
-    } else if (draft.kind === "bills") {
-      const p = challengeProgress({ kind: "bills", workspaceId: draft.workspaceId, createdAt: todayIso }, dzData(), todayIso);
-      html = p.total
-        ? `Este mês: <b>${p.total} conta${p.total === 1 ? "" : "s"}</b> a pagar${p.next ? ` · próxima: ${escapeHtml(p.next.description)} em ${dzShortDate(p.next.due)}` : ""}.`
-        : "Ainda não há contas agendadas neste mês. Agende em Finanças › Contas a pagar — o desafio passa a contar sozinho.";
-    }
-    insight.innerHTML = html ? `${bdIcon("bars")}<span>${html}</span>` : "";
-    insight.hidden = !html;
-  };
-
-  const mountForm = () => {
-    slot.innerHTML = current ? dzFormHtml(current, existing) : "";
-    sheet.querySelectorAll("[data-dz-pick]").forEach((b) => {
-      const on = Boolean(current) && b.dataset.dzPick === current.kind;
-      b.classList.toggle("is-selected", on);
-      if (b.getAttribute("role") === "radio") b.setAttribute("aria-checked", String(on));
-    });
-    const form = slot.querySelector(".dz-form");
+  // Lê o formulário para o rascunho (antes de redesenhar uma parte).
+  const sync = () => {
+    const form = slot.querySelector(".hb-form");
     if (!form) return;
-    form.addEventListener("input", () => { form.querySelector(".dz-error").hidden = true; paintInsight(form); });
+    draft.name = form.elements.name.value;
+    if (form.elements.categoryId) draft.categoryId = form.elements.categoryId.value;
+    if (form.elements.unit) draft.unit = form.elements.unit.value;
+    if (form.elements.target) {
+      const raw = String(form.elements.target.value || "").trim();
+      draft.target = draft.auto === "save" ? parseMoneyInput(/^\d{1,3}(\.\d{3})+$/.test(raw) ? raw.replace(/\./g, "") : raw) || 0 : Number(raw) || draft.target;
+    }
+    if (form.elements.times) draft.schedule.times = Number(form.elements.times.value) || 3;
+    if (form.elements.reminder) draft.reminder = form.querySelector("[data-hb-rem]")?.getAttribute("aria-checked") === "true" ? form.elements.reminder.value || "" : "";
+  };
+  const autoName = () => {
+    if (nameTouched) return;
+    if (draft.auto === "nospend") draft.name = `Sem ${finCatName(draft.categoryId).split("/")[0].toLowerCase()}`.slice(0, 40);
+    if (draft.auto === "tasks") draft.name = `Concluir ${hbPlural(draft.target || 3, "tarefa", "tarefas")}`;
+  };
+  const mount = ({ focusName = false, scroll = false } = {}) => {
+    slot.innerHTML = hbFormHtml(draft, existing);
+    sheet.querySelectorAll("[data-hb-preset]").forEach((b) => {
+      const on = b.dataset.hbPreset === draft.preset && !existing;
+      b.classList.toggle("is-selected", on);
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", String(on));
+    });
+    const form = slot.querySelector(".hb-form");
+    form.addEventListener("input", (event) => {
+      form.querySelector(".hb-error").hidden = true;
+      if (event.target.name === "name") nameTouched = true;
+    });
     form.addEventListener("change", (event) => {
-      if (event.target.name === "categoryId" && current.kind === "spend") {
-        const limit = dzLinkedLimit(read(form));
-        if (limit && !form.elements.target.value) form.elements.target.value = Number(limit.limit).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
-      }
-      paintInsight(form);
+      if (event.target.name === "categoryId") { sync(); autoName(); form.elements.name.value = draft.name; }
     });
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const draft = read(form);
-      const error = form.querySelector(".dz-error");
-      const fail = (text, focus) => { error.textContent = text; error.hidden = false; focus?.focus(); };
-      // Um desafio igual no mesmo espaço só confunde: aponta para o que já existe.
-      const twin = dzList().find((c) => c.id !== existing?.id && c.kind === draft.kind && (draft.kind === "tasks" || c.workspaceId === draft.workspaceId)
-        && (draft.kind === "spend" || draft.kind === "nospend" ? c.categoryId === draft.categoryId : draft.kind === "save" ? c.savingsId === draft.savingsId : true));
-      if (twin) return fail(`Você já tem “${dzTitle(twin)}”. Toque nele na lista para ajustar.`);
-      if (draft.kind === "save" && !draft.savingsId) return fail("Escolha a caixinha onde o dinheiro vai entrar.");
-      if (draft.kind === "save" && draft.deadline && draft.deadline < todayIso) return fail("Escolha uma data de hoje em diante.", form.elements.deadline);
-      if (draft.kind !== "bills") {
-        const max = draft.kind === "nospend" ? 31 : draft.kind === "tasks" ? 100 : 10_000_000;
-        if (!(draft.target > 0) || draft.target > max) {
-          return fail(draft.kind === "nospend" ? "Informe de 1 a 31 dias." : draft.kind === "tasks" ? "Informe de 1 a 100 tarefas." : "Informe um valor maior que zero.", form.elements.target);
-        }
-      }
-      if (draft.kind === "save") {
-        const goal = (state.savingsGoals || []).find((g) => g.id === draft.savingsId);
-        // Trocar de caixinha (ou criar) recomeça a contagem a partir de agora.
-        if (!existing || existing.savingsId !== draft.savingsId) { draft.baseline = Number(goal?.saved) || 0; draft.createdAt = todayIso; }
-        draft.deadline = draft.deadline || dzMonthEnd();
-      }
-      close();
-      saveChallenge(draft);
+    form.addEventListener("submit", (event) => { event.preventDefault(); submit(form); });
+    if (scroll) requestAnimationFrame(() => form.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" }));
+    if (focusName) requestAnimationFrame(() => form.elements.name.focus({ preventScroll: true }));
+  };
+
+  const submit = (form) => {
+    sync();
+    const error = form.querySelector(".hb-error");
+    const fail = (text, focus) => { error.textContent = text; error.hidden = false; focus?.focus(); };
+    const name = draft.name.replace(/\s+/g, " ").trim();
+    if (name.length < 2) return fail("Dê um nome ao hábito (pelo menos 2 letras).", form.elements.name);
+    if (draft.schedule.type === "days" && !draft.schedule.days.length) return fail("Escolha pelo menos um dia da semana.");
+    if (form.elements.reminder && form.querySelector("[data-hb-rem]")?.getAttribute("aria-checked") === "true" && !form.elements.reminder.value) return fail("Escolha a hora do lembrete.", form.elements.reminder);
+    const list = hbList();
+    const twin = habitTwin(list, name, existing?.id || "");
+    if (twin) return fail(`Você já tem “${twin.name}”. Toque nele na lista para ajustar.`, form.elements.name);
+    if (!existing && list.length >= HABIT_LIMIT) return fail(`Dá para ter até ${HABIT_LIMIT} hábitos. Pause ou exclua um para criar outro.`);
+    const now = new Date().toISOString();
+    const base = existing ? (state.habits || []).find((h) => h?.id === existing.id) || {} : {};
+    const record = normalizeHabit({
+      ...base,
+      ...draft,
+      name,
+      unit: draft.kind === "count" ? (draft.unit || "").trim() || "vezes" : "",
+      id: existing?.id || crypto.randomUUID(),
+      createdAt: existing?.createdAt || todayIso,
+      order: existing ? existing.order : Math.max(0, ...list.map((h) => h.order)) + 1,
+      log: existing ? base.log || {} : {},
+      updatedAt: now,
     });
-    if (!existing) requestAnimationFrame(() => form.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" }));
-    paintInsight(form);
+    if (!record) return fail("Não consegui salvar. Confira os campos.");
+    state.habits ||= [];
+    if (existing) state.habits = state.habits.map((h) => (h?.id === record.id ? record : h));
+    else state.habits.push(record);
+    saveState();
+    close();
+    renderPlannerHabits();
+    if (existing) showToast("Hábito atualizado.", { tone: "success" });
+    else {
+      const due = isScheduledOn(record, todayIso) || record.schedule.type === "weekly";
+      showToast(record.auto ? `${record.name}: pronto! Ele marca sozinho.` : due ? `${record.name}: criado! Já dá para marcar hoje 💪` : `${record.name}: criado!`, { tone: "success" });
+      requestAnimationFrame(() => document.querySelector(`#plannerHabits [data-hb-row="${CSS.escape(record.id)}"]`)?.classList.add("is-new"));
+    }
   };
 
   sheet.addEventListener("click", (event) => {
     if (event.target === sheet || event.target.closest("[data-close]")) return close();
-    const pick = event.target.closest("[data-dz-pick]");
+    const pick = event.target.closest("[data-hb-preset]");
     if (pick) {
-      if (pick.dataset.dzPick === "manual") { close(); openPlannerQuickAdd("goal"); return; }
-      current = fresh(pick.dataset.dzPick);
-      mountForm();
+      const p = habitPreset(pick.dataset.hbPreset);
+      if (!p) return;
+      draft = hbDraftFromPreset(p);
+      nameTouched = false;
+      autoName();
+      mount({ scroll: true });
       return;
     }
-    const space = event.target.closest("[data-dz-space]");
-    if (space) {
-      space.parentElement.querySelectorAll("[data-dz-space]").forEach((b) => b.setAttribute("aria-checked", String(b === space)));
-      const form = space.closest(".dz-form");
-      const draft = read(form);
-      // A caixinha e o limite dependem do espaço: refaz o formulário.
-      if (current.kind === "save" || current.kind === "spend") {
-        current = { ...draft, workspaceId: space.dataset.dzSpace };
-        mountForm();
-      } else paintInsight(form);
+    const form = slot.querySelector(".hb-form");
+    if (!form) return;
+    const segBtn = event.target.closest("[data-hb-seg]");
+    if (segBtn) {
+      sync();
+      if (segBtn.dataset.hbSeg === "kind") {
+        draft.kind = segBtn.dataset.value;
+        if (draft.kind === "count") { draft.target = draft.target >= 2 ? draft.target : 8; draft.unit ||= "vezes"; }
+      } else {
+        draft.schedule.type = segBtn.dataset.value;
+        if (draft.schedule.type === "days" && !draft.schedule.days.length) draft.schedule.days = [1, 2, 3, 4, 5];
+      }
+      mount();
+      slot.querySelector(`[data-hb-seg="${segBtn.dataset.hbSeg}"][data-value="${segBtn.dataset.value}"]`)?.focus();
       return;
     }
-    if (event.target.closest("[data-dz-new-savings]")) {
-      close();
-      setActiveFinanceWorkspace(current.workspaceId || "personal");
-      setView("finances");
-      openFinSavingsModal();
+    const wd = event.target.closest("[data-hb-wd]");
+    if (wd) {
+      const value = Number(wd.dataset.hbWd);
+      const on = wd.getAttribute("aria-checked") !== "true";
+      wd.setAttribute("aria-checked", String(on));
+      draft.schedule.days = on ? [...draft.schedule.days, value] : draft.schedule.days.filter((d) => d !== value);
+      form.querySelector(".hb-error").hidden = true;
       return;
     }
-    if (event.target.closest("[data-dz-delete]") && existing) {
-      close();
-      deleteChallenge(existing.id);
+    const icon = event.target.closest("[data-hb-icon]");
+    if (icon) {
+      form.querySelectorAll("[data-hb-icon]").forEach((b) => b.setAttribute("aria-checked", String(b === icon)));
+      draft.icon = icon.dataset.hbIcon;
+      draft.tone = HB_ICON_TONE[draft.icon] || "violet";
+      return;
+    }
+    const num = event.target.closest("[data-hb-num]");
+    if (num) {
+      const input = form.elements[num.dataset.hbNum];
+      const next = Math.min(Number(input.dataset.max), Math.max(Number(input.dataset.min), (Number(input.value) || 0) + Number(num.dataset.d)));
+      input.value = String(next);
+      form.querySelector(`[data-hb-out="${num.dataset.hbNum}"]`).textContent = String(next);
+      if (draft.auto === "tasks" && num.dataset.hbNum === "target") { sync(); autoName(); form.elements.name.value = draft.name; }
+      return;
+    }
+    const rem = event.target.closest("[data-hb-rem]");
+    if (rem) {
+      const on = rem.getAttribute("aria-checked") !== "true";
+      rem.setAttribute("aria-checked", String(on));
+      const time = form.elements.reminder;
+      time.hidden = !on;
+      if (on) { if (!time.value) time.value = draft.reminder || (draft.preset === "read" || draft.preset === "sleep" ? "21:00" : draft.preset === "meds" ? "08:00" : "18:30"); time.focus(); }
     }
   });
-  mountForm();
-  // Foco na janela (não no primeiro modelo, que pareceria já escolhido).
-  const card = sheet.querySelector(".dz-sheet");
-  card.tabIndex = -1;
-  requestAnimationFrame(() => (existing ? sheet.querySelector(".dz-form select, .dz-form input") : null)?.focus({ preventScroll: true }) ?? card.focus({ preventScroll: true }));
-}
-
-function saveChallenge(draft) {
-  const ch = normalizeChallenge({ ...draft, id: draft.id || crypto.randomUUID(), createdAt: draft.createdAt || todayIso });
-  if (!ch) return;
-  state.challenges ||= [];
-  const index = state.challenges.findIndex((c) => c.id === ch.id);
-  if (index >= 0) state.challenges[index] = { ...ch, updatedAt: new Date().toISOString() };
-  else state.challenges.push({ ...ch, updatedAt: new Date().toISOString() });
-  // "Gastar menos com…" com categoria = o mesmo limite de Finanças (um número só).
-  if (ch.kind === "spend" && ch.categoryId) {
-    state.finGoals ||= [];
-    const goal = state.finGoals.find((g) => g.categoryId === ch.categoryId && (g.workspaceId || "personal") === ch.workspaceId);
-    if (goal) goal.limit = ch.target;
-    else state.finGoals.push({ id: crypto.randomUUID(), categoryId: ch.categoryId, limit: ch.target, workspaceId: ch.workspaceId });
-  }
-  saveState();
-  renderPlannerChallenges();
-  if (document.querySelector("#financesView.active")) renderFinances();
-  showToast(index >= 0 ? "Desafio atualizado." : "Desafio criado! O progresso já está calculado.", { tone: "success" });
-}
-
-async function deleteChallenge(id) {
-  const ch = dzList().find((c) => c.id === id);
-  if (!ch) return;
-  const message = ch.kind === "spend" && ch.categoryId ? "O limite da categoria continua em Finanças › Controle." : ch.kind === "save" ? "O dinheiro da caixinha não muda." : "Seus lançamentos e tarefas não mudam.";
-  if (!(await confirmDelete("o desafio", dzTitle(ch), message))) return;
-  state.challenges = (state.challenges || []).filter((c) => c.id !== id);
-  saveState();
-  renderPlannerChallenges();
-  showToast("Desafio excluído.");
-}
-
-function openChallengeActions(id) {
-  const ch = dzList().find((c) => c.id === id);
-  if (!ch) return;
-  const p = dzProgress(ch);
-  if (ch.kind === "save" && p.status === "lost") { openChallengeSheet({ id }); return; }
-  const adjust = { spend: "Ajustar limite", save: "Ajustar valor ou data", nospend: "Ajustar dias", tasks: "Ajustar número", bills: "Ajustar espaço" }[ch.kind];
-  const actions = [{ label: adjust, icon: "pencil", run: () => openChallengeSheet({ id }) }];
-  if (ch.kind === "tasks") actions.push({ label: "Ver tarefas", icon: "task-check", run: () => setPlannerTab("list") });
-  else if (ch.kind === "save") actions.push({ label: "Abrir caixinha", icon: "piggy", run: () => { setActiveFinanceWorkspace(ch.workspaceId || "personal"); setView("finances"); openFinSavingsModal(ch.savingsId); } });
-  else actions.push({ label: ch.kind === "bills" ? "Ver contas a pagar" : "Ver lançamentos do mês", icon: "wallet", run: () => { setActiveFinanceWorkspace(ch.workspaceId || "personal"); setView("finances"); } });
-  actions.push({ label: "Excluir desafio", icon: "trash", danger: true, run: () => deleteChallenge(id) });
-  finActionSheet({ title: dzTitle(ch), sub: dzHint(ch, p), actions });
+  mount({ focusName: Boolean(existing) });
+  const card = sheet.querySelector(".hb-sheet");
+  if (!existing) requestAnimationFrame(() => card.focus({ preventScroll: true }));
 }
 
 // ── Tarefas por grupo ───────────────────────────────────────
@@ -9341,7 +9413,7 @@ function renderPlannerAgenda() {
 
 function renderPlanner() {
   renderPlannerGoalsStrip();
-  if (plannerActiveTab === "challenges") renderPlannerChallenges();
+  if (plannerActiveTab === "habits") renderPlannerHabits();
   else if (plannerActiveTab === "list") {
     renderPlannerList();
     renderPlannerAgenda();
@@ -9416,6 +9488,9 @@ function setPlannerTab(tab) {
   document.querySelectorAll("#plannerView .planner-subview").forEach((el) => {
     el.classList.toggle("active", el.dataset.plannerSubview === tab);
   });
+  // No computador o botão do topo acompanha a aba: em Hábitos ele cria hábito.
+  const newLabel = document.querySelector("#plannerNewTaskBtn span");
+  if (newLabel) newLabel.textContent = tab === "habits" ? "Novo hábito" : "Nova tarefa";
   renderPlanner();
 }
 
@@ -9462,7 +9537,10 @@ function bindPlannerNav() {
     section?.classList.add("is-flash");
   });
   document.querySelector("#plannerNewGoalBtn")?.addEventListener("click", () => { closePlannerGoalsModal(); openPlannerQuickAdd("goal"); });
-  document.querySelector("#plannerNewTaskBtn")?.addEventListener("click", () => openPlannerQuickAdd("task"));
+  document.querySelector("#plannerNewTaskBtn")?.addEventListener("click", () => {
+    if (plannerActiveTab === "habits") openHabitSheet();
+    else openPlannerQuickAdd("task");
+  });
 
   // Agenda do dia: ‹ › e atalho para a lente Dia
   document.querySelector("#plannerAgendaPrev")?.addEventListener("click", () => changePlannerDay(-1));
@@ -9478,14 +9556,18 @@ function bindPlannerNav() {
     renderPlannerList();
   });
 
-  // Desafios: criar, abrir ações e ir às metas com etapas
-  document.querySelector("#plannerChallenges")?.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-dz-action]");
-    if (!button) return;
-    const action = button.dataset.dzAction;
-    if (action === "open") openChallengeActions(button.dataset.dzId);
-    else if (action === "template") openChallengeSheet({ kind: button.dataset.kind });
-    else if (action === "new") openChallengeSheet();
+  // Hábitos: marcar, abrir o detalhe, criar e ir às metas com etapas
+  document.querySelector("#plannerHabits")?.addEventListener("click", (event) => {
+    const check = event.target.closest("[data-hb-check]");
+    if (check) { hbTapCheck(check.dataset.hbCheck); return; }
+    const auto = event.target.closest("[data-hb-auto]");
+    if (auto) { const h = hbFind(auto.dataset.hbAuto); if (h) showToast(hbAutoExplain(h)); return; }
+    const open = event.target.closest("[data-hb-open]");
+    if (open) { openHabitDetail(open.dataset.hbOpen); return; }
+    const preset = event.target.closest("[data-hb-preset]");
+    if (preset) { openHabitSheet({ preset: preset.dataset.hbPreset }); return; }
+    const action = event.target.closest("[data-hb-action]")?.dataset.hbAction;
+    if (action === "new") openHabitSheet();
     else if (action === "metas") openPlannerGoalsModal();
   });
   // Painel "Metas": ações dos cartões
@@ -9573,7 +9655,6 @@ function togglePlannerGoalExpand(id, event) {
 }
 
 function renderPlannerGoalsStrip() {
-  renderChallengesTabBadge();
   const root = document.querySelector("#plannerGoalsStrip");
   if (!root) return;
   const goals = state.goals;
@@ -16232,6 +16313,22 @@ function highlightItem(itemId) {
     setTimeout(() => document.querySelector("#finReport")?.scrollIntoView({ behavior: "smooth", block: "start" }), 260);
     return;
   }
+  // Hábitos (push): abre Planner › Hábitos e destaca o hábito do aviso.
+  if (String(itemId).startsWith("habit:")) {
+    const habitId = String(itemId).slice(6);
+    if (activeView !== "planner") setView("planner");
+    setPlannerTab("habits");
+    if (habitId) {
+      setTimeout(() => {
+        const row = document.querySelector(`#plannerHabits [data-hb-row="${CSS.escape(habitId)}"]`);
+        if (!row) return;
+        row.scrollIntoView({ behavior: "smooth", block: "center" });
+        row.classList.add("notify-highlight");
+        setTimeout(() => row.classList.remove("notify-highlight"), 2600);
+      }, 260);
+    }
+    return;
+  }
   // Alerta de orçamento (push): abre o limite da categoria em Controle.
   if (String(itemId).startsWith("budget:")) {
     const categoryId = String(itemId).slice(7);
@@ -17720,6 +17817,8 @@ function depositFinSavings() {
   if (!requireFinanceWorkspaceEdit()) return;
   goal.saved = Math.round(((Number(goal.saved) || 0) + amount) * 100) / 100;
   goal.updatedAt = new Date().toISOString();
+  // Dia a dia do que entrou (o hábito "Guardar dinheiro" marca sozinho por aqui).
+  goal.deposits = [...(Array.isArray(goal.deposits) ? goal.deposits : []), { d: todayIso, a: amount }].slice(-120);
   finLogActivity("savings", `Meta “${goal.name}”: + ${formatCurrency(amount)}`);
   saveState();
   renderFinances();
