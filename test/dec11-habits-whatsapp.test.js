@@ -78,6 +78,9 @@ test("\"hábitos\" manda o resumo com lista interativa", async () => {
   assert.equal(msg.interactive.action.button, "Marcar hábito");
   assert.deepEqual(msg.interactive.action.sections[0].rows.map((r) => r.id), ["hb:do:w", "hb:do:g"]);
   assert.ok(msg.interactive.action.sections[0].rows.every((r) => r.title.length <= 24 && (r.description || "").length <= 72));
+  // ✅ só para o que está feito, mesmo com ícone sem emoji
+  assert.doesNotMatch(msg.interactive.body.text, /✅/);
+  assert.ok(msg.interactive.action.sections[0].rows.every((r) => !r.title.includes("✅")));
 });
 
 test("resposta \"feito\" ao lembrete marca, com Desfazer; Desfazer volta", async () => {

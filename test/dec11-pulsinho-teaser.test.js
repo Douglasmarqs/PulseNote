@@ -81,11 +81,13 @@ test("conversa: sugestão 'O que você sabe fazer?' e hábitos na apresentação
   assert.ok(HELP_RE.test("o que voce sabe fazer ?") || HELP_RE.test("o que voce sabe fazer"));
 });
 
-test("versões de cache do balão novo", () => {
-  assert.match(html, /\/src\/app\.js\?v=111/);
+test("versões de cache (hábitos premium)", () => {
+  assert.match(html, /\/src\/app\.js\?v=112/);
+  assert.match(html, /\/src\/planner-v2\.css\?v=11/);
+  assert.match(html, /\/src\/push-notifications\.js\?v=36/);
   assert.match(html, /\/src\/refine\.css\?v=15/);
-  assert.match(read("src/sw.js"), /const CACHE_NAME = "pulsenote-v124";/);
-  for (const file of ["src/app/profile.js", "src/app/recurring.js", "src/app/xlsx-export.js"]) assert.match(read(file), /app\.js\?v=111/);
+  assert.match(read("src/sw.js"), /const CACHE_NAME = "pulsenote-v125";/);
+  for (const file of ["src/app/profile.js", "src/app/recurring.js", "src/app/xlsx-export.js"]) assert.match(read(file), /app\.js\?v=112/);
 });
 
 test("balão no visual do site: vidro índigo, borda em degradê, rabinho e batimento", () => {

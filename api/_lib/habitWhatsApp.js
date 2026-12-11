@@ -118,7 +118,8 @@ function habitsSummary(state, today) {
   for (const item of sum.items) {
     const habit = item.habit;
     if (!item.due && item.state !== "skip") continue;
-    const emoji = H.habitEmoji(habit);
+    // ✅ é só para o que está feito; sem emoji próprio, um marcador neutro.
+    const emoji = H.habitEmoji(habit) === "✅" ? "🔹" : H.habitEmoji(habit);
     const streak = H.habitStreak(habit, today, index);
     const fire = streak.count >= 2 ? ` · 🔥 ${streak.count}` : "";
     let line;

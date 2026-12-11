@@ -4,7 +4,7 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
-import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, applyHabitSkip, isIsoDay, HABIT_UNITS, HABIT_COUNT_MAX, HABIT_REMINDER_LIMIT, habitQuickAmounts, habitUnitPreset, formatHabitAmount, habitReminderText, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=111";
+import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, applyHabitSkip, isIsoDay, HABIT_UNITS, HABIT_COUNT_MAX, HABIT_REMINDER_LIMIT, habitQuickAmounts, habitUnitPreset, formatHabitAmount, habitReminderText, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=112";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
@@ -30,16 +30,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=111";
+} from "./app/profile.js?v=112";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=111";
+} from "./app/xlsx-export.js?v=112";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=111";
-import { normalizeMoneyWords } from "./app/money-words.js?v=111";
+} from "./app/recurring.js?v=112";
+import { normalizeMoneyWords } from "./app/money-words.js?v=112";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -8745,8 +8745,14 @@ function hbTipHtml(list) {
   return `<p class="hb-tip" data-hb-key="tip">${where} <b>“fiz academia”</b>, <b>${escapeHtml(example)}</b> ou <b>“pula a academia hoje”</b>. Segure o <b>+</b> de um hábito de contar para escolher a quantidade.</span></p>`;
 }
 
-function hbPresetChip(p, { attr = "data-hb-preset" } = {}) {
-  return `<button type="button" class="hb-chip tone-${p.tone}" ${attr}="${p.key}"><span class="hb-ico" aria-hidden="true">${bdIcon(p.icon)}</span><span>${escapeHtml(p.name)}</span>${p.hint ? `<small>${escapeHtml(p.hint)}</small>` : ""}</button>`;
+// Hábito que a pessoa já tem a partir deste modelo (mesmo modelo ou nome).
+function hbHaveFor(p, list = hbList()) {
+  return list.find((h) => h.preset === p.key) || habitTwin(list, p.name) || null;
+}
+
+function hbPresetChip(p, { attr = "data-hb-preset", have = null } = {}) {
+  const small = have ? `<small class="hb-chip-have">${bdIcon("check")}Já tem</small>` : p.hint ? `<small>${escapeHtml(p.hint)}</small>` : "";
+  return `<button type="button" class="hb-chip tone-${p.tone}${have ? " is-have" : ""}" ${attr}="${p.key}"${have ? ` data-hb-have="${escapeHtml(have.id)}" aria-label="${escapeHtml(p.name)}: você já tem, abrir"` : ""}><span class="hb-ico" aria-hidden="true">${bdIcon(p.icon)}</span><span>${escapeHtml(p.name)}</span>${small}</button>`;
 }
 
 function renderPlannerHabits() {
@@ -9357,8 +9363,13 @@ function hbPickerHtml(d) {
 }
 
 function openHabitSheet({ id = "", preset = "" } = {}) {
+  // Modelo que a pessoa já tem: abre o hábito em vez de um formulário que
+  // terminaria em "você já tem".
+  const had = !id && preset && habitPreset(preset) ? hbHaveFor(habitPreset(preset)) : null;
+  if (had) { openHabitDetail(had.id); return; }
   document.querySelector("#hbSheet")?.remove();
   const existing = id ? hbFind(id) : null;
+  const owned = hbList();
   let draft = existing ? JSON.parse(JSON.stringify(existing)) : preset && habitPreset(preset) ? hbDraftFromPreset(habitPreset(preset)) : hbEmptyDraft();
   let nameTouched = Boolean(existing);
   // A cor acompanha o ícone até a pessoa escolher uma cor de propósito.
@@ -9371,9 +9382,9 @@ function openHabitSheet({ id = "", preset = "" } = {}) {
     <div class="modal-header"><div><h2 id="hbSheetTitle">${existing ? "Editar hábito" : "Novo hábito"}</h2><p class="hb-sheet-sub">${existing ? escapeHtml(existing.name) : "Escolha um modelo ou escreva o seu."}</p></div><button type="button" class="icon-button" data-close aria-label="Fechar">${bdIcon("x")}</button></div>
     <div class="modal-body">
       ${existing ? "" : `<h3 class="hb-label">Mais usados</h3>
-      <div class="hb-chips" role="radiogroup" aria-label="Modelos">${HABIT_PRESETS.map((p) => hbPresetChip(p)).join("")}</div>
+      <div class="hb-chips" role="radiogroup" aria-label="Modelos">${HABIT_PRESETS.map((p) => hbPresetChip(p, { have: hbHaveFor(p, owned) })).join("")}</div>
       <h3 class="hb-label">${bdIcon("bolt")} Marcam sozinhos</h3>
-      <div class="hb-chips" role="radiogroup" aria-label="Automáticos">${HABIT_AUTO_PRESETS.map((p) => hbPresetChip(p)).join("")}</div>`}
+      <div class="hb-chips" role="radiogroup" aria-label="Automáticos">${HABIT_AUTO_PRESETS.map((p) => hbPresetChip(p, { have: hbHaveFor(p, owned) })).join("")}</div>`}
       <div class="hb-form-slot"></div>
     </div></div>`;
   document.body.appendChild(sheet);
@@ -9429,10 +9440,11 @@ function openHabitSheet({ id = "", preset = "" } = {}) {
       form.addEventListener("submit", (event) => { event.preventDefault(); submit(form); });
     }
     sheet.querySelectorAll("[data-hb-preset]").forEach((b) => {
-      const on = b.dataset.hbPreset === draft.preset && !existing;
+      const on = b.dataset.hbPreset === draft.preset && !existing && !b.dataset.hbHave;
       b.classList.toggle("is-selected", on);
-      b.setAttribute("role", "radio");
-      b.setAttribute("aria-checked", String(on));
+      b.setAttribute("role", b.dataset.hbHave ? "button" : "radio");
+      if (b.dataset.hbHave) b.removeAttribute("aria-checked");
+      else b.setAttribute("aria-checked", String(on));
     });
     if (scroll) requestAnimationFrame(() => form.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" }));
     if (focusName) requestAnimationFrame(() => form.elements.name.focus({ preventScroll: true }));
@@ -9536,6 +9548,7 @@ function openHabitSheet({ id = "", preset = "" } = {}) {
     }
     if (event.target.closest("[data-hb-more]")) return openPicker();
     const pick = event.target.closest("[data-hb-preset]");
+    if (pick?.dataset.hbHave) { close(); openHabitDetail(pick.dataset.hbHave); return; }
     if (pick) {
       const p = habitPreset(pick.dataset.hbPreset);
       if (!p) return;
