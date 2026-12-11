@@ -4,7 +4,7 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
-import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=111";
+import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, applyHabitSkip, HABIT_UNITS, HABIT_COUNT_MAX, HABIT_REMINDER_LIMIT, habitQuickAmounts, habitUnitPreset, formatHabitAmount, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=111";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
@@ -4494,7 +4494,9 @@ function applyPulsinhoAction(action) {
   if (action.type === "check_habit") {
     const habit = normalizeHabit(list[index]);
     if (!habit || habit.auto || !action.habitOp?.date) return null;
-    list[index] = { ...list[index], log: applyHabitCheck(habit, action.habitOp), updatedAt: new Date().toISOString() };
+    list[index] = typeof action.habitOp.skip === "boolean"
+      ? { ...list[index], skips: applyHabitSkip(habit, action.habitOp), updatedAt: new Date().toISOString() }
+      : { ...list[index], log: applyHabitCheck(habit, action.habitOp), updatedAt: new Date().toISOString() };
   } else list[index] = { ...list[index], ...(action.patch || {}) };
   return {
     summary: action.summary,

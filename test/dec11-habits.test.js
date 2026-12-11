@@ -60,9 +60,9 @@ test("Desafios saíram: módulos apagados, dados antigos preservados", () => {
 });
 
 test("modelo: normaliza, limita e mantém só o que importa", () => {
-  const h = H.normalizeHabit({ id: "a", name: "  Beber água  ", kind: "count", target: 900, unit: "", icon: "xyz", schedule: { type: "days", days: [9, 1, 1, 3] }, reminder: "25:00", log: { "2026-12-10": 3, nope: 1, "2026-12-09": 0 } });
+  const h = H.normalizeHabit({ id: "a", name: "  Beber água  ", kind: "count", target: 250000, unit: "", icon: "xyz", schedule: { type: "days", days: [9, 1, 1, 3] }, reminder: "25:00", log: { "2026-12-10": 3, nope: 1, "2026-12-09": 0 } });
   assert.equal(h.name, "Beber água");
-  assert.equal(h.target, 50, "contador vai até 50");
+  assert.equal(h.target, 100000, "contador vai até 100.000 (ml, passos)");
   assert.equal(h.unit, "vezes");
   assert.equal(h.icon, "check-circle");
   assert.deepEqual(h.schedule.days, [1, 3]);
@@ -154,10 +154,10 @@ test("Pulsinho: check_habit marca, soma e desfaz só com a operação", () => {
   assert.deepEqual(gym.action.habitOp, { date: TODAY, value: 1 });
   assert.deepEqual(serializeAction(gym.action).habitOp, { date: TODAY, value: 1 });
   const water = normalizeAction({ type: "check_habit", query: "água", amount: 2 }, ctx);
-  assert.equal(water.action.summary, "💧 Beber água: 5 de 8 copos. Faltam 3. Hoje: 1 de 3 hábitos.");
+  assert.equal(water.action.summary, "💧 Beber água: 5 de 8 copos. Faltam 3 copos. Hoje: 1 de 3 hábitos.");
   assert.deepEqual(water.action.habitOp, { date: TODAY, delta: 2 });
   const full = { ...state, habits: state.habits.map((h) => (h.id === "water" ? { ...h, log: { [TODAY]: 8 } } : h)) };
-  assert.match(normalizeAction({ type: "check_habit", query: "água", amount: 2 }, { ...ctx, state: full }).action.summary, /^💧 Beber água: 10 copos — passou da meta de 8! 👏/, "não comemora de novo");
+  assert.match(normalizeAction({ type: "check_habit", query: "água", amount: 2 }, { ...ctx, state: full }).action.summary, /^💧 Beber água: 10 copos — passou da meta de 8 copos! 👏/, "não comemora de novo");
   assert.match(normalizeAction({ type: "check_habit", query: "delivery" }, ctx).ask, /marca sozinho/);
   assert.match(normalizeAction({ type: "check_habit", query: "yoga" }, ctx).ask, /Não achei o hábito “yoga”/);
   assert.match(normalizeAction({ type: "check_habit", query: "academia", date: H.addDays(TODAY, -1) }, ctx).ask, /já estava feito ontem/);
@@ -204,7 +204,7 @@ test("Pulsinho: contexto, regras e capacidades falam de hábitos", () => {
   ] };
   const ctx = buildBrainContext(state, { now: { today: TODAY, weekday: "sexta-feira", time: "10:00" }, workspaceId: "personal" });
   assert.equal(ctx.desafiosDoMes, undefined);
-  assert.deepEqual(ctx.habitos.lista[0], { id: "gym", nome: "Academia", icone: "🏋️ Academia", tipo: "marcar feito", quando: "todo dia", lembrete: "18:30", hoje: "falta", sequencia: "3 dias", semana: "3 de 7 dias" });
+  assert.deepEqual(ctx.habitos.lista[0], { id: "gym", nome: "Academia", icone: "🏋️ Academia", tipo: "marcar feito", quando: "todo dia", lembretes: "18:30", hoje: "falta", sequencia: "3 dias", semana: "3 de 7 dias" });
   assert.match(ctx.habitos.lista[1].tipo, /^automático/);
   assert.equal(ctx.habitos.hoje, "1 de 2 feitos");
   const prompt = buildSystemPrompt({ name: "Ana", now: { today: TODAY, weekday: "sexta-feira", time: "10:00" }, channel: "whatsapp", context: ctx, categories: [] });

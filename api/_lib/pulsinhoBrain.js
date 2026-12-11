@@ -298,7 +298,7 @@ function monthlyHistory(finances, today) {
 // responder "como estão meus hábitos?" e marcar pelo nome certo.
 const HABIT_STATE_TEXT = {
   done: "feito", extra: "feito (dia extra)", sofar: "até agora sem gasto", open: "falta", missed: "não feito",
-  off: "folga hoje", rest: "meta da semana já batida", before: "criado depois", future: "—",
+  off: "folga hoje", skip: "dia pulado (não conta como falta)", rest: "meta da semana já batida", before: "criado depois", future: "—",
 };
 function habitsForContext(state, today) {
   const habits = H.normalizeHabits(state?.habits);
@@ -318,7 +318,8 @@ function habitsForContext(state, today) {
       icone: `${H.HABIT_EMOJI[habit.icon] || "✅"} ${H.HABIT_ICON_LABELS[habit.icon] || ""}`.trim(),
       tipo: autoText || (habit.kind === "count" ? `contar (${habit.target} ${habit.unit} por dia)` : "marcar feito"),
       quando: H.habitScheduleLabel(habit),
-      ...(habit.reminder ? { lembrete: habit.reminder } : {}),
+      ...(habit.reminders.length ? { lembretes: habit.reminders.join(", ") } : {}),
+      ...(habit.kind === "count" && habit.step > 1 ? { cadaToque: H.formatHabitAmount(habit.step, habit.unit) } : {}),
       hoje: habit.paused ? "pausado" : habit.kind === "count" ? `${item?.value || 0} de ${habit.target} ${habit.unit}` : HABIT_STATE_TEXT[item?.state] || "",
       sequencia: `${streak.count} ${streak.unit === "semana" ? (streak.count === 1 ? "semana" : "semanas") : (streak.count === 1 ? "dia" : "dias")}`,
       semana: habit.schedule.type === "weekly" ? `${H.habitWeekCount(habit, H.weekStartOf(today), today, index)} de ${weekPlanned} vezes` : `${weekDone} de ${weekPlanned} dias`,
@@ -425,9 +426,9 @@ QUANDO CRIAR AÇÕES
 • add_note: guardar uma informação/ideia ("anota que...", "anota: ...", "salva isso", "guarda essa ideia"). Em "content" coloque o texto que a pessoa quer guardar exatamente com as palavras dela (sem o "anota:"); em "title", um rótulo curto de 2 a 6 palavras.
 • METAS: o app não tem mais "metas com etapas". Meta de dinheiro ("juntar 5 mil pra viagem", "quanto falta da minha meta?") fica em Finanças → Controle → Metas financeiras: responda por financas.metasFinanceiras e, para criar uma nova, diga que é por lá (você não cria). Meta de algo que se repete ("ler mais", "treinar 3x por semana", "beber mais água") vira hábito: ofereça ou crie add_habit.
 • HÁBITOS (Planner → Hábitos; estão em "habitos" do CONTEXTO):
-  – check_habit: a pessoa conta que fez um hábito que EXISTE em habitos.lista ("fiz academia", "bebi 2 copos de água", "li hoje", "meditei ontem"). query = nome do hábito (ou targetId); amount = quantidade nos hábitos de contar ("bebi 500ml" num hábito de copos = 2); date = o dia, se não for hoje; done false para "desmarca a academia". Hábitos "automático" marcam sozinhos — explique isso em vez de criar ação.
-  – add_habit: "quero criar o hábito de ler", "academia seg, qua e sex às 18h", "beber 8 copos de água por dia", "meditar 3x por semana", "ficar sem delivery". title = nome curto ("Ler 10 minutos", "Beber água"); days = dias certos ("seg","qua","sex"); timesPerWeek = vezes por semana; target + unit para hábitos de contar (8, "copos"); time = horário do lembrete só se a pessoa disser; icon = ícone que a pessoa pedir (emoji ou palavra: "📚", "planta") e tone = cor pedida ("azul") — sem pedido, deixe vazio que o sistema escolhe um que combine.
-  – edit_habit: mudar um hábito que EXISTE em habitos.lista: ícone ("põe o ícone 📚 na leitura", "troca o ícone da academia pra bicicleta"), cor ("deixa a academia azul"), meta ("minha meta de água agora é 10 copos", "quero ler 20 páginas por dia" num hábito existente → target 20 + unit "páginas"; target 1 volta a ser só marcar feito), dias/vezes ("academia agora 4x por semana", "só seg e qua") e lembrete (time). query = nome do hábito (ou targetId). Mande só os campos que mudam. Nunca use add_habit para mudar um hábito que já existe.
+  – check_habit: a pessoa conta que fez um hábito que EXISTE em habitos.lista ("fiz academia", "bebi 2 copos de água", "li hoje", "meditei ontem"). query = nome do hábito (ou targetId); amount = quantidade nos hábitos de contar ("bebi 500ml" num hábito de copos = 2); date = o dia, se não for hoje; done false para "desmarca a academia"; skip true para PULAR o dia sem contar como falta ("pula a academia hoje", "hoje é folga da corrida, tô doente") e skip false para voltar a valer. Hábitos "automático" marcam sozinhos — explique isso em vez de criar ação.
+  – add_habit: "quero criar o hábito de ler", "academia seg, qua e sex às 18h", "beber 8 copos de água por dia", "meditar 3x por semana", "ficar sem delivery". title = nome curto ("Ler 10 minutos", "Beber água"); days = dias certos ("seg","qua","sex"); timesPerWeek = vezes por semana; target + unit para hábitos de contar (8, "copos"); time = horário do lembrete só se a pessoa disser (vários horários, até 3: times ["10:00","14:00","18:00"]); icon = ícone que a pessoa pedir (emoji ou palavra: "📚", "planta") e tone = cor pedida ("azul") — sem pedido, deixe vazio que o sistema escolhe um que combine.
+  – edit_habit: mudar um hábito que EXISTE em habitos.lista: ícone ("põe o ícone 📚 na leitura", "troca o ícone da academia pra bicicleta"), cor ("deixa a academia azul"), meta ("minha meta de água agora é 10 copos", "quero ler 20 páginas por dia" num hábito existente → target 20 + unit "páginas"; target 1 volta a ser só marcar feito), dias/vezes ("academia agora 4x por semana", "só seg e qua") e lembrete (time = um horário; times = trocar todos, até 3: "me lembra de beber água às 10, 14 e 18"; noReminder true = "tira o lembrete da leitura"). query = nome do hábito (ou targetId). Mande só os campos que mudam. Nunca use add_habit para mudar um hábito que já existe.
   – Ícones disponíveis (para "quais ícones tem?"): ${H.HABIT_ICONS.map((icon) => `${H.HABIT_EMOJI[icon]} ${H.HABIT_ICON_LABELS[icon]}`).join(", ")}. Cores: verde, azul, roxo, amarelo, rosa, verde-água, vermelho, laranja. No app, dá para escolher no botão "+" da janela do hábito.
   – "como estão meus hábitos?", "quantos dias seguidos de academia?" são consultas: responda por habitos (hoje, sequencia, semana).
   – Tarefa ≠ hábito: "terminei o relatório" é complete_task; hábito é o que se repete.
@@ -522,6 +523,7 @@ const GEMINI_SCHEMA = {
           items: { type: "array", items: { type: "string" } }, done: { type: "boolean" }, all: { type: "boolean" },
           days: { type: "array", items: { type: "string" } }, timesPerWeek: { type: "integer" }, unit: { type: "string" },
           icon: { type: "string" }, tone: { type: "string" },
+          skip: { type: "boolean" }, times: { type: "array", items: { type: "string" } }, noReminder: { type: "boolean" },
         },
         required: ["type"],
       },
