@@ -108,6 +108,26 @@ async function fetchGeminiJson({ model, apiKey, systemPrompt, contents, generati
   return lastFailure;
 }
 
+// Motivo do erro do Google (RESOURCE_EXHAUSTED, cota por dia/minuto...),
+// sem números de projeto: só o necessário para saber o que aconteceu.
+async function googleErrorDetail(response) {
+  try {
+    const body = await response.json();
+    const error = body?.error || {};
+    const quota = (Array.isArray(error.details) ? error.details : [])
+      .flatMap((detail) => (Array.isArray(detail?.violations) ? detail.violations : []))
+      .map((violation) => String(violation?.quotaId || violation?.quotaMetric || "").slice(0, 120))
+      .filter(Boolean)[0] || "";
+    return {
+      reason: String(error.status || "").slice(0, 40),
+      quota,
+      message: String(error.message || "").replace(/\d{6,}/g, "#").replace(/\s+/g, " ").slice(0, 200),
+    };
+  } catch {
+    return {};
+  }
+}
+
 // Resposta em texto com pesquisa do Google (grounding) — usada pelo
 // Pulsinho para notícias e informações atuais. Devolve o texto e as
 // fontes citadas pelo próprio Gemini (groundingMetadata).
@@ -126,7 +146,7 @@ async function fetchGeminiGrounded({ apiKey, systemPrompt, prompt, label = "grou
       }),
     });
     if (!response.ok) {
-      console.warn("gemini_grounded_request", { label, status: response.status, durationMs: Date.now() - startedAt });
+      console.warn("gemini_grounded_request", { label, status: response.status, durationMs: Date.now() - startedAt, ...(await googleErrorDetail(response)) });
       return { ok: false, error: response.status === 429 ? "ai_rate_limited" : "ai_request_failed" };
     }
     const data = await response.json();
