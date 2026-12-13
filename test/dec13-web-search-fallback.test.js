@@ -136,3 +136,14 @@ test("gateway: modelo fora do plano gratuito vai para o fim da fila por 30 min",
     gw._rateLimitedUntil.clear();
   }
 });
+
+test("prompt: pesquisa qualquer assunto que possa ter mudado, não só o app", () => {
+  const { buildSystemPrompt } = require("../api/_lib/pulsinhoBrain");
+  for (const channel of ["whatsapp", "app"]) {
+    const prompt = buildSystemPrompt({ name: "Ana", now, channel, context: {}, categories: [], webAvailable: true });
+    assert.match(prompt, /QUALQUER assunto, não só o PulseNote/);
+    assert.match(prompt, /Na dúvida, pesquise\./);
+    assert.match(prompt, /Nunca diga que não tem acesso à internet/);
+    assert.match(prompt, /"lookups": \[\{"type":"web"/);
+  }
+});
