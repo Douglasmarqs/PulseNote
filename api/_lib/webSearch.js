@@ -93,18 +93,22 @@ async function searchWeather(question, { timeoutMs = 6000 } = {}) {
 }
 
 // ── Notícias e assuntos atuais (Google Notícias, RSS) ──────────
+const XML_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: " " };
+
 function decodeXml(text) {
   return String(text || "")
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
     .replace(/<[^>]*>/g, " ")
-    .replace(/&quot;/g, "\"").replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (m, n) => {
-      const code = Number(n);
-      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : " ";
+    // Uma passada só: cada entidade é decodificada uma vez (sem desescape duplo).
+    .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (m, ent) => {
+      if (ent[0] === "#") {
+        const code = ent[1] === "x" || ent[1] === "X" ? parseInt(ent.slice(2), 16) : Number(ent.slice(1));
+        return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : " ";
+      }
+      return XML_ENTITIES[ent.toLowerCase()] ?? m;
     })
-    .replace(/&amp;/g, "&")
     // Texto puro: nenhum < ou > sobra (nem vindo de &lt; / &gt; nem de &#60;).
-    .replace(/&lt;|&gt;|[<>]/g, " ")
+    .replace(/[<>]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
