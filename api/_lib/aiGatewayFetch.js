@@ -167,6 +167,13 @@ function accountWideFailure(result) {
   return result.status === 403 && /customer_verification_required|payment method|credit card/i.test(`${result.errorType} ${result.errorMessage}`);
 }
 
+// Modelo fora do plano (ex.: "Free tier users do not have access to this
+// model") ou sem provedor: vale só para ESTE modelo.
+const MODEL_UNAVAILABLE_PAUSE_MS = 30 * 60 * 1000;
+function modelUnavailable(result) {
+  return result.status === 403 && /no_providers_available|do not have access|not available|model_not_found/i.test(`${result.errorType} ${result.errorMessage}`);
+}
+
 // GPT-5 mini "pensa" antes de responder e esse raciocínio consome o mesmo
 // limite de tokens da resposta. Esforço baixo deixa a conversa rápida e
 // evita respostas cortadas (JSON incompleto). Claude Haiku não precisa.
@@ -259,8 +266,11 @@ async function fetchGatewayJson({ systemPrompt, userPrompt, messages, userConten
       rateLimitedUntil.set(model, Date.now() + (last.retryAfterMs || 20000));
       limited.push(model);
     }
-    // 403 por modelo (ex.: fora do plano gratuito) → tenta o próximo modelo.
+    // 403 por modelo (ex.: fora do plano gratuito) → tenta o próximo modelo
+    // e deixa este no fim da fila por 30 min: antes cada mensagem perdia
+    // ~250 ms recebendo a mesma recusa.
     if (accountWideFailure(last)) break;
+    if (modelUnavailable(last)) rateLimitedUntil.set(model, Date.now() + MODEL_UNAVAILABLE_PAUSE_MS);
   }
   // Todos recusaram por limite: uma nova chance curta, se ainda houver
   // tempo — o limite por minuto costuma liberar em poucos segundos.

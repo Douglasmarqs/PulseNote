@@ -17,7 +17,8 @@
 // ============================================================
 
 const { fetchGatewayJson, stripStructuredArtifacts } = require("./aiGatewayFetch");
-const { fetchGeminiJson, fetchGeminiGrounded, geminiAllowedForPersonalText, GEMINI_MODEL } = require("./geminiFetch");
+const { fetchGeminiJson, geminiAllowedForPersonalText, GEMINI_MODEL } = require("./geminiFetch");
+const { searchWithGemini, searchOpenSources } = require("./webSearch");
 const { buildFinanceForecast } = require("./financeForecast");
 const { normalizeActions, ACTION_TYPES, formatWhen, money, addDays } = require("./pulsinhoActions");
 const { categoryHabits } = require("./financeCategories");
@@ -423,7 +424,7 @@ O QUE VOCÊ FAZ
 2) Consultas sobre os dados da pessoa: use SOMENTE o CONTEXTO (e os RESULTADOS DE CONSULTA, quando vierem). Nunca invente saldo, valor, tarefa, data, nome ou conteúdo de nota. Pedidos como "minhas tarefas", "agenda de hoje", "saldo", "resumo do mês", "quanto gastei com uber", "relatório de julho" ou "o que anotei sobre a viagem" são respondidos por você, de forma organizada e humana: comece com uma frase natural e, se for lista, use '•' (até ~12 itens, datas como "hoje", "amanhã" ou dd/mm, valores em R$). Use lancamentosDoMes, historicoMensal, tarefasPendentes, compromissos e notas.
    • Conteúdo de notas: se leituraDasNotas for "permitida", você pode usar e citar o conteúdo das notas para responder ("qual a senha do wifi que anotei?"). Se estiver desativada, diga que só vê os títulos e que a pessoa pode liberar em Configurações → Inteligência.
 3) Consultas que precisam de MAIS dados do que o contexto tem (lançamentos de meses antigos ou de um estabelecimento específico fora do mês, nota que não apareceu completa): em vez de responder, devolva "lookups" e deixe "reply" vazio. Você receberá os resultados e responderá em seguida.
-4) Informação atual da internet (notícias, cotações de hoje, clima, placares, preços atuais, eventos recentes, "quem é o atual..."): ${webAvailable ? 'devolva "lookups": [{"type":"web","query":"busca objetiva em português"}] e "reply" vazio — a pesquisa é feita e respondida com fontes.' : "você não tem acesso à internet agora; diga isso com naturalidade e ofereça o que dá para ajudar."}
+4) Pesquisa na internet — sobre QUALQUER assunto, não só o PulseNote: notícias, clima, cotações, jogos, placares e horários de partidas, preços, lançamentos, eventos, greves e trânsito, pessoas e cargos atuais ("quem é o técnico…", "quem é o atual…"), leis e regras, horários de funcionamento, resultados, e tudo que possa ter mudado depois de 2024 (seu conhecimento pode estar desatualizado) ou de que você não tenha certeza. Na dúvida, pesquise. Conhecimento estável (explicações, história, ciência, receitas, contas, conselhos, ajuda para escrever) você responde direto, sem pesquisar. Nunca diga que não tem acesso à internet. Para pesquisar: ${webAvailable ? 'devolva "lookups": [{"type":"web","query":"busca objetiva em português"}] e "reply" vazio — a pesquisa é feita e respondida com fontes.' : "você não tem acesso à internet agora; diga isso com naturalidade e ofereça o que dá para ajudar."}
 5) Ações no PulseNote: quando a pessoa pedir ou relatar algo que deve ser registrado, devolva em "actions". Finanças (consultas e lançamentos) são do espaço em financas.espaco; quando ele não for "Pessoal", diga isso na resposta sobre dinheiro (ex.: "no Casal você gastou…", "lancei no Casal"). Você pode devolver VÁRIAS ações numa mesma mensagem (ex.: "gastei 30 no uber e 20 na padaria" = 2 lançamentos).
 
 QUANDO CRIAR AÇÕES
@@ -634,14 +635,9 @@ function runLocalLookup(lookup, state, { workspaceId = "personal" } = {}) {
 
 // A pesquisa na internet recebe só a pergunta — nenhum dado pessoal
 // (nem o nome) vai junto, como descrito na política de privacidade.
+// Camada 1: Google Search via Gemini (api/_lib/webSearch.js).
 async function defaultWebSearch({ query, question, channel, now }) {
-  if (!process.env.GEMINI_API_KEY) return { ok: false, error: "web_unavailable" };
-  return fetchGeminiGrounded({
-    apiKey: process.env.GEMINI_API_KEY,
-    label: "pulsinho_web",
-    systemPrompt: `Você é o Pulsinho, assistente simpático do PulseNote. Responda em português do Brasil, de forma natural e direta${channel === "whatsapp" ? " (mensagem de WhatsApp: curta, sem markdown de títulos)" : ""}. Use a pesquisa do Google para trazer informação atual e correta; diga a data/hora de referência quando o dado muda rápido (cotação, placar, clima). Se as fontes divergirem ou não houver resultado confiável, diga isso. Hoje é ${now.weekday}, ${now.today}, ${now.time} (Brasília).`,
-    prompt: `Pergunta da pessoa: ${question}\nBusca sugerida: ${query}`,
-  });
+  return searchWithGemini({ query, question, channel, now });
 }
 
 // Pergunta pura ("posso gastar 50?") nunca grava nada sozinha.
@@ -792,7 +788,7 @@ async function converse({
   state = {}, message, history = [], name = "", channel = "app", categories = [],
   providerPreference = "auto", fromAudio = false, workspaceId = "personal", workspaceName = "", lastFinanceEntry = null,
   paymentMethodFor, now = brazilNow(), callModel = callBrainModel, allowSmallTalk = true,
-  facts = null, webSearch, quota = null,
+  facts = null, webSearch, openSearch = searchOpenSources, quota = null,
 }) {
   const text = String(message || "").trim().slice(0, 1600);
   if (!text) return { ok: false, status: 400, error: "invalid_question" };
@@ -807,9 +803,10 @@ async function converse({
     };
   }
 
-  const search = webSearch || (process.env.GEMINI_API_KEY ? defaultWebSearch : null);
+  // Sempre há pesquisa: o Gemini primeiro e, se ele falhar, fontes abertas.
+  const search = webSearch || defaultWebSearch;
   const context = buildBrainContext(state, { now, workspaceId, workspaceName, lastFinanceEntry, message: text });
-  const systemPrompt = buildSystemPrompt({ name, now, channel, context, categories, facts, webAvailable: Boolean(search) });
+  const systemPrompt = buildSystemPrompt({ name, now, channel, context, categories, facts, webAvailable: true });
   // Cota diária de conversas com IA (só conta o que realmente chama a IA).
   const usage = quota ? await quota.consume() : null;
   if (usage && !usage.allowed) {
@@ -824,14 +821,36 @@ async function converse({
   // A IA pediu dados extras: pesquisa na internet ou consulta local.
   const lookups = asArray(result.parsed?.lookups).slice(0, 2);
   const web = lookups.find((item) => item?.type === "web");
-  if (web && search) {
-    const found = await search({ query: String(web.query || text).slice(0, 200), question: text, name, channel, now });
+  if (web) {
+    const query = String(web.query || text).slice(0, 200);
+    const found = await search({ query, question: text, name, channel, now });
     if (found?.ok && found.text) {
       const sources = [...new Set(asArray(found.sources).map((s) => String(s?.title || "").trim()).filter(Boolean))].slice(0, 3);
       return {
         ok: true, source: "web", provider: found.provider || "gemini-search", actions: [], asks: [], navigationTarget: null, ...(quota ? { quota: quota.info } : {}),
         reply: `${String(found.text).trim().slice(0, 2400)}${sources.length ? `\n\nFontes: ${sources.join(", ")}` : ""}`,
         followUps: [], sources: asArray(found.sources).slice(0, 5),
+      };
+    }
+    // Reserva: fontes abertas (clima, notícias) e a IA escreve a resposta.
+    // Sem nenhum resultado, ela responde com o que sabe e é franca sobre o
+    // que depende de dado ao vivo — nunca mais o "a busca não respondeu"
+    // seco quando a cota do Gemini acaba.
+    const results = asArray(await Promise.resolve(openSearch({ query, question: text })).catch(() => []));
+    const when = `${now.weekday}, ${now.today}, ${now.time} (Brasília)`;
+    const followUp = results.length
+      ? `${text}\n\nRESULTADOS DA PESQUISA NA INTERNET (feita agora, ${when}). Responda já com base neles: traga o dado pedido, diga a data/hora de referência e a fonte, e não peça nova pesquisa. Se os resultados não responderem exatamente, conte o que encontrou e diga onde conferir.\n${JSON.stringify(results)}`
+      : `${text}\n\nA PESQUISA NA INTERNET NÃO ESTÁ DISPONÍVEL AGORA (${when}). Não peça pesquisa. Se for conhecimento geral, responda normalmente. Se depender de dado ao vivo (clima de agora, placar, notícia de hoje, cotação), diga com franqueza que não conseguiu consultar agora, conte o que você sabe de útil e indique onde conferir rapidinho.`;
+    const second = await callModel({ systemPrompt, history: safeHistory, message: followUp, providerPreference });
+    const secondReply = stripStructuredArtifacts(String(second?.parsed?.reply || "")).trim();
+    console.info("pulsinho_web_fallback", { results: results.map((item) => item?.tipo || "?"), answered: Boolean(second?.ok && secondReply) });
+    if (second?.ok && secondReply) {
+      const sourceNames = [...new Set(results.flatMap((item) => (item?.tipo === "noticias" ? asArray(item.itens).map((n) => n?.fonte) : [item?.fonte]))
+        .map((name) => String(name || "").trim()).filter(Boolean))].slice(0, 3);
+      return {
+        ok: true, source: "web", provider: results.length ? "open-web" : (second.provider || "gateway"), actions: [], asks: [], navigationTarget: null, ...(quota ? { quota: quota.info } : {}),
+        reply: `${secondReply.slice(0, 2400)}${sourceNames.length && !/\bfontes?\s*:/i.test(secondReply) ? `\n\nFontes: ${sourceNames.join(", ")}` : ""}`,
+        followUps: [],
       };
     }
     return {

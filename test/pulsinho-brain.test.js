@@ -161,6 +161,7 @@ test("notícias e informações atuais vão para a pesquisa na internet, com fon
     message: "cotação do dólar agora", categories, now,
     callModel: async () => ({ ok: true, parsed: { reply: "", lookups: [{ type: "web", query: "cotação dólar" }] } }),
     webSearch: async () => ({ ok: false }),
+    openSearch: async () => [],
   });
   assert.match(failed.reply, /não respondeu/);
 });
