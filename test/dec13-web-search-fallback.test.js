@@ -147,3 +147,15 @@ test("prompt: pesquisa qualquer assunto que possa ter mudado, não só o app", (
     assert.match(prompt, /"lookups": \[\{"type":"web"/);
   }
 });
+
+test("notícias: títulos viram texto puro, sem nenhuma tag sobrando", () => {
+  const xml = `<rss><channel>
+    <item><title>Placar &lt;&lt;script&gt;script&gt;alert(1)&lt;/script&gt; final - ge</title><source url="https://ge.globo.com">ge</source></item>
+    <item><title><![CDATA[Greve <b>de ônibus</b> &#60;img src=x&#62; em BH &amp; região]]></title><source>O Tempo</source></item>
+  </channel></rss>`;
+  const items = web.parseNewsRss(xml);
+  assert.equal(items.length, 2);
+  for (const item of items) assert.doesNotMatch(item.titulo, /[<>]/);
+  assert.match(items[0].titulo, /^Placar .*final$/);
+  assert.equal(items[1].titulo, "Greve de ônibus img src=x em BH & região");
+});

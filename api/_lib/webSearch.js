@@ -96,10 +96,15 @@ async function searchWeather(question, { timeoutMs = 6000 } = {}) {
 function decodeXml(text) {
   return String(text || "")
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (m, n) => String.fromCodePoint(Number(n)))
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&quot;/g, "\"").replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (m, n) => {
+      const code = Number(n);
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : " ";
+    })
     .replace(/&amp;/g, "&")
-    .replace(/<[^>]+>/g, "")
+    // Texto puro: nenhum < ou > sobra (nem vindo de &lt; / &gt; nem de &#60;).
+    .replace(/&lt;|&gt;|[<>]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
