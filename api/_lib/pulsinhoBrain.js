@@ -18,7 +18,7 @@
 
 const { fetchGatewayJson, stripStructuredArtifacts } = require("./aiGatewayFetch");
 const { fetchGeminiJson, geminiAllowedForPersonalText, GEMINI_MODEL } = require("./geminiFetch");
-const { searchWithGemini, searchOpenSources } = require("./webSearch");
+const { searchWeb, searchOpenSources } = require("./webSearch");
 const { buildFinanceForecast } = require("./financeForecast");
 const { normalizeActions, ACTION_TYPES, formatWhen, money, addDays } = require("./pulsinhoActions");
 const { categoryHabits } = require("./financeCategories");
@@ -635,9 +635,10 @@ function runLocalLookup(lookup, state, { workspaceId = "personal" } = {}) {
 
 // A pesquisa na internet recebe só a pergunta — nenhum dado pessoal
 // (nem o nome) vai junto, como descrito na política de privacidade.
-// Camada 1: Google Search via Gemini (api/_lib/webSearch.js).
+// Busca na web do AI Gateway e, se falhar, Google Search via Gemini
+// (api/_lib/webSearch.js).
 async function defaultWebSearch({ query, question, channel, now }) {
-  return searchWithGemini({ query, question, channel, now });
+  return searchWeb({ query, question, channel, now });
 }
 
 // Pergunta pura ("posso gastar 50?") nunca grava nada sozinha.
@@ -803,7 +804,7 @@ async function converse({
     };
   }
 
-  // Sempre há pesquisa: o Gemini primeiro e, se ele falhar, fontes abertas.
+  // Sempre há pesquisa: busca na web (Gateway → Gemini) e, se falhar, fontes abertas.
   const search = webSearch || defaultWebSearch;
   const context = buildBrainContext(state, { now, workspaceId, workspaceName, lastFinanceEntry, message: text });
   const systemPrompt = buildSystemPrompt({ name, now, channel, context, categories, facts, webAvailable: true });
@@ -828,7 +829,7 @@ async function converse({
       const sources = [...new Set(asArray(found.sources).map((s) => String(s?.title || "").trim()).filter(Boolean))].slice(0, 3);
       return {
         ok: true, source: "web", provider: found.provider || "gemini-search", actions: [], asks: [], navigationTarget: null, ...(quota ? { quota: quota.info } : {}),
-        reply: `${String(found.text).trim().slice(0, 2400)}${sources.length ? `\n\nFontes: ${sources.join(", ")}` : ""}`,
+        reply: `${String(found.text).trim().slice(0, 2400)}${sources.length && !/\bfontes?\s*:/i.test(found.text) ? `\n\nFontes: ${sources.join(", ")}` : ""}`,
         followUps: [], sources: asArray(found.sources).slice(0, 5),
       };
     }

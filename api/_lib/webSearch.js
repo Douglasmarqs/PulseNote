@@ -1,19 +1,25 @@
 "use strict";
 
-// Pesquisa na internet do Pulsinho, em camadas:
-//   1) Google Search via Gemini (grounding) — resposta pronta com fontes;
-//   2) se a cota do Gemini acabar ou falhar: fontes abertas e gratuitas,
-//      sem chave — Open-Meteo (clima) e Google Notícias (RSS) —, e a IA
-//      do PulseNote escreve a resposta a partir desses resultados.
+// Pesquisa na internet do Pulsinho, em camadas — sobre QUALQUER assunto:
+//   1) busca na web completa pelo AI Gateway da Vercel (Parallel Search,
+//      gratuita no modo "fast") — o modelo lê os resultados e responde;
+//   2) Google Search via Gemini (grounding), se a 1ª falhar;
+//   3) se as duas falharem: fontes abertas e gratuitas, sem chave —
+//      Open-Meteo (clima) e Google Notícias (RSS) —, e a IA do PulseNote
+//      escreve a resposta a partir desses resultados.
 // Só a pergunta (e, no clima, o nome da cidade) sai daqui: nenhum dado
 // pessoal, como diz a política de privacidade.
 
 const { fetchGeminiGrounded } = require("./geminiFetch");
+const { fetchGatewayWebAnswer } = require("./aiGatewayFetch");
 
 // Depois de um 429 do Gemini, a mesma instância não insiste por um tempo:
 // cada tentativa custava ~100 ms só para receber "cota esgotada".
 const GEMINI_COOLDOWN_MS = 10 * 60 * 1000;
 let geminiSearchPausedUntil = 0;
+// A busca do Gateway pausa por pouco tempo em 429 e por mais tempo quando
+// a conta recusa a ferramenta (403/402) — aí as outras camadas assumem.
+let gatewaySearchPausedUntil = 0;
 
 function plain(text) {
   return String(text || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -165,7 +171,27 @@ async function searchOpenSources({ query, question }) {
   return found;
 }
 
-// Camada 1: Gemini com Google Search. Devolve { ok, text, sources } ou
+function searchPrompt({ channel, now }) {
+  return `Você é o Pulsinho, assistente simpático do PulseNote. Responda em português do Brasil, de forma natural e direta${channel === "whatsapp" ? " (mensagem de WhatsApp: curta, sem markdown de títulos)" : ""}. Use a pesquisa na internet para trazer informação atual e correta sobre qualquer assunto; diga a data/hora de referência quando o dado muda rápido (cotação, placar, clima). Se as fontes divergirem ou não houver resultado confiável, diga isso com franqueza. Hoje é ${now.weekday}, ${now.today}, ${now.time} (Brasília).`;
+}
+
+// Camada 1: busca na web pelo AI Gateway (qualquer assunto).
+async function searchWithGateway({ query, question, channel, now }) {
+  if (Date.now() < gatewaySearchPausedUntil) return { ok: false, error: "web_search_paused", skipped: true };
+  const found = await fetchGatewayWebAnswer({
+    label: "pulsinho_web",
+    systemPrompt: `${searchPrompt({ channel, now })} No fim, em uma linha separada, escreva "Fontes:" e o nome de até 3 sites que você usou (só o nome, sem link).`,
+    prompt: `Pergunta da pessoa: ${question}\nBusca sugerida: ${query}`,
+  });
+  if (!found.ok) {
+    const pause = found.status === 429 ? Math.max(found.retryAfterMs || 0, 2 * 60 * 1000)
+      : [401, 402, 403].includes(found.status) ? 30 * 60 * 1000 : 0;
+    if (pause) gatewaySearchPausedUntil = Date.now() + pause;
+  }
+  return found;
+}
+
+// Camada 2: Gemini com Google Search. Devolve { ok, text, sources } ou
 // { ok:false, error }. Em 429 pausa por alguns minutos nesta instância.
 async function searchWithGemini({ query, question, channel, now }) {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -174,16 +200,25 @@ async function searchWithGemini({ query, question, channel, now }) {
   const found = await fetchGeminiGrounded({
     apiKey,
     label: "pulsinho_web",
-    systemPrompt: `Você é o Pulsinho, assistente simpático do PulseNote. Responda em português do Brasil, de forma natural e direta${channel === "whatsapp" ? " (mensagem de WhatsApp: curta, sem markdown de títulos)" : ""}. Use a pesquisa do Google para trazer informação atual e correta; diga a data/hora de referência quando o dado muda rápido (cotação, placar, clima). Se as fontes divergirem ou não houver resultado confiável, diga isso. Hoje é ${now.weekday}, ${now.today}, ${now.time} (Brasília).`,
+    systemPrompt: searchPrompt({ channel, now }),
     prompt: `Pergunta da pessoa: ${question}\nBusca sugerida: ${query}`,
   });
   if (!found.ok && found.error === "ai_rate_limited") geminiSearchPausedUntil = Date.now() + GEMINI_COOLDOWN_MS;
   return found;
 }
 
-function _resetForTests() { geminiSearchPausedUntil = 0; }
+// Camadas 1 e 2 em sequência: a primeira que responder vale.
+async function searchWeb(input) {
+  const viaGateway = await searchWithGateway(input);
+  if (viaGateway?.ok && viaGateway.text) return viaGateway;
+  const viaGemini = await searchWithGemini(input);
+  if (viaGemini?.ok && viaGemini.text) return viaGemini;
+  return { ok: false, error: viaGemini?.error || viaGateway?.error || "web_unavailable" };
+}
+
+function _resetForTests() { geminiSearchPausedUntil = 0; gatewaySearchPausedUntil = 0; }
 
 module.exports = {
-  searchWithGemini, searchOpenSources, searchWeather, searchNews,
+  searchWeb, searchWithGateway, searchWithGemini, searchOpenSources, searchWeather, searchNews,
   isWeatherQuestion, weatherPlace, parseNewsRss, _resetForTests,
 };

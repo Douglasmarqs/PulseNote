@@ -287,4 +287,66 @@ async function fetchGatewayJson({ systemPrompt, userPrompt, messages, userConten
   return last;
 }
 
-module.exports = { fetchGatewayJson, gatewayCredential, gatewayCredentialSource, rememberRequestOidc, gatewayModels, normalizeMessages, salvageReply, stripStructuredArtifacts, _rateLimitedUntil: rateLimitedUntil };
+// Pesquisa na internet de QUALQUER assunto pelo próprio AI Gateway: a
+// ferramenta "vercel:parallel_search" busca na web, põe os resultados no
+// contexto do modelo e devolve a resposta pronta numa chamada só. Com
+// mode "fast" definido aqui (e não pelo modelo) a busca é gratuita
+// (Vercel, até 31/01/2027); só os tokens do modelo são cobrados.
+// Devolve { ok, text, model, provider } — texto livre, não JSON.
+async function fetchGatewayWebAnswer({ systemPrompt, prompt, label = "web_search", timeoutMs = 20000, location = "br", maxResults = 8 }) {
+  const token = gatewayCredential();
+  const models = gatewayModels("openai");
+  if (!token || !models.length) return { ok: false, status: 503, error: "ai_gateway_not_configured" };
+  const now = Date.now();
+  const ordered = [...models.filter((model) => !(rateLimitedUntil.get(model) > now)), ...models.filter((model) => rateLimitedUntil.get(model) > now)];
+  const deadline = now + timeoutMs;
+  let last = { ok: false, status: 502, error: "ai_gateway_failed" };
+  for (const model of ordered.slice(0, 2)) {
+    const remaining = deadline - Date.now();
+    if (remaining < 3000) break;
+    const startedAt = Date.now();
+    const reasoning = reasoningFor(model);
+    try {
+      const response = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(remaining),
+        body: JSON.stringify({
+          model,
+          messages: [{ role: "system", content: systemPrompt }, { role: "user", content: String(prompt || "").slice(0, 2000) }],
+          tools: [{ type: "vercel:parallel_search", config: { mode: "fast", max_results: maxResults, location } }],
+          tool_choice: "required",
+          max_tokens: reasoning ? 2100 : 900,
+          ...(reasoning ? { reasoning } : {}),
+        }),
+      });
+      if (!response.ok) {
+        const detail = await gatewayErrorDetail(response);
+        console.warn("ai_gateway_web_search", { label, status: response.status, durationMs: Date.now() - startedAt, model, errorType: detail.type, errorMessage: detail.message });
+        last = {
+          ok: false, status: response.status, errorType: detail.type, errorMessage: detail.message, retryAfterMs: retryAfterMs(response),
+          error: response.status === 429 ? "ai_rate_limited" : response.status === 402 ? "ai_gateway_no_credits" : "web_search_failed",
+        };
+        // Recusa (401/402/403) aqui pode ser da FERRAMENTA de busca, não do
+        // modelo: não mexe na fila da conversa normal — só para a busca
+        // (quem chama pausa a busca e passa para a próxima camada).
+        if ([401, 402, 403].includes(response.status)) break;
+        continue;
+      }
+      const body = await response.json();
+      const message = body.choices?.[0]?.message || {};
+      const content = message.content;
+      const text = (Array.isArray(content) ? content.map((part) => part?.text || "").join("") : String(content || "")).trim();
+      const toolCalls = message.provider_metadata?.gateway?.gatewayToolCalls ?? body.provider_metadata?.gateway?.gatewayToolCalls ?? null;
+      console.info("ai_gateway_web_search", { label, status: response.status, durationMs: Date.now() - startedAt, model: body.model || model, chars: text.length, finish: body.choices?.[0]?.finish_reason || "", billableSearches: toolCalls });
+      if (!text) { last = { ok: false, status: 502, error: "ai_bad_response" }; continue; }
+      return { ok: true, text, model: body.model || model, provider: "web-search" };
+    } catch (error) {
+      console.warn("ai_gateway_web_search", { label, error: error?.name || "network_error", durationMs: Date.now() - startedAt, model });
+      last = { ok: false, status: 502, error: "ai_gateway_failed" };
+    }
+  }
+  return last;
+}
+
+module.exports = { fetchGatewayJson, fetchGatewayWebAnswer, gatewayCredential, gatewayCredentialSource, rememberRequestOidc, gatewayModels, normalizeMessages, salvageReply, stripStructuredArtifacts, _rateLimitedUntil: rateLimitedUntil };

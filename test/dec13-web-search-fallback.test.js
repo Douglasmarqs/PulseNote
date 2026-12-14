@@ -162,3 +162,73 @@ test("notícias: títulos viram texto puro, sem nenhuma tag sobrando", () => {
   // Cada entidade é decodificada uma vez só: &amp;lt; vira o texto "&lt;", não "<".
   assert.equal(items[2].titulo, "Código &lt;b&gt; explicado");
 });
+
+function withGatewayEnv(fn) {
+  return async () => {
+    const gw = require("../api/_lib/aiGatewayFetch");
+    gw._rateLimitedUntil.clear();
+    web._resetForTests();
+    const keys = ["AI_GATEWAY_API_KEY", "AI_GATEWAY_OPENAI_MODEL", "AI_GATEWAY_ANTHROPIC_MODEL", "AI_GATEWAY_MODEL", "AI_GATEWAY_MODELS", "GEMINI_API_KEY"];
+    const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+    for (const k of keys) delete process.env[k];
+    process.env.AI_GATEWAY_API_KEY = "k";
+    process.env.AI_GATEWAY_OPENAI_MODEL = "openai/gpt-5-mini";
+    process.env.AI_GATEWAY_ANTHROPIC_MODEL = "anthropic/claude-haiku-5.5";
+    const original = global.fetch;
+    try { await fn(); } finally {
+      global.fetch = original;
+      for (const k of keys) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
+      gw._rateLimitedUntil.clear();
+      web._resetForTests();
+    }
+  };
+}
+
+test("busca completa: qualquer assunto vai ao AI Gateway com a busca Parallel gratuita", withGatewayEnv(async () => {
+  const bodies = [];
+  global.fetch = async (url, init) => {
+    assert.equal(url, "https://ai-gateway.vercel.sh/v1/chat/completions");
+    bodies.push(JSON.parse(init.body));
+    return { ok: true, status: 200, json: async () => ({ model: "openai/gpt-5-mini", choices: [{ finish_reason: "stop", message: { content: "A loja abre às 9h aos domingos.\nFontes: site da loja, Google Maps" } }] }) };
+  };
+  const found = await web.searchWeb({ query: "horário loja centro bh domingo", question: "que horas abre a loja X no domingo?", channel: "whatsapp", now });
+  assert.equal(found.ok, true);
+  assert.match(found.text, /abre às 9h/);
+  assert.equal(bodies.length, 1);
+  const body = bodies[0];
+  assert.equal(body.model, "openai/gpt-5-mini", "começa pelo GPT (o Claude está fora do plano gratuito)");
+  assert.deepEqual(body.tools, [{ type: "vercel:parallel_search", config: { mode: "fast", max_results: 8, location: "br" } }]);
+  assert.equal(body.tool_choice, "required");
+  assert.match(body.messages[1].content, /que horas abre a loja X no domingo\?/);
+  // Só a pergunta vai para a busca: nada do contexto pessoal.
+  assert.doesNotMatch(JSON.stringify(body), /saldo|lançamento|apelido/i);
+}));
+
+test("busca completa recusada (403): pausa e o Gemini assume na hora", withGatewayEnv(async () => {
+  process.env.GEMINI_API_KEY = "g";
+  const hosts = [];
+  global.fetch = async (url) => {
+    hosts.push(new URL(url).host);
+    if (String(url).includes("ai-gateway")) return { ok: false, status: 403, headers: { get: () => null }, text: async () => JSON.stringify({ error: { type: "forbidden", message: "Free tier users do not have access to this tool." } }) };
+    return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: "Resposta do Google." }] }, groundingMetadata: { groundingChunks: [{ web: { title: "g1.globo.com", uri: "https://g1.globo.com" } }] } }] }) };
+  };
+  const first = await web.searchWeb({ query: "q", question: "q?", channel: "app", now });
+  assert.equal(first.ok, true);
+  assert.match(first.text, /Resposta do Google/);
+  const second = await web.searchWeb({ query: "q", question: "q?", channel: "app", now });
+  assert.equal(second.ok, true);
+  assert.equal(hosts.filter((h) => h.includes("ai-gateway")).length, 1, "não insiste no Gateway recusado");
+  assert.equal(require("../api/_lib/aiGatewayFetch")._rateLimitedUntil.size, 0, "a recusa da busca não tira o GPT da conversa normal");
+}));
+
+test("busca completa responde: o Pulsinho entrega a resposta sem duplicar as fontes", async () => {
+  const result = await converse({
+    message: "qual o preço da gasolina hoje em bh?", channel: "whatsapp", categories, now,
+    callModel: async () => ({ ok: true, parsed: { reply: "", lookups: [{ type: "web", query: "preço gasolina bh hoje" }] } }),
+    webSearch: async () => ({ ok: true, provider: "web-search", text: "Em média R$ 6,19 o litro hoje.\nFontes: ANP, O Tempo", sources: [] }),
+    openSearch: async () => { throw new Error("não deveria usar a reserva"); },
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.provider, "web-search");
+  assert.equal((result.reply.match(/Fontes:/g) || []).length, 1);
+});
