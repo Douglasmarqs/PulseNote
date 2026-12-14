@@ -63,7 +63,7 @@ const AUDIT_LABELS = {
   user_disabled: ["Conta desativada", "user"],
   user_enabled: ["Conta reativada", "user"],
 };
-const INTEGRATION_BADGES = { firebase: ["F", "#f5a623"], whatsapp: ["W", "#25d366"], gemini: ["G", "#4f8cff"], "ai-gateway": ["IA", "#8b7bff"], qstash: ["Q", "#22c3ee"], stripe: ["S", "#635bff"] };
+const INTEGRATION_BADGES = { firebase: ["F", "#f5a623"], whatsapp: ["W", "#25d366"], gemini: ["G", "#4f8cff"], "ai-gateway": ["IA", "#8b7bff"], "web-search": ["P", "#2bb8a6"], qstash: ["Q", "#22c3ee"], stripe: ["S", "#635bff"] };
 const SEGMENTS = [
   ["plan", "Com plano", "#16a768"],
   ["trial", "Em teste", "#f5a623"],
@@ -533,6 +533,10 @@ const AD_GLYPHS = {
   chat: '<path d="M4.500 19.500l1.100-3.700A8 8 0 1112 20a8 8 0 01-3.700-.9z"/>',
   bell: '<path d="M6 10a6 6 0 0112 0c0 5 2 6.500 2 6.500H4S6 15 6 10"/><path d="M10.300 20a2 2 0 003.400 0"/>',
   generic: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.500 2"/>',
+  "web-search": '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/><path d="M4.500 11h13M11 4.500c2 2 2 11 0 13M11 4.500c-2 2-2 11 0 13"/>',
+  gateway: '<path d="M12 3.500l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>',
+  tavily: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>',
+  news: '<rect x="4" y="5" width="16" height="14" rx="2.500"/><path d="M8 9h8M8 12.500h8M8 16h5"/>',
 };
 function adGlyph(name) {
   return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AD_GLYPHS[name] || AD_GLYPHS.generic}</svg>`;
@@ -2599,6 +2603,52 @@ async function loadConfig() {
   renderPlans();
 }
 
+// Pesquisa na internet: resultado do teste de cada busca do Pulsinho.
+function searchProblem(item) {
+  if (!item.configured) return item.id === "tavily" ? "Opcional — ative com TAVILY_API_KEY na Vercel" : "Não configurada";
+  if (item.ok) return "";
+  if (item.status === 429 || item.error === "quota_exceeded") return `Cota esgotada${item.quota ? ` (${item.quota})` : ""}`;
+  if (item.status === 402 || item.error === "ai_gateway_no_credits") return "Sem créditos no AI Gateway";
+  if ([401, 403].includes(item.status) || item.error === "invalid_key") return `Acesso recusado${item.message ? `: ${item.message}` : ""}`;
+  if (item.error === "timeout") return "Não respondeu a tempo";
+  if (item.error === "no_results") return "Sem resultados para a pergunta de teste";
+  return `Falhou${item.status ? ` (${item.status})` : ""}${item.reason ? ` · ${item.reason}` : ""}`;
+}
+
+function renderSearchCheck(data) {
+  const list = Array.isArray(data?.providers) ? data.providers : [];
+  $("#adSearchProviders").innerHTML = list.map((item) => {
+    const problem = searchProblem(item);
+    const pill = !item.configured ? ["is-off", "Não configurada"] : item.ok ? ["", "Funcionando"] : ["is-danger", "Com problema"];
+    const parts = [item.role, item.ok && item.durationMs != null ? `${(item.durationMs / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s` : "", !item.ok && item.model ? `modelo ${item.model}` : "", problem].filter(Boolean);
+    return `<div class="ad-integration"><span class="ad-integration-icon" aria-hidden="true">${adGlyph(item.id)}</span><span class="ad-integration-content"><strong>${escapeHtml(item.label)}</strong><small>${escapeHtml(parts.join(" · "))}</small></span><span class="ad-pill ${pill[0]}">${pill[1]}</span></div>`;
+  }).join("") || `<div class="ad-empty">Nenhum resultado.</div>`;
+  const until = data?.freeUntil ? new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(Date.parse(data.freeUntil) - 1000)) : "";
+  const when = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(data?.checkedAt || Date.now()));
+  $("#adSearchNote").textContent = `${data?.gatewayFree
+    ? `A busca do AI Gateway é grátis até ${until}. Depois ela passa sozinha para o fim da fila e só é usada (paga, US$ 0,005 por busca) quando as grátis falharem.`
+    : data?.paidAllowed ? "A busca do AI Gateway agora é paga (US$ 0,005 por busca) e só entra quando as buscas grátis falham." : "A busca paga do AI Gateway está desligada (WEB_SEARCH_PAID=off)."} Testado às ${when}.`;
+}
+
+async function runSearchCheck() {
+  const button = $("#adSearchCheck");
+  if (!button || button.disabled) return;
+  button.disabled = true;
+  const label = button.textContent;
+  button.textContent = "Testando…";
+  $("#adSearchProviders").setAttribute("aria-busy", "true");
+  try {
+    const data = await request("web-search-check", {});
+    renderSearchCheck(data.search);
+  } catch (error) {
+    toast(error.message === "permission_denied" ? "Seu papel não permite testar a pesquisa." : "Não deu para testar agora. Tente de novo.", true);
+  } finally {
+    button.disabled = false;
+    button.textContent = label;
+    $("#adSearchProviders").removeAttribute("aria-busy");
+  }
+}
+
 async function loadCharges() {
   const data = await request("charges");
   state.charges = data.charges || [];
@@ -2732,6 +2782,7 @@ function bindNavigation() {
   $("#adMenuBackdrop").addEventListener("click", closeMenu);
   $("#adThemeButton").addEventListener("click", () => applyTheme(document.documentElement.dataset.theme === "light" ? "aurora" : "light"));
   $("#adSectionRetry").addEventListener("click", () => showSection(state.currentSection));
+  $("#adSearchCheck")?.addEventListener("click", runSearchCheck);
   $("#adRefreshButton")?.addEventListener("click", async () => { state.directoryAt = 0; await showSection(state.currentSection); toast("Dados atualizados."); });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;

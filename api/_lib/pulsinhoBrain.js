@@ -844,7 +844,16 @@ async function converse({
     // Sem nenhum resultado, ela responde com o que sabe e é franca sobre o
     // que depende de dado ao vivo — nunca mais o "a busca não respondeu"
     // seco quando a cota do Gemini acaba.
-    const results = asArray(await Promise.resolve(openSearch({ query, question: text })).catch(() => []));
+    const results = asArray(await Promise.resolve(openSearch({ query, question: text, channel, now })).catch(() => []));
+    // A busca paga do Gateway (só depois de 31/01/2027) já vem respondida.
+    const ready = results.find((item) => item?.tipo === "resposta_pesquisada" && String(item.texto || "").trim());
+    if (ready) {
+      console.info("pulsinho_web_fallback", { results: ["resposta_pesquisada"], answered: true });
+      return {
+        ok: true, source: "web", provider: "web-search", actions: [], asks: [], navigationTarget: null, followUps: [], ...(quota ? { quota: quota.info } : {}),
+        reply: String(ready.texto).trim().slice(0, 2400),
+      };
+    }
     const when = `${now.weekday}, ${now.today}, ${now.time} (Brasília)`;
     const followUp = results.length
       ? `${text}\n\nRESULTADOS DA PESQUISA NA INTERNET (feita agora, ${when}). Responda já com base neles: traga o dado pedido, diga a data/hora de referência e a fonte, e não peça nova pesquisa. Se os resultados não responderem exatamente, conte o que encontrou e diga onde conferir.\n${JSON.stringify(results)}`
@@ -853,7 +862,8 @@ async function converse({
     const secondReply = stripStructuredArtifacts(String(second?.parsed?.reply || "")).trim();
     console.info("pulsinho_web_fallback", { results: results.map((item) => item?.tipo || "?"), answered: Boolean(second?.ok && secondReply) });
     if (second?.ok && secondReply) {
-      const sourceNames = [...new Set(results.flatMap((item) => (item?.tipo === "noticias" ? asArray(item.itens).map((n) => n?.fonte) : [item?.fonte]))
+      const sourceNames = [...new Set(results.flatMap((item) => (item?.tipo === "noticias" ? asArray(item.itens).map((n) => n?.fonte)
+        : item?.tipo === "web" ? asArray(item.itens).map((n) => n?.site) : [item?.fonte]))
         .map((name) => String(name || "").trim()).filter(Boolean))].slice(0, 3);
       return {
         ok: true, source: "web", provider: results.length ? "open-web" : (second.provider || "gateway"), actions: [], asks: [], navigationTarget: null, ...(quota ? { quota: quota.info } : {}),
