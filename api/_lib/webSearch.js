@@ -1,12 +1,14 @@
 "use strict";
 
-// Pesquisa na internet do Pulsinho, em camadas — sobre QUALQUER assunto:
-//   1) busca na web completa pelo AI Gateway da Vercel (Parallel Search,
-//      gratuita no modo "fast") — o modelo lê os resultados e responde;
-//   2) Google Search via Gemini (grounding), se a 1ª falhar;
-//   3) se as duas falharem: fontes abertas e gratuitas, sem chave —
-//      Open-Meteo (clima) e Google Notícias (RSS) —, e a IA do PulseNote
-//      escreve a resposta a partir desses resultados.
+// Pesquisa na internet do Pulsinho, em camadas — sobre QUALQUER assunto.
+// Até 31/01/2027 (busca do Gateway grátis):
+//   Gateway/Parallel → Gemini/Google → clima → Tavily → Google Notícias.
+// A partir de 01/02/2027 a busca do Gateway passa a ser cobrada e vai
+// sozinha para o fim:
+//   Gemini/Google → clima → Tavily → Gateway (pago; WEB_SEARCH_PAID=off
+//   desliga) → Google Notícias.
+// Nas camadas de resultados (clima, Tavily, notícias) a IA do PulseNote
+// escreve a resposta a partir do que foi encontrado.
 // Só a pergunta (e, no clima, o nome da cidade) sai daqui: nenhum dado
 // pessoal, como diz a política de privacidade.
 
@@ -151,33 +153,68 @@ async function searchNews(query, { timeoutMs = 6000 } = {}) {
   return items.length ? { tipo: "noticias", busca: q, itens: items, fonte: "Google Notícias" } : null;
 }
 
-// Fontes abertas: clima quando a pergunta é de clima; notícias para o
-// resto (e também como complemento do clima, se o clima falhar).
-async function searchOpenSources({ query, question }) {
-  const found = [];
+// ── Quando a busca do Gateway é grátis ───────────────────────────
+// A Vercel não cobra a busca Parallel no modo "fast" até 31/01/2027.
+// A partir de 01/02/2027 ela vai sozinha para o FIM da fila: as camadas
+// grátis respondem primeiro e a paga (US$ 0,005/busca) só entra quando
+// todas falharem — ou nunca, com WEB_SEARCH_PAID=off na Vercel.
+// WEB_SEARCH_FREE_UNTIL (data ISO) ajusta a data se a Vercel mudar.
+const DEFAULT_FREE_UNTIL = "2027-02-01T00:00:00Z";
+function gatewaySearchIsFree(at = Date.now()) {
+  const until = Date.parse(String(process.env.WEB_SEARCH_FREE_UNTIL || "").trim() || DEFAULT_FREE_UNTIL);
+  return Number.isFinite(until) ? at < until : at < Date.parse(DEFAULT_FREE_UNTIL);
+}
+function paidSearchAllowed() {
+  return !/^(off|false|0|nao|não)$/i.test(String(process.env.WEB_SEARCH_PAID || "").trim());
+}
+
+// ── Pesquisa geral com plano gratuito (Tavily) ──────────────────
+// Ativa só com TAVILY_API_KEY na Vercel. Devolve resultados (título, site,
+// trecho) e a IA do PulseNote escreve a resposta a partir deles.
+function siteName(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
+}
+async function searchTavily(query, { timeoutMs = 8000 } = {}) {
+  const apiKey = String(process.env.TAVILY_API_KEY || "").trim();
+  if (!apiKey) return { ok: false, error: "not_configured" };
+  const q = String(query || "").trim().slice(0, 300);
+  if (!q) return { ok: false, error: "empty_query" };
   const startedAt = Date.now();
   try {
-    if (isWeatherQuestion(question) || isWeatherQuestion(query)) {
-      const weather = await searchWeather(`${question} ${query}`).catch(() => null);
-      if (weather) found.push(weather);
+    const res = await fetch("https://api.tavily.com/search", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify({ query: q, search_depth: "basic", topic: "general", max_results: 6, include_answer: false, country: "brazil" }),
+    });
+    if (!res.ok) {
+      let message = "";
+      try { const body = await res.json(); message = String(body?.detail?.error || body?.error || body?.message || "").replace(/\s+/g, " ").slice(0, 160); } catch { /* sem corpo */ }
+      console.warn("tavily_search", { status: res.status, durationMs: Date.now() - startedAt, message });
+      return { ok: false, status: res.status, error: res.status === 429 || res.status === 432 || res.status === 433 ? "quota_exceeded" : res.status === 401 ? "invalid_key" : "search_failed", message };
     }
-    if (!found.length) {
-      const news = await searchNews(query || question).catch(() => null);
-      if (news) found.push(news);
-    }
-  } finally {
-    console.info("open_web_search", { kinds: found.map((item) => item.tipo), durationMs: Date.now() - startedAt });
+    const body = await res.json();
+    const itens = (Array.isArray(body?.results) ? body.results : []).map((item) => ({
+      titulo: decodeXml(item?.title).slice(0, 200),
+      site: siteName(item?.url),
+      trecho: decodeXml(item?.content).slice(0, 600),
+      ...(item?.published_date ? { publicadoEm: String(item.published_date).slice(0, 40) } : {}),
+    })).filter((item) => item.titulo || item.trecho);
+    console.info("tavily_search", { status: res.status, durationMs: Date.now() - startedAt, results: itens.length });
+    return itens.length ? { ok: true, result: { tipo: "web", busca: q, itens, fonte: "Tavily" } } : { ok: false, error: "no_results" };
+  } catch (error) {
+    console.warn("tavily_search", { error: error?.name || "network_error", durationMs: Date.now() - startedAt });
+    return { ok: false, status: 504, error: error?.name === "TimeoutError" ? "timeout" : "network_error" };
   }
-  return found;
 }
 
 function searchPrompt({ channel, now }) {
   return `Você é o Pulsinho, assistente simpático do PulseNote. Responda em português do Brasil, de forma natural e direta${channel === "whatsapp" ? " (mensagem de WhatsApp: curta, sem markdown de títulos)" : ""}. Use a pesquisa na internet para trazer informação atual e correta sobre qualquer assunto; diga a data/hora de referência quando o dado muda rápido (cotação, placar, clima). Se as fontes divergirem ou não houver resultado confiável, diga isso com franqueza. Hoje é ${now.weekday}, ${now.today}, ${now.time} (Brasília).`;
 }
 
-// Camada 1: busca na web pelo AI Gateway (qualquer assunto).
-async function searchWithGateway({ query, question, channel, now }) {
-  if (Date.now() < gatewaySearchPausedUntil) return { ok: false, error: "web_search_paused", skipped: true };
+// Busca na web pelo AI Gateway (Parallel): qualquer assunto, resposta pronta.
+async function searchWithGateway({ query, question, channel, now, force = false }) {
+  if (!force && Date.now() < gatewaySearchPausedUntil) return { ok: false, error: "web_search_paused", skipped: true };
   const found = await fetchGatewayWebAnswer({
     label: "pulsinho_web",
     systemPrompt: `${searchPrompt({ channel, now })} No fim, em uma linha separada, escreva "Fontes:" e o nome de até 3 sites que você usou (só o nome, sem link).`,
@@ -191,12 +228,12 @@ async function searchWithGateway({ query, question, channel, now }) {
   return found;
 }
 
-// Camada 2: Gemini com Google Search. Devolve { ok, text, sources } ou
-// { ok:false, error }. Em 429 pausa por alguns minutos nesta instância.
-async function searchWithGemini({ query, question, channel, now }) {
+// Gemini com Google Search. Devolve { ok, text, sources } ou
+// { ok:false, error, detail }. Em 429 pausa por alguns minutos nesta instância.
+async function searchWithGemini({ query, question, channel, now, force = false }) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return { ok: false, error: "web_unavailable" };
-  if (Date.now() < geminiSearchPausedUntil) return { ok: false, error: "ai_rate_limited", skipped: true };
+  if (!force && Date.now() < geminiSearchPausedUntil) return { ok: false, error: "ai_rate_limited", skipped: true };
   const found = await fetchGeminiGrounded({
     apiKey,
     label: "pulsinho_web",
@@ -207,13 +244,46 @@ async function searchWithGemini({ query, question, channel, now }) {
   return found;
 }
 
-// Camadas 1 e 2 em sequência: a primeira que responder vale.
+// Camadas que devolvem a RESPOSTA pronta:
+//   até 31/01/2027: Gateway (grátis) → Gemini;
+//   depois:         Gemini (o Gateway pago fica para o fim, em searchOpenSources).
 async function searchWeb(input) {
-  const viaGateway = await searchWithGateway(input);
+  const free = gatewaySearchIsFree();
+  const viaGateway = free ? await searchWithGateway(input) : null;
   if (viaGateway?.ok && viaGateway.text) return viaGateway;
   const viaGemini = await searchWithGemini(input);
   if (viaGemini?.ok && viaGemini.text) return viaGemini;
   return { ok: false, error: viaGemini?.error || viaGateway?.error || "web_unavailable" };
+}
+
+// Camadas que devolvem RESULTADOS (a IA escreve a resposta), nesta ordem:
+//   clima (Open-Meteo) → pesquisa geral grátis (Tavily, se configurada) →
+//   Gateway pago (só depois de 31/01/2027 e se WEB_SEARCH_PAID não for off;
+//   vem como resposta pronta) → notícias (Google Notícias).
+async function searchOpenSources({ query, question, channel = "app", now = null }) {
+  const found = [];
+  const startedAt = Date.now();
+  try {
+    if (isWeatherQuestion(question) || isWeatherQuestion(query)) {
+      const weather = await searchWeather(`${question} ${query}`).catch(() => null);
+      if (weather) found.push(weather);
+    }
+    if (!found.length) {
+      const tavily = await searchTavily(query || question).catch(() => null);
+      if (tavily?.ok) found.push(tavily.result);
+    }
+    if (!found.length && now && !gatewaySearchIsFree() && paidSearchAllowed()) {
+      const paid = await searchWithGateway({ query, question, channel, now }).catch(() => null);
+      if (paid?.ok && paid.text) found.push({ tipo: "resposta_pesquisada", texto: paid.text, fonte: "pesquisa na web" });
+    }
+    if (!found.length) {
+      const news = await searchNews(query || question).catch(() => null);
+      if (news) found.push(news);
+    }
+  } finally {
+    console.info("open_web_search", { kinds: found.map((item) => item.tipo), durationMs: Date.now() - startedAt });
+  }
+  return found;
 }
 
 // Pergunta que depende de dado atual do mundo (não do PulseNote). Se a
@@ -236,9 +306,47 @@ function needsLiveInfo(text) {
   return LIVE_TOPIC_RE.test(t) && !PERSONAL_RE.test(t);
 }
 
+// Teste do painel de administração: roda cada camada com uma pergunta
+// fixa (sem dado de ninguém), ignorando as pausas, e devolve o estado de
+// cada uma — inclusive o motivo exato de uma recusa do Google.
+async function checkSearchProviders({ now }) {
+  const question = "Qual a previsão do tempo para Belo Horizonte hoje?";
+  const query = "previsão do tempo Belo Horizonte hoje";
+  const timed = async (fn) => { const t = Date.now(); const r = await fn().catch((e) => ({ ok: false, error: e?.name || "error" })); return { r, ms: Date.now() - t }; };
+  const free = gatewaySearchIsFree();
+  const freeUntil = String(process.env.WEB_SEARCH_FREE_UNTIL || "").trim() || DEFAULT_FREE_UNTIL;
+  const [gw, gm, tv, nw] = await Promise.all([
+    timed(() => searchWithGateway({ query, question, channel: "app", now, force: true })),
+    process.env.GEMINI_API_KEY ? timed(() => searchWithGemini({ query, question, channel: "app", now, force: true })) : null,
+    process.env.TAVILY_API_KEY ? timed(() => searchTavily(query)) : null,
+    timed(async () => { const n = await searchNews(query); return n ? { ok: true } : { ok: false, error: "no_results" }; }),
+  ]);
+  const row = (id, label, role, configured, t, extra = {}) => ({
+    id, label, role, configured,
+    ok: Boolean(t?.r?.ok), durationMs: t ? t.ms : null,
+    status: t?.r?.status || (t?.r?.ok ? 200 : null), error: t?.r?.ok ? "" : String(t?.r?.error || (configured ? "" : "not_configured")).slice(0, 60),
+    reason: String(t?.r?.detail?.reason || t?.r?.errorType || "").slice(0, 60),
+    quota: String(t?.r?.detail?.quota || "").slice(0, 120),
+    message: String(t?.r?.detail?.message || t?.r?.errorMessage || t?.r?.message || "").slice(0, 200),
+    model: String(t?.r?.model || "").slice(0, 60),
+    ...extra,
+  });
+  return {
+    checkedAt: new Date().toISOString(),
+    gatewayFree: free, freeUntil, paidAllowed: paidSearchAllowed(),
+    providers: [
+      row("gateway", "Vercel AI Gateway (Parallel)", free ? "principal · grátis" : (paidSearchAllowed() ? "última opção · paga" : "desligada (WEB_SEARCH_PAID=off)"), true, gw),
+      row("gemini", "Google Search (Gemini)", free ? "reserva 1" : "principal · grátis", Boolean(process.env.GEMINI_API_KEY), gm),
+      row("tavily", "Tavily", "reserva · grátis até a franquia", Boolean(process.env.TAVILY_API_KEY), tv),
+      row("news", "Google Notícias", "última reserva · grátis", true, nw),
+    ],
+  };
+}
+
 function _resetForTests() { geminiSearchPausedUntil = 0; gatewaySearchPausedUntil = 0; }
 
 module.exports = {
-  searchWeb, searchWithGateway, searchWithGemini, searchOpenSources, searchWeather, searchNews,
+  searchWeb, searchWithGateway, searchWithGemini, searchOpenSources, searchWeather, searchNews, searchTavily,
+  checkSearchProviders, gatewaySearchIsFree, paidSearchAllowed,
   needsLiveInfo, isWeatherQuestion, weatherPlace, parseNewsRss, _resetForTests,
 };

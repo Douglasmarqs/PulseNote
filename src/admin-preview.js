@@ -109,6 +109,7 @@ const integrations = {
     { id: "firebase", label: "Firebase", configured: true, detail: "Credenciais do servidor" },
     { id: "whatsapp", label: "WhatsApp", configured: true, detail: "Webhook ativo", lastEventAt: iso(0.02), recentFailures: 1 },
     { id: "gemini", label: "Gemini", configured: true, detail: "Interpretação de texto" },
+    { id: "web-search", label: "Pesquisa na internet", configured: true, detail: "Pulsinho pesquisa qualquer assunto: Vercel AI Gateway (Parallel), Google (Gemini) e Google Notícias. Use “Testar pesquisa” abaixo para ver cada uma." },
     { id: "ai-gateway", label: "Pulsinho GPT / Claude", configured: true, detail: "Modelos OpenAI e Anthropic configurados via Vercel AI Gateway" },
     { id: "qstash", label: "QStash / lembretes", configured: true, detail: "Execução a cada 5 min", lastRunAt: iso(0.004), runStatus: "ok" },
     { id: "stripe", label: "Stripe Billing", configured: false, detail: "Defina STRIPE_SECRET_KEY e STRIPE_WEBHOOK_SECRET na Vercel para ativar cobranças automáticas" },
@@ -136,7 +137,7 @@ function dashboard() {
     periodDays: 30, segments: segments(),
     metrics: { users: users.length, activeUsers30d: users.filter((u) => u.lastActiveAt && new Date(u.lastActiveAt).getTime() >= since).length, activeSubscriptions: active.length,
       revenueCents30d: paid.filter((c) => new Date(c.createdAt).getTime() >= since).reduce((s, c) => s + c.amountCents, 0), revenuePrevCents30d: 21890,
-      integrationsHealthy: 5, integrationsTotal: 6, usersWithSavedChanges30d: 31, whatsappReceived30d: 1284, reminderDeliveriesAccepted30d: 642,
+      integrationsHealthy: 6, integrationsTotal: 7, usersWithSavedChanges30d: 31, whatsappReceived30d: 1284, reminderDeliveriesAccepted30d: 642,
       newUsers30d: users.filter((u) => new Date(u.createdAt).getTime() >= since).length, newUsersPrev30d: 9,
       mrrCents: planBreakdown.reduce((s, item) => s + item.count * item.monthlyCents, 0), totalTasks: 1830, totalNotes: 744, totalFinances: 3920, totalEvents: 512 },
     lastAccessByDay, accountsByDay, planBreakdown,
@@ -164,6 +165,15 @@ export async function previewRequest(action, body, query = {}) {
     case "settings": case "features": return { config: clone(config) };
     case "charges": return { charges: clone([...charges].sort((a, b) => b.createdAt.localeCompare(a.createdAt))), stripeConfigured: false };
     case "integrations": return clone(integrations);
+    case "web-search-check": return { search: {
+      checkedAt: new Date(now).toISOString(), gatewayFree: true, freeUntil: "2027-02-01T00:00:00Z", paidAllowed: true,
+      providers: [
+        { id: "gateway", label: "Vercel AI Gateway (Parallel)", role: "principal · grátis", configured: true, ok: true, durationMs: 7065, status: 200, error: "", reason: "", quota: "", message: "", model: "openai/gpt-5-mini" },
+        { id: "gemini", label: "Google Search (Gemini)", role: "reserva 1", configured: true, ok: false, durationMs: 84, status: 429, error: "ai_rate_limited", reason: "RESOURCE_EXHAUSTED", quota: "GenerateRequestsPerDayPerProjectPerModel-FreeTier", message: "Quota exceeded", model: "gemini-3.8-flash" },
+        { id: "tavily", label: "Tavily", role: "reserva · grátis até a franquia", configured: false, ok: false, durationMs: null, status: null, error: "not_configured", reason: "", quota: "", message: "", model: "" },
+        { id: "news", label: "Google Notícias", role: "última reserva · grátis", configured: true, ok: true, durationMs: 412, status: 200, error: "", reason: "", quota: "", message: "", model: "" },
+      ],
+    } };
     case "audit": return { events: clone(audit) };
     case "admins": return { admins: clone(admins), isOwner: true };
     case "user-detail": {

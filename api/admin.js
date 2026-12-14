@@ -4,6 +4,8 @@ const crypto = require("node:crypto");
 const { getAdmin, requireAdmin, configuredAdminEmails, configuredPrimaryAdminEmail, hasPermission, ROLE_LABELS, ROLE_PERMISSIONS, ASSIGNABLE_ROLES, normalizeRole, saoPauloToday } = require("./_lib/admin");
 const { DEFAULT_FEATURES, getRuntimeConfig, normalizeRuntimeConfig } = require("./_lib/adminConfig");
 const { normalizeShowcase, normalizeOrder, sortPlans } = require("./_lib/plans");
+const { checkSearchProviders } = require("./_lib/webSearch");
+const { brazilNow } = require("./_lib/pulsinhoBrain");
 
 function fail(status, code) {
   const error = new Error(code);
@@ -706,6 +708,8 @@ async function integrationStatus(db) {
         detail: `Webhook: ${lastInboundAt ? `último evento ${lastInboundAt}` : "sem evento registrado"}; ${failedEvents} falha(s) nos últimos ${events.length} eventos`,
         lastEventAt: lastInboundAt, recentFailures: failedEvents },
       { id: "gemini", label: "Gemini", configured: configured(["GEMINI_API_KEY"]), detail: "Interpretação de texto" },
+      { id: "web-search", label: "Pesquisa na internet", configured: true,
+        detail: `Pulsinho pesquisa qualquer assunto: Vercel AI Gateway (Parallel)${configured(["GEMINI_API_KEY"]) ? ", Google (Gemini)" : ""}${configured(["TAVILY_API_KEY"]) ? ", Tavily" : ""} e Google Notícias. Use “Testar pesquisa” abaixo para ver cada uma.` },
       { id: "ai-gateway", label: "Pulsinho GPT / Claude", configured: configured(["AI_GATEWAY_OPENAI_MODEL", "AI_GATEWAY_ANTHROPIC_MODEL"]),
         detail: configured(["AI_GATEWAY_OPENAI_MODEL", "AI_GATEWAY_ANTHROPIC_MODEL"])
           ? "Modelos OpenAI e Anthropic configurados via Vercel AI Gateway"
@@ -978,7 +982,7 @@ module.exports = async function adminApi(req, res) {
         "config-update": "config.manage", "user-update": "users.status", "plan-save": "plans.manage",
         "entitlement-set": "users.access", "access-apply": "users.access",
         "charge-create": "charges.manage", "charge-bulk": "charges.manage", "charge-update": "charges.manage", "plan-order": "plans.manage",
-        "admin-role-set": "admins.manage",
+        "admin-role-set": "admins.manage", "web-search-check": "config.manage",
       };
       if (!permissionFor[action]) fail(404, "unknown_action");
       allow(permissionFor[action]);
@@ -992,6 +996,8 @@ module.exports = async function adminApi(req, res) {
       else if (action === "charge-update") result = await updateCharge(db, actor, body);
       else if (action === "plan-order") result = await reorderPlans(db, actor, body);
       else if (action === "admin-role-set") result = await setAdminRole(firebase, db, actor, body);
+      // Testa as buscas do Pulsinho com uma pergunta fixa (sem dado de ninguém).
+      else if (action === "web-search-check") result = { search: await checkSearchProviders({ now: brazilNow() }) };
     }
     return res.status(200).json({ ok: true, ...result });
   } catch (error) {
