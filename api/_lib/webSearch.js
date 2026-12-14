@@ -216,9 +216,29 @@ async function searchWeb(input) {
   return { ok: false, error: viaGemini?.error || viaGateway?.error || "web_unavailable" };
 }
 
+// Pergunta que depende de dado atual do mundo (não do PulseNote). Se a
+// IA responder de memória uma pergunta assim, a busca é feita mesmo
+// assim — o modelo sabe coisas só até 2024 e às vezes não pede busca.
+const LIVE_TOPIC_RE = new RegExp([
+  "cotac(?:ao|oes)", "dolar", "euro", "bitcoin", "cripto", "bolsa", "ibovespa", "selic", "inflacao", "ipca",
+  "clima", "temperatura", "graus", "chover", "chovendo", "previsao do tempo",
+  "jogo", "jogos", "placar", "partida", "campeonato", "brasileirao", "libertadores", "copa do", "escalacao", "rodada", "tabela do",
+  "noticias?", "aconteceu", "ultimas",
+  "preco", "precos", "quanto custa", "quanto ta", "quanto esta", "valor d[oa]",
+  "horario", "que horas (?:abre|fecha|comeca|termina)", "abre", "fecha", "funcionamento", "aberto", "aberta",
+  "greve", "transito", "show", "evento", "lancamento", "estreia", "ingresso",
+  "quem (?:e|eh|ganhou|venceu|foi eleito) (?:o |a )?(?:atual|presidente|tecnico|treinador|prefeito|governador|ministro|ceo|campeao|dono)",
+  "quem ganhou", "quem venceu", "resultado d[oa]", "lei ", "regra nova", "20(?:2[5-9])",
+].map((part) => `\\b${part}\\b`).join("|"));
+const PERSONAL_RE = /\b(gastei|gasto|gastos|paguei|recebi|lancei|lanca|minhas?|meus?|tenho|preciso|tarefas?|notas?|lembretes?|saldo|orcamentos?|habitos?|faturas?|contas? a pagar|despesas?|receitas? (?:do|deste) mes|agenda|compromissos?|pulsenote|lista de compras|checklist)\b/;
+function needsLiveInfo(text) {
+  const t = plain(text);
+  return LIVE_TOPIC_RE.test(t) && !PERSONAL_RE.test(t);
+}
+
 function _resetForTests() { geminiSearchPausedUntil = 0; gatewaySearchPausedUntil = 0; }
 
 module.exports = {
   searchWeb, searchWithGateway, searchWithGemini, searchOpenSources, searchWeather, searchNews,
-  isWeatherQuestion, weatherPlace, parseNewsRss, _resetForTests,
+  needsLiveInfo, isWeatherQuestion, weatherPlace, parseNewsRss, _resetForTests,
 };

@@ -18,7 +18,7 @@
 
 const { fetchGatewayJson, stripStructuredArtifacts } = require("./aiGatewayFetch");
 const { fetchGeminiJson, geminiAllowedForPersonalText, GEMINI_MODEL } = require("./geminiFetch");
-const { searchWeb, searchOpenSources } = require("./webSearch");
+const { searchWeb, searchOpenSources, needsLiveInfo } = require("./webSearch");
 const { buildFinanceForecast } = require("./financeForecast");
 const { normalizeActions, ACTION_TYPES, formatWhen, money, addDays } = require("./pulsinhoActions");
 const { categoryHabits } = require("./financeCategories");
@@ -821,7 +821,14 @@ async function converse({
 
   // A IA pediu dados extras: pesquisa na internet ou consulta local.
   const lookups = asArray(result.parsed?.lookups).slice(0, 2);
-  const web = lookups.find((item) => item?.type === "web");
+  let web = lookups.find((item) => item?.type === "web");
+  // A IA respondeu de memória algo que depende de dado atual (horário,
+  // preço, placar, cotação…): pesquisa mesmo assim. Não força quando ela
+  // já agiu (criou tarefa, lançou gasto) ou pediu dados do próprio app.
+  if (!web && !asArray(result.parsed?.actions).length && !lookups.length && needsLiveInfo(text)) {
+    web = { type: "web", query: text };
+    console.info("pulsinho_web_forced", { channel });
+  }
   if (web) {
     const query = String(web.query || text).slice(0, 200);
     const found = await search({ query, question: text, name, channel, now });
