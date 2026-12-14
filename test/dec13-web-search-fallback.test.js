@@ -232,3 +232,41 @@ test("busca completa responde: o Pulsinho entrega a resposta sem duplicar as fon
   assert.equal(result.provider, "web-search");
   assert.equal((result.reply.match(/Fontes:/g) || []).length, 1);
 });
+
+test("pergunta de dado atual: pesquisa mesmo se a IA respondeu de memória", async () => {
+  let searched = null;
+  const result = await converse({
+    message: "que horas abre o Mercado Central de BH hoje?", channel: "whatsapp", categories, now,
+    callModel: async () => ({ ok: true, parsed: { reply: "Abre às 7h.", actions: [], lookups: [] } }),
+    webSearch: async (input) => { searched = input; return { ok: true, provider: "web-search", text: "Hoje (domingo) abre das 7h às 13h.\nFontes: mercadocentral.com.br" }; },
+  });
+  assert.equal(searched?.query, "que horas abre o Mercado Central de BH hoje?");
+  assert.match(result.reply, /domingo\) abre das 7h às 13h/);
+});
+
+test("perguntas sobre os próprios dados ou conhecimento estável não forçam pesquisa", async () => {
+  for (const message of ["quanto gastei hoje?", "o que é fotossíntese?", "minhas tarefas de hoje"]) {
+    let searched = false;
+    const result = await converse({
+      message, channel: "app", categories, now,
+      callModel: async () => ({ ok: true, parsed: { reply: "Resposta direta.", actions: [], lookups: [] } }),
+      webSearch: async () => { searched = true; return { ok: true, text: "x" }; },
+    });
+    assert.equal(searched, false, message);
+    assert.equal(result.reply, "Resposta direta.");
+  }
+  assert.ok(web.needsLiveInfo("quanto está o dólar agora?"));
+  assert.ok(web.needsLiveInfo("quem é o atual técnico do flamengo?"));
+  assert.ok(web.needsLiveInfo("vai ter greve de ônibus amanhã em bh?"));
+  assert.ok(!web.needsLiveInfo("qual meu saldo?"));
+});
+
+test("pedido de ação com assunto atual não é trocado por pesquisa", async () => {
+  let searched = false;
+  await converse({
+    message: "me lembra do jogo do cruzeiro amanhã às 16h", channel: "app", categories, now,
+    callModel: async () => ({ ok: true, parsed: { reply: "Lembrete criado!", actions: [{ type: "create_task", title: "Jogo do Cruzeiro", date: "2026-12-14", time: "16:00" }], lookups: [] } }),
+    webSearch: async () => { searched = true; return { ok: true, text: "x" }; },
+  });
+  assert.equal(searched, false);
+});
