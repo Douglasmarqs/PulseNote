@@ -60,20 +60,101 @@ test("prévia fictícia só liga com ?designPreview=1 em localhost ou prévia do
   assert.match(boot, /if \(PREVIEW\)|PREVIEW\s*\?/);
 });
 
-test("rotas: /admin abre o novo painel e /admin/classico o antigo, ambos protegidos", () => {
+test("rotas: /admin abre o painel; o endereço do painel antigo volta para /admin", () => {
   const vercel = JSON.parse(read("vercel.json"));
   const rw = (source) => vercel.rewrites.find((r) => r.source === source)?.destination;
   assert.equal(rw("/admin"), "/src/console.html");
-  assert.equal(rw("/admin/classico"), "/src/admin.html");
-  const catchAll = vercel.rewrites.findIndex((r) => /\(\.\*\)|:path\*/.test(r.source));
-  if (catchAll >= 0) assert.ok(vercel.rewrites.findIndex((r) => r.source === "/admin/classico") < catchAll);
-  for (const source of ["/admin", "/admin/classico", "/src/console.html", "/src/admin.html"]) {
+  assert.equal(rw("/admin/classico"), undefined);
+  for (const source of ["/admin/classico", "/src/admin.html"]) {
+    const redirect = vercel.redirects.find((r) => r.source === source);
+    assert.equal(redirect?.destination, "/admin", source);
+  }
+  for (const file of ["admin.html", "admin.js", "admin.css", "admin-boards.css", "admin-console.css", "admin-studio.css", "admin-sheets.css"]) {
+    assert.equal(fs.existsSync(path.join(root, "src", file)), false, `src/${file} foi removido`);
+  }
+  assert.doesNotMatch(all + html, /\/admin\/classico|Painel clássico|painel clássico/);
+  for (const source of ["/admin", "/src/console.html"]) {
     const headers = vercel.headers.find((h) => h.source === source)?.headers || [];
     const get = (key) => headers.find((h) => h.key === key)?.value;
     assert.equal(get("X-Frame-Options"), "DENY", source);
     assert.equal(get("Cache-Control"), "no-store", source);
     assert.match(get("X-Robots-Tag") || "", /noindex/, source);
   }
+});
+
+// Roda o boot.js de verdade (sem os imports) com o resto do painel simulado.
+function bootHarness(requestImpl) {
+  const els = new Map();
+  const el = (sel) => {
+    if (!els.has(sel)) {
+      const classes = new Set();
+      els.set(sel, { innerHTML: "", textContent: "", hidden: false, addEventListener() {},
+        classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c), toggle() {} } });
+    }
+    return els.get(sel);
+  };
+  const body = el("body");
+  const ctx = { onAuth: null, rendered: 0 };
+  const sandbox = {
+    $: el, document: { body, hidden: false, documentElement: el("html") },
+    AUTH: { seq: 0 }, ME: {}, D: {}, PREFS: {}, V: { central: 1 }, RM: true, PREVIEW: false,
+    request: requestImpl, loadAll: async () => {}, liveTick: async () => {}, liveStart() {},
+    render: () => { ctx.rendered += 1; }, esc: (v) => String(v), errText: (e) => e.message, ic: () => "",
+    int: String, plural: (n) => String(n), avatar: () => "", applyTheme() {}, curTheme: () => "dark",
+    localStorage: { getItem: () => null }, location: { hash: "", href: "" },
+    addEventListener() {}, setTimeout: (fn) => { fn(); return 0; }, clearTimeout() {}, setInterval: () => 0,
+    window: {}, auth: {}, signOut: async () => {},
+    onAuthStateChanged: (_auth, cb) => { ctx.onAuth = cb; },
+  };
+  const code = boot.replace(/^import[\s\S]*?;\r?\n/gm, "");
+  vm.runInNewContext(`(async () => {\n${code}\n})()`, sandbox, { filename: "src/console/boot.js" });
+  return { ctx, el, body };
+}
+
+test("acesso: sem login mostra Entrar com volta ao /admin; sem permissão oferece outra conta", async () => {
+  const forbidden = Object.assign(new Error("forbidden"), { status: 403 });
+  const { ctx, el, body } = bootHarness(async () => { throw forbidden; });
+  await ctx.onAuth(null);
+  assert.match(el("#gateActs").innerHTML, /href="\/login\?next=%2Fadmin"/);
+  assert.equal(body.classList.contains("locked"), true);
+  await ctx.onAuth({ uid: "u1", email: "outra@exemplo.com", getIdToken: async () => "t" });
+  assert.match(el("#gateActs").innerHTML, /href="\/login\?next=%2Fadmin&amp;switch=1"/);
+  assert.match(el("#gateActs").innerHTML, /href="\/app"/);
+  assert.equal(body.classList.contains("locked"), true);
+  assert.equal(ctx.rendered, 0);
+});
+
+test("acesso: resposta atrasada não reabre o painel depois de sair", async () => {
+  let answer;
+  const pending = new Promise((resolve) => { answer = resolve; });
+  const { ctx, el, body } = bootHarness(() => pending);
+  const old = ctx.onAuth({ uid: "u1", email: "admin@exemplo.com", getIdToken: async () => "t" });
+  await new Promise((resolve) => setImmediate(resolve));
+  await ctx.onAuth(null);
+  answer({ isAdmin: true, isOwner: true, permissions: ["view"] });
+  await old;
+  assert.equal(body.classList.contains("locked"), true);
+  assert.match(el("#gateActs").innerHTML, /href="\/login\?next=%2Fadmin"/);
+  assert.equal(ctx.rendered, 0);
+});
+
+test("atalho entre o app e o painel com a mesma conta", () => {
+  const { appSource } = require("./helpers/app-source");
+  const appJs = appSource();
+  assert.match(appJs, /id="dropdownAdmin" hidden/);
+  assert.match(appJs, /window\.location\.assign\("\/admin"\)/);
+  // sem e-mail de admin no código público: o atalho lembra a resposta do servidor
+  assert.doesNotMatch(appJs, /@gmail\.com/);
+  assert.match(appJs, /dropdownEntry\.hidden = !\(allowed \|\| isPrimaryOwner\)/);
+  assert.match(scripts["admin-pages"], /href="\/app">\$\{ic\("external"\)\}Abrir meu PulseNote/);
+  assert.match(scripts.actions, /href="\/app"><span class="row">\$\{ic\("external"\)\}Abrir meu PulseNote/);
+});
+
+test("celular: sem zoom de pinça e campos com 16px (iPhone não amplia ao tocar)", () => {
+  assert.match(html, /name="viewport" content="[^"]*maximum-scale=1, user-scalable=no/);
+  const css = read("src/console.css");
+  assert.match(css, /html,body\{touch-action:manipulation\}/);
+  assert.match(css, /@media \(max-width:1023px\)\{\.in,\.ben \.in,\.tm \.in,\.pbox \.srch \.in\{font-size:16px\}\}/);
 });
 
 test("prévia responde a todas as ações que o novo painel usa", async () => {
