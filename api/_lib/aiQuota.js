@@ -58,6 +58,18 @@ async function resolveAiDailyLimit(db, uid, actor = {}) {
     : { limit: free, tier: "free", planId: entitlement.planId };
 }
 
+// Soma (ou devolve) uma conversa no total do dia usado pelo painel admin.
+// Só a contagem; nunca o texto. Falha aqui nunca afeta o Pulsinho.
+function countDailyAi(db, day, delta) {
+  try {
+    if (db?.__skipDailyAi) return;
+    const doc = db.collection("adminUsageDaily").doc(day);
+    if (typeof doc?.set !== "function") return;
+    const { FieldValue } = require("./firebaseAdmin");
+    Promise.resolve(doc.set({ day, ai: FieldValue.increment(delta) }, { merge: true })).catch(() => {});
+  } catch { /* contagem operacional é opcional */ }
+}
+
 function createAiQuota({ db, uid, actor = {}, resolveLimit = resolveAiDailyLimit, today = saoPauloToday } = {}) {
   let consumedDay = "";
   let info = null;
@@ -70,6 +82,8 @@ function createAiQuota({ db, uid, actor = {}, resolveLimit = resolveAiDailyLimit
       const day = today();
       if (!limit) {
         info = { allowed: true, unlimited: true, tier, limit: 0 };
+        consumedDay = day;
+        countDailyAi(db, day, 1);
         return info;
       }
       info = await db.runTransaction(async (tx) => {
@@ -80,7 +94,10 @@ function createAiQuota({ db, uid, actor = {}, resolveLimit = resolveAiDailyLimit
         tx.set(ref(), { day, count: used + 1, limit, tier, updatedAt: new Date().toISOString() }, { merge: true });
         return { allowed: true, used: used + 1, limit, remaining: limit - used - 1, tier };
       });
-      if (info.allowed) consumedDay = day;
+      if (info.allowed) {
+        consumedDay = day;
+        countDailyAi(db, day, 1);
+      }
       return info;
     } catch (error) {
       console.warn("ai_quota_failed", { stage: "consume", code: error?.code || error?.message || "unknown" });
@@ -94,6 +111,8 @@ function createAiQuota({ db, uid, actor = {}, resolveLimit = resolveAiDailyLimit
     if (!consumedDay) return;
     const day = consumedDay;
     consumedDay = "";
+    countDailyAi(db, day, -1);
+    if (info?.unlimited) return;
     try {
       await db.runTransaction(async (tx) => {
         const snapshot = await tx.get(ref());

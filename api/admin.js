@@ -6,6 +6,7 @@ const { DEFAULT_FEATURES, getRuntimeConfig, normalizeRuntimeConfig } = require("
 const { normalizeShowcase, normalizeOrder, sortPlans } = require("./_lib/plans");
 const { checkSearchProviders } = require("./_lib/webSearch");
 const { brazilNow } = require("./_lib/pulsinhoBrain");
+const { liveSnapshot, accessStats, recentActivity } = require("./_lib/adminAccess");
 
 function fail(status, code) {
   const error = new Error(code);
@@ -85,6 +86,12 @@ function summarizeUsage(snapshot) {
     lastArea: text(usage.lastArea, 40),
     totalViews: Number(usage.totalViews) || 0,
     areaCounts: usage.areaCounts && typeof usage.areaCounts === "object" ? usage.areaCounts : {},
+    firstSeenAt: timestampValue(usage.firstSeenAt),
+    lastDevice: text(usage.lastDevice, 20) || null,
+    lastChannel: text(usage.lastChannel, 20) || null,
+    whatsappMessages: Number(usage.whatsappMessages) || 0,
+    activity90: Object.fromEntries(Object.entries(usage.days || {})
+      .filter(([day]) => /^\d{4}-\d{2}-\d{2}$/.test(day)).map(([day, count]) => [day, Number(count) || 0])),
   };
 }
 
@@ -160,6 +167,50 @@ function monthlyCents(plan) {
   return plan?.billingInterval === "year" ? Math.round(price / 12) : price;
 }
 
+// Fotografia diária da receita recorrente: gravada na primeira abertura da
+// Central em cada dia (São Paulo). É o que alimenta o gráfico de evolução.
+async function metricsHistory(db, snapshot, today = saoPauloToday()) {
+  try {
+    const ref = db.collection("adminMetricsDaily").doc(today);
+    await ref.set({ day: today, ...snapshot, updatedAt: new Date().toISOString() }, { merge: true });
+    const history = await db.collection("adminMetricsDaily").orderBy("day", "desc").limit(400).get();
+    return history.docs.map((entry) => entry.data() || {}).filter((item) => /^\d{4}-\d{2}-\d{2}$/.test(item.day || ""))
+      .map((item) => ({ day: item.day, mrrCents: Number(item.mrrCents) || 0, activeSubscriptions: Number(item.activeSubscriptions) || 0, users: Number(item.users) || 0 }))
+      .sort((a, b) => a.day.localeCompare(b.day));
+  } catch (error) {
+    console.error("Falha ao gravar o histórico de métricas:", error?.message || error);
+    return [];
+  }
+}
+
+// Receita recebida por mês e por plano (12 meses), a partir das cobranças.
+async function revenueByMonth(db, today = saoPauloToday()) {
+  const months = Array.from({ length: 12 }, (_, index) => {
+    const date = new Date(`${today.slice(0, 7)}-15T12:00:00Z`);
+    date.setUTCMonth(date.getUTCMonth() - (11 - index));
+    return date.toISOString().slice(0, 7);
+  });
+  try {
+    const snapshot = await db.collection("adminCharges").where("createdAt", ">=", `${months[0]}-01`).limit(5000).get();
+    const byMonth = new Map(months.map((month) => [month, { month, totalCents: 0, byPlan: {} }]));
+    for (const entry of snapshot.docs) {
+      const charge = entry.data() || {};
+      if (charge.status !== "manual_received" && charge.status !== "paid") continue;
+      const month = String(charge.paidAt || charge.createdAt || "").slice(0, 7);
+      const bucket = byMonth.get(month);
+      if (!bucket) continue;
+      const cents = Number(charge.amountCents) || 0;
+      const planId = text(charge.planId, 60) || "avulsa";
+      bucket.totalCents += cents;
+      bucket.byPlan[planId] = (bucket.byPlan[planId] || 0) + cents;
+    }
+    return [...byMonth.values()];
+  } catch (error) {
+    console.error("Falha ao somar a receita por mês:", error?.message || error);
+    return months.map((month) => ({ month, totalCents: 0, byPlan: {} }));
+  }
+}
+
 async function dashboard(firebase, db) {
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
   const sincePrev = new Date(Date.now() - 60 * 86400000).toISOString();
@@ -212,8 +263,15 @@ async function dashboard(firebase, db) {
     finances: sum.finances + item.activity.finances,
     events: sum.events + item.activity.events,
   }), { tasks: 0, notes: 0, finances: 0, events: 0 });
-  const segments = await accessSegments(db, authActivity);
+  const [segments, mrrHistory, revenueMonths] = await Promise.all([
+    accessSegments(db, authActivity),
+    metricsHistory(db, { mrrCents, activeSubscriptions, users: authActivity.total,
+      byPlan: Object.fromEntries(planBreakdown.map((item) => [item.planId, item.count])) }),
+    revenueByMonth(db),
+  ]);
   return {
+    mrrHistory,
+    revenueByMonth: revenueMonths,
     periodDays: 30,
     segments,
     metrics: { users: authActivity.total, activeUsers30d: authActivity.active30d, activeSubscriptions, revenueCents30d,
@@ -433,14 +491,17 @@ async function allAuthUsers(firebase, max = 5000) {
 }
 
 async function directory(firebase, db) {
-  const [users, entitlements, usage, plans, pending, roles] = await Promise.all([
+  const [users, entitlements, usage, plans, pending, roles, links] = await Promise.all([
     allAuthUsers(firebase),
     db.collection("adminEntitlements").limit(5000).get(),
     db.collection("adminUsage").limit(5000).get(),
     db.collection("adminPlans").limit(100).get(),
     db.collection("adminCharges").where("status", "==", "manual_pending").limit(2000).get(),
     db.collection("adminRoles").where("enabled", "==", true).limit(100).get(),
+    // Só o uid de cada vínculo: o número de telefone nunca sai daqui.
+    db.collection("whatsappLinks").limit(5000).get().catch(() => ({ docs: [] })),
   ]);
+  const whatsappUids = new Set(links.docs.map((entry) => entry.data()?.uid).filter(Boolean));
   const entitlementByUid = new Map(entitlements.docs.map((entry) => [entry.id, entry.data() || {}]));
   const usageByUid = new Map(usage.docs.map((entry) => [entry.id, entry.data() || {}]));
   const planName = new Map(plans.docs.map((entry) => [entry.id, entry.data()?.name || entry.id]));
@@ -457,7 +518,8 @@ async function directory(firebase, db) {
   const rows = users.map((user) => {
     const entitlement = entitlementByUid.get(user.uid) || {};
     const { segment, daysLeft } = classifyEntitlement(entitlement, today);
-    const lastSeen = timestampValue(usageByUid.get(user.uid)?.lastSeenAt);
+    const usageData = usageByUid.get(user.uid) || {};
+    const lastSeen = timestampValue(usageData.lastSeenAt);
     return {
       uid: user.uid,
       email: user.email || "",
@@ -478,6 +540,14 @@ async function directory(firebase, db) {
       daysLeft,
       pending: pendingByUid.get(user.uid) || { count: 0, cents: 0 },
       admin: adminEmails.has(String(user.email || "").toLowerCase()) || adminUids.has(user.uid),
+      activity14: recentActivity(usageData, today, 14),
+      activeDays30: Object.keys(usageData.days || {}).filter((day) => day >= addDaysIso(today, -29)).length,
+      lastDevice: text(usageData.lastDevice, 20) || null,
+      lastChannel: text(usageData.lastChannel, 20) || null,
+      lastArea: text(usageData.lastArea, 40) || null,
+      totalViews: Number(usageData.totalViews) || 0,
+      whatsappMessages: Number(usageData.whatsappMessages) || 0,
+      whatsappLinked: whatsappUids.has(user.uid),
     };
   });
   rows.sort((a, b) => String(b.lastActiveAt || b.lastSignInAt || "").localeCompare(String(a.lastActiveAt || a.lastSignInAt || "")));
@@ -505,8 +575,17 @@ async function userDetail(firebase, db, query) {
         details: pick(data.details || {}, ["planId", "validUntil", "days", "status", "role"]) };
     }).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 20))
     .catch(() => []);
+  // Últimas sessões desta pessoa (só igualdade: dispensa índice composto).
+  const sessions = await db.collection("adminAccessLog").where("uid", "==", uid).limit(60).get()
+    .then((snapshot) => snapshot.docs.map((entry) => {
+      const data = entry.data() || {};
+      return { id: entry.id, startAt: data.startAt || null, lastAt: data.lastAt || null, seconds: Number(data.seconds) || 0,
+        device: text(data.device, 20), channel: text(data.channel, 20), area: text(data.area, 40), open: data.open === true };
+    }).sort((a, b) => String(b.startAt || "").localeCompare(String(a.startAt || ""))).slice(0, 15))
+    .catch(() => []);
   return {
     history,
+    sessions,
     user: { uid, email: user.email || "", displayName: user.displayName || "", disabled: user.disabled === true,
       emailVerified: user.emailVerified === true, createdAt: timestampValue(user.metadata?.creationTime),
       lastSignInAt: timestampValue(user.metadata?.lastSignInTime) },
@@ -975,6 +1054,8 @@ module.exports = async function adminApi(req, res) {
       else if (action === "integrations") result = await integrationStatus(db);
       else if (action === "audit") result = await listAudit(db);
       else if (action === "admins") result = await listAdmins(firebase, db, actor);
+      else if (action === "live") result = await liveSnapshot(firebase, db, { cursor: text(req.query?.cursor, 40) });
+      else if (action === "access-stats") result = await accessStats(firebase, db);
       else fail(404, "unknown_action");
     } else {
       const body = req.body && typeof req.body === "object" ? req.body : {};
@@ -1007,6 +1088,6 @@ module.exports = async function adminApi(req, res) {
   }
 };
 
-module.exports._test = { validateFeatureMap, savePlan, reorderPlans, listPlans, integrationStatus, countAuthUsers, authUserActivity, summarizeUserState, summarizeUsage, aggregateUsage,
+module.exports._test = { metricsHistory, revenueByMonth, validateFeatureMap, savePlan, reorderPlans, listPlans, integrationStatus, countAuthUsers, authUserActivity, summarizeUserState, summarizeUsage, aggregateUsage,
   dashboard, listUsers, listAdmins, updateConfig, updateUser, setEntitlement, createCharge, updateCharge, setAdminRole,
   directory, userDetail, accessApply, chargeBulk, grantFromCharge, classifyEntitlement, accessSegments, addDaysIso };

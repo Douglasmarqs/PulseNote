@@ -83,6 +83,8 @@ function planUsageUpdate(current, { kind, area, device, channel, nowMs }) {
     lastDevice: device,
     lastChannel: channel,
     firstSeenAt: current?.firstSeenAt || nowIso,
+    // Quem já usava antes deste registro não entra nas turmas de chegada.
+    ...(!current?.firstSeenAt && !isNewPerson ? { firstSeenLegacy: true } : {}),
     days,
     sessionId: newSession ? null : current.sessionId,
     sessionStartAt: new Date(sessionStartMs).toISOString(),
