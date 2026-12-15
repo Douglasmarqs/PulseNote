@@ -592,6 +592,26 @@ function trackUsageArea(area) {
   })).catch(() => { /* Telemetria operacional nunca bloqueia o aplicativo. */ });
 }
 
+// Enquanto o app estiver aberto e visível, avisa a cada 2 min que a sessão
+// continua (só a área atual; nenhum conteúdo). Some quando a aba fica oculta.
+const USAGE_BEAT_MS = 120_000;
+let lastUsageBeatAt = 0;
+function sendUsageBeat() {
+  if (!currentUser || document.visibilityState !== "visible") return;
+  const now = Date.now();
+  if (now - Math.max(lastUsageBeatAt, lastUsageAt) < USAGE_BEAT_MS - 5_000) return;
+  lastUsageBeatAt = now;
+  const area = lastUsageArea || "dashboard";
+  currentUser.getIdToken().then((token) => fetch("/api/usage-event", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ area, beat: true }),
+    keepalive: true,
+  })).catch(() => { /* Telemetria operacional nunca bloqueia o aplicativo. */ });
+}
+setInterval(sendUsageBeat, USAGE_BEAT_MS);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sendUsageBeat(); });
+
 // Catálogo padrão de categorias — cobre os casos mais comuns de despesa
 // pessoal (moradia, contas, alimentação, saúde, lazer, família, finanças...)
 // pra ninguém precisar criar categoria manual pra coisa básica. A lista do
