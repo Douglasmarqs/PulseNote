@@ -1,7 +1,7 @@
 "use strict";
 
 const crypto = require("node:crypto");
-const { getAdmin, isConfiguredAdminAccount, saoPauloToday } = require("./admin");
+const { getAdmin, isConfiguredAdminAccount, saoPauloToday, roleGrantActive } = require("./admin");
 const { getRuntimeConfig } = require("./adminConfig");
 const { publicPlan, sortPlans } = require("./plans");
 
@@ -66,7 +66,7 @@ async function isAdminUser(db, user) {
   // E-mail na lista só vale com e-mail verificado (antes bastava o e-mail).
   if (isConfiguredAdminAccount(user)) return true;
   const role = await db.collection("adminRoles").doc(user.uid).get();
-  return role.data()?.enabled === true;
+  return roleGrantActive(role.data());
 }
 
 // Teste grátis automático: só para contas criadas depois que o teste foi
