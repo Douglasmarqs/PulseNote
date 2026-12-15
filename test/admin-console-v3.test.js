@@ -117,3 +117,25 @@ test("prévia responde a todas as ações que o novo painel usa", async () => {
     assert.ok(result && typeof result === "object", action);
   }
 });
+
+test("visual do painel segue o app: fonte Inter, sem fonte monoespaçada nos números", () => {
+  const css = read("src/console.css");
+  assert.match(css, /--f:Inter,-apple-system/);
+  assert.match(css, /--fm:var\(--f\)/, "números usam a mesma fonte do app");
+  assert.doesNotMatch(css + html, /Geist/, "fonte antiga removida");
+  assert.ok(!fs.existsSync(path.join(root, "src/fonts")), "pasta de fontes antigas removida");
+  // Classe .ms é a tela de manutenção (posição absoluta); a linha de serviço não pode usá-la.
+  assert.doesNotMatch(scripts.pages, /class="svl"[^`]*class="ms"/);
+});
+
+test("celular: barra de baixo com busca no meio e tema/atualizar no menu Mais", () => {
+  assert.match(scripts.pages, /class="fab" data-act="pal"/);
+  assert.match(scripts.actions, /ACTS\.pal=/);
+  assert.match(scripts.actions, /data-act="ttheme"/);
+  assert.match(scripts.actions, /data-act="reload"/);
+  // Tabelas de recursos e permissões viram cartões no celular com rótulo por célula.
+  assert.match(scripts.money, /data-l="\$\{esc\(p\.name\)\}"/);
+  assert.match(scripts["admin-pages"], /data-l="\$\{esc\(meta\.label\|\|k\)\}"/);
+  // Apagar papel continua possível no celular (cabeçalho da tabela some lá).
+  assert.match(scripts["admin-pages"], /class="rchips"[\s\S]*data-act="role-del"/);
+});
