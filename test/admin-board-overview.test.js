@@ -1,10 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const { _test } = require("../api/admin.js");
 
-const html = fs.readFileSync(path.join(__dirname, "../src/admin.html"), "utf8");
 
 function snapshot(docs) {
   return { docs: docs.map(([id, data]) => ({ id, data: () => data, exists: true })) };
@@ -54,15 +51,3 @@ test("visão geral do admin traz MRR por plano, crescimento e totais de uso", as
   assert.equal(result.metrics.activeUsers30d, 3);
 });
 
-test("painel administrativo segue o quadro 11 sem perder controles", () => {
-  for (const id of ["adKpis", "adGrowthChart", "adGrowthRange", "adIntegrationsPreview", "adPlanBreakdown", "adSubsTotals", "adUsersPreview", "adAuditPreview", "adAuditAll", "adAuditDrawer", "adOvTabs", "adAccessChart", "adJourney", "adUsageFlow", "adOperationsSummary", "adMaintenanceStatus", "adUserDrawer", "adEnvironment"]) {
-    assert.match(html, new RegExp(`id="${id}"`), id);
-  }
-  for (const section of ["overview", "users", "plans", "subscriptions", "charges", "features", "integrations", "security", "settings"]) {
-    assert.match(html, new RegExp(`data-section="${section}"`), section);
-    assert.match(html, new RegExp(`id="pn-console-${section}"`), section);
-  }
-  assert.match(html, /admin-boards\.css/);
-  const used = [...html.matchAll(/href="#i-([a-z-]+)"/g)].map((m) => m[1]);
-  for (const name of new Set(used)) assert.match(html, new RegExp(`<symbol id="i-${name}"`), name);
-});

@@ -1202,3 +1202,7 @@ fieldset[disabled] .sw,fieldset[disabled] .in,fieldset[disabled] .seg button{opa
  .pfoot #palNote{margin-left:0!important}
 }
 .row>.btn,.row.w>.btn{flex:none}
+
+/* ── Celular: sem zoom ao tocar nos campos (iPhone amplia letras < 16px) e sem atraso de toque duplo ── */
+html,body{touch-action:manipulation}
+@media (max-width:1023px){.in,.ben .in,.tm .in,.pbox .srch .in{font-size:16px}}

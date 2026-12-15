@@ -148,7 +148,7 @@ V.ajustes=()=>{const th=document.documentElement.dataset.theme||"auto";return ph
  <section class="card rise" style="--d:5"><div class="hd"><span class="hico">${ic("user")}</span><div><h2>Sua conta</h2></div></div>
   <div class="row" style="gap:12px">${avatar({id:1,name:ME.name,photo:ME.photo},"l")}<div style="min-width:0"><b>${esc(ME.name)}</b><div class="muted small" style="overflow-wrap:anywhere">${esc(ME.email)}</div><span class="pill br" style="margin-top:6px">${esc(ME.isOwner?"Proprietário":ME.roleLabel)}</span></div></div>
   ${ME.idleMinutes&&!ME.isOwner?`<p class="muted small" style="margin:14px 0 0">Sua sessão no painel termina depois de ${idleLabel(ME.idleMinutes)} sem uso.</p>`:""}
-  <div class="row w" style="margin-top:16px;gap:8px"><a class="btn" href="/admin/classico">${ic("grid")}Painel clássico</a><span class="sp"></span><button class="btn d" type="button" data-act="signout">${ic("logout")}Sair</button></div></section></div>`};
+  <div class="row w" style="margin-top:16px;gap:8px"><a class="btn" href="/app">${ic("external")}Abrir meu PulseNote</a><span class="sp"></span><button class="btn d" type="button" data-act="signout">${ic("logout")}Sair</button></div></section></div>`};
 const flashSaved=()=>{const s=$("#saved");if(!s)return;s.classList.remove("on");void s.offsetWidth;s.classList.add("on")};
 function setMode(simple){PREFS.simple=simple;savePrefs();document.body.classList.toggle("simple",simple);flashSaved();if(S.route==="central")vt(()=>render("central"));else if(S.route==="ajustes")$$("[data-mode]").forEach(b=>b.classList.toggle("on",(b.dataset.mode==="simple")===simple));toast(simple?"Modo simples ligado":"Painel completo","",simple?"sparkle":"grid")}
 Object.assign(ACTS,{

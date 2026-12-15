@@ -58,7 +58,7 @@ test("sem seleção de texto nem menu de cópia ao segurar (exceto onde se escre
 });
 
 test("CSS sem atalho de fonte inválido (font: 600 13px inherit derruba a regra)", () => {
-  for (const file of ["src/planner-v2.css", "src/admin-sheets.css", "src/admin-studio.css", "src/plan-cards.css"]) {
+  for (const file of ["src/planner-v2.css", "src/console.css", "src/plan-cards.css"]) {
     assert.doesNotMatch(read(file), /font:\s*\d{3}\s+[\d.]+px[^;]*\binherit;/, file);
   }
 });

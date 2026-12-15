@@ -9,7 +9,6 @@ const app = appSource();
 const css = read("src/boards.css");
 const refine = read("src/refine.css");
 const html = read("src/index.html");
-const adminCss = read("src/admin-console.css");
 
 test("títulos sem os emojis 👋 e 📝 — ilustração animada no lugar", () => {
   assert.doesNotMatch(app, /dashboard: \[`\$\{greeting\}, \$\{first\}! 👋`/);
@@ -48,7 +47,7 @@ test("Planner: abas com indicador deslizante e ilustrações de Planner e Finan�
 });
 
 test("app sem zoom: viewport, pinça bloqueada e toque duplo no CSS", () => {
-  for (const page of ["src/index.html", "src/admin.html", "src/login.html", "src/forgot-password.html"]) {
+  for (const page of ["src/index.html", "src/console.html", "src/login.html", "src/forgot-password.html"]) {
     assert.match(read(page), /maximum-scale=1, user-scalable=no/, page);
   }
   assert.match(app, /function lockPageZoom\(\)/);
@@ -63,8 +62,3 @@ test("nota aberta redesenhada: status, etiquetas, barra completa e contagem", ()
   assert.match(css, /\.bn-tool-row > button\[aria-pressed="true"\]/);
 });
 
-test("admin: engajamento e manutenção cabem na tela do celular", () => {
-  assert.match(adminCss, /\.ad-flow-divider \{ margin: 16px 0 12px !important;/);
-  assert.match(adminCss, /grid-template-areas: "txt txt" "pill btn";/);
-  assert.match(read("src/admin.js"), /isCompact\(\) \? \{ day: "2-digit", month: "2-digit" \}/);
-});

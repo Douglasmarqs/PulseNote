@@ -2,7 +2,7 @@
 // PulseNote · Painel — prévia local com dados fictícios
 // ────────────────────────────────────────────────────────────────────
 // Só é carregado com ?designPreview=1 em localhost ou nas prévias do
-// projeto (nunca no domínio oficial — ver admin.js). Responde no lugar do
+// projeto (nunca no domínio oficial — ver console/core.js). Responde no lugar do
 // servidor com dados INVENTADOS e simula as ações em memória, para revisar
 // cada tela e fluxo sem login. Nada aqui toca dados ou pagamentos reais.
 // ════════════════════════════════════════════════════════════════════

@@ -147,29 +147,3 @@ test("primeira visita pelo admin mostra Entrar, não Criar conta", () => {
   }
 });
 
-test("portão administrativo oferece entrada com retorno e troca de conta após 403", async () => {
-  const elements = new Map();
-  const element = (selector) => {
-    if (!elements.has(selector)) elements.set(selector, fakeElement());
-    return elements.get(selector);
-  };
-  let onAuthChange;
-  vm.runInNewContext(withoutImports(source("admin.js")), {
-    auth: {},
-    onAuthStateChanged: (_auth, callback) => { onAuthChange = callback; },
-    document: { querySelector: element, querySelectorAll: () => [], addEventListener() {} },
-    fetch: async () => ({ ok: false, status: 403, json: async () => ({ error: "forbidden" }) }),
-    URLSearchParams,
-    setTimeout,
-    clearTimeout,
-    window: {},
-  }, { filename: "src/admin.js" });
-
-  await onAuthChange(null);
-  assert.match(element("#adGate").innerHTML, /href="\/login\?next=%2Fadmin"/);
-
-  await onAuthChange({ email: "other@example.com", getIdToken: async () => "token" });
-  assert.match(element("#adGate").innerHTML, /href="\/login\?next=%2Fadmin&amp;switch=1"/);
-  assert.match(element("#adGate").innerHTML, /href="\/app"/);
-  assert.equal(element("#adContent").hidden, true);
-});

@@ -37,22 +37,6 @@
       ]
     },
     {
-      "source": "/src/admin.html",
-      "headers": [
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "Cache-Control", "value": "no-store" },
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
-      ]
-    },
-    {
-      "source": "/admin/classico",
-      "headers": [
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "Cache-Control", "value": "no-store" },
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
-      ]
-    },
-    {
       "source": "/src/console.html",
       "headers": [
         { "key": "X-Frame-Options", "value": "DENY" },
@@ -136,6 +120,8 @@
   ],
 
   "redirects": [
+    { "source": "/admin/classico", "destination": "/admin", "permanent": false },
+    { "source": "/src/admin.html", "destination": "/admin", "permanent": false },
     { "source": "/api/_lib/:path*", "destination": "/", "permanent": false },
     { "source": "/functions/:path*", "destination": "/", "permanent": false },
     { "source": "/qa/:path*", "destination": "/", "permanent": false },
@@ -167,10 +153,6 @@
     {
       "source": "/admin",
       "destination": "/src/console.html"
-    },
-    {
-      "source": "/admin/classico",
-      "destination": "/src/admin.html"
     },
     {
       "source": "/forgot-password",
