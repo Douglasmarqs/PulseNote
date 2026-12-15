@@ -59,6 +59,29 @@ const users = FIRST.map((first, index) => {
 users[0].displayName = "Lucas Martins";
 users[0].email = "lucas.martins@exemplo.com";
 
+// Uso do app (fictício): dias ativos, aparelho, canal e áreas por pessoa.
+const AREAS = ["dashboard", "planner", "notes", "finances", "profile", "settings"];
+const DEVICES = ["ios", "android", "desktop"]; // mesmos valores gravados pelo servidor
+for (const user of users) {
+  const active = user.lastActiveAt !== null;
+  const level = active ? rand() : 0;
+  const days = {};
+  if (active) for (let offset = 0; offset < 90; offset++) if (rand() < level * 0.7 && offset <= Math.round((now - new Date(user.createdAt).getTime()) / DAY)) days[day(-offset)] = 1 + Math.round(rand() * 9 * level);
+  const lastOffset = Math.round((now - new Date(user.lastActiveAt || user.createdAt).getTime()) / DAY);
+  if (active && !days[day(-lastOffset)]) days[day(-lastOffset)] = 2;
+  const areaCounts = {};
+  if (active) for (const area of AREAS) { const n = Math.round(rand() * 60 * level); if (n) areaCounts[area] = n; }
+  Object.assign(user, {
+    usageDays: days, areaCounts, firstSeenAt: active ? iso(Math.min(60, Math.round((now - new Date(user.createdAt).getTime()) / DAY)), 9) : null,
+    activity14: Array.from({ length: 14 }, (_, index) => days[day(index - 13)] || 0),
+    activeDays30: Object.keys(days).filter((d) => d >= day(-29)).length,
+    lastDevice: active ? pick(DEVICES) : null, lastChannel: active ? (rand() < 0.3 ? "whatsapp" : "app") : null,
+    lastArea: active ? pick(AREAS) : null, totalViews: Object.values(areaCounts).reduce((a, b) => a + b, 0),
+    whatsappMessages: active ? Math.round(rand() * 80 * level) : 0, whatsappLinked: active && rand() < 0.5,
+  });
+}
+const publicUser = (user) => { const { usageDays, areaCounts, firstSeenAt, ...rest } = user; return rest; };
+
 const charges = [];
 const chargeFor = (user, cents, statusName, created, due, note, extra = {}) => charges.push({ id: `chg-${charges.length + 101}`, uid: user.uid, email: user.email, amountCents: cents, status: statusName, createdAt: iso(created), dueDate: due, note, source: "manual", ...extra });
 users.slice(2, 26).forEach((user, index) => {
@@ -146,7 +169,83 @@ function dashboard() {
     usageFlow: { trackedUsers: 39, topAreas: [{ key: "dashboard", count: 1820 }, { key: "finances", count: 1340 }, { key: "planner", count: 1102 }, { key: "notes", count: 760 }, { key: "settings", count: 210 }, { key: "profile", count: 168 }],
       topTransitions: [{ key: "dashboard>finances", count: 640 }, { key: "dashboard>planner", count: 512 }, { key: "planner>notes", count: 240 }] },
     recentAudit: audit.slice(0, 6),
+    // Histórico diário de MRR (fictício): crescimento com pequenas quedas.
+    mrrHistory: Array.from({ length: 120 }, (_, index) => {
+      const offset = 119 - index, mrr = planBreakdown.reduce((s, item) => s + item.count * item.monthlyCents, 0);
+      const k = 0.45 + 0.55 * (index / 119) + Math.sin(index / 6) * 0.025;
+      return { day: day(-offset), mrrCents: Math.round(mrr * k), activeSubscriptions: Math.round(active.length * k), users: Math.round(users.length * (0.5 + 0.5 * index / 119)) };
+    }),
+    revenueByMonth: Array.from({ length: 12 }, (_, index) => {
+      const date = new Date(now); date.setUTCDate(15); date.setUTCMonth(date.getUTCMonth() - (11 - index));
+      const k = 0.35 + 0.65 * index / 11, pro = Math.round(26 * k) * 2990, familia = Math.round(9 * k) * 4990, avulsa = index % 4 === 1 ? 1990 : 0;
+      return { month: date.toISOString().slice(0, 7), totalCents: pro + familia + avulsa, byPlan: { pro, familia, ...(avulsa ? { avulsa } : {}) } };
+    }),
   };
+}
+
+// Equipe (fictícia): papéis, permissões, regras de aprovação e pedidos.
+const PERMISSION_LABELS = { view: "Ver painel e números", "users.access": "Dar teste, trocar e estender plano", "users.status": "Desativar e reativar contas", "plans.manage": "Criar e editar planos", "charges.manage": "Cobranças e Pix", "config.manage": "Recursos, integrações e operação", "admins.manage": "Gerenciar equipe (só o dono)" };
+const APPROVAL_RULE_LABELS = { disableAccount: "Desativar a conta de alguém", cancelCharge: "Cancelar uma cobrança", planPrice: "Mudar o preço de um plano", longAccess: "Teste ou extensão com mais de 30 dias" };
+const ALL_PERMS = ["view", "users.access", "users.status", "plans.manage", "charges.manage", "config.manage"];
+const team = {
+  roles: {
+    owner: { label: "Proprietário", permissions: [...ALL_PERMS, "admins.manage"], builtin: true, editable: false },
+    admin: { label: "Administrador", permissions: [...ALL_PERMS], builtin: true, editable: true },
+    finance: { label: "Financeiro", permissions: ["view", "users.access", "plans.manage", "charges.manage"], builtin: true, editable: true },
+    support: { label: "Suporte", permissions: ["view", "users.access"], builtin: true, editable: true },
+    viewer: { label: "Leitura", permissions: ["view"], builtin: true, editable: true },
+  },
+  approvalRules: { disableAccount: true, cancelCharge: false, planPrice: true, longAccess: false },
+  idleMinutes: 30,
+};
+const approvals = [
+  { id: "apr-1", status: "pending", rule: "planPrice", action: "plan-save", summary: { planId: "pro", priceCents: 3490 }, requestedAt: iso(0.1), requestedByEmail: "marina.financeiro@exemplo.com", decidedAt: null, decidedByEmail: "", error: null },
+  { id: "apr-2", status: "pending", rule: "disableAccount", action: "user-update", summary: { uid: users[9].uid, email: users[9].email, disabled: true }, requestedAt: iso(0.6), requestedByEmail: "suporte.caio@exemplo.com", decidedAt: null, decidedByEmail: "", error: null },
+  { id: "apr-3", status: "approved", rule: "longAccess", action: "access-apply", summary: { op: "extend", days: 60, count: 1 }, requestedAt: iso(3), requestedByEmail: "marina.financeiro@exemplo.com", decidedAt: iso(2.9), decidedByEmail: "lucas.martins@exemplo.com", error: null },
+];
+const adminRows = () => admins.map((admin, index) => ({ photoURL: "", status: admin.suspended ? "suspended" : admin.accessUntil && admin.accessUntil < day(0) ? "expired" : "active", accessUntil: null,
+  lastPanelAt: index === 0 ? new Date(now).toISOString() : iso(index, 10 + index), lastPanelDevice: ["desktop", "ios", "android"][index % 3], ...admin, roleLabel: team.roles[admin.role]?.label || admin.role }));
+
+// Acessos (fictícios): resumo por hora, pessoas online e registro de sessões.
+const hourCurve = [1, 0, 0, 0, 0, 1, 3, 7, 11, 13, 12, 10, 12, 11, 10, 11, 12, 13, 15, 18, 20, 16, 9, 4];
+function daySummary(offset, uptoHour = 23) {
+  const scale = 0.8 + (offset % 3) * 0.12;
+  const hours = hourCurve.map((v, h) => (h <= uptoHour ? Math.round(v * scale) : 0));
+  const sessions = hours.reduce((a, b) => a + b, 0);
+  return { day: day(-offset), hours, userHours: hours.map((v) => Math.ceil(v * 0.7)), views: sessions * 6, messages: Math.round(sessions * 1.4), ai: Math.round(sessions * 0.9),
+    sessions, sessionSeconds: sessions * 260, uniqueUsers: Math.min(34, Math.round(sessions * 0.3)), newUsers: offset % 4 === 0 ? 2 : 1, returningUsers: Math.min(32, Math.round(sessions * 0.27)),
+    devices: { ios: Math.round(sessions * 0.32), android: Math.round(sessions * 0.28), desktop: Math.round(sessions * 0.2), whatsapp: Math.round(sessions * 0.2) }, channels: { app: Math.round(sessions * 0.8), whatsapp: Math.round(sessions * 0.2) },
+    areas: { dashboard: sessions * 2, finances: sessions * 2, planner: Math.round(sessions * 1.4), notes: sessions, settings: Math.round(sessions * 0.3), profile: Math.round(sessions * 0.2) } };
+}
+const spHour = () => Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date()));
+const profileOf = (user) => ({ name: user.displayName, email: user.email, photoURL: "", disabled: user.disabled });
+let liveLog = users.filter((u) => u.lastActiveAt).slice(0, 30).map((user, index) => {
+  const start = new Date(now - (index * 23 + 4) * 60000), seconds = 30 + ((index * 97) % 900);
+  return { id: `log-${index}`, uid: user.uid, startAt: start.toISOString(), lastAt: new Date(start.getTime() + seconds * 1000).toISOString(), seconds, device: user.lastDevice, channel: user.lastChannel, area: user.lastArea, views: 2 + (index % 9), online: index < 4, ...profileOf(user) };
+});
+let liveTicks = 0;
+function liveSnapshot(cursor) {
+  const nowIso = new Date().toISOString();
+  liveTicks++;
+  const fresh = [];
+  // A cada atualização entra, de vez em quando, um acesso novo (para ver o "ao vivo").
+  if (cursor && liveTicks % 2 === 0) {
+    const user = users.filter((u) => u.lastActiveAt)[liveTicks % 20];
+    const row = { id: `log-n${liveTicks}`, uid: user.uid, startAt: nowIso, lastAt: nowIso, seconds: 0, device: user.lastDevice, channel: user.lastChannel, area: user.lastArea, views: 1, online: true, ...profileOf(user) };
+    liveLog.unshift(row); fresh.push(row);
+  }
+  const online = liveLog.filter((row) => row.online).slice(0, 6).map((row) => ({ uid: row.uid, area: row.area, device: row.device, channel: row.channel, sessionStartAt: row.startAt, lastSeenAt: nowIso, seconds: Math.round((Date.now() - Date.parse(row.startAt)) / 1000), name: row.name, email: row.email, photoURL: "", disabled: false }));
+  return { now: nowIso, hour: spHour(), today: daySummary(0, spHour()), yesterday: daySummary(1), online, log: cursor ? fresh : liveLog.slice(0, 60), cursor: liveLog[0]?.startAt || cursor || "", incremental: Boolean(cursor) };
+}
+function accessStats() {
+  const days = Array.from({ length: 30 }, (_, index) => daySummary(29 - index, index === 29 ? spHour() : 23));
+  const merge = (key) => days.reduce((total, item) => { for (const [k, v] of Object.entries(item[key])) total[k] = (total[k] || 0) + v; return total; }, {});
+  const heat = Array.from({ length: 7 }, (_, weekday) => hourCurve.map((v) => Math.round(v * (weekday >= 5 ? 2.2 : 3.4))));
+  const sessions = days.reduce((a, d) => a + d.sessions, 0);
+  return { today: day(0), trackingSince: day(-45),
+    days: days.map((d) => ({ day: d.day, users: d.uniqueUsers, sessions: d.sessions, views: d.views, messages: d.messages, ai: d.ai, newUsers: d.newUsers, returningUsers: d.returningUsers, sessionSeconds: d.sessionSeconds })),
+    dau: days[29].uniqueUsers, wau: 31, mau: 39, sessions30d: sessions, avgSessionSeconds: 260, devices: merge("devices"), channels: merge("channels"), areas: merge("areas"), heat,
+    cohorts: Array.from({ length: 8 }, (_, index) => { const size = 3 + ((index * 5) % 7); return { week: day(-7 * (7 - index) - ((new Date(now).getUTCDay() + 6) % 7)), size, retained: Array.from({ length: 8 - index }, (_, w) => Math.max(0, Math.round(size * (w ? 0.75 - w * 0.08 : 1)))) }; }) };
 }
 
 function subscribersFor(planId) {
@@ -160,7 +259,7 @@ export async function previewRequest(action, body, query = {}) {
   switch (action) {
     case "dashboard": return clone(dashboard());
     case "me": return { isAdmin: true, isOwner: true, uid: "demo-001", email: users[0].email, role: "owner", roleLabel: "Proprietário", permissions: ["view", "users.access", "users.status", "plans.manage", "charges.manage", "config.manage", "admins.manage"] };
-    case "directory": return { users: clone(users), today: day(0), truncated: false };
+    case "directory": return { users: clone(users.map(publicUser)), today: day(0), truncated: false };
     case "plans": return { plans: clone(sortedPlans().map((plan) => ({ ...plan, subscribers: subscribersFor(plan.id) }))) };
     case "settings": case "features": return { config: clone(config) };
     case "charges": return { charges: clone([...charges].sort((a, b) => b.createdAt.localeCompare(a.createdAt))), stripeConfigured: false };
@@ -175,7 +274,35 @@ export async function previewRequest(action, body, query = {}) {
       ],
     } };
     case "audit": return { events: clone(audit) };
-    case "admins": return { admins: clone(admins), isOwner: true };
+    case "admins": return { admins: clone(adminRows()), isOwner: true, roles: clone(team.roles), permissionLabels: PERMISSION_LABELS, approvalRules: clone(team.approvalRules), approvalRuleLabels: APPROVAL_RULE_LABELS, idleMinutes: team.idleMinutes, idleOptions: [0, 15, 30, 60, 240] };
+    case "live": return clone(liveSnapshot(query.cursor || ""));
+    case "access-stats": return clone(accessStats());
+    case "approvals": return { approvals: clone(approvals) };
+    case "team-settings": {
+      if (body.rolePermissions) for (const [role, perms] of Object.entries(body.rolePermissions)) if (team.roles[role]?.editable) team.roles[role].permissions = ALL_PERMS.filter((p) => p === "view" || perms.includes(p));
+      if (body.createRole) { const key = `custom_${body.createRole.label.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "_").slice(0, 24) || "papel"}`; team.roles[key] = { label: body.createRole.label, permissions: ALL_PERMS.filter((p) => p === "view" || (body.createRole.permissions || []).includes(p)), builtin: false, editable: true }; }
+      if (body.deleteRole && team.roles[body.deleteRole] && !team.roles[body.deleteRole].builtin) delete team.roles[body.deleteRole];
+      if (body.approvalRules) Object.assign(team.approvalRules, body.approvalRules);
+      if (body.idleMinutes !== undefined) team.idleMinutes = body.idleMinutes;
+      return { team: clone(team), roles: clone(team.roles) };
+    }
+    case "team-member": {
+      const admin = admins.find((a) => a.uid === body.uid) || fail("admin_not_found", 404);
+      if (admin.owner) fail("owner_protected", 403);
+      if (body.op === "role") admin.role = body.role;
+      if (body.op === "until") admin.accessUntil = body.until || null;
+      if (body.op === "suspend") admin.suspended = true;
+      if (body.op === "resume") admin.suspended = false;
+      if (body.op === "remove") admins.splice(admins.indexOf(admin), 1);
+      audit.unshift({ id: `aud-${audit.length}`, at: new Date().toISOString(), actorEmail: users[0].email, action: `team_member_${body.op}`, target: admin.uid, details: { email: admin.email } });
+      return { ok: true };
+    }
+    case "approval-decide": {
+      const item = approvals.find((a) => a.id === body.id) || fail("approval_not_found", 404);
+      if (item.status !== "pending") fail("approval_already_decided", 409);
+      item.status = body.decision === "approve" ? "approved" : "rejected"; item.decidedAt = new Date().toISOString(); item.decidedByEmail = users[0].email;
+      return { status: item.status, result: null };
+    }
     case "user-detail": {
       const user = users.find((u) => u.uid === query.uid) || fail("user_not_found", 404);
       // Números estáveis por pessoa (não mudam a cada recarga da ficha).
@@ -190,10 +317,14 @@ export async function previewRequest(action, body, query = {}) {
       if (user.disabled) seeded.push({ action: "user_disabled", at: iso(2, 10), details: {} });
       const history = [...audit.filter((e) => e.target === user.uid), ...seeded.map((e, i) => ({ id: `h-${i}`, actorEmail: adm[i % 2], ...e }))]
         .sort((a, b) => String(b.at).localeCompare(String(a.at)));
-      return { user: clone(user), entitlement: user.planId ? { planId: user.planId, status: user.status, source: user.source, validUntil: user.validUntil, trialStartedAt: user.source === "trial" ? user.createdAt : undefined } : null,
+      return { user: clone(publicUser(user)), entitlement: user.planId ? { planId: user.planId, status: user.status, source: user.source, validUntil: user.validUntil, trialStartedAt: user.source === "trial" ? user.createdAt : undefined } : null,
         activity: { tasks: Math.round(r() * 90), notes: Math.round(r() * 40), events: Math.round(r() * 25), habits: Math.round(r() * 6), finances: Math.round(r() * 160) },
         whatsappLinked: r() < 0.5, whatsappReminderEnabled: r() < 0.4, pushEnabled: r() < 0.6, lastActiveAt: user.lastActiveAt, lastArea: ["dashboard", "finances", "planner", "notes"][Math.floor(r() * 4)],
-        aiToday: Math.round(r() * 12), history: clone(history), charges: clone(charges.filter((c) => c.uid === user.uid)) };
+        aiToday: Math.round(r() * 12), history: clone(history), charges: clone(charges.filter((c) => c.uid === user.uid)),
+        activity90: clone(user.usageDays), areaCounts: clone(user.areaCounts), firstSeenAt: user.firstSeenAt, totalViews: user.totalViews,
+        lastDevice: user.lastDevice, lastChannel: user.lastChannel, whatsappMessages: user.whatsappMessages,
+        sessions: Object.keys(user.usageDays).sort().reverse().slice(0, 12).map((d, i) => { const start = new Date(`${d}T${String(8 + Math.floor(r() * 13)).padStart(2, "0")}:${String(Math.floor(r() * 60)).padStart(2, "0")}:00-03:00`); const seconds = 40 + Math.round(r() * 900);
+          return { id: `s-${user.uid}-${i}`, startAt: start.toISOString(), lastAt: new Date(start.getTime() + seconds * 1000).toISOString(), seconds, device: i % 4 ? user.lastDevice : pick(DEVICES), channel: user.lastChannel === "whatsapp" && i % 2 ? "whatsapp" : "app", area: pick(AREAS), open: false }; }) };
     }
     case "plan-save": {
       const existing = plans.find((p) => p.id === body.id);

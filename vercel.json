@@ -45,6 +45,22 @@
       ]
     },
     {
+      "source": "/admin/classico",
+      "headers": [
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
+      "source": "/src/console.html",
+      "headers": [
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
       "source": "/api/admin",
       "headers": [
         { "key": "X-Frame-Options", "value": "DENY" },
@@ -150,6 +166,10 @@
     },
     {
       "source": "/admin",
+      "destination": "/src/console.html"
+    },
+    {
+      "source": "/admin/classico",
       "destination": "/src/admin.html"
     },
     {
