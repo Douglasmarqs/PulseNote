@@ -6,6 +6,8 @@ const { DEFAULT_FEATURES, getRuntimeConfig, normalizeRuntimeConfig } = require("
 const { normalizeShowcase, normalizeOrder, sortPlans } = require("./_lib/plans");
 const { checkSearchProviders } = require("./_lib/webSearch");
 const { brazilNow } = require("./_lib/pulsinhoBrain");
+const { liveSnapshot, accessStats, recentActivity } = require("./_lib/adminAccess");
+const team = require("./_lib/adminTeam");
 
 function fail(status, code) {
   const error = new Error(code);
@@ -85,6 +87,12 @@ function summarizeUsage(snapshot) {
     lastArea: text(usage.lastArea, 40),
     totalViews: Number(usage.totalViews) || 0,
     areaCounts: usage.areaCounts && typeof usage.areaCounts === "object" ? usage.areaCounts : {},
+    firstSeenAt: timestampValue(usage.firstSeenAt),
+    lastDevice: text(usage.lastDevice, 20) || null,
+    lastChannel: text(usage.lastChannel, 20) || null,
+    whatsappMessages: Number(usage.whatsappMessages) || 0,
+    activity90: Object.fromEntries(Object.entries(usage.days || {})
+      .filter(([day]) => /^\d{4}-\d{2}-\d{2}$/.test(day)).map(([day, count]) => [day, Number(count) || 0])),
   };
 }
 
@@ -160,6 +168,50 @@ function monthlyCents(plan) {
   return plan?.billingInterval === "year" ? Math.round(price / 12) : price;
 }
 
+// Fotografia diária da receita recorrente: gravada na primeira abertura da
+// Central em cada dia (São Paulo). É o que alimenta o gráfico de evolução.
+async function metricsHistory(db, snapshot, today = saoPauloToday()) {
+  try {
+    const ref = db.collection("adminMetricsDaily").doc(today);
+    await ref.set({ day: today, ...snapshot, updatedAt: new Date().toISOString() }, { merge: true });
+    const history = await db.collection("adminMetricsDaily").orderBy("day", "desc").limit(400).get();
+    return history.docs.map((entry) => entry.data() || {}).filter((item) => /^\d{4}-\d{2}-\d{2}$/.test(item.day || ""))
+      .map((item) => ({ day: item.day, mrrCents: Number(item.mrrCents) || 0, activeSubscriptions: Number(item.activeSubscriptions) || 0, users: Number(item.users) || 0 }))
+      .sort((a, b) => a.day.localeCompare(b.day));
+  } catch (error) {
+    console.error("Falha ao gravar o histórico de métricas:", error?.message || error);
+    return [];
+  }
+}
+
+// Receita recebida por mês e por plano (12 meses), a partir das cobranças.
+async function revenueByMonth(db, today = saoPauloToday()) {
+  const months = Array.from({ length: 12 }, (_, index) => {
+    const date = new Date(`${today.slice(0, 7)}-15T12:00:00Z`);
+    date.setUTCMonth(date.getUTCMonth() - (11 - index));
+    return date.toISOString().slice(0, 7);
+  });
+  try {
+    const snapshot = await db.collection("adminCharges").where("createdAt", ">=", `${months[0]}-01`).limit(5000).get();
+    const byMonth = new Map(months.map((month) => [month, { month, totalCents: 0, byPlan: {} }]));
+    for (const entry of snapshot.docs) {
+      const charge = entry.data() || {};
+      if (charge.status !== "manual_received" && charge.status !== "paid") continue;
+      const month = String(charge.paidAt || charge.createdAt || "").slice(0, 7);
+      const bucket = byMonth.get(month);
+      if (!bucket) continue;
+      const cents = Number(charge.amountCents) || 0;
+      const planId = text(charge.planId, 60) || "avulsa";
+      bucket.totalCents += cents;
+      bucket.byPlan[planId] = (bucket.byPlan[planId] || 0) + cents;
+    }
+    return [...byMonth.values()];
+  } catch (error) {
+    console.error("Falha ao somar a receita por mês:", error?.message || error);
+    return months.map((month) => ({ month, totalCents: 0, byPlan: {} }));
+  }
+}
+
 async function dashboard(firebase, db) {
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
   const sincePrev = new Date(Date.now() - 60 * 86400000).toISOString();
@@ -212,8 +264,15 @@ async function dashboard(firebase, db) {
     finances: sum.finances + item.activity.finances,
     events: sum.events + item.activity.events,
   }), { tasks: 0, notes: 0, finances: 0, events: 0 });
-  const segments = await accessSegments(db, authActivity);
+  const [segments, mrrHistory, revenueMonths] = await Promise.all([
+    accessSegments(db, authActivity),
+    metricsHistory(db, { mrrCents, activeSubscriptions, users: authActivity.total,
+      byPlan: Object.fromEntries(planBreakdown.map((item) => [item.planId, item.count])) }),
+    revenueByMonth(db),
+  ]);
   return {
+    mrrHistory,
+    revenueByMonth: revenueMonths,
     periodDays: 30,
     segments,
     metrics: { users: authActivity.total, activeUsers30d: authActivity.active30d, activeSubscriptions, revenueCents30d,
@@ -308,30 +367,54 @@ async function listAudit(db) {
 async function listAdmins(firebase, db, actor) {
   const primaryEmail = configuredPrimaryAdminEmail();
   const configured = [...configuredAdminEmails()];
-  const roles = await db.collection("adminRoles").where("enabled", "==", true).limit(100).get();
+  const teamConfig = actor.team || await team.getTeamConfig(db);
+  const [enabledRoles, suspendedRoles] = await Promise.all([
+    db.collection("adminRoles").where("enabled", "==", true).limit(100).get(),
+    db.collection("adminRoles").where("suspended", "==", true).limit(100).get().catch(() => ({ docs: [] })),
+  ]);
   const byUid = new Map();
+  const base = (user, extra) => ({ uid: user.uid, email: user.email || "", displayName: user.displayName || "",
+    photoURL: /^https:\/\//.test(user.photoURL || "") ? user.photoURL : "",
+    lastSignInAt: timestampValue(user.metadata?.lastSignInTime), ...extra });
   for (const email of configured) {
     try {
       const user = await firebase.auth().getUserByEmail(email);
       const owner = email === primaryEmail;
-      byUid.set(user.uid, { uid: user.uid, email: user.email || email, displayName: user.displayName || "", owner, role: owner ? "owner" : "admin", roleLabel: ROLE_LABELS[owner ? "owner" : "admin"], source: "environment" });
+      const role = owner ? "owner" : "admin";
+      byUid.set(user.uid, base(user, { owner, role, roleLabel: team.roleLabel(role, teamConfig), source: "environment", status: "active", accessUntil: null }));
     } catch (error) {
       if (error.code !== "auth/user-not-found") throw error;
     }
   }
-  await Promise.all(roles.docs.map(async (entry) => {
+  const today = saoPauloToday();
+  await Promise.all([...enabledRoles.docs, ...suspendedRoles.docs].map(async (entry) => {
     if (byUid.has(entry.id)) return;
     try {
+      const data = entry.data() || {};
       const user = await firebase.auth().getUser(entry.id);
       const owner = (user.email || "").toLowerCase() === primaryEmail;
-      const role = owner ? "owner" : normalizeRole(entry.data()?.role);
-      byUid.set(user.uid, { uid: user.uid, email: user.email || "", displayName: user.displayName || "", owner, role, roleLabel: ROLE_LABELS[role], source: "firestore", lastSignInAt: timestampValue(user.metadata?.lastSignInTime) });
+      const role = owner ? "owner" : team.resolveRole(data.role, teamConfig);
+      const expired = Boolean(data.accessUntil && today > data.accessUntil);
+      byUid.set(user.uid, base(user, { owner, role, roleLabel: team.roleLabel(role, teamConfig), source: "firestore",
+        status: data.suspended === true ? "suspended" : expired ? "expired" : "active", accessUntil: data.accessUntil || null,
+        grantedAt: data.updatedAt || null }));
     } catch (error) {
       if (error.code !== "auth/user-not-found") throw error;
     }
   }));
-  return { admins: [...byUid.values()].sort((a, b) => Number(b.owner) - Number(a.owner) || a.email.localeCompare(b.email)), isOwner: actor.isOwner === true,
-    roles: Object.fromEntries(Object.entries(ROLE_LABELS).map(([key, label]) => [key, { label, permissions: ROLE_PERMISSIONS[key] }])) };
+  const admins = [...byUid.values()];
+  if (admins.length && typeof db.getAll === "function") {
+    const sessions = await db.getAll(...admins.map((admin) => db.collection("adminSessions").doc(admin.uid))).catch(() => []);
+    const byId = new Map(sessions.filter((entry) => entry.exists).map((entry) => [entry.id, entry.data() || {}]));
+    for (const admin of admins) {
+      const session = byId.get(admin.uid);
+      admin.lastPanelAt = session?.lastPanelAt || null;
+      admin.lastPanelDevice = session?.device || null;
+    }
+  }
+  return { admins: admins.sort((a, b) => Number(b.owner) - Number(a.owner) || a.email.localeCompare(b.email)), isOwner: actor.isOwner === true,
+    roles: team.roleCatalog(teamConfig), permissionLabels: team.PERMISSION_LABELS, approvalRules: teamConfig.approvalRules,
+    approvalRuleLabels: team.APPROVAL_RULES, idleMinutes: teamConfig.idleMinutes, idleOptions: team.IDLE_OPTIONS };
 }
 
 async function setAdminRole(firebase, db, actor, body) {
@@ -352,10 +435,14 @@ async function setAdminRole(firebase, db, actor, body) {
   if (email === configuredPrimaryAdminEmail() || user.uid === actor.uid) fail(403, "cannot_change_owner");
   if (body.enabled && configuredAdminEmails().has(email)) fail(409, "role_managed_by_server");
   const role = body.role === undefined ? "admin" : body.role;
-  if (body.enabled && !ASSIGNABLE_ROLES.includes(role)) fail(400, "invalid_admin_role");
+  const teamConfig = actor.team || await team.getTeamConfig(db);
+  if (body.enabled && (role === "owner" || !(ASSIGNABLE_ROLES.includes(role) || team.roleExists(role, teamConfig)))) fail(400, "invalid_admin_role");
+  const accessUntil = body.enabled && body.accessUntil ? text(body.accessUntil, 10) : null;
+  if (accessUntil && (!/^\d{4}-\d{2}-\d{2}$/.test(accessUntil) || accessUntil < saoPauloToday())) fail(400, "invalid_access_until");
   const now = new Date().toISOString();
   const batch = db.batch();
-  batch.set(db.collection("adminRoles").doc(user.uid), { enabled: body.enabled, email, ...(body.enabled ? { role } : {}), updatedAt: now, updatedBy: actor.uid }, { merge: true });
+  batch.set(db.collection("adminRoles").doc(user.uid), { enabled: body.enabled, email,
+    ...(body.enabled ? { role, accessUntil, suspended: false } : { suspended: false, removedAt: now }), updatedAt: now, updatedBy: actor.uid }, { merge: true });
   batch.set(db.collection("adminAudit").doc(), { at: now, actorUid: actor.uid, actorEmail: actor.email,
     action: body.enabled ? "admin_access_granted" : "admin_access_revoked", target: user.uid, details: { email, ...(body.enabled ? { role } : {}) } });
   await batch.commit();
@@ -433,14 +520,17 @@ async function allAuthUsers(firebase, max = 5000) {
 }
 
 async function directory(firebase, db) {
-  const [users, entitlements, usage, plans, pending, roles] = await Promise.all([
+  const [users, entitlements, usage, plans, pending, roles, links] = await Promise.all([
     allAuthUsers(firebase),
     db.collection("adminEntitlements").limit(5000).get(),
     db.collection("adminUsage").limit(5000).get(),
     db.collection("adminPlans").limit(100).get(),
     db.collection("adminCharges").where("status", "==", "manual_pending").limit(2000).get(),
     db.collection("adminRoles").where("enabled", "==", true).limit(100).get(),
+    // Só o uid de cada vínculo: o número de telefone nunca sai daqui.
+    db.collection("whatsappLinks").limit(5000).get().catch(() => ({ docs: [] })),
   ]);
+  const whatsappUids = new Set(links.docs.map((entry) => entry.data()?.uid).filter(Boolean));
   const entitlementByUid = new Map(entitlements.docs.map((entry) => [entry.id, entry.data() || {}]));
   const usageByUid = new Map(usage.docs.map((entry) => [entry.id, entry.data() || {}]));
   const planName = new Map(plans.docs.map((entry) => [entry.id, entry.data()?.name || entry.id]));
@@ -457,7 +547,8 @@ async function directory(firebase, db) {
   const rows = users.map((user) => {
     const entitlement = entitlementByUid.get(user.uid) || {};
     const { segment, daysLeft } = classifyEntitlement(entitlement, today);
-    const lastSeen = timestampValue(usageByUid.get(user.uid)?.lastSeenAt);
+    const usageData = usageByUid.get(user.uid) || {};
+    const lastSeen = timestampValue(usageData.lastSeenAt);
     return {
       uid: user.uid,
       email: user.email || "",
@@ -478,6 +569,14 @@ async function directory(firebase, db) {
       daysLeft,
       pending: pendingByUid.get(user.uid) || { count: 0, cents: 0 },
       admin: adminEmails.has(String(user.email || "").toLowerCase()) || adminUids.has(user.uid),
+      activity14: recentActivity(usageData, today, 14),
+      activeDays30: Object.keys(usageData.days || {}).filter((day) => day >= addDaysIso(today, -29)).length,
+      lastDevice: text(usageData.lastDevice, 20) || null,
+      lastChannel: text(usageData.lastChannel, 20) || null,
+      lastArea: text(usageData.lastArea, 40) || null,
+      totalViews: Number(usageData.totalViews) || 0,
+      whatsappMessages: Number(usageData.whatsappMessages) || 0,
+      whatsappLinked: whatsappUids.has(user.uid),
     };
   });
   rows.sort((a, b) => String(b.lastActiveAt || b.lastSignInAt || "").localeCompare(String(a.lastActiveAt || a.lastSignInAt || "")));
@@ -505,8 +604,17 @@ async function userDetail(firebase, db, query) {
         details: pick(data.details || {}, ["planId", "validUntil", "days", "status", "role"]) };
     }).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 20))
     .catch(() => []);
+  // Últimas sessões desta pessoa (só igualdade: dispensa índice composto).
+  const sessions = await db.collection("adminAccessLog").where("uid", "==", uid).limit(60).get()
+    .then((snapshot) => snapshot.docs.map((entry) => {
+      const data = entry.data() || {};
+      return { id: entry.id, startAt: data.startAt || null, lastAt: data.lastAt || null, seconds: Number(data.seconds) || 0,
+        device: text(data.device, 20), channel: text(data.channel, 20), area: text(data.area, 40), open: data.open === true };
+    }).sort((a, b) => String(b.startAt || "").localeCompare(String(a.startAt || ""))).slice(0, 15))
+    .catch(() => []);
   return {
     history,
+    sessions,
     user: { uid, email: user.email || "", displayName: user.displayName || "", disabled: user.disabled === true,
       emailVerified: user.emailVerified === true, createdAt: timestampValue(user.metadata?.creationTime),
       lastSignInAt: timestampValue(user.metadata?.lastSignInTime) },
@@ -949,6 +1057,41 @@ async function updateCharge(db, actor, body) {
   });
 }
 
+const POST_PERMISSIONS = {
+  "config-update": "config.manage", "user-update": "users.status", "plan-save": "plans.manage",
+  "entitlement-set": "users.access", "access-apply": "users.access",
+  "charge-create": "charges.manage", "charge-bulk": "charges.manage", "charge-update": "charges.manage", "plan-order": "plans.manage",
+  "admin-role-set": "admins.manage", "web-search-check": "config.manage",
+  "team-settings": "admins.manage", "team-member": "admins.manage", "approval-decide": "admins.manage",
+};
+
+// Ações que só as aprovações do dono podem reexecutar (nunca a própria decisão).
+const APPROVABLE_ACTIONS = new Set(["user-update", "charge-update", "access-apply", "plan-save"]);
+
+async function runPost(firebase, db, actor, action, body) {
+  if (action === "config-update") return updateConfig(db, actor, body);
+  if (action === "user-update") return updateUser(firebase, db, actor, body);
+  if (action === "plan-save") return savePlan(db, actor, body);
+  if (action === "entitlement-set") return setEntitlement(firebase, db, actor, body);
+  if (action === "access-apply") return accessApply(firebase, db, actor, body);
+  if (action === "charge-create") return createCharge(firebase, db, actor, body);
+  if (action === "charge-bulk") return chargeBulk(firebase, db, actor, body);
+  if (action === "charge-update") return updateCharge(db, actor, body);
+  if (action === "plan-order") return reorderPlans(db, actor, body);
+  if (action === "admin-role-set") return setAdminRole(firebase, db, actor, body);
+  // Testa as buscas do Pulsinho com uma pergunta fixa (sem dado de ninguém).
+  if (action === "web-search-check") return { search: await checkSearchProviders({ now: brazilNow() }) };
+  if (action === "team-settings") return team.updateTeamConfig(db, actor, body);
+  if (action === "team-member") return team.updateTeamMember(firebase, db, actor, body, { configuredAdminEmails, configuredPrimaryAdminEmail, today: saoPauloToday });
+  if (action === "approval-decide") {
+    return team.decideApproval(db, actor, body, (approvedAction, approvedBody, owner) => {
+      if (!APPROVABLE_ACTIONS.has(approvedAction)) fail(400, "invalid_approval_action");
+      return runPost(firebase, db, owner, approvedAction, approvedBody);
+    });
+  }
+  return fail(404, "unknown_action");
+}
+
 module.exports = async function adminApi(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
@@ -962,8 +1105,12 @@ module.exports = async function adminApi(req, res) {
     let result;
     if (req.method === "GET") {
       allow("view");
-      if (action === "me") result = { isAdmin: true, isOwner: actor.isOwner === true, uid: actor.uid, email: actor.email,
-        role: actor.role, roleLabel: ROLE_LABELS[actor.role], permissions: ROLE_PERMISSIONS[actor.role] };
+      if (action === "me") {
+        await team.recordPanelSession(db, actor, req.headers?.["user-agent"] || "");
+        result = { isAdmin: true, isOwner: actor.isOwner === true, uid: actor.uid, email: actor.email,
+          role: actor.role, roleLabel: actor.roleLabel || ROLE_LABELS[actor.role], permissions: actor.permissions || ROLE_PERMISSIONS[actor.role],
+          idleMinutes: actor.team?.idleMinutes || 0 };
+      }
       else if (action === "dashboard") result = await dashboard(firebase, db);
       else if (action === "users") result = await listUsers(firebase, db, req.query || {});
       else if (action === "directory") result = await directory(firebase, db);
@@ -975,29 +1122,16 @@ module.exports = async function adminApi(req, res) {
       else if (action === "integrations") result = await integrationStatus(db);
       else if (action === "audit") result = await listAudit(db);
       else if (action === "admins") result = await listAdmins(firebase, db, actor);
+      else if (action === "live") result = await liveSnapshot(firebase, db, { cursor: text(req.query?.cursor, 40) });
+      else if (action === "access-stats") result = await accessStats(firebase, db);
+      else if (action === "approvals") result = { approvals: await team.listApprovals(db) };
       else fail(404, "unknown_action");
     } else {
       const body = req.body && typeof req.body === "object" ? req.body : {};
-      const permissionFor = {
-        "config-update": "config.manage", "user-update": "users.status", "plan-save": "plans.manage",
-        "entitlement-set": "users.access", "access-apply": "users.access",
-        "charge-create": "charges.manage", "charge-bulk": "charges.manage", "charge-update": "charges.manage", "plan-order": "plans.manage",
-        "admin-role-set": "admins.manage", "web-search-check": "config.manage",
-      };
-      if (!permissionFor[action]) fail(404, "unknown_action");
-      allow(permissionFor[action]);
-      if (action === "config-update") result = await updateConfig(db, actor, body);
-      else if (action === "user-update") result = await updateUser(firebase, db, actor, body);
-      else if (action === "plan-save") result = await savePlan(db, actor, body);
-      else if (action === "entitlement-set") result = await setEntitlement(firebase, db, actor, body);
-      else if (action === "access-apply") result = await accessApply(firebase, db, actor, body);
-      else if (action === "charge-create") result = await createCharge(firebase, db, actor, body);
-      else if (action === "charge-bulk") result = await chargeBulk(firebase, db, actor, body);
-      else if (action === "charge-update") result = await updateCharge(db, actor, body);
-      else if (action === "plan-order") result = await reorderPlans(db, actor, body);
-      else if (action === "admin-role-set") result = await setAdminRole(firebase, db, actor, body);
-      // Testa as buscas do Pulsinho com uma pergunta fixa (sem dado de ninguém).
-      else if (action === "web-search-check") result = { search: await checkSearchProviders({ now: brazilNow() }) };
+      if (!POST_PERMISSIONS[action]) fail(404, "unknown_action");
+      allow(POST_PERMISSIONS[action]);
+      const rule = await team.approvalRuleFor(db, actor, action, body, actor.team || await team.getTeamConfig(db));
+      result = rule ? await team.requestApproval(db, actor, action, body, rule) : await runPost(firebase, db, actor, action, body);
     }
     return res.status(200).json({ ok: true, ...result });
   } catch (error) {
@@ -1007,6 +1141,6 @@ module.exports = async function adminApi(req, res) {
   }
 };
 
-module.exports._test = { validateFeatureMap, savePlan, reorderPlans, listPlans, integrationStatus, countAuthUsers, authUserActivity, summarizeUserState, summarizeUsage, aggregateUsage,
+module.exports._test = { runPost, POST_PERMISSIONS, metricsHistory, revenueByMonth, validateFeatureMap, savePlan, reorderPlans, listPlans, integrationStatus, countAuthUsers, authUserActivity, summarizeUserState, summarizeUsage, aggregateUsage,
   dashboard, listUsers, listAdmins, updateConfig, updateUser, setEntitlement, createCharge, updateCharge, setAdminRole,
   directory, userDetail, accessApply, chargeBulk, grantFromCharge, classifyEntitlement, accessSegments, addDaysIso };

@@ -69,6 +69,7 @@ const { parseTextIntent, parseDeterministicIntent, findBestMatch, findBestMatche
 const { buildPdfReportBuffer, buildTextPdfBuffer } = require("./_lib/buildPdfReport");
 const { getRuntimeConfig, assertFeatureEnabled } = require("./_lib/adminConfig");
 const { getUserEntitlements } = require("./_lib/admin");
+const { recordUsage } = require("./_lib/usageTracking");
 const { cleanFinanceEmoji, guessFinanceEmoji, categoryEmoji, financeEmoji } = require("./_lib/financeEmoji");
 const { normalizeHabits, matchHabitCheckin, matchHabitSkip, habitDayValue, formatHabitAmount, addDays: habitAddDays } = require("./_lib/habits");
 const { planHabitCheck, planHabitSkip, applyHabitOp } = require("./_lib/habitActions");
@@ -2540,6 +2541,9 @@ module.exports = async (req, res) => {
       await sendWhatsAppMessage(fromPhone, "O WhatsApp não está disponível no seu plano ou está pausado. Confira seu plano no PulseNote.");
       return respondOk();
     }
+    // Conta a mensagem como acesso pelo canal WhatsApp (só metadados, nunca o texto).
+    await recordUsage(fb, { uid, kind: "message", channel: "whatsapp" })
+      .catch((error) => console.error("Falha ao registrar acesso pelo WhatsApp:", error?.message || error));
     const aiEnabled = canUse("aiParsing");
     const mediaRecognitionEnabled = canUse("mediaRecognition");
     const pdfReportsEnabled = canUse("pdfReports");

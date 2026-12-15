@@ -1,10 +1,10 @@
 // Single gate for the HTTP endpoint and the WhatsApp command. Admin settings
 // and plan entitlements live in server-only Firestore collections.
 async function isAdministrativeOperator(db, uid, actor = {}) {
-  const { isConfiguredAdminAccount } = require("./admin");
+  const { isConfiguredAdminAccount, roleGrantActive } = require("./admin");
   if (isConfiguredAdminAccount({ uid, email: actor.email, emailVerified: actor.emailVerified === true })) return true;
   const role = await db.collection("adminRoles").doc(uid).get();
-  return role.data()?.enabled === true;
+  return roleGrantActive(role.data());
 }
 
 async function checkAutopilotAccess(db, uid, actor = {}) {

@@ -65,16 +65,29 @@ async function requireAdmin(req, firebase = getAdmin()) {
 
   const email = user.email.toLowerCase();
   const listed = isConfiguredAdminAccount(user);
-  const roleDoc = await firebase.firestore().collection("adminRoles").doc(user.uid).get();
-  if (!listed && roleDoc.data()?.enabled !== true) {
-    const error = new Error("forbidden");
+  const db = firebase.firestore();
+  const roleDoc = await db.collection("adminRoles").doc(user.uid).get();
+  if (!listed && !roleGrantActive(roleDoc.data())) {
+    const error = new Error(roleDoc.data()?.enabled === true ? "access_expired" : "forbidden");
     error.status = 403;
+    error.code = error.message;
     throw error;
   }
   const isOwner = listed && email === configuredPrimaryAdminEmail();
+  // Permissões por papel podem ser ajustadas pelo dono (systemConfig/adminTeam).
+  const { getTeamConfig, resolveRole, permissionsFor, roleLabel } = require("./adminTeam");
+  const team = await getTeamConfig(db);
   // Hierarquia: dono (variável do servidor) > admins da allowlist > papel salvo.
-  const role = isOwner ? "owner" : listed ? "admin" : normalizeRole(roleDoc.data()?.role);
-  return { uid: user.uid, email, firebase, isOwner, role, permissions: ROLE_PERMISSIONS[role], authTime: Number(decoded.auth_time) || 0 };
+  const role = isOwner ? "owner" : listed ? "admin" : resolveRole(roleDoc.data()?.role, team);
+  return { uid: user.uid, email, firebase, isOwner, role, roleLabel: roleLabel(role, team), team,
+    permissions: permissionsFor(role, team), authTime: Number(decoded.auth_time) || 0 };
+}
+
+// Papel salvo vale enquanto estiver ligado e dentro do prazo (se houver).
+function roleGrantActive(data, today = saoPauloToday()) {
+  if (data?.enabled !== true) return false;
+  const until = typeof data.accessUntil === "string" ? data.accessUntil : "";
+  return !until || today <= until;
 }
 
 // ── Hierarquia administrativa ─────────────────────────────────────
@@ -99,7 +112,11 @@ function normalizeRole(role) {
 }
 
 function hasPermission(actor, permission) {
-  return Boolean(actor && (ROLE_PERMISSIONS[actor.role] || ROLE_PERMISSIONS.admin).includes(permission));
+  if (!actor) return false;
+  // Gerenciar a equipe é exclusivo do dono, qualquer que seja a configuração.
+  if (permission === "admins.manage") return actor.role === "owner";
+  const list = Array.isArray(actor.permissions) ? actor.permissions : (ROLE_PERMISSIONS[actor.role] || ROLE_PERMISSIONS.admin);
+  return list.includes(permission);
 }
 
 function saoPauloToday(date = new Date()) {
@@ -196,5 +213,6 @@ module.exports = {
   ASSIGNABLE_ROLES,
   normalizeRole,
   hasPermission,
+  roleGrantActive,
 };
 
