@@ -23,7 +23,8 @@ test("console.html carrega todos os scripts na ordem certa e eles existem", () =
   for (const src of srcs) assert.ok(fs.existsSync(path.join(root, src)), src);
   assert.match(html, /<script type="module" src="\/src\/console\/boot\.js/);
   // CSP só permite scripts do próprio site: nada de script embutido.
-  assert.doesNotMatch(html.replace(/<script[^>]*src=[^>]*><\/script>/g, ""), /<script/);
+  const openTags = html.match(/<script\b[^>]*>/gi) || [];
+  assert.ok(openTags.every((tag) => /\bsrc="/.test(tag)), "todo <script> precisa ter src");
 });
 
 test("scripts clássicos dividem o escopo global sem declarações repetidas", () => {
