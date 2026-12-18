@@ -107,3 +107,11 @@ test("troca de página com direção (avança/volta) e respeito a movimento redu
   assert.match(css, /:root\[data-nav=back\]::view-transition-new\(main\)/);
   assert.match(css, /prefers-reduced-motion:reduce[\s\S]*view-transition-new\(main\)\{animation:none\}/);
 });
+
+test("selo do plano cabe inteiro no cartão estreito do celular", () => {
+  const ck = read("src/plan-checkout.css");
+  const rule = ck.slice(ck.indexOf(".pk-badge {"), ck.indexOf("}", ck.indexOf(".pk-badge {")));
+  assert.match(rule, /left: 50%; transform: translateX\(-50%\)/);
+  assert.match(rule, /max-width: calc\(100% \+ 16px\)/);
+  assert.match(read("src/index.html"), /plan-checkout\.css\?v=2/);
+});

@@ -68,7 +68,7 @@ html.pk-open, html.pk-open body { overflow: hidden; }
 .pk-pick.is-sel .pk-pt, .pk-pick.is-sel .pk-pv small { color: rgba(255, 255, 255, .82); }
 .pk-pick.is-sel .pk-ck { opacity: 1; transform: none; }
 .pk-pick.is-sel::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 14px; height: 14px; border-radius: 3px; transform: translateX(-50%) rotate(45deg); background: color-mix(in srgb, var(--pc-a, #6a5cff) 78%, #1a1460); }
-.pk-badge { position: absolute; top: -10px; left: 10px; height: 19px; padding: 0 8px; border-radius: 99px; display: inline-flex; align-items: center; font: 800 9.5px Inter, system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; background: #22d3ee; color: #06202a; white-space: nowrap; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; }
+.pk-badge { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); height: 19px; padding: 0 6px; border-radius: 99px; display: inline-flex; align-items: center; font: 800 9.5px Inter, system-ui, sans-serif; letter-spacing: .01em; text-transform: uppercase; background: #22d3ee; color: #06202a; white-space: nowrap; max-width: calc(100% + 16px); overflow: hidden; text-overflow: ellipsis; }
 
 /* Comparação do plano escolhido */
 .pk-cmp { margin-top: 12px; border-radius: 18px; border: 1px solid var(--pc-line); background: var(--pc-surface); overflow: hidden; }
