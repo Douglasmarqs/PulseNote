@@ -77,7 +77,7 @@ function vtSetPub(id,pub){const p=SAVED.find(x=>x.id===id);if(!p)return;const pa
    ${paid&&!pays.length?`<div class="privacy" style="margin-top:12px">${ic("alert")}<span>Nenhuma forma de pagamento vale para este plano agora. Ligue o Pix nesta página ou cadastre o preço no Stripe pelo Estúdio, senão ninguém consegue assinar.</span></div>`:""}`
    :`<p style="margin:0 0 12px">O plano some da vitrine do app. Ninguém novo consegue assinar.</p><div class="privacy">${ic("info")}<span>${subs.active?`${plural(subs.active,"pessoa continua","pessoas continuam")} com o plano até o fim do período pago.`:"Ninguém tem este plano agora."} Você pode lançar de novo quando quiser.</span></div>`}],
   finish:async()=>{const draft=PLANS.find(x=>x.id===id);const body=planBody({...p,pub});const r=await post("plan-save",body);if(r.pendingApproval)return["Pedido enviado","O proprietário precisa aprovar."];
-   if(draft&&!draft.isNew)draft.pub=pub;await reloadSome(["plans","dash"]);if(S.route==="vitrine")refresh();
+   if(draft&&!draft.isNew)draft.pub=pub;await reloadSome(["plans","dash"]);if(S.route==="vitrine"||S.route==="central")refresh();
    return pub?["Plano no ar",`${esc(p.name)} já aparece na vitrine do app.`]:["Fora da vitrine",`${esc(p.name)} não aparece mais para novas assinaturas.`]}})}
 
 Object.assign(ACTS,{

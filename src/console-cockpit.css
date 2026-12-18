@@ -71,7 +71,7 @@ html body::after{background:var(--glow)}
 .top .mname{display:flex;align-items:baseline;gap:6px;margin-right:6px;font-size:16px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
 .top .mname small{font-size:10.5px;font-weight:650;color:var(--brand-ink);background:var(--brand-soft);padding:2px 7px;border-radius:6px;letter-spacing:.02em}
 .top .cmdk{width:240px;height:38px;border-radius:12px;background:var(--input)}
-.top .ib,.top .datebtn{height:38px;border-radius:12px;background:var(--input)}
+.top .ib{height:38px;border-radius:12px;background:var(--input)}
 .top .livepill{height:38px;border-radius:12px}
 
 /* áreas com pílula deslizante (transitions.dev · tabs-sliding, 250ms) */
@@ -154,7 +154,6 @@ color:var(--ink);background:radial-gradient(560px 320px at 88% -18%,rgba(139,124
 
 /* ---------- ajustes por largura ---------- */
 @media (max-width:1439px){.top .cmdk{width:200px}}
-@media (max-width:1359px){.top .datebtn{display:none}}
 @media (max-width:1279px){.top .cmdk{width:38px;padding:0;justify-content:center;flex:none}.top .cmdk span,.top .cmdk kbd{display:none}}
 @media (max-width:1199px){#ckAreas .i{display:none}#ckAreas button{padding:0 12px}}
 

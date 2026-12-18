@@ -9,9 +9,10 @@
 <title>Administração · PulseNote</title>
 <link rel="icon" type="image/png" href="/icons/favicon-32.png">
 <script src="/src/console/theme-init.js?v=3"></script>
-<link rel="stylesheet" href="/src/console.css?v=3">
-<link rel="stylesheet" href="/src/console-cockpit.css?v=1">
+<link rel="stylesheet" href="/src/console.css?v=4">
+<link rel="stylesheet" href="/src/console-cockpit.css?v=2">
 <link rel="stylesheet" href="/src/console-vitrine.css?v=1">
+<link rel="stylesheet" href="/src/console-org.css?v=1">
 </head>
 <body class="locked">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.2L12 4l8 7.2"/><path d="M6 10v9a1 1 0 001 1h3.5v-5.5h3V20H17a1 1 0 001-1v-9"/></symbol>
@@ -104,7 +105,7 @@
    <div class="crumb" id="crumb"></div>
    <span class="tsp"></span>
    <button class="cmdk" id="cmdk" type="button" aria-label="Busca rápida"><svg class="i"><use href="#i-search"/></svg><span>Buscar pessoas, páginas e ações</span><kbd>Ctrl K</kbd></button>
-   <button class="datebtn" id="dateBtn" type="button"><svg class="i"><use href="#i-calendar"/></svg><span id="dateLab">90 dias</span><svg class="i"><use href="#i-chev-down"/></svg></button><button class="ib" id="reload" type="button" aria-label="Atualizar dados" title="Atualizar dados"><svg class="i"><use href="#i-repeat"/></svg></button>
+   <button class="ib" id="reload" type="button" aria-label="Atualizar dados" title="Atualizar dados"><svg class="i"><use href="#i-repeat"/></svg></button>
    <button class="livepill" id="livePill" type="button" data-go="aovivo" aria-label="Pessoas online agora"><i></i><b id="onN">0</b><span>online</span></button><button class="ib" id="bell" type="button" aria-label="Avisos"><svg class="i"><use href="#i-bell"/></svg><span class="dot"></span></button>
    <button class="ib" id="theme" type="button" aria-label="Alternar tema claro e escuro"></button>
    <button class="ib mebtn" id="meBtn" type="button" data-act="me" aria-label="Sua conta" title="Sua conta"><svg class="i"><use href="#i-user"/></svg></button>
@@ -117,19 +118,18 @@
 <div class="bulk" id="bulk" role="toolbar" aria-label="Ações em lote"></div>
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Ficha da pessoa"></aside>
-<div class="sheet" id="sheet" role="dialog" aria-label="Mais seções"></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="mbox" id="mbox"></div></div>
 <div class="pal" id="pal" role="dialog" aria-modal="true" aria-label="Busca rápida"><div class="pbox"><label class="srch"><svg class="i"><use href="#i-search"/></svg><input class="in" id="pin" placeholder="Buscar pessoas, páginas e ações…" autocomplete="off"></label><div class="pres" id="pres"></div><div class="pfoot"><span><kbd>↑</kbd><kbd>↓</kbd>navegar</span><span><kbd>Enter</kbd>abrir</span><span><kbd>Esc</kbd>fechar</span><span style="margin-left:auto" id="palNote">Dados reais</span></div></div></div>
 <div class="popv" id="popv"></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script defer src="/src/console/core.js?v=3"></script>
 <script defer src="/src/console/data.js?v=4"></script>
-<script defer src="/src/console/pages.js?v=4"></script>
-<script defer src="/src/console/people.js?v=3"></script>
+<script defer src="/src/console/pages.js?v=5"></script>
+<script defer src="/src/console/people.js?v=4"></script>
 <script defer src="/src/console/money.js?v=3"></script>
-<script defer src="/src/console/vitrine.js?v=1"></script>
-<script defer src="/src/console/admin-pages.js?v=3"></script>
-<script defer src="/src/console/actions.js?v=3"></script>
+<script defer src="/src/console/vitrine.js?v=2"></script>
+<script defer src="/src/console/admin-pages.js?v=4"></script>
+<script defer src="/src/console/actions.js?v=4"></script>
 <script type="module" src="/src/console/boot.js?v=3"></script>
 </body>
 </html>

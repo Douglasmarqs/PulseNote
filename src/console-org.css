@@ -1,0 +1,114 @@
+/* =====================================================================
+   PulseNote · Console · organização
+   Carrega por último. Topo que respeita o entalhe do iPhone, barra de
+   baixo presa na borda com as cinco áreas, Início enxuto e Relatórios.
+   ===================================================================== */
+:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
+
+/* ---------- topo ----------
+   A margem já desconta o entalhe: a posição natural e a posição presa
+   são a mesma, então a barra nunca desce por cima do título. */
+.top{margin-top:calc(12px + var(--sat));top:calc(12px + var(--sat))}
+body::before{height:calc(12px + var(--sat))}
+.th,.day{top:calc(80px + var(--sat))}
+.cksub[hidden]{display:none}
+
+/* menu da conta: tema e atualizar (antes ficavam no "Mais") */
+.popv .mepop .mebtns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.popv .mepop .mebtns .btn{justify-content:center;white-space:nowrap}
+
+/* ---------- Início ---------- */
+a.kpi{display:block;color:inherit;text-decoration:none;cursor:pointer;transition:transform .2s var(--ck-e),border-color .2s}
+a.kpi:hover{border-color:var(--line2);transform:translateY(-1px)}
+a.kpi:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.kpi .lab span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .lab .kar{flex:none;width:14px;height:14px;opacity:.45;transition:transform .2s var(--ck-e),opacity .2s}
+a.kpi:hover .kar{opacity:.9;transform:translateX(2px)}
+.kpi .val{white-space:nowrap}
+.kpi .foot{flex-wrap:nowrap;min-height:22px;margin-top:2px}
+.kpi .foot .delta{flex:none;height:20px}
+.kpi .foot>span:last-child{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* fila do Início: os primeiros itens, o resto em "Ver todos" */
+#tasks:not(.all)>.task:nth-child(n+5){display:none}
+.tmore{margin-top:10px;width:100%;justify-content:center}
+.g-h{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+
+/* planos no app, com o interruptor da vitrine */
+.hpl{display:grid}
+.hpl-r{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;align-items:center;gap:12px;min-height:56px;padding:8px 0;border-top:1px solid var(--line)}
+.hpl-r:first-child{border-top:0}
+.hpl-d{width:10px;height:10px;border-radius:50%;background:var(--pc);box-shadow:0 0 0 3px color-mix(in srgb,var(--pc) 18%,transparent)}
+.hpl-n{min-width:0}
+.hpl-n b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hpl-n small{display:block;margin-top:2px;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hpl-st{font-size:12px;font-weight:600;color:var(--faint)}
+.hpl-st.on{color:var(--good)}
+.hpl-r.is-off .hpl-n{opacity:.6}
+.hpl-r>.btn{grid-column:3/5;justify-self:end}
+.hpl-f{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:14px;border-top:1px solid var(--line)}
+
+/* saúde do sistema numa linha só */
+.hsys{display:flex;align-items:center;gap:14px;padding:14px 18px}
+.hsys .hico{flex:none}
+.hsys-t{flex:1;min-width:0}
+.hsys-t b{display:block;font-size:14px;font-weight:600}
+.hsys-t small{display:block;margin-top:2px;font-size:12.5px;color:var(--mute)}
+.hsys-d{display:flex;flex-wrap:wrap;gap:6px;max-width:120px}
+.hsys>.btn{flex:none}
+
+/* ---------- Relatórios ---------- */
+.hero.solo{grid-template-columns:minmax(0,1fr)}
+.rtiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.rtile{display:grid;align-content:start;gap:6px;min-width:0;padding:16px 18px}
+.rtile .lab{display:flex;align-items:center;gap:8px;min-width:0;color:var(--mute);font-size:12.5px;font-weight:550}
+.rtile .lab span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rtile .lab .i{flex:none;width:15px;height:15px}
+.rtile>b{font-size:26px;font-weight:650;letter-spacing:-.03em;line-height:1.15}
+.rtile small{font-size:12px;color:var(--mute)}
+.rtile .spark{width:100%;height:30px;margin-top:4px}
+.cohw,.heatw{max-width:100%;overflow-x:auto;scrollbar-width:thin;overscroll-behavior-x:contain}
+.cohw .coh{min-width:440px}
+.heatw .heat{min-width:600px}
+
+@media (max-width:1100px){
+ .g-h{grid-template-columns:minmax(0,1fr)}
+ .rtiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* ---------- celular e tablet ---------- */
+@media (max-width:1023px){
+ .top{margin-top:calc(8px + var(--sat));top:calc(8px + var(--sat))}
+ body::before{height:calc(8px + var(--sat))}
+ .th,.day{top:calc(74px + var(--sat))}
+ /* busca vira um ícone no topo */
+ .top .cmdk{display:grid;place-items:center;width:38px;height:38px;padding:0;flex:none;border-radius:12px}
+ .top .cmdk span,.top .cmdk kbd{display:none}
+ /* barra de baixo presa na borda: nada aparece por baixo dela */
+ .tabbar{grid-template-columns:repeat(5,minmax(0,1fr));left:0;right:0;bottom:0;height:auto;padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + var(--sab)) max(8px,env(safe-area-inset-left,0px));border:0;border-top:1px solid var(--line2);border-radius:0;background:color-mix(in srgb,var(--panel) 92%,transparent);box-shadow:0 -14px 30px -20px rgba(0,0,0,.7)}
+ :root[data-theme=light] .tabbar{box-shadow:0 -10px 26px -20px rgba(40,30,110,.35)}
+ .tabbar .blob{top:6px;height:52px;border-radius:14px}
+ .tabbar button{min-width:0;min-height:52px;gap:4px;padding:0 2px;font-size:11px;font-weight:600}
+ .tabbar button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .tabbar .tdot{top:7px;left:calc(50% + 7px)}
+ .main{padding-bottom:calc(92px + var(--sab))}
+ .bulk,.toasts{bottom:calc(78px + var(--sab))}
+ .savebar{bottom:calc(76px + var(--sab))}
+}
+@media (max-width:760px){
+ .kpi .val{font-size:22px}
+ .hsys{flex-wrap:wrap;padding:14px 16px}
+ .hsys-d{display:none}
+ .hsys>.btn{margin-left:auto}
+ .rtiles{gap:10px}
+ .rtile{padding:14px}
+ .rtile>b{font-size:22px}
+}
+@media (max-width:379px){
+ .top .mname{display:none}
+ .kpi{padding:12px}
+ .kpi .lab .kar{display:none}
+ .kpi .foot .delta+span{display:none}
+ .tabbar button{font-size:10px}
+ .kpi .val{font-size:19px}
+ .rtile>b{font-size:20px}
+}
