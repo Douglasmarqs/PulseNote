@@ -81,12 +81,12 @@ test("cofre: biometria embrulha a mesma chave com o segredo do aparelho", async 
   const V = await loadVault();
   const { opened } = await V.createVault("abcd", FAST);
   const secret = globalThis.crypto.getRandomValues(new Uint8Array(32));
-  const box = await V.wrapWithSecret(opened, secret);
-  const viaBio = await V.unwrapWithSecret(box, secret);
+  const box = await V.sealKeyForDevice(opened, secret);
+  const viaBio = await V.openKeyForDevice(box, secret);
   const stored = V.sealedNote(NOTE, await V.sealContent(opened, NOTE));
   assert.equal((await V.openContent(viaBio, stored)).description, NOTE.description);
   const other = globalThis.crypto.getRandomValues(new Uint8Array(32));
-  await assert.rejects(V.unwrapWithSecret(box, other));
+  await assert.rejects(V.openKeyForDevice(box, other));
 });
 
 test("app: toda saída do estado passa pelo selo das notas trancadas", () => {

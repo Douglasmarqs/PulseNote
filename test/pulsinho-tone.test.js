@@ -155,6 +155,7 @@ function fakeFirestore(initial) {
   const isDelete = (v) => v && typeof v.isEqual === "function" && v.isEqual(FieldValue.delete());
   const mergeInto = (target, patch) => {
     for (const [k, v] of Object.entries(patch)) {
+      if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
       if (isDelete(v)) delete target[k];
       else if (v && typeof v === "object" && !Array.isArray(v) && target[k] && typeof target[k] === "object" && !Array.isArray(target[k])) mergeInto(target[k], v);
       else target[k] = v;

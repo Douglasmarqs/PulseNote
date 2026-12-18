@@ -447,7 +447,7 @@ async function enrollVaultBio() {
   if (!ext || ext.enabled === false) throw new Error("Este aparelho ainda não permite usar a biometria nas notas. Use a senha.");
   const rawId = new Uint8Array(credential.rawId);
   const secret = ext.results?.first ? new Uint8Array(ext.results.first) : await vaultBioSecret(rawId, salt);
-  const box = await NoteVault.wrapWithSecret(vaultOpened, secret);
+  const box = await NoteVault.sealKeyForDevice(vaultOpened, secret);
   localStorage.setItem(vaultBioKey(), JSON.stringify({ id: b64u.enc(rawId), salt: b64u.enc(salt), box, vault: state.noteVault?.createdAt || "" }));
 }
 async function openVaultWithBio() {
@@ -456,7 +456,7 @@ async function openVaultWithBio() {
   let secret;
   try { secret = await vaultBioSecret(b64u.dec(record.id), b64u.dec(record.salt)); }
   catch (error) { throw new Error(error?.name === "NotAllowedError" ? "" : (error?.message || "")); }
-  try { vaultOpened = await NoteVault.unwrapWithSecret(record.box, secret); }
+  try { vaultOpened = await NoteVault.openKeyForDevice(record.box, secret); }
   catch {
     localStorage.removeItem(vaultBioKey());
     throw new Error("A biometria deste aparelho ficou desatualizada. Entre com a senha e ligue de novo.");

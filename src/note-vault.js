@@ -143,7 +143,7 @@ export async function rewrapVault(vault, opened, newPassword, { hint, iterations
 // O autenticador do aparelho devolve um segredo de 32 bytes só depois de
 // reconhecer o rosto/digital; dele sai a chave que embrulha a chave das
 // notas neste aparelho. Nada disso sai do aparelho.
-export async function wrapWithSecret(opened, secret) {
+export async function sealKeyForDevice(opened, secret) {
   const hk = await subtle().importKey("raw", secret, "HKDF", false, ["deriveKey"]);
   const key = await subtle().deriveKey(
     { name: "HKDF", hash: "SHA-256", salt: enc.encode("pulsenote-notes-biometric"), info: enc.encode("wrap") },
@@ -151,7 +151,7 @@ export async function wrapWithSecret(opened, secret) {
   );
   return encryptBytes(key, opened.raw, "pulsenote-bio");
 }
-export async function unwrapWithSecret(box, secret) {
+export async function openKeyForDevice(box, secret) {
   const hk = await subtle().importKey("raw", secret, "HKDF", false, ["deriveKey"]);
   const key = await subtle().deriveKey(
     { name: "HKDF", hash: "SHA-256", salt: enc.encode("pulsenote-notes-biometric"), info: enc.encode("wrap") },
