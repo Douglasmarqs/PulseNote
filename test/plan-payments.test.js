@@ -125,6 +125,7 @@ test("Pix sem Stripe gera o copia e cola e fica pendente até o painel confirmar
     const state = await billing.publicBillingState(firebase, USER);
     assert.equal(state.charges.length, 0);
     assert.equal(state.pendingCheckout.id, second.chargeId);
+    assert.equal(state.pendingCheckout.code, second.code, "reabre o mesmo copia e cola");
     assert.equal(state.payment.methods.pixMode, "manual");
   });
 });

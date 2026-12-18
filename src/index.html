@@ -177,6 +177,7 @@
     <link rel="stylesheet" href="/src/profile-v3.css?v=6" />
     <!-- Experiência no navegador: profundidade, barra lateral viva, movimento -->
     <link rel="stylesheet" href="/src/plan-cards.css?v=2" />
+    <link rel="stylesheet" href="/src/plan-checkout.css?v=1" />
     <link rel="stylesheet" href="/src/planner-v2.css?v=11" />
     <!-- Estilo Vidro: superfícies de destaque e valores em partes -->
     <link rel="stylesheet" href="/src/note-vault.css?v=1" />
@@ -1850,6 +1851,7 @@
               </div>
               <p class="task-meta" id="billingStatusText">Consultando os planos disponíveis e o estado da sua assinatura.</p>
               <div class="billing-charges" id="billingChargesList" hidden aria-live="polite"></div>
+              <div class="pk-settings pc-scope" id="billingExtras" hidden aria-live="polite"></div>
               <div class="billing-plan-tools pc-scope" id="billingPlanTools" hidden>
                 <div id="billingIntervalHost"></div>
                 <button type="button" class="ghost-button billing-compare-btn" id="billingCompareBtn"><svg class="i"><use href="#i-layers"/></svg>Comparar planos</button>
@@ -2192,7 +2194,7 @@
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=37" defer></script>
     <script src="/src/web-motion.js?v=33" defer></script>
-    <script type="module" src="/src/app.js?v=116"></script>
+    <script type="module" src="/src/app.js?v=117"></script>
     <script type="module" src="/src/push-notifications.js?v=36"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>

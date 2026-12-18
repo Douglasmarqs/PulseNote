@@ -68,7 +68,7 @@ test("app usa o componente na vitrine e na página Planos", () => {
   const html = fs.readFileSync(path.join(__dirname, "../src/index.html"), "utf8");
   assert.match(app, /from "\.\/plan-cards\.js"/);
   assert.match(app, /function openPlansSheet\(\)/);
-  assert.match(app, /billingApi\("checkout", "POST", \{ planId, interval: billingView\.interval \}\)/);
+  assert.match(app, /function choosePlan\(planId, button\) \{[\s\S]*?openPlanCheckout\(\{ planId, step: "pay" \}\)/);
   assert.match(html, /href="\/src\/plan-cards\.css\?v=\d+"/);
   assert.match(html, /id="billingCompareBtn"/);
   assert.match(html, /<button type="button" class="pfx-chip is-plan" id="profilePlanChip"/);

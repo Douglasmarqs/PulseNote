@@ -228,7 +228,7 @@ async function createPixPayment(firebase, user, planId, interval = "month") {
       const qr = intent?.next_action?.pix_display_qr_code;
       if (!qr?.data) throw billingError(502, "pix_qr_missing");
       const expiresAt = qr.expires_at ? new Date(Number(qr.expires_at) * 1000).toISOString() : new Date(now.getTime() + PIX_STRIPE_SECONDS * 1000).toISOString();
-      await ref.set({ ...base, provider: "stripe", providerRef: intent.id, pixMode: "stripe", expiresAt });
+      await ref.set({ ...base, provider: "stripe", providerRef: intent.id, pixMode: "stripe", expiresAt, pixCode: String(qr.data).slice(0, 600) });
       return { chargeId: ref.id, mode: "stripe", code: qr.data, expiresAt, amountCents: sale.amountCents, grantDays: sale.grantDays, planId: sale.id, interval: sale.interval };
     } catch (error) {
       // Conta Stripe sem Pix ativo: usa o copia e cola da chave do painel.
@@ -239,7 +239,7 @@ async function createPixPayment(firebase, user, planId, interval = "month") {
   const code = buildPixCode({ key: config.payment.pixKey, name: config.payment.pixHolder, city: config.payment.pixCity,
     amountCents: sale.amountCents, txid: `PN${ref.id}`, description: base.note });
   const expiresAt = new Date(now.getTime() + PIX_MANUAL_DAYS * 86400000).toISOString();
-  await ref.set({ ...base, provider: "pix_manual", pixMode: "manual", expiresAt });
+  await ref.set({ ...base, provider: "pix_manual", pixMode: "manual", expiresAt, pixCode: code });
   return { chargeId: ref.id, mode: "manual", code, expiresAt, amountCents: sale.amountCents, grantDays: sale.grantDays, planId: sale.id, interval: sale.interval,
     holder: config.payment.pixHolder || "" };
 }
@@ -340,7 +340,8 @@ async function publicBillingState(firebase, user) {
     .filter((charge) => selfStarted(charge) && charge.status === "manual_pending" && (!charge.expiresAt || charge.expiresAt > nowIso))
     .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
     .map((charge) => ({ id: charge.id, method: charge.method || "pix", planId: charge.planId || null, interval: charge.interval || "month",
-      amountCents: Number(charge.amountCents) || 0, expiresAt: charge.expiresAt || null, mode: charge.pixMode || null }))[0] || null;
+      amountCents: Number(charge.amountCents) || 0, grantDays: Number(charge.grantDays) || null, expiresAt: charge.expiresAt || null,
+      mode: charge.pixMode || null, code: charge.method === "pix" ? charge.pixCode || null : null }))[0] || null;
   const history = allCharges
     .filter((charge) => charge.status === "paid" || charge.status === "manual_received")
     .sort((a, b) => String(b.paidAt || b.createdAt || "").localeCompare(String(a.paidAt || a.createdAt || "")))
