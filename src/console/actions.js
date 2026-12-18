@@ -33,13 +33,14 @@ function palRender(){const q=$("#pin").value.trim().toLowerCase();const items=[.
 ACTS.keys=()=>wizard({title:"Atalhos de teclado",steps:[{name:"",html:()=>`<div class="keys">${[["Busca rápida",["Ctrl","K"]],["Buscar na página",["/"]],["Atalhos",["?"]],["Fechar",["Esc"]],["Próxima pessoa",["J"]],["Pessoa anterior",["K"]],...PAGES.map(p=>[p.s,["G",p.k.toUpperCase()]])].map(([l,k])=>`<div><span>${l}</span><span>${k.map(x=>`<kbd>${x}</kbd>`).join("")}</span></div>`).join("")}</div>`}],ok:"Entendi",finish:()=>null});
 ACTS.sheet=()=>{const sh=$("#sheet");sh.innerHTML=`<div class="grab"></div><h3>Mais seções</h3><div class="mg">${PAGES.filter(x=>!TABS.includes(x.id)).map((x,i)=>{const n=x.b?x.b():0;return`<button type="button" style="--d:${i}" data-go="${x.id}" class="${S.route===x.id?"on":""}">${ic(x.ic)}<span>${x.s}</span>${n?`<span class="nb ${x.bc||""}">${n}</span>`:""}</button>`}).join("")}</div><div class="sfoot"><button class="btn" type="button" data-act="ttheme">${ic(curTheme()==="light"?"moon":"sun")}${curTheme()==="light"?"Tema escuro":"Tema claro"}</button><button class="btn" type="button" data-act="reload">${ic("repeat")}Atualizar dados</button></div>`;sh.style.removeProperty("--sy");sh.classList.add("on");$("#scrim").classList.add("on")};
 ACTS.reload=()=>$("#reload")?.click();
+ACTS.me=()=>popAt($("#meBtn"),`<div class="mepop"><div class="me">${$("#railMe").innerHTML}</div><div class="mews"><span class="sdot ${PREVIEW?"wa":"ok"}"></span><b>${esc($("#wsName").textContent)}</b><span class="muted">${esc($("#wsSub").textContent)}</span></div><div class="usage">${$("#railUse").innerHTML}</div><a class="opt2" href="/app"><span class="row">${ic("external")}Abrir meu PulseNote</span></a></div>`);
 ACTS.pal=()=>palOpen();
 ACTS.ttheme=()=>{closeAll();setTimeout(()=>toggleTheme(),120)};
 
 /* ============================ CLIQUES ============================ */
 const SW={moved:false};
 document.addEventListener("click",e=>{const t=e.target;
- if(!t.closest("#popv")&&!t.closest("#bell,#dateBtn,#wsBtn,#colBtn"))$("#popv").classList.remove("on");
+ if(!t.closest("#popv")&&!t.closest("#bell,#dateBtn,#wsBtn,#colBtn,#meBtn"))$("#popv").classList.remove("on");
  if(SW.moved){SW.moved=false;return}
  const ws=t.closest("[data-wset]");if(ws&&WZ){WZ.st[ws.dataset.wset]=ws.dataset.v===""?null:isNaN(+ws.dataset.v)?ws.dataset.v:+ws.dataset.v;drawWz();const sl=$(".slides .slide");if(sl)sl.style.animation="none";wzSync();return}
  const wt=t.closest("[data-wtog]");if(wt&&WZ){WZ.st[wt.dataset.wtog]=!WZ.st[wt.dataset.wtog];drawWz();const sl=$(".slides .slide");if(sl)sl.style.animation="none";wzSync();return}
@@ -48,6 +49,7 @@ document.addEventListener("click",e=>{const t=e.target;
   const rows=$$(".blk");[[j,i],[i,j]].forEach(([now,was])=>{const n=rows[now];if(!n||RM)return;const dy=first.get(was)-n.getBoundingClientRect().top;n.animate([{transform:`translateY(${dy}px)`},{transform:"none"}],{duration:380,easing:"cubic-bezier(.2,.8,.2,1)"})});return}
  const bt=t.closest("[data-btog]");if(bt&&WZ){const b=PREFS.blocks[+bt.dataset.btog];b[1]=b[1]?0:1;bt.setAttribute("aria-checked",!!b[1]);bt.closest(".blk").classList.toggle("off",!b[1]);return}
  if(t.closest("[data-hold]"))return;
+ const ar=t.closest("[data-area]");if(ar){const g=ar.dataset.area;go(areaLast[g]||PAGES.find(p=>p.g===g).id);return}
  const g=t.closest("[data-go]");if(g){if(g.dataset.wz==="x"){$("#modal").classList.remove("on");WZ=null}$("#popv").classList.remove("on");go(g.dataset.go);return}
  const md=t.closest("[data-mode]");if(md){setMode(md.dataset.mode==="simple");return}
  const rg=t.closest("[data-range]");if(rg){setRange(rg.dataset.range);return}
