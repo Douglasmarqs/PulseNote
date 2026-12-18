@@ -112,3 +112,64 @@ a.kpi:hover .kar{opacity:.9;transform:translateX(2px)}
  .kpi .val{font-size:19px}
  .rtile>b{font-size:20px}
 }
+
+/* ---------- planos prontos ---------- */
+.stl{display:grid;gap:8px}
+.stp{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:14px;border:1px solid var(--line2);background:var(--panel);text-align:left;color:var(--ink);transition:border-color .2s,background .2s,transform .15s}
+.stp:active{transform:scale(.99)}
+.stp.on{border-color:color-mix(in srgb,var(--pc) 60%,transparent);background:color-mix(in srgb,var(--pc) 8%,var(--panel))}
+.stp-ck{display:grid;place-items:center;width:22px;height:22px;border-radius:7px;border:1.5px solid var(--line3);color:transparent;transition:background .2s,border-color .2s,color .2s}
+.stp-ck .i{width:14px;height:14px;stroke-width:2.6}
+.stp.on .stp-ck{background:var(--pc);border-color:var(--pc);color:#fff}
+.stp-t{min-width:0}
+.stp-t b{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:650}
+.stp-t b em{font-style:normal;font-size:10.5px;font-weight:650;padding:2px 7px;border-radius:6px;background:var(--brand-soft);color:var(--brand-ink)}
+.stp-t small{display:block;margin-top:3px;font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stp-t small.stp-n{color:var(--warn);white-space:normal}
+.stp-p{display:grid;justify-items:end;font-size:14px;font-weight:650;white-space:nowrap}
+.stp-p small{font-size:11px;font-weight:500;color:var(--mute)}
+.stbig{display:flex;align-items:center;gap:16px;padding:22px;border-color:var(--brand-line);background:radial-gradient(420px 200px at 100% 0,var(--brand-soft),transparent 70%),var(--card)}
+.stbig h2{margin:0;font-size:16px}
+.stbig .sub{margin:4px 0 0}
+.stbig>div{flex:1;min-width:0}
+.stbig>.btn{flex:none}
+.stbar{display:flex;align-items:center;gap:10px;margin-top:14px;padding:12px 14px;border:1px dashed var(--line3);border-radius:14px;font-size:13px;color:var(--ink2)}
+.stbar>.i{flex:none;width:16px;height:16px;color:var(--brand-ink)}
+.stbar>span{flex:1;min-width:0}
+.stbar>.btn{flex:none}
+@media (max-width:760px){
+ .stbig{flex-wrap:wrap;padding:18px}
+ .stbig>.btn{width:100%;justify-content:center}
+ .stbar{flex-wrap:wrap}
+ .stbar>.btn{margin-left:auto}
+ .stp{padding:12px}
+}
+
+/* ---------- transições ----------
+   O topo e a barra de baixo mudam na hora; só o conteúdo desliza, no
+   sentido do menu (para frente entra pela direita, para trás pela esquerda). */
+::view-transition-old(root){display:none}
+::view-transition-new(root){animation:none}
+:root[data-nav=fwd]::view-transition-old(main){animation:vt-out-l .16s var(--e3) both}
+:root[data-nav=fwd]::view-transition-new(main){animation:vt-in-r .36s var(--ck-e) both}
+:root[data-nav=back]::view-transition-old(main){animation:vt-out-r .16s var(--e3) both}
+:root[data-nav=back]::view-transition-new(main){animation:vt-in-l .36s var(--ck-e) both}
+@keyframes vt-in-r{from{opacity:0;transform:translateX(28px)}}
+@keyframes vt-in-l{from{opacity:0;transform:translateX(-28px)}}
+@keyframes vt-out-l{to{opacity:0;transform:translateX(-18px)}}
+@keyframes vt-out-r{to{opacity:0;transform:translateX(18px)}}
+/* cartões entram juntos e rápido: no máximo 6 degraus de atraso */
+.rise{animation-duration:.5s;animation-delay:calc(min(var(--d,0),6) * 40ms)}
+/* toque com resposta */
+.tabbar button:active .i,#ckAreas button:active .i,.cksub button:active .i{transform:scale(.88)}
+a.kpi:active{transform:scale(.985)}
+.hpl-r{transition:background .2s}
+@media (hover:hover){.hpl-r:hover{background:color-mix(in srgb,var(--ink) 2.5%,transparent)}}
+/* ficha da pessoa no celular: botões menores para o nome caber */
+@media (max-width:760px){
+ .dnav{gap:6px}
+ .dnav .ib{width:36px;height:36px;border-radius:11px}
+}
+@media (prefers-reduced-motion:reduce){
+ :root[data-nav]::view-transition-old(main),:root[data-nav]::view-transition-new(main){animation:none}
+}

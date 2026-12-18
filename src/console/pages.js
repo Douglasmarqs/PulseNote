@@ -75,7 +75,9 @@ let booted=false;
 function render(id){if(!V[id])id="central";S.route=id;const p=PAGES.find(x=>x.id===id);$("#crumb").innerHTML=`<span class="cg">${p.g}</span>${ic("chev-right")}<b>${p.n}</b>`;
  try{$("#main").innerHTML=V[id]();V[id].after?.()}catch(err){console.error(err);$("#main").innerHTML=ph(p.n,"Não foi possível mostrar esta página")+`<div class="empty">${ic("alert")}Algo deu errado ao desenhar esta tela.<button class="btn sm" type="button" data-act="reload">Tentar de novo</button></div>`}
  drawNav();drawBulk();thumbs($("#main"));counts($("#main"));rings($("#main"));booted=true;document.title=`${p.n} · PulseNote`}
-function go(id,push=true){if(id===S.route&&booted){closeAll();return}closeAll();vt(()=>{render(id);window.scrollTo({top:0})});if(push)try{history.replaceState(null,"","#"+id)}catch(e){}}
+function go(id,push=true){if(id===S.route&&booted){closeAll();return}closeAll();
+ // Direção da troca: páginas mais à frente no menu entram pela direita, as anteriores pela esquerda.
+ const a=PAGES.findIndex(x=>x.id===S.route),b=PAGES.findIndex(x=>x.id===id);document.documentElement.dataset.nav=b<a?"back":"fwd";vt(()=>{render(id);window.scrollTo({top:0})});if(push)try{history.replaceState(null,"","#"+id)}catch(e){}}
 function refresh(){const y=scrollY;render(S.route);window.scrollTo({top:y});if(S.drawer)drawDrawer();if(S.member)drawMember()}
 window.addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(booted&&id&&id!==S.route)go(id,false)});
 addEventListener("scroll",()=>$("#top").classList.toggle("sc",scrollY>4),{passive:true});
@@ -124,7 +126,7 @@ function homePlans(){const ed=can("plans.manage");const L=SAVED.filter(p=>!p.isN
    :`<span class="hpl-st ${t.k==="live"?"on":""}">${t.k==="live"?"No ar":"Fora"}</span><button class="sw" type="button" role="switch" aria-checked="${t.k==="live"}" data-act="vt-toggle" data-id="${esc(p.id)}" aria-label="${esc(p.name)} na vitrine do app" ${ed?"":"disabled"}></button>`;
   return`<div class="hpl-r is-${t.k}" style="--pc:var(--c${p.col})"><span class="hpl-d"></span><span class="hpl-n"><b>${esc(p.name)}</b><small>${price} · ${subs?plural(subs,"assinante","assinantes"):"sem assinantes"}</small></span>${right}</div>`};
  return`<section class="card rise hplans" style="--d:6"><div class="hd"><span class="hico">${ic("rocket")}</span><div><h2>Planos no app</h2><p class="sub">${plural(n.live,"plano no ar","planos no ar")}${n.ready?` · ${plural(n.ready,"pronto para lançar","prontos para lançar")}`:""}</p></div></div>
-  ${L.length?`<div class="hpl">${L.map(row).join("")}</div>`:`<div class="empty">${ic("layers")}Nenhum plano criado ainda.</div>`}
+  ${L.length?`<div class="hpl">${L.map(row).join("")}</div>`:`<div class="empty">${ic("layers")}Nenhum plano criado ainda.${ed?`<button class="btn sm p" type="button" data-act="vt-starter">${ic("sparkle")}Usar planos prontos</button>`:""}</div>`}
   <div class="hpl-f"><button class="btn sm p" type="button" data-go="vitrine">${ic("rocket")}Vitrine e pagamentos</button><button class="btn sm g" type="button" data-go="planos">${ic("layers")}Estúdio de planos</button></div></section>`}
 function homeHealth(){const ok=SVCS.filter(s=>s.st==="ok").length,bad=SVCS.filter(s=>s.st!=="ok");
  return`<section class="card hsys rise" style="--d:7"><span class="hico" style="color:${bad.length?"var(--warn)":"var(--good)"}">${ic(bad.length?"alert":"check-circle")}</span><div class="hsys-t"><b>${SVCS.length?`${ok} de ${SVCS.length} serviços em ordem`:"Sem dados das integrações"}</b><small>${bad.length?`${esc(bad.map(s=>s.n).join(", "))} ${bad.length>1?"pedem":"pede"} atenção`:"Pulsinho, WhatsApp, pagamentos e avisos sem falhas agora"}</small></div><span class="hsys-d" aria-hidden="true">${SVCS.map(v=>`<i class="sdot ${v.st}" title="${esc(v.n)}"></i>`).join("")}</span><button class="btn sm g" type="button" data-go="pulsinho">Detalhes${ic("arrow-right")}</button></section>`}

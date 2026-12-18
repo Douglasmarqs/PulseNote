@@ -160,7 +160,14 @@ $("#pres").onpointermove=e=>{const b=e.target.closest("[data-pi]");if(b&&+b.data
 $("#pal").onclick=e=>{if(e.target.id==="pal")palClose()};
 $("#cmdk").onclick=palOpen;
 /* popovers */
-function popAt(btn,html){const p=$("#popv");if(p.classList.contains("on")&&p.dataset.for===btn.id){p.classList.remove("on");return}p.innerHTML=html;p.dataset.for=btn.id;const r=btn.getBoundingClientRect();p.style.top=r.bottom+8+"px";p.style.right=Math.max(16,innerWidth-r.right)+"px";p.style.left="auto";if(btn.id==="wsBtn"){p.style.left=r.left+"px";p.style.right="auto";p.style.transformOrigin="top left"}else p.style.transformOrigin="top right";p.classList.add("on")}
+// Menus soltos (avisos, conta, colunas): sempre inteiros dentro da tela, alinhados ao botão quando cabe.
+function popAt(btn,html){const p=$("#popv");if(p.classList.contains("on")&&p.dataset.for===btn.id){p.classList.remove("on");return}p.innerHTML=html;p.dataset.for=btn.id;
+ const r=btn.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=innerHeight,m=12;p.style.right="auto";p.style.maxHeight="";p.style.width=vw<600?(vw-m*2)+"px":"";
+ const w=Math.min(p.offsetWidth||380,vw-m*2),alignLeft=btn.id==="wsBtn";
+ const left=Math.round(Math.min(Math.max(m,alignLeft?r.left:r.right-w),vw-w-m));
+ const tb=$("#tabbar"),tbh=tb&&getComputedStyle(tb).display!=="none"?tb.getBoundingClientRect().height:0;
+ p.style.left=left+"px";p.style.top=Math.round(r.bottom+8)+"px";p.style.maxHeight=Math.max(200,vh-r.bottom-8-tbh-m)+"px";
+ p.style.transformOrigin=`${Math.round(Math.min(Math.max(r.left+r.width/2-left,16),w-16))}px top`;p.classList.add("on")}
 /* tema com revelação circular */
 function applyTheme(t){document.documentElement.dataset.theme=t;$("#theme").innerHTML=ic(t==="light"?"moon":"sun");try{localStorage.setItem("pn-console-theme",t)}catch(e){}}
 function curTheme(){return document.documentElement.dataset.theme||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark")}
