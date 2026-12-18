@@ -8,7 +8,7 @@ import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, 
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import * as NoteVault from "./note-vault.js?v=1";
-import { TONES as PULSINHO_TONES, TONE_ORDER as PULSINHO_TONE_ORDER, EXAMPLE_INTRO as PULSINHO_TONE_INTRO, normalizeTone as normalizePulsinhoTone, parseNicknameAlts, NICK_ALTS_MAX } from "./pulsinho-tone.js?v=1";
+import { TONES as PULSINHO_TONES, TONE_ORDER as PULSINHO_TONE_ORDER, EXAMPLE_INTRO as PULSINHO_TONE_INTRO, normalizeTone as normalizePulsinhoTone, greetingLine as pulsinhoGreetingLine, INTRO_LEAD as PULSINHO_INTRO_LEAD, parseNicknameAlts, NICK_ALTS_MAX } from "./pulsinho-tone.js?v=2";
 import { askVaultPassword, vaultMenu, confirmVaultReset, closeVaultSheet, padlockSvg } from "./note-vault-ui.js?v=1";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
 import { createPlanCheckout } from "./plan-checkout.js?v=1";
@@ -34,16 +34,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=117";
+} from "./app/profile.js?v=118";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=117";
+} from "./app/xlsx-export.js?v=118";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=117";
-import { normalizeMoneyWords } from "./app/money-words.js?v=117";
+} from "./app/recurring.js?v=118";
+import { normalizeMoneyWords } from "./app/money-words.js?v=118";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -3901,8 +3901,8 @@ function renderPulsinhoConversation({ loading = false, error = "" } = {}) {
   if (!loading) persistPulsinhoConversation();
   root.classList.toggle("is-loading", loading);
   const hour = new Date().getHours();
-  const hello = greetingForHour(hour);
-  const introText = `${hello}, ${bdFirstName()}! Sou o Pulsinho. Pode falar comigo do seu jeito: registro gastos, crio tarefas e lembretes, marco compromissos, anoto ideias, monto checklists (“lista de mercado: leite, pão”), acompanho seus hábitos (“bebi 2 copos”) — ou a gente só conversa.`;
+  const hello = pulsinhoGreetingLine(hour, bdFirstName(), currentPulsinhoTone());
+  const introText = `${hello} ${PULSINHO_INTRO_LEAD[currentPulsinhoTone()]} Pode falar comigo do seu jeito: registro gastos, crio tarefas e lembretes, marco compromissos, anoto ideias, monto checklists (“lista de mercado: leite, pão”), acompanho seus hábitos (“bebi 2 copos”) — ou a gente só conversa.`;
   // Primeira vez que o painel aparece: o Pulsinho acena, "digita" e a
   // saudação surge palavra por palavra. Depois disso, fica estática.
   if (pulsinhoIntroState === "pending" && pulsinhoConversation.length) pulsinhoIntroState = "done";
@@ -4100,7 +4100,7 @@ function pulsinhoTourCalls(hello) {
 function pulsinhoTeaserCalls() {
   const firstName = bdNickname() || (getUser()?.name || "").trim().split(/\s+/)[0] || "";
   const hour = new Date().getHours();
-  const hello = `${greetingForHour(hour)}${firstName ? `, ${firstName}` : ""}!`;
+  const hello = pulsinhoGreetingLine(hour, firstName, currentPulsinhoTone());
   if (pulsinhoTourActive()) {
     pulsinhoTourThisSession = true;
     return pulsinhoTourCalls(hello);
@@ -5005,7 +5005,7 @@ async function askPulsinhoFromDashboard(question) {
     if (navigator.onLine === false) throw Object.assign(new Error("offline"), { code: "offline" });
     const payload = await pulseApi("/api/pulsinho", {
       method: "POST",
-      body: JSON.stringify({ question, history, workspaceId: activeWorkspaceId, providerPreference: state.aiProviderPreference || "auto" }),
+      body: JSON.stringify({ question, history, workspaceId: activeWorkspaceId, providerPreference: state.aiProviderPreference || "auto", ...(state.pulsinhoTone ? { pulsinhoTone: currentPulsinhoTone() } : {}) }),
       ...(controller ? { signal: controller.signal } : {}),
     });
     handlePulsinhoPayload(payload);
@@ -7188,15 +7188,41 @@ function renderPulsinhoToneCard({ animate = false } = {}) {
     phone?.classList.add("is-replay");
   }
 }
-function setPulsinhoTone(toneId) {
+// Aviso dentro do próprio cartão (o toast flutuante cobria a prévia no
+// celular): "Salvando…" → "Pronto" só depois que a nuvem confirmou, porque
+// é a nuvem que o WhatsApp lê.
+let toneSaveToken = 0;
+function setToneStatus(kind, text) {
+  const el = document.getElementById("stToneStatus");
+  if (!el) return;
+  el.dataset.state = kind;
+  el.hidden = !text;
+  const label = el.querySelector("span");
+  if (label) label.textContent = text || "";
+}
+async function setPulsinhoTone(toneId) {
   const next = normalizePulsinhoTone(toneId);
   if (next === currentPulsinhoTone() && state.pulsinhoTone) return renderPulsinhoToneCard({ animate: true });
   state.pulsinhoTone = next;
   saveState();
-  syncToServer();
+  const work = syncToServer();
   renderPulsinhoToneCard({ animate: true });
+  // A conversa e o balão do Início já falam no jeito novo.
+  renderPulsinhoConversation();
+  renderPulsinhoTeaser();
   const tone = PULSINHO_TONES[next];
-  showToast(`Pulsinho no jeito ${tone.label} ${tone.emoji} — no app e no WhatsApp.`);
+  const token = ++toneSaveToken;
+  const signedIn = Boolean(currentUser && currentUser.emailVerified);
+  if (signedIn) {
+    setToneStatus("saving", "Salvando…");
+    // Sem resposta em 6 s (sem internet): mostra o aviso de pendente; o app
+    // segue tentando sozinho e o estado salvo aqui continua valendo.
+    try { await Promise.race([work, new Promise((resolve) => setTimeout(resolve, 6000))]); } catch { /* o estado pendente abaixo cobre a falha */ }
+  }
+  if (token !== toneSaveToken) return; // outra escolha veio depois
+  const pending = Object.prototype.hasOwnProperty.call(dirtyBases, "pulsinhoTone");
+  if (signedIn && !pending) setToneStatus("done", `Pulsinho no jeito ${tone.label} ${tone.emoji} — vale no app e no WhatsApp.`);
+  else setToneStatus("pending", `Jeito ${tone.label} ${tone.emoji} salvo neste aparelho — vai para o WhatsApp assim que a conexão voltar.`);
 }
 
 function bdFirstName() {

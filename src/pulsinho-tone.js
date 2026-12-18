@@ -41,6 +41,30 @@ export function normalizeTone(value) {
   return TONES[value] ? value : DEFAULT_TONE;
 }
 
+// Cumprimento do começo da conversa e do balão do Início. Espelha
+// greetingLine de api/_lib/pulsinhoBrain.js (o teste compara os dois).
+const DAYPART_WORD = { morning: "Bom dia", afternoon: "Boa tarde", night: "Boa noite" };
+const DAYPART_EMOJI = { morning: "☀️", afternoon: "🌤️", night: "🌙" };
+export function dayPartOf(hour) {
+  return hour < 5 ? "night" : hour < 12 ? "morning" : hour < 18 ? "afternoon" : "night";
+}
+export function greetingLine(hour, name, toneId) {
+  const tone = normalizeTone(toneId);
+  const kind = dayPartOf(hour);
+  const who = name ? `, ${name}` : "";
+  if (tone === "profissional") return `${DAYPART_WORD[kind]}${who}.`;
+  const emoji = tone === "carinhoso" ? (kind === "night" ? "🌙💜" : "💜") : DAYPART_EMOJI[kind];
+  return `${DAYPART_WORD[kind]}${who}! ${emoji}`;
+}
+
+// Frase de apresentação que abre a conversa, no jeito escolhido.
+export const INTRO_LEAD = {
+  profissional: "Sou o Pulsinho, seu assistente.",
+  amigavel: "Sou o Pulsinho.",
+  parceiro: "Sou o Pulsinho, seu parceiro de organização.",
+  carinhoso: "Sou o Pulsinho e estou aqui pra cuidar de você e das suas coisas.",
+};
+
 export const NICK_ALTS_MAX = 2;
 const NICK_RE = /^[\p{L}][\p{L}\p{M}' -]{0,23}$/u;
 

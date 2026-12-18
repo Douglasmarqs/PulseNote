@@ -2027,6 +2027,14 @@ body.st-drawer-open { overflow: hidden; }
 .st-tone-nick em { font-style: normal; }
 .st-tone-nick .st-btn { flex: none; min-height: 34px; }
 .st-tone .st-note { margin: 0; }
+.st-tone-status { display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 12px; border-radius: 12px; background: color-mix(in srgb, var(--tone) 12%, transparent); color: var(--bd-text); font-size: 12.5px; font-weight: 600; line-height: 1.35; animation: stToneStatusIn .25s ease both; }
+.st-tone-status[hidden] { display: none; }
+.st-tone-status .i { flex: none; width: 15px; height: 15px; color: var(--tone); }
+.st-tone-status[data-state="saving"] { color: var(--bd-text-muted, var(--bd-text)); }
+.st-tone-status[data-state="saving"] .i { opacity: .45; }
+.st-tone-status[data-state="pending"] { background: color-mix(in srgb, #ffb547 14%, transparent); }
+.st-tone-status[data-state="pending"] .i { color: #ffb547; }
+@keyframes stToneStatusIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .st-inline-link { padding: 0; border: 0; background: none; color: var(--bd-primary); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .st-drawer-body > .st-tone .st-tone-body { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 1180px) {
@@ -2038,7 +2046,7 @@ body.st-drawer-open { overflow: hidden; }
   .st-tone-emoji { width: 34px; height: 34px; font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .st-tone-opt, .st-tone-emoji, .st-tone-phone.is-replay .st-tone-row, .st-tone-opt.active::after { animation: none !important; transition: none !important; }
+  .st-tone-opt, .st-tone-emoji, .st-tone-status, .st-tone-phone.is-replay .st-tone-row, .st-tone-opt.active::after { animation: none !important; transition: none !important; }
 }
 .st-photo-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .st-photo-row .st-field-label { margin: 0; }
@@ -2749,6 +2757,9 @@ html.pn-scroll-locked body { overflow: clip; }
    v25 — Foco da semana e painel de metas
    ========================================================================== */
 .toast.has-action { pointer-events: auto; padding-right: 8px; }
+/* Gaveta de Configurações no celular: a barra de baixo some, então o aviso
+   desce junto (antes flutuava 94px acima do fundo, em cima do conteúdo). */
+body.st-drawer-open .toast.t-toast { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
 .toast-action { flex: none; margin-left: 4px; padding: 6px 12px; border: 0; border-radius: 999px; background: var(--bd-primary, #5b4dff); color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
 .toast-action[hidden] { display: none; }
 
