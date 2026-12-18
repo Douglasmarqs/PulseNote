@@ -157,7 +157,7 @@ test("Notas (iPhone): formatar com o cursor parado não quebra quando o execComm
 test("Notas: salvar ao sair grava texto, formatação e checklist (simulação)", () => {
   const body = fn("flushNoteDetailSave");
   const make = new Function("ctx", `
-    let { state, ndCurrentNoteId, ndDirty, ndSavedAt, notePersistQueued } = ctx;
+    let { state, ndCurrentNoteId, ndDirty, ndSavedAt, notePersistQueued } = ctx; const ndLockedView = false;
     const document = ctx.document; const sanitizeNoteHtml = (h) => h; const noteHtmlToPlainText = (h) => h.replace(/<[^>]+>/g, "");
     const saveState = () => { ctx.saved++; }; const queueNotePersist = () => { ctx.queued++; };
     ${body}

@@ -964,8 +964,34 @@ button, a, [role="button"], [role="tab"], .bd-tab, .bd-nav-item, .bn-card, .bf-t
 @media (min-width: 1181px) {
   /* Início: as três faixas (resumo, gráficos, listas) com a mesma divisão,
      então as colunas batem de cima a baixo. */
-  .bd-kpis, .bd-row--charts, .bd-row--lists { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
-  .bd-row--lists > *, .bd-row--charts > *, .bd-kpis > * { height: 100%; }
+  .bd-kpis { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+  .bd-kpis > * { height: 100%; }
+
+  /* Evolução do saldo: faixa larga e baixa logo abaixo do resumo. Antes
+     ela esticava até a altura de "Gastos por categoria" (~800px) e virava
+     um gráfico gigante. Agora tem altura própria, e os demais blocos se
+     encaixam em duas colunas: compromissos + resultado do mês de um lado,
+     categorias do outro — sem buracos. */
+  .bd-dash-main {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-areas: "ws ws" "kpis kpis" "evo evo" "todo cats" "result cats";
+    align-items: start;
+  }
+  .bd-dash-main > .bd-ws { grid-area: ws; }
+  .bd-dash-main > .bd-kpis { grid-area: kpis; }
+  .bd-dash-main > .bd-dots { display: none; }
+  .bd-row--charts, .bd-row--lists { display: contents; }
+  .bd-evo { grid-area: evo; }
+  .bd-todo { grid-area: todo; }
+  .bd-result { grid-area: result; }
+  .bd-cats { grid-area: cats; align-self: stretch; }
+  /* Se a coluna ao lado for mais alta, o respiro fica entre a lista e o
+     resumo (que desce para o rodapé), e não como um vão no fim do cartão. */
+  .bd-cats .bd-cats-chart { flex: 1 1 auto; display: flex; flex-direction: column; }
+  .bd-cats .bd-cats-chart > .bd-cats-viz { width: 100%; flex: 1 1 auto; grid-template-rows: auto 1fr; margin-bottom: 0; }
+  /* As linhas das categorias se espaçam por igual no espaço extra. */
+  .bd-cats .bd-cats-viz > .bd-cat-list { align-content: space-evenly; }
+  .bd-evo .bd-evo-chart { flex: none; height: clamp(176px, 15vw, 232px); min-height: 0; max-height: none; }
 
   /* Pulsinho no Início: coluna proporcional à tela, começa na altura dos
      cartões de resumo e termina junto com o último bloco (altura medida

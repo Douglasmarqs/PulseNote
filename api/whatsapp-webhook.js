@@ -78,6 +78,7 @@ const { userClock, isHabitsCommand, parseReminderReply, parseHabitButton, result
 const { listAutopilotSuggestions, executeAutopilotSuggestion } = require("./_lib/autopilotService");
 const { findSuggestion, formatSuggestionsForWhatsApp } = require("./_lib/autopilot");
 const { checkAutopilotAccess } = require("./_lib/autopilotAccess");
+const { isLockedNote, readableNotes } = require("./_lib/lockedNotes");
 const { askPulsinho, purchaseAmountFromQuestion } = require("./_lib/pulsinhoAssistant");
 const { META_GRAPH_VERSION } = require("./_lib/metaGraph");
 const { geminiAllowedForPersonalText } = require("./_lib/geminiFetch");
@@ -85,7 +86,8 @@ const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, learnedCategoryId
 const { converse, detectSmallTalk, buildSmallTalkReply, greetingLine, firstName, brazilNow } = require("./_lib/pulsinhoBrain");
 const { applyActionToState, serializeAction } = require("./_lib/pulsinhoActions");
 const { mentionsPriority, parsePriorityReply, twinWithOtherPriority, priorityLabel } = require("./_lib/taskPriority");
-const { cleanNickname, parseNicknameCommand, parseNicknameReply, callName } = require("./_lib/nickname");
+const { cleanNickname, parseNicknameCommand, parseNicknameReply, callName, nicknameAlts } = require("./_lib/nickname");
+const { TONES, TONE_ORDER, EXAMPLE_INTRO, toneOf, parseToneCommand, toneMenuText } = require("./_lib/pulsinhoTone");
 const messageContext = new AsyncLocalStorage();
 
 function logStage(stage, startedAt, messageId) {
@@ -390,6 +392,18 @@ async function findUidForPhone(fb, phone) {
 //   - `undefined` → aborta, NADA é escrito (ex.: item não encontrado)
 //   - qualquer outro valor → escreve `state` de volta e devolve esse
 //     valor como resultado de withUserData()
+// set(..., { merge: true }) só grava os campos presentes: o que o mutator
+// apagou (delete state.nickname, delete state.whatsappPendingX) ficava no
+// banco para sempre — "me chama pelo nome" não tirava o apelido. Campos
+// removidos viram FieldValue.delete().
+function withDeletedKeys(before, after) {
+  const data = { ...after };
+  for (const key of Object.keys(before || {})) {
+    if (!(key in after) || after[key] === undefined) data[key] = FieldValue.delete();
+  }
+  return data;
+}
+
 async function withUserData(fb, uid, mutator, operationName = "") {
   const ref = fb.firestore().collection("userData").doc(uid);
   const inboundId = messageContext.getStore()?.messageId;
@@ -406,10 +420,11 @@ async function withUserData(fb, uid, mutator, operationName = "") {
       return;
     }
     const current = snap.exists ? snap.data() : { data: {} };
-    const state = { ...(current.data || {}) };
+    const before = current.data || {};
+    const state = { ...before };
     result = await mutator(state);
     if (result === undefined) return;
-    tx.set(ref, { data: state, updatedAt: new Date().toISOString() }, { merge: true });
+    tx.set(ref, { data: withDeletedKeys(before, state), updatedAt: new Date().toISOString() }, { merge: true });
     if (appliedRef) tx.create(appliedRef, { uid, result, appliedAt: new Date().toISOString() });
   });
   return result;
@@ -608,6 +623,7 @@ async function getUserCategoriesAndContext(fb, uid) {
     // Apelido escolhido pela pessoa substitui o nome da conta nas conversas.
     if (store.accountName === undefined) store.accountName = store.userName || "";
     store.userName = callName(state, store.accountName);
+    store.pulsinhoTone = toneOf(state);
   }
   const finances = workspaceFinances(state, workspace);
   const lastFinanceEntry = finances.find((f) => f.source === "whatsapp") || null;
@@ -1700,12 +1716,14 @@ async function searchNotes(fb, uid, query) {
   const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const q = norm(query);
   if (!q) return [];
-  return notes.filter((n) => norm(n.title).includes(q) || norm(n.description).includes(q)).slice(0, 5);
+  // Nota trancada: só o título conta (o conteúdo está cifrado no app).
+  return notes.filter((n) => norm(n.title).includes(q) || (!isLockedNote(n) && norm(n.description).includes(q))).slice(0, 5);
 }
 
 async function deleteNoteByQuery(fb, uid, query) {
   return withUserData(fb, uid, (state) => {
-    const notes = Array.isArray(state.notes) ? state.notes : [];
+    // Notas trancadas não são apagadas por mensagem: só no app, com a senha.
+    const notes = readableNotes(state.notes);
     const titleMatches = findBestMatches(query, notes, "title");
     const matches = titleMatches.length ? titleMatches : findBestMatches(query, notes, "description");
     if (!matches.length) return undefined;
@@ -2156,10 +2174,17 @@ async function handleNicknameAnswer(fb, uid, phone, answer) {
   if (answer.kind === "set") {
     const saved = await withUserData(fb, uid, (state) => {
       state.nickname = answer.nickname;
+      const alts = Array.isArray(answer.alts) ? answer.alts.filter(Boolean) : [];
+      if (alts.length) state.nicknameAlts = alts;
+      else delete state.nicknameAlts;
       delete state.whatsappPendingNickname;
-      return answer.nickname;
+      // Primeira vez escolhendo apelido e ainda sem jeito definido: já
+      // oferece os níveis de intimidade em seguida.
+      return { nickname: answer.nickname, alts, offerTone: !state.pulsinhoTone };
     }, "set_nickname");
-    await sendWhatsAppMessage(phone, `Combinado, *${saved}*! 💜 Vou te chamar assim daqui pra frente, aqui e no app.\nPara trocar, mande *me chama de* + apelido. Para voltar ao seu nome, *me chama pelo nome*.`);
+    const also = saved.alts.length ? ` (e às vezes de ${saved.alts.map((a) => `*${a}*`).join(" ou ")})` : "";
+    await sendWhatsAppMessage(phone, `Combinado, *${saved.nickname}*! 💜 Vou te chamar assim${also} daqui pra frente, aqui e no app.\nPara trocar, mande *me chama de* + apelido. Para voltar ao seu nome, *me chama pelo nome*.`);
+    if (saved.offerTone) await sendToneMenu(phone, "amigavel");
     return;
   }
   if (answer.kind === "ask") {
@@ -2171,15 +2196,18 @@ async function handleNicknameAnswer(fb, uid, phone, answer) {
     return;
   }
   if (answer.kind === "show") {
-    const nick = cleanNickname((await fb.firestore().collection("userData").doc(uid).get()).data()?.data?.nickname);
+    const data = (await fb.firestore().collection("userData").doc(uid).get()).data()?.data || {};
+    const nick = cleanNickname(data.nickname);
+    const alts = nicknameAlts(data);
     await sendWhatsAppMessage(phone, nick
-      ? `Eu te chamo de *${nick}* 😊 Para trocar, mande *me chama de* + apelido. Para voltar ao seu nome, *me chama pelo nome*.`
+      ? `Eu te chamo de *${nick}*${alts.length ? ` (e às vezes de ${alts.map((a) => `*${a}*`).join(" ou ")})` : ""} 😊 Para trocar, mande *me chama de* + apelido. Para voltar ao seu nome, *me chama pelo nome*.`
       : `Ainda não tenho um apelido seu, então te chamo ${byName}. Se quiser um, mande *me chama de* + apelido.`);
     return;
   }
   // "clear" (me chama pelo nome) e "decline" (não quero apelido)
   await withUserData(fb, uid, (state) => {
     delete state.nickname;
+    delete state.nicknameAlts;
     delete state.whatsappPendingNickname;
     return true;
   }, `nickname_${answer.kind}`);
@@ -2195,6 +2223,31 @@ async function clearPendingNickname(fb, uid) {
   });
 }
 
+// Jeito do Pulsinho (nível de intimidade): "modo carinhoso", "fala mais
+// formal", "intimidade" (lista de opções) e o toque numa opção da lista.
+// Vale aqui e no app (userData.data.pulsinhoTone).
+async function sendToneMenu(phone, current) {
+  const rows = TONE_ORDER.map((id) => ({ id: `tone:${id}`, title: `${TONES[id].emoji} ${TONES[id].label}`, description: TONES[id].summary }));
+  const fallback = `${toneMenuText(current)}\n\nResponda, por exemplo, *modo carinhoso*.`;
+  await sendWhatsAppList(phone, toneMenuText(current), "Escolher jeito", "Jeito do Pulsinho", rows, fallback);
+}
+async function handleToneCommand(fb, uid, phone, command) {
+  if (command.kind === "set") {
+    await withUserData(fb, uid, (state) => {
+      state.pulsinhoTone = command.tone;
+      return true;
+    }, "set_pulsinho_tone");
+    const store = messageContext.getStore();
+    if (store) store.pulsinhoTone = command.tone;
+    const n = firstName(store?.userName || "");
+    const t = TONES[command.tone];
+    await sendWhatsAppMessage(phone, `${t.confirm(n)}\n\n${EXAMPLE_INTRO}\n_${t.example(n)}_\n\nPara mudar quando quiser, mande *intimidade*.`);
+    return;
+  }
+  const current = messageContext.getStore()?.pulsinhoTone || toneOf(await loadUserState(fb, uid));
+  await sendToneMenu(phone, current);
+}
+
 const { OFFICIAL_APP_URL } = require("./_lib/billing");
 const PRIVACY_URL = `${String(process.env.APP_BASE_URL || process.env.PUBLIC_APP_URL || OFFICIAL_APP_URL).trim().replace(/\/$/, "")}/privacy`;
 
@@ -2203,7 +2256,8 @@ Pode falar comigo do seu jeito, como numa conversa normal — não precisa decor
 
 💬 *Conversa*
 "bom dia pulsinho", tirar dúvidas, pedir ideias, ajuda pra escrever uma mensagem…
-"me chama de Sam" — passo a te chamar pelo apelido (aqui e no app)
+"me chama de Sam" — passo a te chamar pelo apelido (aqui e no app); "me chama de Sam ou Samuca" — alterno entre os dois
+"intimidade" — escolhe meu jeito de falar: profissional, amigável, parceiro ou carinhoso
 
 💸 *Finanças*
 "gastei 45 no mercado" · "recebi 200 de freela"
@@ -2598,6 +2652,10 @@ module.exports = async (req, res) => {
         await handleNicknameAnswer(fb, uid, fromPhone, { kind: "decline" });
         return respondOk();
       }
+      if (replyId.startsWith("tone:") && TONES[replyId.slice(5)]) {
+        await handleToneCommand(fb, uid, fromPhone, { kind: "set", tone: replyId.slice(5) });
+        return respondOk();
+      }
       if (await handleTaskPriorityButton(fb, uid, fromPhone, replyId)) return respondOk();
       if (await handleAutopilotButton(fb, uid, fromPhone, replyId)) return respondOk();
       if (await handleFinanceButton(fb, uid, fromPhone, replyId, categories)) return respondOk();
@@ -2624,6 +2682,12 @@ module.exports = async (req, res) => {
       const nicknameCommand = parseNicknameCommand(rawText);
       if (nicknameCommand) {
         await handleNicknameAnswer(fb, uid, fromPhone, nicknameCommand);
+        return respondOk();
+      }
+      // "modo carinhoso", "fala mais formal", "intimidade" — jeito do Pulsinho.
+      const toneCommand = parseToneCommand(rawText);
+      if (toneCommand) {
+        await handleToneCommand(fb, uid, fromPhone, toneCommand);
         return respondOk();
       }
       if (pendingNickname && pendingIsFresh(pendingNickname, NICKNAME_QUESTION_TTL_MS)) {
@@ -2775,7 +2839,7 @@ module.exports = async (req, res) => {
         return respondOk();
       }
       if (small?.kind === "prefix") {
-        if (turnStore) turnStore.greetingPrefix = greetingLine(small.greeting, firstName(turnStore.userName), `${today}|${rawText}`);
+        if (turnStore) turnStore.greetingPrefix = greetingLine(small.greeting, firstName(turnStore.userName), `${today}|${rawText}`, turnStore.pulsinhoTone);
         rawText = small.rest;
         norm = normalizeCommand(rawText);
       }
@@ -2973,6 +3037,7 @@ module.exports = async (req, res) => {
           } else {
             let msg = `🔍 Encontrei ${matches.length} nota${matches.length === 1 ? "" : "s"}:`;
             for (const n of matches) {
+              if (isLockedNote(n)) { msg += `\n• 🔒 *${n.title}* — trancada (abra no app com a senha)`; continue; }
               const preview = (n.description || "").slice(0, 60);
               msg += `\n• *${n.title}*${preview ? ` — ${preview}${n.description.length > 60 ? "…" : ""}` : ""}`;
             }
@@ -3135,6 +3200,10 @@ module.exports.config = { api: { bodyParser: false } };
 // Superfície pequena e sem I/O para os testes de regressão do formato de
 // resposta. A função HTTP continua sendo o export principal da Vercel.
 module.exports._test = {
+  withUserData,
+  withDeletedKeys,
+  handleToneCommand,
+  handleNicknameAnswer,
   formatWhatsAppFinanceConfirmation, inferPaymentMethod, paymentMethodForEntry,
   inferMediaCaptionPaymentMethod, paymentMethodForMedia, formatWhatsAppAmount,
   isPhotoNoteRequest, isDestructiveAudioIntent, buttonFallbackText,

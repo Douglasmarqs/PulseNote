@@ -10,6 +10,10 @@
 // invisível que firstName() reconhece e devolve o apelido inteiro.
 const NICK_MARK = "⁣";
 const NICK_MAX = 24;
+// Além do apelido principal, até 2 outros ("me chama de Dodô ou Doug"):
+// o Pulsinho alterna entre eles de vez em quando. Ficam em
+// userData/{uid}.data.nicknameAlts.
+const NICK_ALTS_MAX = 2;
 
 function stripAccents(text) {
   return String(text || "").normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -49,6 +53,28 @@ const CLEAR_RE = /^(?:(?:esquece|esqueca|esqueça|apaga|apague|remove|remova|tir
 const SHOW_RE = /^(?:qual\s+(?:e\s+|eh\s+)?(?:o\s+)?meu\s+apelido|como\s+(?:voce|vc)\s+me\s+chama)$/;
 const ASK_CHANGE_RE = /^(?:(?:quero\s+)?(?:trocar|mudar|alterar)\s+(?:o\s+)?(?:meu\s+)?apelido|(?:quero\s+)?(?:um\s+)?apelido(?:\s+novo)?)$/;
 
+// "Dodô ou Doug", "Dodô, Doug e Chefinho" → ["Dodô", "Doug", "Chefinho"]
+// (o primeiro é o principal; repetidos e inválidos saem).
+function splitNicknames(raw) {
+  // Link, @, número ou símbolo em qualquer parte: não é apelido.
+  if (/https?:|www\.|@|\d|[<>{}[\]\\/#$%*=_|]/i.test(String(raw || ""))) return [];
+  const parts = String(raw || "").split(/\s*(?:,|;|\s+ou\s+|\s+e\s+(?=\S+\s*$))\s*/i);
+  const seen = new Set();
+  const names = [];
+  for (const part of parts) {
+    const clean = cleanNickname(part);
+    const key = norm(clean);
+    if (!clean || seen.has(key)) continue;
+    seen.add(key);
+    names.push(clean);
+  }
+  return names.slice(0, 1 + NICK_ALTS_MAX);
+}
+
+function setAnswer(names) {
+  return names.length > 1 ? { kind: "set", nickname: names[0], alts: names.slice(1) } : { kind: "set", nickname: names[0] };
+}
+
 // Comando em qualquer momento da conversa.
 function parseNicknameCommand(text) {
   const raw = String(text || "").trim();
@@ -65,8 +91,8 @@ function parseNicknameCommand(text) {
     const start = plain.length - m[1].length;
     // "me chama de novo às 10" / "me chama de volta" é lembrete, não apelido.
     if (/^(?:novo|volta|manha|tarde|noite|madrugada|hora|horas|hoje|amanha|sempre)\b/i.test(m[1].trim())) return null;
-    const nickname = cleanNickname(raw.replace(/\s+/g, " ").trim().slice(start));
-    return nickname ? { kind: "set", nickname } : null;
+    const names = splitNicknames(raw.replace(/\s+/g, " ").trim().slice(start));
+    return names.length ? setAnswer(names) : null;
   }
   return null;
 }
@@ -97,11 +123,12 @@ function parseNicknameReply(text, currentName = "") {
   const candidateRaw = viaPodeSer ? raw.slice(raw.length - viaPodeSer[1].length) : raw;
   const candidateNorm = norm(candidateRaw);
   if (!candidateNorm || NOT_A_NICKNAME.has(candidateNorm)) return null;
-  if (candidateNorm.split(" ").length > (viaPodeSer ? 3 : 2)) return null;
-  const nickname = cleanNickname(candidateRaw);
-  if (!nickname) return null;
-  if (currentName && norm(nickname) === norm(currentName)) return { kind: "decline" };
-  return { kind: "set", nickname };
+  const names = /,|\s+ou\s+/i.test(candidateRaw) ? splitNicknames(candidateRaw) : [cleanNickname(candidateRaw)].filter(Boolean);
+  if (!names.length) return null;
+  if (names.length === 1 && candidateNorm.split(" ").length > (viaPodeSer ? 3 : 2)) return null;
+  if (names.some((name) => name.split(" ").length > 2)) return null;
+  if (currentName && names.length === 1 && norm(names[0]) === norm(currentName)) return { kind: "decline" };
+  return setAnswer(names);
 }
 
 function asNickname(nickname) {
@@ -115,4 +142,20 @@ function callName(state, accountName = "") {
   return nick ? `${NICK_MARK}${nick}` : String(accountName || "");
 }
 
-module.exports = { NICK_MARK, NICK_MAX, cleanNickname, parseNicknameCommand, parseNicknameReply, asNickname, callName };
+// Outros apelidos salvos (sem repetir o principal).
+function nicknameAlts(state) {
+  const main = norm(cleanNickname(state?.nickname));
+  if (!main) return [];
+  const seen = new Set([main]);
+  const list = [];
+  for (const raw of Array.isArray(state?.nicknameAlts) ? state.nicknameAlts : []) {
+    const clean = cleanNickname(raw);
+    const key = norm(clean);
+    if (!clean || seen.has(key)) continue;
+    seen.add(key);
+    list.push(clean);
+  }
+  return list.slice(0, NICK_ALTS_MAX);
+}
+
+module.exports = { NICK_MARK, NICK_MAX, NICK_ALTS_MAX, splitNicknames, nicknameAlts, cleanNickname, parseNicknameCommand, parseNicknameReply, asNickname, callName };

@@ -1,3 +1,5 @@
+const { parseNicknameCommand, nicknameAlts, cleanNickname } = require("./nickname");
+const { TONES, TONE_ORDER, EXAMPLE_INTRO, toneOf, parseToneCommand, toneMenuText } = require("./pulsinhoTone");
 const { aiLimitReply, aiQuotaNotice } = require("./aiQuota");
 const { buildFinanceForecast } = require("./financeForecast");
 const { converse, detectSmallTalk, buildSmallTalkReply, brazilNow } = require("./pulsinhoBrain");
@@ -265,7 +267,63 @@ function quickCommandActions(text, { state, now, workspaceId }) {
   return actions.filter((action) => action.risk === "auto");
 }
 
-async function askPulsinho({ state, question, workspaceId, workspaceName = "", providerPreference, history, name = "", channel = "app", now = brazilNow(), callModel, skipBrain = false, webSearch, quota = null, aiLimit = null }) {
+// Apelido e jeito do Pulsinho pedidos na conversa do app ("me chama de
+// Dodô", "modo carinhoso", "intimidade"). A resposta leva "profile": o app
+// grava na hora (mesmos campos do WhatsApp) — antes a IA dizia "combinado"
+// e nada era salvo.
+function profileCommandReply(question, { state = {}, name = "", accountName = "" }) {
+  const accountFirst = String(accountName || "").trim().split(/\s+/)[0] || "";
+  const nick = parseNicknameCommand(question);
+  if (nick) {
+    if (nick.kind === "set") {
+      const alts = nick.alts || [];
+      const also = alts.length ? ` (e às vezes de ${alts.join(" ou ")})` : "";
+      return {
+        reply: `Combinado, ${nick.nickname}! 💜 Vou te chamar assim${also} daqui pra frente, aqui e no WhatsApp.`,
+        profile: { nickname: nick.nickname, nicknameAlts: alts },
+        followUps: state.pulsinhoTone ? [] : ["Intimidade"],
+      };
+    }
+    if (nick.kind === "clear") {
+      return {
+        reply: `Tudo bem! Volto a te chamar ${accountFirst ? `de ${accountFirst}` : "pelo seu nome"} 😊`,
+        profile: { nickname: null, nicknameAlts: null },
+        followUps: [],
+      };
+    }
+    const current = cleanNickname(state.nickname);
+    const alts = nicknameAlts(state);
+    if (nick.kind === "show") {
+      return {
+        reply: current
+          ? `Eu te chamo de ${current}${alts.length ? ` (e às vezes de ${alts.join(" ou ")})` : ""} 😊 Para trocar, é só dizer “me chama de” + apelido.`
+          : `Ainda não tenho um apelido seu${accountFirst ? `, então te chamo de ${accountFirst}` : ""}. Se quiser um, diga “me chama de” + apelido.`,
+        followUps: [],
+      };
+    }
+    return {
+      reply: "Claro! Me diz assim: “me chama de” + apelido. Pode ser mais de um, que eu alterno: “me chama de Dodô ou Doug”. Também dá pra mudar em Configurações → Jeito do Pulsinho.",
+      followUps: [],
+    };
+  }
+  const tone = parseToneCommand(question);
+  if (!tone) return null;
+  if (tone.kind === "set") {
+    const t = TONES[tone.tone];
+    const n = String(name || "").startsWith("\u2063") ? String(name).slice(1).trim() : (String(name || "").trim().split(/\s+/)[0] || "");
+    return {
+      reply: `${t.confirm(n)}\n\n${EXAMPLE_INTRO} “${t.example(n)}”`,
+      profile: { pulsinhoTone: tone.tone },
+      followUps: [],
+    };
+  }
+  return {
+    reply: toneMenuText(toneOf(state)).replace(/\*/g, ""),
+    followUps: TONE_ORDER.map((id) => `Modo ${TONES[id].label.toLowerCase()}`),
+  };
+}
+
+async function askPulsinho({ state, question, workspaceId, workspaceName = "", providerPreference, history, name = "", accountName = "", channel = "app", now = brazilNow(), callModel, skipBrain = false, webSearch, quota = null, aiLimit = null }) {
   const cleanQuestion = String(question || "").trim().slice(0, 1600);
   if (cleanQuestion.length < 1) return { ok: false, status: 400, error: "invalid_question" };
   const safeState = state || {};
@@ -277,6 +335,14 @@ async function askPulsinho({ state, question, workspaceId, workspaceName = "", p
     workspaceId: workspaceId || "personal", workspaceName, now, allowSmallTalk: false,
     ...(callModel ? { callModel } : {}), ...(webSearch ? { webSearch } : {}), ...(quota ? { quota } : {}),
   };
+
+  // Apelido / jeito do Pulsinho (só no app; o WhatsApp trata antes).
+  if (channel === "app") {
+    const profile = profileCommandReply(cleanQuestion, { state: safeState, name, accountName });
+    if (profile) {
+      return { ok: true, kind: "answer", forecast, provider: "pulse-engine", actions: [], navigationTarget: null, ...profile };
+    }
+  }
 
   // "Posso gastar 350?": o simulador calcula (números exatos) e a IA
   // explica em conversa. Sem IA, a resposta pronta do simulador vale.
@@ -389,6 +455,7 @@ async function askPulsinho({ state, question, workspaceId, workspaceName = "", p
 }
 
 module.exports = {
+  profileCommandReply,
   askPulsinho,
   isActionRequest,
   buildAssistantContext,

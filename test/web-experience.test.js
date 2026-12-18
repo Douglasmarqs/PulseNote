@@ -101,7 +101,11 @@ test("preferência de movimento do app vence o 'reduzir movimento' do sistema qu
 
 test("navegador: colunas do Início batem, Notas com mesma altura e Finanças proporcional", () => {
   const css = read("src/web.css");
-  assert.match(css, /\.bd-kpis, \.bd-row--charts, \.bd-row--lists \{ grid-template-columns: minmax\(0, 1\.35fr\) minmax\(0, 1fr\); \}/);
+  assert.match(css, /\.bd-kpis \{ grid-template-columns: minmax\(0, 1\.35fr\) minmax\(0, 1fr\); \}/);
+  // Evolução do saldo: faixa larga e baixa, sem esticar até a altura das categorias
+  assert.match(css, /grid-template-areas: "ws ws" "kpis kpis" "evo evo" "todo cats" "result cats";/);
+  assert.match(css, /\.bd-evo \.bd-evo-chart \{ flex: none; height: clamp\(176px, 15vw, 232px\);/);
+  assert.doesNotMatch(css, /\.bd-row--charts > \*[^{]*\{ height: 100%; \}/);
   assert.match(css, /\.bn-grid:has\(#noteDetailModal:not\(\[hidden\]\)\)/);
   assert.match(css, /height: max\(600px, calc\(100dvh - 118px\)\)/);
   assert.match(css, /#financesView \.bf-launch \{ grid-template-columns: minmax\(0, 1\.22fr\) minmax\(300px, \.92fr\) minmax\(0, 1\.12fr\); align-items: stretch; \}/);

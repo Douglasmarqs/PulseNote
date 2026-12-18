@@ -146,7 +146,7 @@ test("validação: ligada no app, no login e em cada formulário obrigatório", 
 // ── 4. Configurações: seção ativa ─────────────────────────────────
 test("configurações: o destaque acompanha a rolagem e volta certo ao fechar o painel", () => {
   const navKeys = [...html.matchAll(/class="st-nav-item[^"]*" data-st="([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(navKeys, ["conta", "aparencia", "plano", "integracoes", "inteligencia", "notificacoes", "seguranca"]);
+  assert.deepEqual(navKeys, ["conta", "aparencia", "plano", "integracoes", "inteligencia", "pulsinho", "notificacoes", "seguranca"]);
   const spyKeys = [...html.matchAll(/data-st-spy="([a-z]+)"/g)].map((m) => m[1]).sort();
   assert.deepEqual(spyKeys, [...navKeys].sort(), "cada item do menu tem a sua seção na página");
   assert.match(html, /data-st="conta" aria-current="true"/);

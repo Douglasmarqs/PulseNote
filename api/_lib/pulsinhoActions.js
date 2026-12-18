@@ -25,6 +25,7 @@ const { financeEmoji, cleanFinanceEmoji, guessFinanceEmoji, categoryEmoji } = re
 const { mentionsPriority, twinWithOtherPriority, priorityLabel } = require("./taskPriority");
 const { CHECKLIST_TYPES, normalizeChecklistAction } = require("./checklistActions");
 const { HABIT_TYPES, normalizeHabitAction, applyHabitOp } = require("./habitActions");
+const { readableNotes } = require("./lockedNotes");
 
 // Categorias amplas que podem ser refinadas pelo que está escrito na
 // descrição (ex.: "alimentação" + "Mercado" → Mercado).
@@ -154,6 +155,8 @@ const POOLS = {
 function resolveTarget(kind, raw, state, { onlyOpen = false } = {}) {
   const spec = POOLS[kind];
   let pool = asArray(state?.[spec.key]);
+  // Notas trancadas não podem ser alteradas nem apagadas pela IA/WhatsApp.
+  if (kind === "note") pool = readableNotes(pool);
   if (onlyOpen) pool = pool.filter((item) => item.status !== "Concluida" && item.status !== "Cancelada");
   const targetId = cleanText(raw?.targetId, 120);
   if (targetId) {

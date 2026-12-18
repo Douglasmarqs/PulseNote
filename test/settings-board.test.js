@@ -24,9 +24,9 @@ test("Configurações mantém todos os controles antigos, cada um uma única vez
 
 test("cada seção do menu abre um painel ou um cartão existente", () => {
   const keys = [...html.matchAll(/data-st="([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(keys, ["conta", "aparencia", "plano", "integracoes", "inteligencia", "notificacoes", "seguranca"]);
+  assert.deepEqual(keys, ["conta", "aparencia", "plano", "integracoes", "inteligencia", "pulsinho", "notificacoes", "seguranca"]);
   for (const key of ["conta", "plano", "integracoes", "notificacoes", "seguranca"]) assert.match(html, new RegExp(`data-st-panel="${key}"`), key);
-  for (const key of ["aparencia", "inteligencia"]) assert.match(html, new RegExp(`data-st-sec="${key}"`), key);
+  for (const key of ["aparencia", "inteligencia", "pulsinho"]) assert.match(html, new RegExp(`data-st-sec="${key}"`), key);
   assert.match(app, /function openSettingsSection\(key\)/);
   assert.match(app, /parent\.insertBefore\(panel, next/);
 });

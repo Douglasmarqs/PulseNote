@@ -82,6 +82,7 @@ module.exports = async (req, res) => {
       workspaceName: finance.shared ? finance.name : ({ personal: "Pessoal", couple: "Casal", family: "Família", business: "Empresa" })[workspaceId] || "Pessoal",
       // Apelido salvo (WhatsApp ou app) vale aqui também.
       name: callName(personal.state, typeof decoded.name === "string" ? decoded.name : ""),
+      accountName: typeof decoded.name === "string" ? decoded.name : "",
       channel: "app",
       providerPreference: ["openai", "anthropic"].includes(body.providerPreference) ? body.providerPreference : state.aiProviderPreference,
     });

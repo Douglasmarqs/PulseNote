@@ -4,9 +4,12 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
-import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, applyHabitSkip, isIsoDay, HABIT_UNITS, HABIT_COUNT_MAX, HABIT_REMINDER_LIMIT, habitQuickAmounts, habitUnitPreset, formatHabitAmount, habitReminderText, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=114";
+import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, applyHabitSkip, isIsoDay, HABIT_UNITS, HABIT_COUNT_MAX, HABIT_REMINDER_LIMIT, habitQuickAmounts, habitUnitPreset, formatHabitAmount, habitReminderText, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=116";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
+import * as NoteVault from "./note-vault.js?v=1";
+import { TONES as PULSINHO_TONES, TONE_ORDER as PULSINHO_TONE_ORDER, EXAMPLE_INTRO as PULSINHO_TONE_INTRO, normalizeTone as normalizePulsinhoTone, parseNicknameAlts, NICK_ALTS_MAX } from "./pulsinho-tone.js?v=1";
+import { askVaultPassword, vaultMenu, confirmVaultReset, closeVaultSheet, padlockSvg } from "./note-vault-ui.js?v=1";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
 import {
   onAuthStateChanged,
@@ -30,16 +33,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=114";
+} from "./app/profile.js?v=116";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=114";
+} from "./app/xlsx-export.js?v=116";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=114";
-import { normalizeMoneyWords } from "./app/money-words.js?v=114";
+} from "./app/recurring.js?v=116";
+import { normalizeMoneyWords } from "./app/money-words.js?v=116";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -231,6 +234,390 @@ let observedState = null;
 const dirtyBases = {};
 const dirtyVersions = {};
 
+// ══════════════════════════════════════════════════════════════════
+// Notas trancadas (cofre) — ver src/note-vault.js
+// Enquanto destrancadas, as notas trancadas ficam com o conteúdo aberto
+// SÓ na memória (marcadas com _open). Toda saída do estado (aparelho,
+// nuvem, base de sincronização) passa por storableState(), que troca essas
+// notas pelo pacote cifrado. Ao trancar, o conteúdo sai da memória.
+// ══════════════════════════════════════════════════════════════════
+let vaultOpened = null;                 // chave das notas aberta { raw, key }
+const vaultCache = new Map();           // id → { sig, sealed, content }
+const vaultSealQueue = new Set();
+let vaultSealTimer = 0;
+let vaultSealRunning = null;
+
+function storableNotes(notes) {
+  if (!Array.isArray(notes)) return notes;
+  return notes.map((note) => {
+    if (!note || !note._open) return note;
+    const cached = vaultCache.get(note.id);
+    const sig = NoteVault.contentSignature(note);
+    if (cached && cached.sig === sig) return NoteVault.sealedNote(note, cached.sealed);
+    // Conteúdo mudou e o pacote novo ainda está sendo cifrado: grava o
+    // último pacote (nunca o texto aberto) e regrava em instantes.
+    queueVaultSeal(note.id);
+    return NoteVault.sealedNote(note, cached?.sealed || note.sealed);
+  });
+}
+function storableState(source) {
+  if (!source || !Array.isArray(source.notes) || !source.notes.some((note) => note?._open)) return source;
+  return { ...source, notes: storableNotes(source.notes) };
+}
+
+function queueVaultSeal(id) {
+  if (!vaultOpened) return;
+  vaultSealQueue.add(id);
+  clearTimeout(vaultSealTimer);
+  vaultSealTimer = setTimeout(() => { runVaultSeals(); }, 30);
+}
+async function runVaultSeals() {
+  if (vaultSealRunning) { await vaultSealRunning; if (!vaultSealQueue.size) return; }
+  vaultSealRunning = (async () => {
+    let sealedAny = false;
+    while (vaultSealQueue.size && vaultOpened) {
+      const ids = [...vaultSealQueue];
+      vaultSealQueue.clear();
+      for (const id of ids) {
+        const note = state.notes.find((item) => item.id === id && item._open);
+        if (!note || !vaultOpened) continue;
+        const sig = NoteVault.contentSignature(note);
+        if (vaultCache.get(id)?.sig === sig) continue;
+        const sealed = await NoteVault.sealContent(vaultOpened, note);
+        vaultCache.set(id, { sig, sealed, content: NoteVault.noteContent(JSON.parse(sig)) });
+        sealedAny = true;
+      }
+    }
+    if (sealedAny) saveState();
+  })();
+  try { await vaultSealRunning; } finally { vaultSealRunning = null; }
+}
+
+// Depois de uma leitura da nuvem: com o cofre aberto, as notas trancadas
+// que chegaram cifradas voltam a ter o conteúdo na memória.
+function hydrateVaultNotes(target) {
+  if (!vaultOpened || !Array.isArray(target?.notes)) return target;
+  let pending = false;
+  target.notes = target.notes.map((note) => {
+    if (!NoteVault.isLockedNote(note) || note._open) return note;
+    const cached = vaultCache.get(note.id);
+    if (cached && cached.sealed.ct === note.sealed.ct) return { ...note, ...cached.content, _open: true };
+    pending = true;
+    return note;
+  });
+  if (pending) setTimeout(() => { decryptLockedNotes().then((changed) => { if (changed) afterVaultNotesChanged(); }); }, 0);
+  return target;
+}
+
+async function decryptLockedNotes() {
+  if (!vaultOpened) return false;
+  let changed = false;
+  const opened = vaultOpened;
+  const next = [];
+  for (const note of state.notes) {
+    if (!NoteVault.isLockedNote(note) || note._open) { next.push(note); continue; }
+    try {
+      const content = await NoteVault.openContent(opened, note);
+      vaultCache.set(note.id, { sig: JSON.stringify(content), sealed: note.sealed, content });
+      next.push({ ...note, ...content, _open: true });
+      changed = true;
+    } catch {
+      next.push(note); // pacote de outra chave/corrompido: segue trancado
+    }
+  }
+  if (vaultOpened !== opened) return false;
+  // A lista pode ter mudado enquanto decifrava: aplica por id.
+  const byId = new Map(next.filter((note) => note._open).map((note) => [note.id, note]));
+  state.notes = state.notes.map((note) => (!note._open && byId.has(note.id) && byId.get(note.id).sealed?.ct === note.sealed?.ct ? byId.get(note.id) : note));
+  return changed;
+}
+
+function afterVaultNotesChanged() {
+  renderNotes();
+  // A nota aberta estava na tela "trancada": mostra o conteúdo.
+  if (ndCurrentNoteId && ndLockedView) openNoteDetail(ndCurrentNoteId);
+  updateVaultChrome();
+}
+
+function vaultExists() { return NoteVault.isVault(state?.noteVault); }
+function lockedNoteCount() { return (state?.notes || []).filter((note) => note?.locked).length; }
+function noteIsSealed(note) { return Boolean(note?.locked && !note._open); }
+
+// Destranca o cofre com a senha. Erro de senha vira mensagem amigável.
+async function openVaultWithPassword(password) {
+  try {
+    vaultOpened = await NoteVault.unlockVault(state.noteVault, password);
+  } catch (error) {
+    if (error?.code === "wrong-password") throw new Error("Senha incorreta. Tente de novo.");
+    throw new Error("Não foi possível abrir as notas trancadas.");
+  }
+  await decryptLockedNotes();
+  armVaultAutoLock();
+}
+
+// Trancar agora: termina de cifrar, tira o conteúdo da memória e da tela.
+async function lockVaultNow({ quiet = false } = {}) {
+  if (!vaultOpened) return;
+  if (ndCurrentNoteId && !ndLockedView && state.notes.find((n) => n.id === ndCurrentNoteId)?._open) flushNoteDetailSave({ persist: "now" });
+  state.notes.filter((note) => note._open).forEach((note) => vaultSealQueue.add(note.id));
+  await runVaultSeals();
+  state.notes = storableNotes(state.notes);
+  vaultOpened = null;
+  vaultCache.clear();
+  vaultSealQueue.clear();
+  clearTimeout(vaultIdleTimer);
+  saveState();
+  closeVaultSheet();
+  if (ndCurrentNoteId && noteIsSealed(state.notes.find((n) => n.id === ndCurrentNoteId))) openNoteDetail(ndCurrentNoteId);
+  renderNotes();
+  updateVaultChrome();
+  if (!quiet) showToast("Notas trancadas.");
+}
+
+// ── Trancar sozinho ────────────────────────────────────────────────
+// Como no iPhone: tranca depois de um tempo sem uso, quando o app fica
+// em segundo plano e sempre que a página é recarregada (a chave só vive
+// na memória).
+const VAULT_IDLE_MS = 5 * 60 * 1000;
+const VAULT_HIDDEN_MS = 60 * 1000;
+let vaultIdleTimer = 0;
+let vaultHiddenAt = 0;
+function armVaultAutoLock() {
+  clearTimeout(vaultIdleTimer);
+  if (!vaultOpened) return;
+  vaultIdleTimer = setTimeout(() => { lockVaultNow({ quiet: true }); }, VAULT_IDLE_MS);
+}
+["pointerdown", "keydown"].forEach((type) => document.addEventListener(type, () => { if (vaultOpened) armVaultAutoLock(); }, { capture: true, passive: true }));
+document.addEventListener("visibilitychange", () => {
+  if (!vaultOpened) return;
+  if (document.visibilityState === "hidden") vaultHiddenAt = Date.now();
+  else if (vaultHiddenAt && Date.now() - vaultHiddenAt >= VAULT_HIDDEN_MS) lockVaultNow({ quiet: true });
+  if (document.visibilityState === "visible") vaultHiddenAt = 0;
+});
+
+// ── Face ID / digital neste aparelho (WebAuthn com PRF) ─────────────
+function vaultBioKey() { return currentUser ? `pulsenote:vault-bio:${currentUser.uid}` : null; }
+function vaultBioRecord() {
+  try { const raw = localStorage.getItem(vaultBioKey()); return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+function vaultBioLabel() {
+  const ua = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "Usar Face ID";
+  if (/Mac OS X/.test(ua)) return "Usar Touch ID";
+  if (/Android/.test(ua)) return "Usar digital ou rosto";
+  if (/Windows/.test(ua)) return "Usar Windows Hello";
+  return "Usar biometria do aparelho";
+}
+async function vaultBioAvailable() {
+  try {
+    if (!window.PublicKeyCredential || !window.isSecureContext) return false;
+    return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+  } catch { return false; }
+}
+const b64u = {
+  enc(bytes) { let s = ""; new Uint8Array(bytes).forEach((b) => { s += String.fromCharCode(b); }); return btoa(s); },
+  dec(text) { const bin = atob(text); return Uint8Array.from(bin, (c) => c.charCodeAt(0)); },
+};
+async function vaultBioSecret(credentialId, salt) {
+  const assertion = await navigator.credentials.get({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)),
+    rpId: location.hostname,
+    allowCredentials: [{ type: "public-key", id: credentialId }],
+    userVerification: "required",
+    timeout: 60000,
+    extensions: { prf: { eval: { first: salt } } },
+  } });
+  const secret = assertion?.getClientExtensionResults?.()?.prf?.results?.first;
+  if (!secret) throw new Error("Este aparelho não liberou a biometria para as notas.");
+  return new Uint8Array(secret);
+}
+async function enrollVaultBio() {
+  if (!vaultOpened) throw new Error("Destranque as notas primeiro.");
+  const salt = crypto.getRandomValues(new Uint8Array(32));
+  const credential = await navigator.credentials.create({ publicKey: {
+    rp: { name: "PulseNote", id: location.hostname },
+    user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "Notas trancadas", displayName: "Notas trancadas" },
+    challenge: crypto.getRandomValues(new Uint8Array(32)),
+    pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },
+    timeout: 60000,
+    extensions: { prf: { eval: { first: salt } } },
+  } });
+  const ext = credential?.getClientExtensionResults?.()?.prf;
+  if (!ext || ext.enabled === false) throw new Error("Este aparelho ainda não permite usar a biometria nas notas. Use a senha.");
+  const rawId = new Uint8Array(credential.rawId);
+  const secret = ext.results?.first ? new Uint8Array(ext.results.first) : await vaultBioSecret(rawId, salt);
+  const box = await NoteVault.sealKeyForDevice(vaultOpened, secret);
+  localStorage.setItem(vaultBioKey(), JSON.stringify({ id: b64u.enc(rawId), salt: b64u.enc(salt), box, vault: state.noteVault?.createdAt || "" }));
+}
+async function openVaultWithBio() {
+  const record = vaultBioRecord();
+  if (!record) throw new Error("A biometria não está ligada neste aparelho.");
+  let secret;
+  try { secret = await vaultBioSecret(b64u.dec(record.id), b64u.dec(record.salt)); }
+  catch (error) { throw new Error(error?.name === "NotAllowedError" ? "" : (error?.message || "")); }
+  try { vaultOpened = await NoteVault.openKeyForDevice(record.box, secret); }
+  catch {
+    localStorage.removeItem(vaultBioKey());
+    throw new Error("A biometria deste aparelho ficou desatualizada. Entre com a senha e ligue de novo.");
+  }
+  await decryptLockedNotes();
+  armVaultAutoLock();
+}
+
+// Pede a senha (ou biometria) e destranca. true = destrancado.
+async function promptUnlockVault({ noteTitle = "" } = {}) {
+  if (vaultOpened) return true;
+  if (!vaultExists()) return false;
+  const bioOn = Boolean(vaultBioRecord()) && await vaultBioAvailable();
+  const ok = await askVaultPassword({
+    mode: "unlock",
+    noteTitle,
+    hint: state.noteVault?.hint || "",
+    bio: bioOn ? { label: vaultBioLabel(), auto: true, onUse: openVaultWithBio } : null,
+    onPassword: ({ password }) => openVaultWithPassword(password),
+  });
+  if (ok) afterVaultNotesChanged();
+  return Boolean(ok && vaultOpened);
+}
+
+// Cria a senha na primeira vez que alguém tranca uma nota.
+async function promptCreateVault() {
+  const bioCan = await vaultBioAvailable();
+  let wantsBio = false;
+  const ok = await askVaultPassword({
+    mode: "create",
+    bioOffer: bioCan ? { label: `${vaultBioLabel()} para destrancar` } : null,
+    onPassword: async ({ password, confirm, hint, biometric }) => {
+      const problem = NoteVault.passwordProblem(password, confirm);
+      if (problem) throw Object.assign(new Error(problem), { field: problem.includes("iguais") ? "pnVaultPw2" : "pnVaultPw" });
+      const { vault, opened } = await NoteVault.createVault(password, { hint });
+      state.noteVault = vault;
+      vaultOpened = opened;
+      wantsBio = biometric;
+      saveState();
+      armVaultAutoLock();
+    },
+  });
+  if (ok && wantsBio) {
+    try { await enrollVaultBio(); showToast(`${vaultBioLabel().replace(/^Usar /, "")} ligado para as notas.`); }
+    catch (error) { if (error?.message && error.name !== "NotAllowedError") showToast(error.message); }
+  }
+  return Boolean(ok && vaultOpened);
+}
+
+// Tranca a nota aberta no editor.
+async function lockNote(id) {
+  const current = state.notes.find((note) => note.id === id);
+  if (!current || current.locked) return;
+  if (current.draft) { showToast("Escreva algo e conclua a nota antes de trancar."); return; }
+  if (!vaultExists()) { if (!(await promptCreateVault())) return; }
+  else if (!vaultOpened && !(await promptUnlockVault())) return;
+  if (ndCurrentNoteId === id) flushNoteDetailSave({ persist: "idle" });
+  const note = state.notes.find((item) => item.id === id);
+  const sig = NoteVault.contentSignature(note);
+  const sealed = await NoteVault.sealContent(vaultOpened, note);
+  vaultCache.set(id, { sig, sealed, content: NoteVault.noteContent(note) });
+  state.notes = state.notes.map((item) => (item.id === id ? { ...item, locked: true, sealed, _open: true, updatedAt: new Date().toISOString() } : item));
+  saveState();
+  renderNotes();
+  if (ndCurrentNoteId === id) renderNoteDetailMeta(state.notes.find((item) => item.id === id));
+  updateVaultChrome();
+  showToast("Nota trancada. Ela some da tela quando as notas trancarem.", { actionLabel: "Trancar agora", onAction: () => lockVaultNow() });
+}
+
+async function unlockNoteForGood(id) {
+  const note = state.notes.find((item) => item.id === id);
+  if (!note?.locked) return;
+  if (!note._open && !(await promptUnlockVault({ noteTitle: note.title }))) return;
+  const ok = await confirmAction({ title: "Remover o cadeado desta nota?", message: "O conteúdo volta a ficar visível sem senha e a IA poderá ler esta nota de novo.", confirmLabel: "Remover cadeado", danger: false });
+  if (!ok) return;
+  state.notes = state.notes.map((item) => {
+    if (item.id !== id) return item;
+    const { sealed, _open, locked, ...rest } = item;
+    return { ...rest, updatedAt: new Date().toISOString() };
+  });
+  vaultCache.delete(id);
+  saveState();
+  renderNotes();
+  if (ndCurrentNoteId === id) renderNoteDetailMeta(state.notes.find((item) => item.id === id));
+  updateVaultChrome();
+  showToast("Cadeado removido.");
+}
+
+// Painel "Senha das notas".
+async function openVaultSettings() {
+  if (!vaultExists()) {
+    await confirmAction({ title: "Nenhuma senha criada", message: "Abra uma nota e toque em ⋮ › Trancar nota para criar a senha das notas.", confirmLabel: "Entendi", cancelLabel: "Fechar", danger: false });
+    return;
+  }
+  const bioCan = await vaultBioAvailable();
+  const bioOn = Boolean(vaultBioRecord());
+  const actions = [];
+  if (vaultOpened) actions.push({ id: "lock", icon: "lock", label: "Trancar agora", detail: "Esconde o conteúdo de todas as notas trancadas" });
+  else actions.push({ id: "unlock", icon: "key", label: "Destrancar notas", detail: "Mostra o conteúdo até você trancar de novo" });
+  if (bioCan) actions.push({ id: "bio", icon: "smile", label: vaultBioLabel(), detail: "Só neste aparelho", toggle: bioOn });
+  actions.push({ id: "change", icon: "pencil", label: "Alterar senha", detail: state.noteVault?.hint ? "Dica salva" : "" });
+  actions.push({ id: "forgot", icon: "alert", label: "Esqueci a senha", danger: true });
+  const choice = await vaultMenu({ unlocked: Boolean(vaultOpened), lockedCount: lockedNoteCount(), actions });
+  if (choice === "lock") await lockVaultNow();
+  else if (choice === "unlock") await promptUnlockVault();
+  else if (choice === "bio") {
+    if (bioOn) { localStorage.removeItem(vaultBioKey()); showToast("Biometria desligada neste aparelho."); }
+    else {
+      if (!vaultOpened && !(await promptUnlockVault())) return;
+      try { await enrollVaultBio(); showToast("Biometria ligada para as notas neste aparelho."); }
+      catch (error) { if (error?.message && error.name !== "NotAllowedError") showToast(error.message); }
+    }
+  } else if (choice === "change") {
+    await askVaultPassword({
+      mode: "change",
+      hint: state.noteVault?.hint || "",
+      onPassword: async ({ current, password, confirm, hint }) => {
+        let opened;
+        try { opened = await NoteVault.unlockVault(state.noteVault, current); }
+        catch { throw Object.assign(new Error("A senha atual não confere."), { field: "pnVaultOld" }); }
+        const problem = NoteVault.passwordProblem(password, confirm);
+        if (problem) throw Object.assign(new Error(problem), { field: problem.includes("iguais") ? "pnVaultPw2" : "pnVaultPw" });
+        state.noteVault = await NoteVault.rewrapVault(state.noteVault, opened, password, { hint });
+        saveState();
+        showToast("Senha das notas alterada.");
+      },
+    });
+  } else if (choice === "forgot") {
+    const count = lockedNoteCount();
+    if (!(await confirmVaultReset({ count }))) return;
+    await lockVaultNow({ quiet: true });
+    if (ndCurrentNoteId && state.notes.find((n) => n.id === ndCurrentNoteId)?.locked) closeNoteDetailUI();
+    state.notes = state.notes.filter((note) => !note.locked);
+    delete state.noteVault;
+    try { localStorage.removeItem(vaultBioKey()); } catch { /* sem armazenamento */ }
+    saveState();
+    renderNotes();
+    updateVaultChrome();
+    showToast(count ? "Notas trancadas apagadas. Tranque uma nota para criar a senha nova." : "Senha apagada.");
+  }
+  updateVaultChrome();
+}
+
+// Botão de cadeado no topo das notas: aparece quando existe cofre.
+function updateVaultChrome() {
+  const button = document.querySelector("#notesVaultBtn");
+  if (!button) return;
+  const show = vaultExists() && lockedNoteCount() > 0;
+  button.hidden = !show;
+  button.classList.toggle("is-open", Boolean(vaultOpened));
+  button.setAttribute("aria-label", vaultOpened ? "Trancar notas agora" : "Senha das notas");
+  button.title = vaultOpened ? "Trancar agora" : "Senha das notas";
+  // Menu ⋮ da nota aberta acompanha na hora (Trancar/Remover cadeado e
+  // "Senha das notas" assim que a senha existe).
+  const vaultItem = document.querySelector("#ndVaultBtn");
+  if (vaultItem) vaultItem.hidden = !vaultExists();
+  const current = ndCurrentNoteId ? state.notes.find((note) => note.id === ndCurrentNoteId) : null;
+  const lockItem = document.querySelector("#ndLockBtn span");
+  if (lockItem && current) lockItem.textContent = current.locked ? "Remover cadeado" : "Trancar nota";
+}
+
 function pendingSyncKey() {
   return currentUser ? `${BASE_STORAGE_KEY}:pending:${currentUser.uid}` : null;
 }
@@ -297,7 +684,7 @@ async function performSyncToServer() {
   // muitos anos de lançamentos), o Firestore recusa a escrita (limite de
   // 1 MiB por documento). Detectamos isso antes da tentativa; o cache local
   // continua atualizado e o motivo fica disponível no console de suporte.
-  const clean = stripUndefinedDeep(state);
+  const clean = stripUndefinedDeep(storableState(state));
   delete clean.fcmTokens;
   delete clean.serverNotifications;
   const basesAtStart = cloneState(dirtyBases);
@@ -306,7 +693,7 @@ async function performSyncToServer() {
   if (approxBytes > 900_000) {
     console.error("Não foi possível sincronizar: os dados excedem o limite seguro do documento do Firestore.");
     const key = getStorageKey();
-    if (key) localStorage.setItem(key, JSON.stringify(state));
+    if (key) localStorage.setItem(key, JSON.stringify(storableState(state)));
     window.dispatchEvent(new CustomEvent("pulsenote:synced", { detail: { ok: false, tooLarge: true } }));
     return;
   }
@@ -338,7 +725,7 @@ async function performSyncToServer() {
     }
     persistPendingSync();
     const key = getStorageKey();
-    if (key) localStorage.setItem(key, JSON.stringify(state));
+    if (key) localStorage.setItem(key, JSON.stringify(storableState(state)));
     _syncRetries = 0; // reset ao ter sucesso
     if (Object.keys(dirtyBases).length) scheduleSyncToServer();
     // Avisa quem mostra estado de salvamento (selo da nota aberta) que a
@@ -347,7 +734,7 @@ async function performSyncToServer() {
   } catch (err) {
     console.error("Erro ao salvar no Firestore:", err);
     const key = getStorageKey();
-    if (key) localStorage.setItem(key, JSON.stringify(state)); // nunca perde o dado localmente
+    if (key) localStorage.setItem(key, JSON.stringify(storableState(state))); // nunca perde o dado localmente
     // willRetry: ainda há nova tentativa automática (o selo segue "Salvando…");
     // sem ela, quem mostra estado de salvamento exibe "Erro ao salvar".
     window.dispatchEvent(new CustomEvent("pulsenote:synced", { detail: { ok: false, offline: !navigator.onLine, willRetry: navigator.onLine && _syncRetries < 3 } }));
@@ -413,7 +800,7 @@ const appReady = new Promise((resolve) => {
           getIdToken: async () => null,
         };
         state = createDesignPreviewState(designPreviewMode);
-        observedState = cloneState(state);
+        observedState = cloneState(storableState(state));
         // Gancho de QA só na demonstração em localhost (nunca em produção nem
         // nas prévias publicadas): os testes visuais trocam os dados fictícios.
         if (["localhost", "127.0.0.1"].includes(window.location.hostname)) {
@@ -474,7 +861,7 @@ const appReady = new Promise((resolve) => {
         if (parsed && typeof parsed === "object") state = normalizeState(parsed);
       } catch { /* cache corrompido — ignora e segue com defaults */ }
     }
-    observedState = cloneState(state);
+    observedState = cloneState(storableState(state));
     if (cached) {
       try {
         const pending = JSON.parse(localStorage.getItem(pendingSyncKey()) || "{}");
@@ -506,17 +893,17 @@ const appReady = new Promise((resolve) => {
         if (snapshot.exists()) {
           const remote = snapshot.data().data;
           if (remote && typeof remote === "object") {
-            state = normalizeState(Object.keys(dirtyBases).length
-              ? mergeDirtyState(remote, state, dirtyBases)
-              : remote);
-            observedState = cloneState(state);
+            state = hydrateVaultNotes(normalizeState(Object.keys(dirtyBases).length
+              ? mergeDirtyState(remote, storableState(state), dirtyBases)
+              : remote));
+            observedState = cloneState(storableState(state));
             const k = getStorageKey();
-            if (k) localStorage.setItem(k, JSON.stringify(state));
+            if (k) localStorage.setItem(k, JSON.stringify(storableState(state)));
           }
         } else {
           // Documento ainda não existe no Firestore para este usuário
           // (primeiro login dele). Cria agora com os dados padrão/cache atual.
-          setDoc(userDocRef, { data: stripUndefinedDeep(state), updatedAt: new Date().toISOString() })
+          setDoc(userDocRef, { data: stripUndefinedDeep(storableState(state)), updatedAt: new Date().toISOString() })
             .catch((err) => {
               console.error("Erro ao criar documento inicial:", err);
             });
@@ -530,6 +917,8 @@ const appReady = new Promise((resolve) => {
           else pendingWorkspaceRestore = state.preferredWorkspace;
         }
         renderAllUnlessEditingNote(); // re-renderiza com os dados confirmados do servidor
+        // Apelido trocado pelo WhatsApp ("me chama de …") já aparece na saudação.
+        if (bdNickname() !== lastHeadingNickname) { lastHeadingNickname = bdNickname(); applyViewHeading(activeView); }
         if (onboardingReady) getOnboarding()?.sync();
         if (firstSnapshotForUser && Object.keys(dirtyBases).length) scheduleSyncToServer();
         firstSnapshotForUser = false;
@@ -748,7 +1137,7 @@ const appTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "America
 // pelos dados reais do usuário DEPOIS que o Firebase confirma o login
 // (dentro do bloco onAuthStateChanged, em appReady) — nunca antes disso.
 let state = loadDefaultState();
-observedState = cloneState(state);
+observedState = cloneState(storableState(state));
 
 // Ponte para o notifications.js: como ele é um <script> normal (não um
 // módulo ES), não tem acesso direto às variáveis internas deste módulo.
@@ -1309,6 +1698,9 @@ function renderSettings() {
   const nameEl  = document.getElementById("settingsNameInput");
   const nickEl = document.getElementById("settingsNicknameInput");
   if (nickEl && document.activeElement !== nickEl) nickEl.value = bdNickname();
+  const altsEl = document.getElementById("settingsNicknameAltsInput");
+  if (altsEl && document.activeElement !== altsEl) altsEl.value = bdNicknameAlts().join(", ");
+  renderPulsinhoToneCard();
   const emailEl = document.getElementById("settingsUserEmail");
   const userNameEl = document.getElementById("settingsUserName");
   const preview = document.getElementById("settingsAvatarPreview");
@@ -1336,7 +1728,7 @@ function renderSettings() {
 // ============================================================
 // CONFIGURAÇÕES (quadro 10) — visão geral em cartões + detalhes em painel
 // ============================================================
-const ST_TITLES = { conta: "Conta", aparencia: "Aparência", plano: "Plano e cobrança", integracoes: "Integrações", inteligencia: "Inteligência", notificacoes: "Notificações", seguranca: "Segurança e dados" };
+const ST_TITLES = { conta: "Conta", aparencia: "Aparência", plano: "Plano e cobrança", integracoes: "Integrações", inteligencia: "Inteligência", pulsinho: "Jeito do Pulsinho", notificacoes: "Notificações", seguranca: "Segurança e dados" };
 let stBillingSummary = null;
 let stOpenKey = "";
 let stMovedHome = null;
@@ -1589,7 +1981,7 @@ function openSettingsSection(key) {
   stSpyHoldUntil = performance.now() + 900;
   if (!stOpenKey) stNavBeforeDrawer = document.querySelector(".st-nav-item.active")?.dataset.st || "conta";
   stSetActiveNav(key);
-  const inline = key === "aparencia" || key === "inteligencia";
+  const inline = key === "aparencia" || key === "inteligencia" || key === "pulsinho";
   if (inline && !stIsMobile()) {
     closeSettingsDrawer();
     stSetActiveNav(key);
@@ -1663,7 +2055,15 @@ function bindSettingsBoard() {
     const nav = event.target.closest("[data-st]");
     if (nav) return openSettingsSection(nav.dataset.st);
     const go = event.target.closest("[data-st-go]");
-    if (go) return openSettingsSection(go.dataset.stGo);
+    if (go) {
+      openSettingsSection(go.dataset.stGo);
+      // "Apelidos" (Jeito do Pulsinho) abre a Conta já no campo do apelido.
+      const focusId = go.dataset.stFocus;
+      if (focusId) setTimeout(() => document.getElementById(focusId)?.focus({ preventScroll: false }), stIsMobile() ? 300 : 60);
+      return;
+    }
+    const tone = event.target.closest("#stTone [data-tone]");
+    if (tone) return setPulsinhoTone(tone.dataset.tone);
     const proxy = event.target.closest("[data-st-proxy]");
     if (proxy) document.getElementById(proxy.dataset.stProxy)?.click();
   });
@@ -2266,18 +2666,30 @@ function bindSettingsView() {
   const nickHint = document.getElementById("settingsNicknameHint");
   const nickHintText = nickHint?.textContent || "";
   let nickHintTimer = 0;
+  const altsInput = document.getElementById("settingsNicknameAltsInput");
   function applyNickname() {
     const newNick = String(nickInput?.value || "").replace(/\s+/g, " ").trim();
     if (newNick && !NICKNAME_RE.test(newNick)) return { error: "Apelido: use só letras (até 24), sem números ou símbolos." };
-    if (newNick === bdNickname()) return { changed: false };
+    // Outros apelidos (até 2): o Pulsinho alterna com o principal.
+    const altsParsed = parseNicknameAlts(altsInput?.value || "", newNick);
+    if (altsParsed.invalid.length) return { error: `Outros apelidos: “${altsParsed.invalid[0]}” não vale — use só letras, separando por vírgula.`, field: altsInput };
+    if (altsParsed.alts.length && !newNick) return { error: "Preencha o apelido principal antes dos outros.", field: nickInput };
+    const newAlts = newNick ? altsParsed.alts : [];
+    const sameAlts = newAlts.join("|") === bdNicknameAlts().join("|");
+    if (newNick === bdNickname() && sameAlts) return { changed: false };
     if (newNick) state.nickname = newNick;
     else delete state.nickname;
+    if (newAlts.length) state.nicknameAlts = newAlts;
+    else delete state.nicknameAlts;
     saveState();
     syncToServer();
     renderAll();
+    applyViewHeading(activeView);
     if (nickHint) {
+      const also = newAlts.length ? ` (e às vezes de ${newAlts.join(" ou ")})` : "";
+      const cut = altsParsed.extra ? ` Guardei só os ${NICK_ALTS_MAX} primeiros outros apelidos.` : "";
       nickHint.textContent = newNick
-        ? `Salvo ✓ O Pulsinho já te chama de ${newNick} no app e no WhatsApp.`
+        ? `Salvo ✓ O Pulsinho já te chama de ${newNick}${also} no app e no WhatsApp.${cut}`
         : "Salvo ✓ O Pulsinho volta a te chamar pelo nome.";
       nickHint.classList.add("is-saved");
       clearTimeout(nickHintTimer);
@@ -2290,6 +2702,7 @@ function bindSettingsView() {
     const result = applyNickname();
     if (result.error) showSettingsMsg(result.error, "error");
   });
+  altsInput?.addEventListener("change", () => nickInput?.dispatchEvent(new Event("change")));
 
   // ── Salvar nome ─────────────────────────────────────────────────
   document.getElementById("settingsNameForm").addEventListener("submit", async (e) => {
@@ -2300,7 +2713,7 @@ function bindSettingsView() {
     const nickResult = applyNickname();
     if (nickResult.error) {
       showSettingsMsg(nickResult.error, "error");
-      nickInput?.focus();
+      (nickResult.field || nickInput)?.focus();
       return;
     }
     try {
@@ -2699,6 +3112,8 @@ function normalizeState(parsed) {
     parsed.appReminderOptIn = parsed.fcmTokens.length > 0;
   }
   if (!["auto", "openai", "anthropic"].includes(parsed.aiProviderPreference)) parsed.aiProviderPreference = "auto";
+  if (parsed.pulsinhoTone && !PULSINHO_TONES[parsed.pulsinhoTone]) delete parsed.pulsinhoTone;
+  if (parsed.nicknameAlts && !Array.isArray(parsed.nicknameAlts)) delete parsed.nicknameAlts;
   if (typeof parsed.aiReadNotes !== "boolean") parsed.aiReadNotes = true;
   // Preferências de aviso (4 categorias) e configuração inicial. Contas antigas
   // não têm esses campos: avisos ficam todos ligados (como sempre foi) e quem
@@ -2981,14 +3396,17 @@ function mountDesignPreviewToggle() {
 // Salva mudanças localmente de imediato e agenda o envio para o Firestore
 // (debounce de 1.2s — evita gravar a cada tecla digitada, por exemplo)
 function saveState({ skipSpaceSync = false } = {}) {
-  for (const field of changedStateKeys(observedState, state, SERVER_OWNED_FIELDS)) {
+  // Notas trancadas abertas na memória viram o pacote cifrado aqui: nada
+  // do conteúdo delas chega ao aparelho (localStorage) nem à nuvem.
+  const stored = storableState(state);
+  for (const field of changedStateKeys(observedState, stored, SERVER_OWNED_FIELDS)) {
     if (!(field in dirtyBases)) dirtyBases[field] = cloneState(observedState?.[field]);
     dirtyVersions[field] = (dirtyVersions[field] || 0) + 1;
   }
-  observedState = cloneState(state);
+  observedState = cloneState(stored);
   persistPendingSync();
   const key = getStorageKey();
-  if (key) localStorage.setItem(key, JSON.stringify(state));
+  if (key) localStorage.setItem(key, JSON.stringify(stored));
   // Só agenda sync se já temos usuário autenticado e verificado.
   // Sem esse guard, calls do renderAll() durante inicialização
   // disparavam tentativas inválidas de sync antes da sessão estar pronta.
@@ -4662,7 +5080,34 @@ function resolvePulsinhoTaskTwin(taskId, choice) {
   renderPulsinhoConversation();
 }
 
+// "me chama de …" / "modo carinhoso" na conversa: o servidor devolve o
+// que mudou e o app grava aqui (mesmos campos do WhatsApp e de Configurações).
+function applyPulsinhoProfile(profile) {
+  if (!profile || typeof profile !== "object") return false;
+  let changed = false;
+  if ("nickname" in profile) {
+    const nick = String(profile.nickname || "").replace(/\s+/g, " ").trim();
+    if (nick && NICKNAME_RE.test(nick)) state.nickname = nick;
+    else delete state.nickname;
+    const alts = nick ? parseNicknameAlts((Array.isArray(profile.nicknameAlts) ? profile.nicknameAlts : []).join(","), nick).alts : [];
+    if (alts.length) state.nicknameAlts = alts;
+    else delete state.nicknameAlts;
+    changed = true;
+  }
+  if (profile.pulsinhoTone && PULSINHO_TONES[profile.pulsinhoTone]) {
+    state.pulsinhoTone = profile.pulsinhoTone;
+    changed = true;
+  }
+  if (!changed) return false;
+  saveState();
+  syncToServer();
+  renderAll();
+  applyViewHeading(activeView); // "Bom dia, Dodô!" na hora, sem trocar de tela
+  return true;
+}
+
 function handlePulsinhoPayload(payload) {
+  applyPulsinhoProfile(payload?.profile);
   const actions = Array.isArray(payload?.actions) ? payload.actions : [];
   const needsConfirm = (action) => action.risk !== "auto" || action.lowConfidence;
   const autos = actions.filter((action) => !needsConfirm(action));
@@ -4929,7 +5374,7 @@ async function loadFinanceSpaces({ silent = false } = {}) {
     // A leitura do servidor é a nova base, não uma edição local. Assim o
     // próximo salvamento de uma nota pessoal não tenta copiar os dados do
     // espaço compartilhado para o documento privado do usuário.
-    observedState = cloneState(state);
+    observedState = cloneState(storableState(state));
     if (isSharedFinanceWorkspace(activeWorkspaceId) === false && !["personal", "couple", "family", "business"].includes(activeWorkspaceId)) activeWorkspaceId = "personal";
     renderFinanceWorkspaceOptions();
     if (pendingWorkspaceRestore) {
@@ -6579,6 +7024,64 @@ function bdNickname() {
   return NICKNAME_RE.test(nick) ? nick : "";
 }
 
+// Outros apelidos salvos (Configurações ou "me chama de A ou B").
+function bdNicknameAlts() {
+  const main = bdNickname();
+  if (!main) return [];
+  return parseNicknameAlts((Array.isArray(state?.nicknameAlts) ? state.nicknameAlts : []).join(","), main).alts;
+}
+
+// ── Jeito do Pulsinho (nível de intimidade) ──────────────────────
+// Escolhido aqui ou pelo WhatsApp ("modo carinhoso"); a IA e as respostas
+// prontas dos dois canais leem state.pulsinhoTone.
+function currentPulsinhoTone() {
+  return normalizePulsinhoTone(state?.pulsinhoTone);
+}
+function renderPulsinhoToneCard({ animate = false } = {}) {
+  const card = document.getElementById("stTone");
+  if (!card) return;
+  const toneId = currentPulsinhoTone();
+  const tone = PULSINHO_TONES[toneId];
+  const nick = bdNickname();
+  const callName = nick || (getUser()?.name || "").trim().split(/\s+/)[0] || "";
+  card.dataset.tone = toneId;
+  card.querySelectorAll("[data-tone]").forEach((button) => {
+    const on = button.dataset.tone === toneId;
+    button.classList.toggle("active", on);
+    button.setAttribute("aria-checked", on ? "true" : "false");
+    button.tabIndex = on ? 0 : -1;
+  });
+  const hello = document.getElementById("stToneHello");
+  const example = document.getElementById("stToneExample");
+  if (hello) hello.textContent = tone.hello(callName);
+  if (example) example.textContent = tone.example(callName);
+  const traits = document.getElementById("stToneTraits");
+  if (traits) traits.innerHTML = tone.traits.map((t) => `<li>${escapeHtml(t)}</li>`).join("");
+  const nickEl = document.getElementById("stToneNick");
+  if (nickEl) nickEl.textContent = callName || "seu nome";
+  const altsEl = document.getElementById("stToneAlts");
+  const alts = bdNicknameAlts();
+  if (altsEl) altsEl.textContent = alts.length ? ` · às vezes ${alts.join(" ou ")}` : nick ? "" : " (sem apelido)";
+  const sub = document.getElementById("stToneNavSub");
+  if (sub) sub.textContent = `${tone.label} ${tone.emoji}${nick ? ` · te chama de ${nick}` : ""}`;
+  if (animate && !prefersReducedMotion()) {
+    const phone = card.querySelector(".st-tone-phone");
+    phone?.classList.remove("is-replay");
+    void phone?.offsetWidth;
+    phone?.classList.add("is-replay");
+  }
+}
+function setPulsinhoTone(toneId) {
+  const next = normalizePulsinhoTone(toneId);
+  if (next === currentPulsinhoTone() && state.pulsinhoTone) return renderPulsinhoToneCard({ animate: true });
+  state.pulsinhoTone = next;
+  saveState();
+  syncToServer();
+  renderPulsinhoToneCard({ animate: true });
+  const tone = PULSINHO_TONES[next];
+  showToast(`Pulsinho no jeito ${tone.label} ${tone.emoji} — no app e no WhatsApp.`);
+}
+
 function bdFirstName() {
   return bdNickname() || (getUser()?.name || "Usuário").trim().split(/\s+/)[0] || "Usuário";
 }
@@ -6646,7 +7149,9 @@ function viewHeadingGlyph(view, hour) {
   return "";
 }
 
+let lastHeadingNickname = "";
 function applyViewHeading(view) {
+  lastHeadingNickname = bdNickname();
   const first = bdFirstName();
   const hour = new Date().getHours();
   const greeting = greetingForHour(hour);
@@ -11216,7 +11721,8 @@ function renderNotes() {
   // Rascunhos que ficaram para trás (app fechado no meio): viram nota ou
   // somem. O rascunho aberto agora não aparece na biblioteca.
   state.notes.filter((note) => note.draft && note.id !== ndCurrentNoteId).forEach((note) => finalizeNoteDraft(note.id));
-  let notes = state.notes.filter((note) => !note.draft && (!q || ["title", "description", "category", "folder", "goal"].some((field) => String(note[field] || "").toLowerCase().includes(q))));
+  // Nota trancada: a busca olha só o título (o conteúdo é segredo).
+  let notes = state.notes.filter((note) => !note.draft && (!q || (note.locked ? ["title", "folder"] : ["title", "description", "category", "folder", "goal"]).some((field) => String(note[field] || "").toLowerCase().includes(q))));
   if (filter === "favorite") notes = notes.filter((note) => note.favorite);
   if (["Alta", "Urgente"].includes(filter)) notes = notes.filter((note) => note.priority === filter);
   if (notesFolderFilter !== "all") notes = notes.filter((note) => ((note.folder || "").trim() || "Sem pasta") === notesFolderFilter);
@@ -11247,6 +11753,7 @@ function renderNotes() {
     if (!ndCurrentNoteId && notes.length && activeView === "notes") openNoteDetail(notes[0].id);
   }
   if (empty) empty.hidden = Boolean(ndCurrentNoteId);
+  updateVaultChrome();
 }
 
 // Pastas: "Todas (n)", uma por pasta (com contagem) e "+ Pasta".
@@ -11288,14 +11795,19 @@ function renderNoteCard(note, searchQuery) {
     : highlightMatch(escapeHtml(note.description || ""), searchQuery).replace(/\n/g, "<br>");
   const selected = note.id === ndCurrentNoteId && notesPanelMode();
   const complete = items.length > 0 && done === items.length;
-  return `<article class="bn-card bn-card--${prio}${selected ? " is-selected" : ""}" style="--nc:var(--np-${prio})" data-note-id="${note.id}" tabindex="0" role="button" aria-label="Abrir nota ${escapeHtml(note.title || "")}" onclick="openNoteDetail('${note.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openNoteDetail('${note.id}')}">
+  const sealed = noteIsSealed(note);
+  const lockBadge = note.locked ? `<span class="bn-card-lock${sealed ? "" : " is-open"}" title="${sealed ? "Nota trancada" : "Nota trancada (aberta agora)"}">${bdIcon("lock")}<span class="sr-only">${sealed ? "Trancada" : "Destrancada"}</span></span>` : "";
+  const body = sealed
+    ? `<div class="bn-card-body bn-card-body--locked">${bdIcon("lock")}<span>Nota trancada</span></div>`
+    : preview ? `<div class="bn-card-body">${preview}</div>` : "";
+  return `<article class="bn-card bn-card--${prio}${selected ? " is-selected" : ""}${note.locked ? " is-locked" : ""}" style="--nc:var(--np-${prio})" data-note-id="${note.id}" tabindex="0" role="button" aria-label="Abrir nota ${escapeHtml(note.title || "")}" onclick="openNoteDetail('${note.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openNoteDetail('${note.id}')}">
     <header>
       <span class="bn-card-ico">${bdIcon(noteIconFor(note))}</span>
       <span class="bn-prio-chip">${bdIcon(prio === "urgente" ? "alert" : "flag")}${escapeHtml(notePriorityLabel(note.priority))}</span>
       <button type="button" class="bn-star${note.favorite ? " is-on" : ""}" onclick="event.stopPropagation(); toggleFavorite('${note.id}')" aria-pressed="${!!note.favorite}" aria-label="${note.favorite ? "Remover dos favoritos" : "Favoritar"}"><svg class="i" ${note.favorite ? 'fill="currentColor"' : ""}><use href="#i-star"/></svg></button>
     </header>
-    <h4>${titleHtml}</h4>
-    ${preview ? `<div class="bn-card-body">${preview}</div>` : ""}
+    <h4>${lockBadge}${titleHtml}</h4>
+    ${body}
     <footer>
       ${items.length ? `<span class="bn-card-check${complete ? " is-complete" : ""}">${bdIcon(complete ? "check-circle" : "check")}${done}/${items.length}</span>` : "<span></span>"}
       <span class="bn-when">${escapeHtml(noteWhen(note, { capital: true }))}</span>
@@ -11375,6 +11887,7 @@ function highlightMatch(safeHtml, query) {
 function exportNoteMarkdown(id) {
   const note = state.notes.find((n) => n.id === id);
   if (!note) return;
+  if (noteIsSealed(note)) { showToast("Destranque a nota para exportar."); return; }
   let md = `# ${note.title}\n\n`;
   if (note.tags?.length) md += note.tags.map((t) => `#${t}`).join(" ") + "\n\n";
   if (note.description) md += `${note.description}\n\n`;
@@ -11462,6 +11975,8 @@ function deleteNoteForGood(id) {
 // WhatsApp continuarem funcionando sem precisar de migração.
 // ══════════════════════════════════════════════════════════════════
 let ndCurrentNoteId = null;
+// Nota trancada aberta sem a senha: mostra só o cadeado e o título.
+let ndLockedView = false;
 
 // Só passamos pro contenteditable o que a gente mesmo gerou (negrito,
 // itálico e destaque de cor) — filtra qualquer outra tag/atributo que
@@ -12089,7 +12604,7 @@ function bindKeyboardViewportRepair() {
 let ndSavedAt = null;
 let ndDirty = false;
 function flushNoteDetailSave({ persist = "idle" } = {}) {
-  if (!ndCurrentNoteId) return false;
+  if (!ndCurrentNoteId || ndLockedView) return false;
   const wasDirty = ndDirty;
   ndDirty = false;
   const title = document.querySelector("#ndTitle").value.trim() || "Sem título";
@@ -12117,6 +12632,29 @@ function flushNoteDetailSave({ persist = "idle" } = {}) {
   if (persist === "now") { notePersistQueued = false; saveState(); }
   else queueNotePersist();
   return true;
+}
+
+// Nota trancada sem a senha: o painel mostra o cadeado no lugar do
+// conteúdo (que nem chega à tela — o corpo é preenchido vazio).
+function setNdLockedView(note) {
+  const sealed = noteIsSealed(note);
+  ndLockedView = sealed;
+  document.querySelector("#noteDetailModal .bn-detail")?.classList.toggle("is-locked", sealed);
+  const panel = document.querySelector("#ndLocked");
+  if (panel) panel.hidden = !sealed;
+  if (sealed) {
+    const title = document.querySelector("#ndLockedTitle");
+    if (title) title.textContent = note.title && note.title !== "Sem título" ? note.title : "Nota trancada";
+    const art = document.querySelector("#ndLockedArt");
+    if (art && !art.firstElementChild) art.innerHTML = padlockSvg();
+  }
+  const lockBtn = document.querySelector("#ndLockBtn");
+  if (lockBtn && note) {
+    lockBtn.hidden = Boolean(note.draft);
+    lockBtn.querySelector("span").textContent = note.locked ? "Remover cadeado" : "Trancar nota";
+  }
+  const vaultBtn = document.querySelector("#ndVaultBtn");
+  if (vaultBtn) vaultBtn.hidden = !vaultExists();
 }
 
 // Cabeçalho da nota aberta: pasta, prioridade (toque para trocar) e
@@ -12387,6 +12925,7 @@ function openNoteDetail(id) {
   const switching = Boolean(ndCurrentNoteId);
   ndCurrentNoteId = id;
   ndChecklistAdding = false;
+  setNdLockedView(note);
   document.querySelector("#ndMenu")?.setAttribute("hidden", "");
   document.querySelector("#ndMenuBtn")?.setAttribute("aria-expanded", "false");
   setNdPanel(null);
@@ -12556,6 +13095,7 @@ function closeNoteDetailUI() {
   unlockBackgroundScroll();
   ndRememberPosition(ndCurrentNoteId);
   ndCurrentNoteId = null;
+  setNdLockedView(null);
   const emptyPanel = document.querySelector("#noteDetailEmpty");
   if (emptyPanel) emptyPanel.hidden = false;
 }
@@ -12879,6 +13419,23 @@ function bindNoteDetail() {
 
   document.querySelector("#ndMoreFieldsBtn").addEventListener("click", () => {
     if (ndCurrentNoteId) openNoteFolderSheet(ndCurrentNoteId);
+  });
+
+  // ── Notas trancadas ──
+  document.querySelector("#ndLockBtn")?.addEventListener("click", () => {
+    if (!ndCurrentNoteId) return;
+    const note = state.notes.find((n) => n.id === ndCurrentNoteId);
+    if (note?.locked) unlockNoteForGood(note.id);
+    else if (note) lockNote(note.id);
+  });
+  document.querySelector("#ndVaultBtn")?.addEventListener("click", () => { openVaultSettings(); });
+  document.querySelector("#ndUnlockBtn")?.addEventListener("click", () => {
+    const note = state.notes.find((n) => n.id === ndCurrentNoteId);
+    promptUnlockVault({ noteTitle: note?.title && note.title !== "Sem título" ? note.title : "" });
+  });
+  document.querySelector("#notesVaultBtn")?.addEventListener("click", () => {
+    if (vaultOpened) lockVaultNow();
+    else promptUnlockVault();
   });
 
   // ── Abas Anotação | Checklist ──
