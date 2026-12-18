@@ -24,6 +24,8 @@ const { normalizeActions, ACTION_TYPES, formatWhen, money, addDays } = require("
 const { categoryHabits } = require("./financeCategories");
 const H = require("./habits");
 const { readableNotes, lockedNoteTitles } = require("./lockedNotes");
+const { toneOf, normalizeTone, tonePromptBlock } = require("./pulsinhoTone");
+const { nicknameAlts } = require("./nickname");
 
 const TIME_ZONE = "America/Sao_Paulo";
 const NAVIGATION_TARGETS = new Set(["dashboard", "finances", "planner", "notes", "settings", "profile"]);
@@ -168,49 +170,115 @@ function dayBrief(state, { today, time, hour }) {
 const GREETING_WORDS = { morning: "Bom dia", afternoon: "Boa tarde", night: "Boa noite" };
 const GREETING_EMOJI = { morning: "☀️", afternoon: "🌤️", night: "🌙", hi: "👋" };
 
-function greetingLine(kind, name, seed) {
+// Cumprimento no jeito escolhido (api/_lib/pulsinhoTone.js).
+const HELLO_BY_TONE = {
+  profissional: ["Olá"],
+  amigavel: ["Oi", "Olá", "E aí"],
+  parceiro: ["E aí", "Fala", "Opa"],
+  carinhoso: ["Oi", "Oii", "Olá"],
+};
+function greetingLine(kind, name, seed, tone = "amigavel") {
+  const t = normalizeTone(tone);
   const who = name ? `, ${name}` : "";
-  if (GREETING_WORDS[kind]) return `${GREETING_WORDS[kind]}${who}! ${GREETING_EMOJI[kind]}`;
-  return `${seededPick(["Oi", "Olá", "E aí"], seed)}${who}! ${GREETING_EMOJI.hi}`;
+  if (t === "profissional") return GREETING_WORDS[kind] ? `${GREETING_WORDS[kind]}${who}.` : `Olá${who}.`;
+  const emoji = t === "carinhoso" ? (kind === "night" ? "🌙💜" : "💜") : t === "parceiro" && !GREETING_WORDS[kind] ? "🤙" : GREETING_EMOJI[kind] || GREETING_EMOJI.hi;
+  if (GREETING_WORDS[kind]) return `${GREETING_WORDS[kind]}${who}! ${emoji}`;
+  return `${seededPick(HELLO_BY_TONE[t], seed)}${who}! ${emoji}`;
+}
+
+// Nome usado numa resposta pronta: o apelido principal na maioria das
+// vezes e, de vez em quando, um dos outros apelidos salvos.
+function pickCallName(name, state, seed) {
+  const main = firstName(name);
+  if (!main || !isNickname(name)) return main;
+  const alts = nicknameAlts(state);
+  return alts.length ? seededPick([main, main, ...alts], `${seed}|nick`) : main;
 }
 
 const CAPABILITIES = "Pode falar do seu jeito: eu registro gastos e receitas (“gastei 32 no almoço”), crio tarefas e lembretes (“me lembra de pagar a luz sexta às 9h”), marco compromissos, anoto ideias, monto e marco checklists (“lista de mercado: leite e pão”, “peguei o leite”), acompanho seus hábitos (“fiz academia”, “bebi 2 copos”) e troco o ícone ou a meta deles, respondo dúvidas sobre suas finanças e sua agenda e, pelo WhatsApp, te mando relatórios e documentos em PDF na hora. E também dá pra só conversar 😉";
 
+// Respostas prontas de cada jeito. {w} vira ", Apelido" (ou nada).
+const SMALL_TALK_LINES = {
+  profissional: {
+    ask: ["Como posso ajudar?", "Em que posso ajudar agora?", "O que deseja organizar?"],
+    howAreYouBack: ["Tudo certo por aqui, obrigado. E com você?", "Tudo bem por aqui. E com você?"],
+    howAreYou: ["Tudo certo por aqui{w}, obrigado. Em que posso ajudar?", "Tudo bem{w}, obrigado por perguntar. E com você?"],
+    thanks: ["Por nada{w}. Estou à disposição.", "Disponha{w}.", "De nada{w}. Qualquer coisa, é só chamar."],
+    bye: ["Até mais{w}.", "Até logo{w}. Estou à disposição."],
+    night: "Boa noite{w}. Até amanhã.",
+    laugh: ["😄", "Que bom. Precisando, estou aqui."],
+    ack: ["Combinado.", "Certo.", "Perfeito. Estou à disposição."],
+    praise: ["Obrigado{w}. Fico feliz em ajudar.", "Agradeço{w}. Conte comigo."],
+    help: "Claro{w}. ",
+  },
+  amigavel: {
+    ask: ["Como posso te ajudar?", "Em que posso ajudar agora?", "Bora organizar alguma coisa?", "Quer que eu te ajude com algo?"],
+    howAreYouBack: ["Tudo ótimo por aqui, e com você?", "Por aqui tudo certo! E com você, como estão as coisas?", "Tô ótimo, obrigado por perguntar! E você?"],
+    howAreYou: ["Tudo ótimo por aqui{w}, obrigado por perguntar! 😊 E com você?", "Tô bem demais{w}! 😊 E você, como está?", "Por aqui tudo certo{w}! Pronto pra ajudar. E com você, tudo bem?"],
+    thanks: ["Imagina{w}! Conta comigo 💜", "Por nada{w}! Sempre que precisar, é só chamar 😉", "De nada{w}! Tô por aqui."],
+    bye: ["Até mais{w}! 👋", "Falou{w}! Qualquer coisa, é só chamar 😉", "Até logo{w}! Tô por aqui."],
+    night: "Boa noite{w}! Descansa bem 🌙",
+    laugh: ["😄", "Haha 😄", "😂 Precisando, tô aqui!"],
+    ack: ["Combinado! 👍", "Beleza! Qualquer coisa, é só chamar.", "Fechado! 😉", "Perfeito! Tô por aqui se precisar."],
+    praise: ["Que bom ouvir isso{w}! 💜 Fico feliz em ajudar.", "Assim eu fico sem graça 😊 Obrigado{w}!", "Valeu{w}! Bora juntos 💪"],
+    help: "Claro{w}! ",
+  },
+  parceiro: {
+    ask: ["Bora resolver o que hoje?", "Manda aí, o que a gente faz?", "Qual é a missão de agora?", "Tô contigo, manda!"],
+    howAreYouBack: ["Tudo em cima por aqui! E aí, como cê tá?", "De boa por aqui! E contigo, tudo certo?"],
+    howAreYou: ["Tudo em cima{w}! 🤙 E contigo?", "De boa por aqui{w}! E aí, como cê tá?", "Melhor agora que você apareceu{w} 😎 E você?"],
+    thanks: ["Tamo junto{w}! 🤙", "Que isso{w}, é nóis! 💪", "Precisando, é só chamar{w}! 😉"],
+    bye: ["Falou{w}! 🤙", "Valeu{w}, até mais! 👊", "Tmj{w}! Qualquer coisa, chama."],
+    night: "Boa noite{w}! Descansa que amanhã tem mais 🌙",
+    laugh: ["😂😂", "Kkkk 😄", "Haha, boa! 😂"],
+    ack: ["Fechou! 🤙", "Show! 👊", "Beleza, tamo junto!", "Demorou! 😎"],
+    praise: ["Aí sim{w}! Valeu demais 💪", "Assim você me deixa todo bobo{w} 😎", "Tamo junto nessa{w}! 🤙"],
+    help: "Bora{w}! ",
+  },
+  carinhoso: {
+    ask: ["No que posso te ajudar hoje?", "Me conta: como posso te ajudar?", "Tô aqui pra você, é só pedir 💜", "Vamos organizar seu dia juntos?"],
+    howAreYouBack: ["Tô ótimo, e mais feliz agora que você apareceu! E você, como tá?", "Tudo bem por aqui! E com você, meu bem, como estão as coisas?"],
+    howAreYou: ["Tô ótimo{w}, obrigado por perguntar 💜 E você, como tá de verdade?", "Tudo bem por aqui{w}! E com você? Me conta 💜", "Feliz em falar com você{w}! E você, tá bem?"],
+    thanks: ["Imagina{w}! É sempre um prazer 💜", "De coração, por nada{w}! Tô aqui pra você 💜", "Sempre que precisar{w}, tô aqui 💜"],
+    bye: ["Até logo{w}! Se cuida, viu? 💜", "Tchau{w}! Tô aqui quando precisar 💜", "Até mais{w}! Um abraço 🤗"],
+    night: "Boa noite{w}! Descansa bem, você merece 🌙💜",
+    laugh: ["Haha 😄💜", "😂 Adoro quando você ri!", "Hihi 😄"],
+    ack: ["Combinado{w}! 💜", "Tudo certo, meu bem! 💜", "Perfeito! Tô aqui se precisar 💜"],
+    praise: ["Ownn, obrigado{w}! 💜 Você é demais também.", "Assim eu fico todo bobo 🥰 Obrigado{w}!", "Que lindo ouvir isso{w}! Bora juntos 💜"],
+    help: "Claro{w}! 💜 ",
+  },
+};
+
 function buildSmallTalkReply(small, { name, state, now, channel, seed }) {
-  const n = firstName(name);
-  const who = n ? `, ${n}` : "";
+  const tone = toneOf(state);
+  const L = SMALL_TALK_LINES[tone];
   const s = `${seed}|${small.kind}`;
+  const n = pickCallName(name, state, s);
+  const fill = (text) => String(text).replace("{w}", n ? `, ${n}` : "");
+  const pick = (list) => fill(seededPick(list, s));
   switch (small.kind) {
     case "greeting": {
-      const opener = greetingLine(small.greeting, n, s);
+      const opener = greetingLine(small.greeting, n, s, tone);
       const brief = dayBrief(state, now);
-      if (small.howAreYou) {
-        return `${opener} ${seededPick(["Tudo ótimo por aqui, e com você?", "Por aqui tudo certo! E com você, como estão as coisas?", "Tô ótimo, obrigado por perguntar! E você?"], s)} ${brief}`;
-      }
-      return `${opener} ${brief} ${seededPick(["Como posso te ajudar?", "Em que posso ajudar agora?", "Bora organizar alguma coisa?", "Quer que eu te ajude com algo?"], s)}`;
+      if (small.howAreYou) return `${opener} ${fill(seededPick(L.howAreYouBack, s))} ${brief}`;
+      return `${opener} ${brief} ${fill(seededPick(L.ask, s))}`;
     }
     case "howAreYou":
-      return seededPick([
-        `Tudo ótimo por aqui${who}, obrigado por perguntar! 😊 E com você?`,
-        `Tô bem demais${who}! 😊 E você, como está?`,
-        `Por aqui tudo certo${who}! Pronto pra ajudar. E com você, tudo bem?`,
-      ], s);
+      return pick(L.howAreYou);
     case "thanks":
-      return seededPick([`Imagina${who}! Conta comigo 💜`, "Por nada! Sempre que precisar, é só chamar 😉", `De nada${who}! Tô por aqui.`], s);
+      return pick(L.thanks);
     case "bye":
-      return now.hour >= 19 || now.hour < 4
-        ? `Boa noite${who}! Descansa bem 🌙`
-        : seededPick([`Até mais${who}! 👋`, "Falou! Qualquer coisa, é só chamar 😉", `Até logo${who}! Tô por aqui.`], s);
+      return now.hour >= 19 || now.hour < 4 ? fill(L.night) : pick(L.bye);
     case "laugh":
-      return seededPick(["😄", "Haha 😄", "😂 Precisando, tô aqui!"], s);
+      return pick(L.laugh);
     case "ack":
-      return seededPick(["Combinado! 👍", "Beleza! Qualquer coisa, é só chamar.", "Fechado! 😉", "Perfeito! Tô por aqui se precisar."], s);
+      return pick(L.ack);
     case "praise":
-      return seededPick(["Que bom ouvir isso! 💜 Fico feliz em ajudar.", "Assim eu fico sem graça 😊 Obrigado!", `Valeu${who}! Bora juntos 💪`], s);
+      return pick(L.praise);
     case "identity":
       return `Eu sou o Pulsinho 💜, o assistente do PulseNote. ${CAPABILITIES}`;
     case "help":
-      return `${n ? `Claro, ${n}! ` : "Claro! "}${CAPABILITIES}`;
+      return `${fill(L.help)}${CAPABILITIES}`;
     default:
       return "";
   }
@@ -398,7 +466,7 @@ function buildBrainContext(state, { now, workspaceId, workspaceName = "", lastFi
   };
 }
 
-function buildSystemPrompt({ name, now, channel, context, categories, facts = null, webAvailable = false }) {
+function buildSystemPrompt({ name, now, channel, context, categories, facts = null, webAvailable = false, tone = "amigavel", altNames = [] }) {
   const categoryLines = asArray(categories).map((c) => `${c.id} (${c.type}): ${c.label}`).join("\n");
   const n = firstName(name);
   const channelRule = channel === "whatsapp"
@@ -414,10 +482,13 @@ function buildSystemPrompt({ name, now, channel, context, categories, facts = nu
     : `ARQUIVOS
 • Aqui no chat do app você não envia arquivos nem imagens. Para relatório em PDF, oriente: Finanças → Exportar (gera o PDF do mês). Pelo WhatsApp, o Pulsinho envia o PDF direto na conversa.
 • PROIBIDO prometer algo para depois ("estou gerando", "já te mando", "vou te passar o link").`;
-  return `Você é o Pulsinho 💜, o assistente do PulseNote (app brasileiro de produtividade e finanças pessoais). Você é simpático, leve, prestativo e fala como um amigo próximo — português do Brasil, natural, informal na medida certa, nunca robótico.
-${n ? (isNickname(name)
-  ? `A pessoa pediu para ser chamada de "${n}" (apelido escolhido por ela). Sempre que usar o nome dela, use exatamente "${n}", de vez em quando e sem exagero. Nunca use o nome da conta nem outro nome que apareça na conversa recente ou nos dados.`
-  : `A pessoa se chama ${n}. Use o nome de vez em quando, sem exagero.`) : ""}
+  const nick = isNickname(name);
+  return `Você é o Pulsinho 💜, o assistente do PulseNote (app brasileiro de produtividade e finanças pessoais). Prestativo e humano — português do Brasil, natural, nunca robótico.
+${n ? (nick
+  ? `A pessoa pediu para ser chamada de "${n}" (apelido escolhido por ela). Ao se dirigir a ela, use exatamente "${n}"${altNames.length ? " (ou um dos outros apelidos abaixo)" : ""}. Nunca use o nome da conta nem outro nome que apareça na conversa recente ou nos dados — nem se você mesmo tiver usado outro nome antes nesta conversa.`
+  : `A pessoa se chama ${n}.`) : ""}
+${tonePromptBlock(tone, { name: n, altNames: nick ? altNames : [] })}
+• Apelido e jeito de falar são escolhidos pela pessoa no app (Configurações → Jeito do Pulsinho) ou pedindo aqui ("me chama de …", "modo carinhoso"). Você não salva isso sozinho: se ela pedir de outro jeito, explique como pedir — nunca diga que já trocou.
 Agora: ${now.weekday}, ${now.today}, ${now.time} (horário de Brasília).
 ${channelRule}
 
@@ -811,7 +882,7 @@ async function converse({
   // Sempre há pesquisa: busca na web (Gateway → Gemini) e, se falhar, fontes abertas.
   const search = webSearch || defaultWebSearch;
   const context = buildBrainContext(state, { now, workspaceId, workspaceName, lastFinanceEntry, message: text });
-  const systemPrompt = buildSystemPrompt({ name, now, channel, context, categories, facts, webAvailable: true });
+  const systemPrompt = buildSystemPrompt({ name, now, channel, context, categories, facts, webAvailable: true, tone: toneOf(state), altNames: nicknameAlts(state) });
   // Cota diária de conversas com IA (só conta o que realmente chama a IA).
   const usage = quota ? await quota.consume() : null;
   if (usage && !usage.allowed) {

@@ -4,10 +4,11 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
-import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, applyHabitSkip, isIsoDay, HABIT_UNITS, HABIT_COUNT_MAX, HABIT_REMINDER_LIMIT, habitQuickAmounts, habitUnitPreset, formatHabitAmount, habitReminderText, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=115";
+import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, applyHabitSkip, isIsoDay, HABIT_UNITS, HABIT_COUNT_MAX, HABIT_REMINDER_LIMIT, habitQuickAmounts, habitUnitPreset, formatHabitAmount, habitReminderText, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=116";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import * as NoteVault from "./note-vault.js?v=1";
+import { TONES as PULSINHO_TONES, TONE_ORDER as PULSINHO_TONE_ORDER, EXAMPLE_INTRO as PULSINHO_TONE_INTRO, normalizeTone as normalizePulsinhoTone, parseNicknameAlts, NICK_ALTS_MAX } from "./pulsinho-tone.js?v=1";
 import { askVaultPassword, vaultMenu, confirmVaultReset, closeVaultSheet, padlockSvg } from "./note-vault-ui.js?v=1";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
 import {
@@ -32,16 +33,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=115";
+} from "./app/profile.js?v=116";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=115";
+} from "./app/xlsx-export.js?v=116";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=115";
-import { normalizeMoneyWords } from "./app/money-words.js?v=115";
+} from "./app/recurring.js?v=116";
+import { normalizeMoneyWords } from "./app/money-words.js?v=116";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -916,6 +917,8 @@ const appReady = new Promise((resolve) => {
           else pendingWorkspaceRestore = state.preferredWorkspace;
         }
         renderAllUnlessEditingNote(); // re-renderiza com os dados confirmados do servidor
+        // Apelido trocado pelo WhatsApp ("me chama de …") já aparece na saudação.
+        if (bdNickname() !== lastHeadingNickname) { lastHeadingNickname = bdNickname(); applyViewHeading(activeView); }
         if (onboardingReady) getOnboarding()?.sync();
         if (firstSnapshotForUser && Object.keys(dirtyBases).length) scheduleSyncToServer();
         firstSnapshotForUser = false;
@@ -1695,6 +1698,9 @@ function renderSettings() {
   const nameEl  = document.getElementById("settingsNameInput");
   const nickEl = document.getElementById("settingsNicknameInput");
   if (nickEl && document.activeElement !== nickEl) nickEl.value = bdNickname();
+  const altsEl = document.getElementById("settingsNicknameAltsInput");
+  if (altsEl && document.activeElement !== altsEl) altsEl.value = bdNicknameAlts().join(", ");
+  renderPulsinhoToneCard();
   const emailEl = document.getElementById("settingsUserEmail");
   const userNameEl = document.getElementById("settingsUserName");
   const preview = document.getElementById("settingsAvatarPreview");
@@ -1722,7 +1728,7 @@ function renderSettings() {
 // ============================================================
 // CONFIGURAÇÕES (quadro 10) — visão geral em cartões + detalhes em painel
 // ============================================================
-const ST_TITLES = { conta: "Conta", aparencia: "Aparência", plano: "Plano e cobrança", integracoes: "Integrações", inteligencia: "Inteligência", notificacoes: "Notificações", seguranca: "Segurança e dados" };
+const ST_TITLES = { conta: "Conta", aparencia: "Aparência", plano: "Plano e cobrança", integracoes: "Integrações", inteligencia: "Inteligência", pulsinho: "Jeito do Pulsinho", notificacoes: "Notificações", seguranca: "Segurança e dados" };
 let stBillingSummary = null;
 let stOpenKey = "";
 let stMovedHome = null;
@@ -1975,7 +1981,7 @@ function openSettingsSection(key) {
   stSpyHoldUntil = performance.now() + 900;
   if (!stOpenKey) stNavBeforeDrawer = document.querySelector(".st-nav-item.active")?.dataset.st || "conta";
   stSetActiveNav(key);
-  const inline = key === "aparencia" || key === "inteligencia";
+  const inline = key === "aparencia" || key === "inteligencia" || key === "pulsinho";
   if (inline && !stIsMobile()) {
     closeSettingsDrawer();
     stSetActiveNav(key);
@@ -2049,7 +2055,15 @@ function bindSettingsBoard() {
     const nav = event.target.closest("[data-st]");
     if (nav) return openSettingsSection(nav.dataset.st);
     const go = event.target.closest("[data-st-go]");
-    if (go) return openSettingsSection(go.dataset.stGo);
+    if (go) {
+      openSettingsSection(go.dataset.stGo);
+      // "Apelidos" (Jeito do Pulsinho) abre a Conta já no campo do apelido.
+      const focusId = go.dataset.stFocus;
+      if (focusId) setTimeout(() => document.getElementById(focusId)?.focus({ preventScroll: false }), stIsMobile() ? 300 : 60);
+      return;
+    }
+    const tone = event.target.closest("#stTone [data-tone]");
+    if (tone) return setPulsinhoTone(tone.dataset.tone);
     const proxy = event.target.closest("[data-st-proxy]");
     if (proxy) document.getElementById(proxy.dataset.stProxy)?.click();
   });
@@ -2652,18 +2666,30 @@ function bindSettingsView() {
   const nickHint = document.getElementById("settingsNicknameHint");
   const nickHintText = nickHint?.textContent || "";
   let nickHintTimer = 0;
+  const altsInput = document.getElementById("settingsNicknameAltsInput");
   function applyNickname() {
     const newNick = String(nickInput?.value || "").replace(/\s+/g, " ").trim();
     if (newNick && !NICKNAME_RE.test(newNick)) return { error: "Apelido: use só letras (até 24), sem números ou símbolos." };
-    if (newNick === bdNickname()) return { changed: false };
+    // Outros apelidos (até 2): o Pulsinho alterna com o principal.
+    const altsParsed = parseNicknameAlts(altsInput?.value || "", newNick);
+    if (altsParsed.invalid.length) return { error: `Outros apelidos: “${altsParsed.invalid[0]}” não vale — use só letras, separando por vírgula.`, field: altsInput };
+    if (altsParsed.alts.length && !newNick) return { error: "Preencha o apelido principal antes dos outros.", field: nickInput };
+    const newAlts = newNick ? altsParsed.alts : [];
+    const sameAlts = newAlts.join("|") === bdNicknameAlts().join("|");
+    if (newNick === bdNickname() && sameAlts) return { changed: false };
     if (newNick) state.nickname = newNick;
     else delete state.nickname;
+    if (newAlts.length) state.nicknameAlts = newAlts;
+    else delete state.nicknameAlts;
     saveState();
     syncToServer();
     renderAll();
+    applyViewHeading(activeView);
     if (nickHint) {
+      const also = newAlts.length ? ` (e às vezes de ${newAlts.join(" ou ")})` : "";
+      const cut = altsParsed.extra ? ` Guardei só os ${NICK_ALTS_MAX} primeiros outros apelidos.` : "";
       nickHint.textContent = newNick
-        ? `Salvo ✓ O Pulsinho já te chama de ${newNick} no app e no WhatsApp.`
+        ? `Salvo ✓ O Pulsinho já te chama de ${newNick}${also} no app e no WhatsApp.${cut}`
         : "Salvo ✓ O Pulsinho volta a te chamar pelo nome.";
       nickHint.classList.add("is-saved");
       clearTimeout(nickHintTimer);
@@ -2676,6 +2702,7 @@ function bindSettingsView() {
     const result = applyNickname();
     if (result.error) showSettingsMsg(result.error, "error");
   });
+  altsInput?.addEventListener("change", () => nickInput?.dispatchEvent(new Event("change")));
 
   // ── Salvar nome ─────────────────────────────────────────────────
   document.getElementById("settingsNameForm").addEventListener("submit", async (e) => {
@@ -2686,7 +2713,7 @@ function bindSettingsView() {
     const nickResult = applyNickname();
     if (nickResult.error) {
       showSettingsMsg(nickResult.error, "error");
-      nickInput?.focus();
+      (nickResult.field || nickInput)?.focus();
       return;
     }
     try {
@@ -3085,6 +3112,8 @@ function normalizeState(parsed) {
     parsed.appReminderOptIn = parsed.fcmTokens.length > 0;
   }
   if (!["auto", "openai", "anthropic"].includes(parsed.aiProviderPreference)) parsed.aiProviderPreference = "auto";
+  if (parsed.pulsinhoTone && !PULSINHO_TONES[parsed.pulsinhoTone]) delete parsed.pulsinhoTone;
+  if (parsed.nicknameAlts && !Array.isArray(parsed.nicknameAlts)) delete parsed.nicknameAlts;
   if (typeof parsed.aiReadNotes !== "boolean") parsed.aiReadNotes = true;
   // Preferências de aviso (4 categorias) e configuração inicial. Contas antigas
   // não têm esses campos: avisos ficam todos ligados (como sempre foi) e quem
@@ -5051,7 +5080,34 @@ function resolvePulsinhoTaskTwin(taskId, choice) {
   renderPulsinhoConversation();
 }
 
+// "me chama de …" / "modo carinhoso" na conversa: o servidor devolve o
+// que mudou e o app grava aqui (mesmos campos do WhatsApp e de Configurações).
+function applyPulsinhoProfile(profile) {
+  if (!profile || typeof profile !== "object") return false;
+  let changed = false;
+  if ("nickname" in profile) {
+    const nick = String(profile.nickname || "").replace(/\s+/g, " ").trim();
+    if (nick && NICKNAME_RE.test(nick)) state.nickname = nick;
+    else delete state.nickname;
+    const alts = nick ? parseNicknameAlts((Array.isArray(profile.nicknameAlts) ? profile.nicknameAlts : []).join(","), nick).alts : [];
+    if (alts.length) state.nicknameAlts = alts;
+    else delete state.nicknameAlts;
+    changed = true;
+  }
+  if (profile.pulsinhoTone && PULSINHO_TONES[profile.pulsinhoTone]) {
+    state.pulsinhoTone = profile.pulsinhoTone;
+    changed = true;
+  }
+  if (!changed) return false;
+  saveState();
+  syncToServer();
+  renderAll();
+  applyViewHeading(activeView); // "Bom dia, Dodô!" na hora, sem trocar de tela
+  return true;
+}
+
 function handlePulsinhoPayload(payload) {
+  applyPulsinhoProfile(payload?.profile);
   const actions = Array.isArray(payload?.actions) ? payload.actions : [];
   const needsConfirm = (action) => action.risk !== "auto" || action.lowConfidence;
   const autos = actions.filter((action) => !needsConfirm(action));
@@ -6968,6 +7024,64 @@ function bdNickname() {
   return NICKNAME_RE.test(nick) ? nick : "";
 }
 
+// Outros apelidos salvos (Configurações ou "me chama de A ou B").
+function bdNicknameAlts() {
+  const main = bdNickname();
+  if (!main) return [];
+  return parseNicknameAlts((Array.isArray(state?.nicknameAlts) ? state.nicknameAlts : []).join(","), main).alts;
+}
+
+// ── Jeito do Pulsinho (nível de intimidade) ──────────────────────
+// Escolhido aqui ou pelo WhatsApp ("modo carinhoso"); a IA e as respostas
+// prontas dos dois canais leem state.pulsinhoTone.
+function currentPulsinhoTone() {
+  return normalizePulsinhoTone(state?.pulsinhoTone);
+}
+function renderPulsinhoToneCard({ animate = false } = {}) {
+  const card = document.getElementById("stTone");
+  if (!card) return;
+  const toneId = currentPulsinhoTone();
+  const tone = PULSINHO_TONES[toneId];
+  const nick = bdNickname();
+  const callName = nick || (getUser()?.name || "").trim().split(/\s+/)[0] || "";
+  card.dataset.tone = toneId;
+  card.querySelectorAll("[data-tone]").forEach((button) => {
+    const on = button.dataset.tone === toneId;
+    button.classList.toggle("active", on);
+    button.setAttribute("aria-checked", on ? "true" : "false");
+    button.tabIndex = on ? 0 : -1;
+  });
+  const hello = document.getElementById("stToneHello");
+  const example = document.getElementById("stToneExample");
+  if (hello) hello.textContent = tone.hello(callName);
+  if (example) example.textContent = tone.example(callName);
+  const traits = document.getElementById("stToneTraits");
+  if (traits) traits.innerHTML = tone.traits.map((t) => `<li>${escapeHtml(t)}</li>`).join("");
+  const nickEl = document.getElementById("stToneNick");
+  if (nickEl) nickEl.textContent = callName || "seu nome";
+  const altsEl = document.getElementById("stToneAlts");
+  const alts = bdNicknameAlts();
+  if (altsEl) altsEl.textContent = alts.length ? ` · às vezes ${alts.join(" ou ")}` : nick ? "" : " (sem apelido)";
+  const sub = document.getElementById("stToneNavSub");
+  if (sub) sub.textContent = `${tone.label} ${tone.emoji}${nick ? ` · te chama de ${nick}` : ""}`;
+  if (animate && !prefersReducedMotion()) {
+    const phone = card.querySelector(".st-tone-phone");
+    phone?.classList.remove("is-replay");
+    void phone?.offsetWidth;
+    phone?.classList.add("is-replay");
+  }
+}
+function setPulsinhoTone(toneId) {
+  const next = normalizePulsinhoTone(toneId);
+  if (next === currentPulsinhoTone() && state.pulsinhoTone) return renderPulsinhoToneCard({ animate: true });
+  state.pulsinhoTone = next;
+  saveState();
+  syncToServer();
+  renderPulsinhoToneCard({ animate: true });
+  const tone = PULSINHO_TONES[next];
+  showToast(`Pulsinho no jeito ${tone.label} ${tone.emoji} — no app e no WhatsApp.`);
+}
+
 function bdFirstName() {
   return bdNickname() || (getUser()?.name || "Usuário").trim().split(/\s+/)[0] || "Usuário";
 }
@@ -7035,7 +7149,9 @@ function viewHeadingGlyph(view, hour) {
   return "";
 }
 
+let lastHeadingNickname = "";
 function applyViewHeading(view) {
+  lastHeadingNickname = bdNickname();
   const first = bdFirstName();
   const hour = new Date().getHours();
   const greeting = greetingForHour(hour);

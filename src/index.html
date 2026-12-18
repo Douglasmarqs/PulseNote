@@ -168,7 +168,7 @@
     <!-- Camada de experiência: uma linguagem única para todas as áreas. -->
     <link rel="stylesheet" href="/src/experience.css?v=8" />
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
-    <link rel="stylesheet" href="/src/boards.css?v=42" />
+    <link rel="stylesheet" href="/src/boards.css?v=43" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
     <link rel="stylesheet" href="/src/refine.css?v=15" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
@@ -1670,6 +1670,7 @@
               <button type="button" class="st-nav-item" data-st="plano"><span class="st-nav-ico"><svg class="i"><use href="#i-card"/></svg></span><span class="st-nav-copy"><strong>Plano e cobrança</strong><small>Seu plano e forma de pagamento</small></span><svg class="i st-nav-chev"><use href="#i-chev-right"/></svg></button>
               <button type="button" class="st-nav-item" data-st="integracoes"><span class="st-nav-ico"><svg class="i"><use href="#i-link"/></svg></span><span class="st-nav-copy"><strong>Integrações</strong><small>WhatsApp e lembretes</small></span><svg class="i st-nav-chev"><use href="#i-chev-right"/></svg></button>
               <button type="button" class="st-nav-item" data-st="inteligencia"><span class="st-nav-ico"><svg class="i"><use href="#i-sparkle"/></svg></span><span class="st-nav-copy"><strong>Inteligência</strong><small>Modelo de IA (GPT ou Claude)</small></span><svg class="i st-nav-chev"><use href="#i-chev-right"/></svg></button>
+              <button type="button" class="st-nav-item" data-st="pulsinho"><span class="st-nav-ico"><svg class="i"><use href="#i-heart"/></svg></span><span class="st-nav-copy"><strong>Jeito do Pulsinho</strong><small id="stToneNavSub">Apelidos e nível de intimidade</small></span><svg class="i st-nav-chev"><use href="#i-chev-right"/></svg></button>
               <button type="button" class="st-nav-item" data-st="notificacoes"><span class="st-nav-ico"><svg class="i"><use href="#i-bell"/></svg></span><span class="st-nav-copy"><strong>Notificações</strong><small>Alertas e dispositivos</small></span><svg class="i st-nav-chev"><use href="#i-chev-right"/></svg></button>
               <button type="button" class="st-nav-item" data-st="seguranca"><span class="st-nav-ico"><svg class="i"><use href="#i-shield"/></svg></span><span class="st-nav-copy"><strong>Segurança e dados</strong><small>Senha, backup e conta</small></span><svg class="i st-nav-chev"><use href="#i-chev-right"/></svg></button>
             </nav>
@@ -1758,6 +1759,30 @@
                   </div>
                 </article>
 
+                <section class="bd-card st-card st-tone" id="stTone" data-st-sec="pulsinho" data-st-spy="pulsinho" aria-labelledby="stToneTitle">
+                  <header class="st-card-head"><span class="st-head-ico"><svg class="i"><use href="#i-heart"/></svg></span><div><h3 id="stToneTitle">Jeito do Pulsinho</h3><p>Escolha o nível de intimidade. Vale no app e no WhatsApp.</p></div></header>
+                  <div class="st-tone-body">
+                    <div class="st-tone-side">
+                    <div class="st-tone-opts" role="radiogroup" aria-label="Nível de intimidade do Pulsinho">
+                      <button type="button" class="st-tone-opt" role="radio" aria-checked="false" data-tone="profissional" style="--lvl:1"><span class="st-tone-emoji" aria-hidden="true">🤝</span><span class="st-tone-copy"><strong>Profissional</strong><small>Educado e direto ao ponto</small></span><span class="st-tone-meter" aria-label="Intimidade 1 de 4"><i></i><i></i><i></i><i></i></span></button>
+                      <button type="button" class="st-tone-opt" role="radio" aria-checked="false" data-tone="amigavel" style="--lvl:2"><span class="st-tone-emoji" aria-hidden="true">😊</span><span class="st-tone-copy"><strong>Amigável</strong><small>Leve e simpático, o jeito padrão</small></span><span class="st-tone-meter" aria-label="Intimidade 2 de 4"><i></i><i></i><i></i><i></i></span></button>
+                      <button type="button" class="st-tone-opt" role="radio" aria-checked="false" data-tone="parceiro" style="--lvl:3"><span class="st-tone-emoji" aria-hidden="true">🤙</span><span class="st-tone-copy"><strong>Parceiro</strong><small>Descontraído, de igual pra igual</small></span><span class="st-tone-meter" aria-label="Intimidade 3 de 4"><i></i><i></i><i></i><i></i></span></button>
+                      <button type="button" class="st-tone-opt" role="radio" aria-checked="false" data-tone="carinhoso" style="--lvl:4"><span class="st-tone-emoji" aria-hidden="true">💜</span><span class="st-tone-copy"><strong>Carinhoso</strong><small>Afetuoso, acolhedor e cuidadoso</small></span><span class="st-tone-meter" aria-label="Intimidade 4 de 4"><i></i><i></i><i></i><i></i></span></button>
+                    </div>
+                      <div class="st-tone-nick"><span>Te chama de <strong id="stToneNick">seu nome</strong><em id="stToneAlts"></em></span><button type="button" class="st-btn st-btn--outline" data-st-go="conta" data-st-focus="settingsNicknameInput"><svg class="i"><use href="#i-pencil"/></svg>Apelidos</button></div>
+                    </div>
+                    <div class="st-tone-preview">
+                      <div class="st-tone-phone" aria-live="polite">
+                        <div class="st-tone-row is-bot"><span class="st-tone-ava" aria-hidden="true"><span class="bd-mascot"><span class="bd-mascot__eyes"><i></i><i></i></span></span></span><p class="st-tone-bubble" id="stToneHello">Oi!</p></div>
+                        <div class="st-tone-row is-me"><p class="st-tone-bubble">Concluí a academia ✅</p></div>
+                        <div class="st-tone-row is-bot"><span class="st-tone-ava" aria-hidden="true"><span class="bd-mascot"><span class="bd-mascot__eyes"><i></i><i></i></span></span></span><p class="st-tone-bubble" id="stToneExample">Feito! ✅</p></div>
+                      </div>
+                      <ul class="st-tone-traits" id="stToneTraits"></ul>
+                      <p class="st-note">No WhatsApp: “modo carinhoso”, “fala mais formal” ou “intimidade” para ver as opções.</p>
+                    </div>
+                  </div>
+                </section>
+
                 <article class="bd-card st-card st-security" data-st-spy="seguranca">
                   <div class="st-sec-title"><span class="st-head-ico"><svg class="i"><use href="#i-shield"/></svg></span><div><h3>Segurança e dados</h3><p>Proteja sua conta e mantenha seus dados seguros.</p></div></div>
                   <div class="st-sec-actions">
@@ -1791,6 +1816,8 @@
                     <label>Nome<input id="settingsNameInput" maxlength="60" required autocomplete="name" /></label>
                     <label><span>Apelido <span class="st-optional">(opcional)</span></span><input id="settingsNicknameInput" maxlength="24" autocomplete="nickname" placeholder="Como o Pulsinho te chama" aria-describedby="settingsNicknameHint" /></label>
                     <p id="settingsNicknameHint" class="st-hint">Usado na saudação do Início, no Pulsinho e no WhatsApp. Pelo WhatsApp: “me chama de …”.</p>
+                    <label><span>Outros apelidos <span class="st-optional">(até 2, separados por vírgula)</span></span><input id="settingsNicknameAltsInput" maxlength="60" autocomplete="off" placeholder="Ex.: Doug, Chefinho" aria-describedby="settingsNicknameAltsHint" /></label>
+                    <p id="settingsNicknameAltsHint" class="st-hint">O Pulsinho alterna entre eles de vez em quando. O jeito de falar fica em <button type="button" class="st-inline-link" data-st-go="pulsinho">Jeito do Pulsinho</button>.</p>
                     <label>E-mail<input id="stEmailInput" type="email" readonly disabled /></label>
                     <div class="st-org"><span class="st-field-label">Organização</span><div class="st-org-box"><strong>PulseNote</strong><span id="stOrgRole">Conta pessoal</span></div></div>
                     <div class="form-actions"><button type="submit" class="primary-button st-save"><span>Salvar alterações</span></button></div>
@@ -2165,7 +2192,7 @@
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=37" defer></script>
     <script src="/src/web-motion.js?v=33" defer></script>
-    <script type="module" src="/src/app.js?v=115"></script>
+    <script type="module" src="/src/app.js?v=116"></script>
     <script type="module" src="/src/push-notifications.js?v=36"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>
