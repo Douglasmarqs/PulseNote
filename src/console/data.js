@@ -112,6 +112,14 @@ const roleName=k=>(ROLES.find(r=>r[0]===k)||[,k==="owner"?"Proprietário":"—"]
 const teamBy=email=>TEAM.find(t=>t.email.toLowerCase()===String(email||"").toLowerCase());
 
 /* ---------- integrações ---------- */
+/* Logos oficiais (CC0, gilbarbara/logos) das integrações; sem logo, fica o ícone do painel. */
+const SVC_LOGO={firebase:"firebase",whatsapp:"whatsapp",gemini:"gemini","ai-gateway":"vercel",qstash:"upstash",stripe:"stripe"};
+const svcLogo=v=>SVC_LOGO[v.id]?`<img src="/src/icons/integrations/${SVC_LOGO[v.id]}.svg" alt="" width="24" height="24" loading="lazy">`:ic(v.ic);
+// Hub do Cockpit: o PulseNote no centro e cada integração na órbita, com o estado real do servidor.
+function svcHub(){const L=SVCS.length,N=SVCS.map((v,i)=>{const a=-Math.PI/2+i/L*Math.PI*2;return{v,x:(50+Math.cos(a)*37).toFixed(2),y:(50+Math.sin(a)*34).toFixed(2)}});
+ return`<div class="hub"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><ellipse class="orb" cx="50" cy="50" rx="37" ry="34"/><ellipse class="orb" cx="50" cy="50" rx="19" ry="17"/>${N.map(({v,x,y},i)=>`<line class="lk ${v.st}" x1="50" y1="50" x2="${x}" y2="${y}"/>${v.st==="ok"?`<line class="fl" style="animation-delay:${(i*.45).toFixed(2)}s" x1="50" y1="50" x2="${x}" y2="${y}"/>`:""}`).join("")}</svg>`
+  +`<span class="core"><span class="mascot">${MASCOT}</span>PulseNote</span>`
+  +N.map(({v,x,y})=>`<button type="button" class="hn ${v.st}" style="left:${x}%;top:${y}%" data-go="pulsinho" title="${esc(v.n)}: ${esc(v.m)}"><span class="hl">${svcLogo(v)}</span><span class="hnm">${esc(v.n)}</span></button>`).join("")+`</div>`}
 const SVC_IC={firebase:"database",whatsapp:"whatsapp",gemini:"bolt","web-search":"globe","ai-gateway":"sparkle",qstash:"clock",stripe:"card"};
 const SVC_D={firebase:"Login e banco de dados",whatsapp:"Mensagens do Pulsinho",gemini:"Leitura de texto e mídia","web-search":"Parallel, Gemini, Tavily e Google Notícias","ai-gateway":"Respostas do Pulsinho (Vercel AI Gateway)",qstash:"Lembretes a cada 5 min",stripe:"Cartão e Pix automáticos"};
 function hydrateSvcs(x){SVCS=(x?.integrations||[]).map(s=>{let st=s.configured?"ok":"wa",m=s.configured?"Configurado no servidor":"Não configurado";

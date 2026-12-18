@@ -38,7 +38,15 @@ function drawNav(){let g="",h=`<span class="ind"></span><span class="hov"></span
  const tab=id=>{const p=PAGES.find(x=>x.id===id);return`<button type="button" data-go="${id}" class="${S.route===id?"on":""}"${S.route===id?' aria-current="page"':""}>${ic(p.ic)}<span>${p.s}</span></button>`};
  const moreAlert=PAGES.some(p=>!TABS.includes(p.id)&&p.b&&(p.bc==="b"||p.bc==="w")&&p.b());
  $("#tabbar").innerHTML=`<span class="blob"></span>`+tab("central")+tab("aovivo")+`<button type="button" class="fab" data-act="pal" aria-label="Busca rápida">${ic("search")}</button>`+tab("pessoas")+`<button type="button" data-act="sheet" class="${TABS.includes(S.route)?"":"on"}">${ic("dots-h")}<span>Mais</span>${moreAlert?'<i class="tdot"></i>':""}</button>`;
- requestAnimationFrame(()=>{const bb=$("#tabbar button.on");slideInd($("#tabbar"),$("#tabbar .blob"),bb,"x")});drawBellDot()}
+ requestAnimationFrame(()=>{const bb=$("#tabbar button.on");slideInd($("#tabbar"),$("#tabbar .blob"),bb,"x")});drawBellDot();drawAreas()}
+/* Cockpit: as áreas ficam no topo (pílula deslizante) e as páginas da área numa faixa logo abaixo. */
+const AREAS=[["Visão","home"],["Clientes","users"],["Receita","wallet"],["Produto","sparkle"],["Sistema","shield"]];
+const areaLast={};
+const areaAlert=g=>PAGES.some(p=>p.g===g&&p.id!==S.route&&p.b&&(p.bc==="b"||p.bc==="w")&&p.b());
+function drawAreas(){const cur=PAGES.find(x=>x.id===S.route)||PAGES[0];areaLast[cur.g]=cur.id;const box=$("#ckAreas");if(!box)return;
+ box.innerHTML=AREAS.map(([g,i])=>`<button type="button" data-area="${g}" class="${cur.g===g?"on":""}"${cur.g===g?' aria-current="true"':""}>${ic(i)}<span>${g}</span>${cur.g!==g&&areaAlert(g)?'<i class="adot"></i>':""}</button>`).join("");
+ $("#ckSub").innerHTML=`<div class="subin"><span class="sg">${esc(cur.g)}</span>`+PAGES.filter(p=>p.g===cur.g).map(p=>{const b=p.b?p.b():0;return`<button type="button" data-go="${p.id}" class="${p.id===S.route?"on":""}"${p.id===S.route?' aria-current="page"':""}>${ic(p.ic)}<span>${p.n}</span>${b?`<span class="nb ${p.bc||""}">${b}</span>`:""}</button>`}).join("")+`</div>`;
+ requestAnimationFrame(()=>{slideInd($("#ckAreasWrap"),$("#ckPill"),box.querySelector("button.on"),"x");const s=$("#ckSub button.on");if(s&&s.offsetLeft+s.offsetWidth>$("#ckSub").clientWidth)$("#ckSub").scrollLeft=s.offsetLeft-24})}
 function placeNav(){const on=$("#nav button.on");slideInd($("#nav"),$("#nav .ind"),on,"y")}
 $("#nav").addEventListener("pointerover",e=>{const b=e.target.closest("button");const hv=$("#nav .hov");if(!b||!hv){if(hv)hv.style.opacity=0;return}slideInd($("#nav"),hv,b,"y")});
 $("#nav").addEventListener("pointerleave",()=>{const hv=$("#nav .hov");if(hv)hv.style.opacity=0});
@@ -69,7 +77,7 @@ function go(id,push=true){if(id===S.route&&booted){closeAll();return}closeAll();
 function refresh(){const y=scrollY;render(S.route);window.scrollTo({top:y});if(S.drawer)drawDrawer();if(S.member)drawMember()}
 window.addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(booted&&id&&id!==S.route)go(id,false)});
 addEventListener("scroll",()=>$("#top").classList.toggle("sc",scrollY>4),{passive:true});
-addEventListener("resize",()=>{placeNav();thumbs();const bb=$("#tabbar button.on");slideInd($("#tabbar"),$("#tabbar .blob"),bb,"x")});
+addEventListener("resize",()=>{placeNav();thumbs();slideInd($("#ckAreasWrap"),$("#ckPill"),$("#ckAreas button.on"),"x");const bb=$("#tabbar button.on");slideInd($("#tabbar"),$("#tabbar .blob"),bb,"x")});
 
 /* ============================ SÉRIES REAIS ============================ */
 // Receita recorrente diária a partir das fotografias gravadas em adminMetricsDaily.
@@ -132,7 +140,7 @@ V.central=()=>{if(PREFS.simple)return simpleCentral();const m=D.dash?.metrics||{
   <section class="card rise" style="--d:7"><div class="hd"><span class="hico">${ic("bolt")}</span><div><h2>Fila de ações</h2><p class="sub">Resolva daqui. Cada ação entra na auditoria.</p></div><span class="pill br" id="tcount">${plural(tasks.length,"pendente","pendentes")}</span></div>
    <div class="list" id="tasks">${tasks.map((t,i)=>taskHtml(t,i)).join("")||`<div class="empty">${ic("check-circle")}Tudo em dia por agora.</div>`}</div></section>
   <section class="card rise" style="--d:8"><div class="hd"><span class="hico">${ic("pulse")}</span><div><h2>Saúde do sistema</h2><p class="sub"><b class="num" style="color:${SVCS.every(s=>s.st==="ok")?"var(--good)":"var(--warn)"}">${SVCS.filter(s=>s.st==="ok").length} de ${SVCS.length}</b> serviços em ordem · estado real do servidor</p></div><button class="btn sm g" data-go="pulsinho" type="button">Detalhes${ic("arrow-right")}</button></div>
-   <div>${SVCS.map(v=>`<div class="svl"><span class="nm"><span class="sdot ${v.st}"></span>${esc(v.n)}</span><span class="svm">${esc(v.m)}</span><span class="pill ${v.st}"><i></i>${v.st==="ok"?"Ok":v.st==="ba"?"Falha":"Atenção"}</span></div>`).join("")||`<div class="empty">${ic("info")}Sem dados das integrações.</div>`}</div></section></div>
+   ${SVCS.length?svcHub():""}<div class="svlist">${SVCS.map(v=>`<div class="svl ${v.st}"><span class="nm"><span class="sdot ${v.st}"></span>${esc(v.n)}</span><span class="svm">${esc(v.m)}</span><span class="pill ${v.st}"><i></i>${v.st==="ok"?"Ok":v.st==="ba"?"Falha":"Atenção"}</span></div>`).join("")||`<div class="empty">${ic("info")}Sem dados das integrações.</div>`}</div></section></div>
  <div class="grid g-c mb" data-blk="planos">
   <section class="card rise" style="--d:9"><div class="hd"><span class="hico">${ic("bars")}</span><div><h2>Receita recebida por plano</h2><p class="sub">Últimos 12 meses · cobranças pagas (Pix e Stripe)</p></div></div>
    ${R12.some(x=>x.totalCents>0)?`<div class="legend" style="margin-bottom:14px" id="revleg"></div><div class="cols" id="revcols"></div>`:collect("Nenhuma cobrança paga nos últimos 12 meses. Quando houver, a receita aparece aqui separada por plano.","receipt")}</section>
