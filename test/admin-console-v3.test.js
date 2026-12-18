@@ -209,11 +209,11 @@ test("visual do painel segue o app: fonte Inter, sem fonte monoespaçada nos nú
   assert.doesNotMatch(scripts.pages, /class="svl"[^`]*class="ms"/);
 });
 
-test("celular: barra de baixo com busca no meio e tema/atualizar no menu Mais", () => {
-  assert.match(scripts.pages, /class="fab" data-act="pal"/);
+test("celular: barra de baixo com as cinco áreas, busca no topo e tema/atualizar no menu da conta", () => {
+  assert.match(scripts.pages, /\$\("#tabbar"\)\.innerHTML=`<span class="blob"><\/span>`\+AREAS\.map\(/);
+  assert.doesNotMatch(scripts.pages, /data-act="sheet"/);
   assert.match(scripts.actions, /ACTS\.pal=/);
-  assert.match(scripts.actions, /data-act="ttheme"/);
-  assert.match(scripts.actions, /data-act="reload"/);
+  assert.match(scripts.actions, /ACTS\.me=[^\n]*data-act="ttheme"[^\n]*data-act="reload"/);
   // Tabelas de recursos e permissões viram cartões no celular com rótulo por célula.
   assert.match(scripts.money, /data-l="\$\{esc\(p\.name\)\}"/);
   assert.match(scripts["admin-pages"], /data-l="\$\{esc\(meta\.label\|\|k\)\}"/);

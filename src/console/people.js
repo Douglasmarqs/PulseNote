@@ -121,7 +121,7 @@ function openDrawer(id,dir=0){const p=P(id);if(!p)return;const was=S.drawer;S.dr
 async function loadDetail(p,force){if(!force&&DET.uid===p.uid&&DET.data)return;const seq=++DET.seq;DET={uid:p.uid,data:null,err:null,seq};
  try{const r=await request("user-detail",undefined,{uid:p.uid});if(DET.seq!==seq)return;DET.data=r}catch(e){if(DET.seq!==seq)return;DET.err=e}
  if(S.drawer&&P(S.drawer)?.uid===p.uid)drawDrawer(0,true)}
-function closeAll(){$("#drawer").classList.remove("on");$("#scrim").classList.remove("on");$("#sheet").classList.remove("on");$("#popv").classList.remove("on");S.drawer=null;S.member=null}
+function closeAll(){$("#drawer").classList.remove("on");$("#scrim").classList.remove("on");$("#popv").classList.remove("on");S.drawer=null;S.member=null}
 const skl=(n=3)=>Array.from({length:n},(_,i)=>`<div class="skl" style="--d:${i};height:${i?14:42}px;width:${[100,86,64,78][i%4]}%"></div>`).join("");
 function cal12(a90){const today=spToday(),dow=(new Date(Date.parse(today+"T12:00:00")).getUTCDay()+6)%7,start=addDays(today,-(dow+77));const vals=Object.values(a90||{});const mx=Math.max(1,...vals);
  return Array.from({length:84},(_,i)=>{const d=addDays(start,i);if(d>today)return`<i class="fut" title="${fmtDay(d)}"></i>`;const v=+(a90||{})[d]||0,k=v?Math.max(.35,v/mx):0;return`<i style="--d:${i};background:${k?`color-mix(in srgb,var(--good) ${Math.round(k*100)}%,var(--panel2))`:"var(--panel2)"}" title="${fmtDay(d)} · ${plural(v,"abertura","aberturas")}"></i>`}).join("")}

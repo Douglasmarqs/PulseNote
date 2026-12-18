@@ -8,46 +8,47 @@
 const S={route:"central",sel:new Set(),view:"todas",q:"",sort:["last",1],dense:false,page:1,drawer:null,dtab:"resumo",planSel:"",pv:"month",ctab:"todas",cq:"",dirty:{},audF:"todos",audQ:"",range:"30",read:false,qf:new Set(),permDirty:{},member:null};
 const PREF_KEY="pn-console-prefs";
 const PREFS=Object.assign({simple:false,home:"central",live:"real",motion:"full",density:"cozy",pcols:{plan:1,st:1,h:1,act:1,last:1,chan:1},views:[],
- blocks:[["receita",1],["numeros",1],["aovivo",1],["acoes",1],["planos",1],["funil",1],["uso",1]],alerts:{online:0,appr:1,fail:1,late:1,trial:1}},(()=>{try{return JSON.parse(localStorage.getItem(PREF_KEY))||{}}catch(e){return{}}})());
+ alerts:{online:0,appr:1,fail:1,late:1,trial:1}},(()=>{try{return JSON.parse(localStorage.getItem(PREF_KEY))||{}}catch(e){return{}}})());
 if(!["real","60s","pause"].includes(PREFS.live))PREFS.live="real";
+delete PREFS.blocks;
 if(!PREFS.alerts||typeof PREFS.alerts!=="object")PREFS.alerts={online:0,appr:1,fail:1,late:1,trial:1};
 const savePrefs=()=>{try{localStorage.setItem(PREF_KEY,JSON.stringify(PREFS))}catch(e){}};
-const BLOCKS={receita:["Receita e resumo","trend"],numeros:["Números principais","bars"],aovivo:["Agora no app","pulse"],acoes:["Fila de ações e saúde do sistema","bolt"],planos:["Receita por plano e uso do Pulsinho","layers"],funil:["Marcos e retenção","filter"],uso:["Horários de uso e atividade recente","clock"]};
-PREFS.blocks=PREFS.blocks.filter(b=>BLOCKS[b[0]]);for(const k in BLOCKS)if(!PREFS.blocks.some(b=>b[0]===k))PREFS.blocks.push([k,1]);
 S.dense=PREFS.density==="compact";
 document.documentElement.classList.toggle("reduce",PREFS.motion==="reduced");
 document.body.classList.toggle("simple",!!PREFS.simple);
 
 /* ============================ NAVEGAÇÃO ============================ */
+// Cinco áreas, as mesmas no topo (computador) e na barra de baixo (celular).
 const PAGES=[
- {g:"Visão",id:"central",n:"Central de comando",s:"Central",ic:"home",k:"c"},
- {g:"Visão",id:"aovivo",n:"Acessos ao vivo",s:"Ao vivo",ic:"pulse",k:"v",b:()=>D.live?.online?.length||0,bc:"g"},
- {g:"Clientes",id:"pessoas",n:"Pessoas",s:"Pessoas",ic:"users",k:"p",b:()=>people.length},
- {g:"Clientes",id:"acessos",n:"Acessos e testes",s:"Acessos",ic:"gift",k:"a",b:()=>trialSoon().length,bc:"w"},
- {g:"Receita",id:"vitrine",n:"Vitrine e lançamentos",s:"Vitrine",ic:"rocket",k:"t"},
- {g:"Receita",id:"planos",n:"Estúdio de planos",s:"Planos",ic:"layers",k:"l"},
- {g:"Receita",id:"cobrancas",n:"Cobranças",s:"Cobranças",ic:"wallet",k:"b",b:()=>overdue().length,bc:"b"},
- {g:"Produto",id:"recursos",n:"Recursos por plano",s:"Recursos",ic:"sliders",k:"r"},
- {g:"Produto",id:"pulsinho",n:"Pulsinho e integrações",s:"Pulsinho",ic:"sparkle",k:"i",b:()=>SVCS.filter(s=>s.st!=="ok").length,bc:"w"},
+ {g:"Início",id:"central",n:"Início",s:"Início",ic:"home",k:"c"},
+ {g:"Início",id:"relatorios",n:"Relatórios",s:"Relatórios",ic:"bars",k:"d"},
+ {g:"Pessoas",id:"pessoas",n:"Pessoas",s:"Pessoas",ic:"users",k:"p",b:()=>people.length},
+ {g:"Pessoas",id:"acessos",n:"Testes e acessos",s:"Testes",ic:"gift",k:"a",b:()=>trialSoon().length,bc:"w"},
+ {g:"Pessoas",id:"aovivo",n:"Ao vivo",s:"Ao vivo",ic:"pulse",k:"v",b:()=>D.live?.online?.length||0,bc:"g"},
+ {g:"Planos",id:"vitrine",n:"Vitrine e lançamentos",s:"Vitrine",ic:"rocket",k:"t"},
+ {g:"Planos",id:"planos",n:"Estúdio de planos",s:"Estúdio",ic:"layers",k:"l"},
+ {g:"Planos",id:"recursos",n:"Recursos por plano",s:"Recursos",ic:"sliders",k:"r"},
+ {g:"Cobranças",id:"cobrancas",n:"Cobranças",s:"Cobranças",ic:"wallet",k:"b",b:()=>overdue().length,bc:"b"},
+ {g:"Sistema",id:"pulsinho",n:"Pulsinho e integrações",s:"Pulsinho",ic:"sparkle",k:"i",b:()=>SVCS.filter(s=>s.st!=="ok").length,bc:"w"},
  {g:"Sistema",id:"equipe",n:"Equipe e segurança",s:"Equipe",ic:"shield",k:"e",b:()=>ME.isOwner?APPR.length:0,bc:"w"},
  {g:"Sistema",id:"operacao",n:"Operação",s:"Operação",ic:"wrench",k:"o",b:()=>D.config?.maintenance?.enabled?"!":0,bc:"b"},
  {g:"Sistema",id:"auditoria",n:"Auditoria",s:"Auditoria",ic:"list",k:"u"},
  {g:"Sistema",id:"ajustes",n:"Ajustes do painel",s:"Ajustes",ic:"gear",k:"j"}];
-const TABS=["central","aovivo","pessoas"];
+const AREAS=[["Início","home"],["Pessoas","users"],["Planos","layers"],["Cobranças","wallet"],["Sistema","shield"]];
+const areaLast={};
+const curPage=()=>PAGES.find(x=>x.id===S.route)||PAGES[0];
+const areaAlert=g=>PAGES.some(p=>p.g===g&&p.id!==S.route&&p.b&&(p.bc==="b"||p.bc==="w")&&p.b());
 function drawNav(){let g="",h=`<span class="ind"></span><span class="hov"></span>`;for(const p of PAGES){if(p.g!==g){g=p.g;h+=`<div class="navg">${g}</div>`}const b=p.b?p.b():0;h+=`<button type="button" data-go="${p.id}" class="${S.route===p.id?"on":""}" title="${p.n}">${ic(p.ic)}<span>${p.n}</span>${b?`<span class="nb ${p.bc||""}">${b}</span>`:""}</button>`}
  $("#nav").innerHTML=h;placeNav();
- const tab=id=>{const p=PAGES.find(x=>x.id===id);return`<button type="button" data-go="${id}" class="${S.route===id?"on":""}"${S.route===id?' aria-current="page"':""}>${ic(p.ic)}<span>${p.s}</span></button>`};
- const moreAlert=PAGES.some(p=>!TABS.includes(p.id)&&p.b&&(p.bc==="b"||p.bc==="w")&&p.b());
- $("#tabbar").innerHTML=`<span class="blob"></span>`+tab("central")+tab("aovivo")+`<button type="button" class="fab" data-act="pal" aria-label="Busca rápida">${ic("search")}</button>`+tab("pessoas")+`<button type="button" data-act="sheet" class="${TABS.includes(S.route)?"":"on"}">${ic("dots-h")}<span>Mais</span>${moreAlert?'<i class="tdot"></i>':""}</button>`;
+ const cg=curPage().g;
+ $("#tabbar").innerHTML=`<span class="blob"></span>`+AREAS.map(([a,i])=>`<button type="button" data-area="${a}" class="${cg===a?"on":""}"${cg===a?' aria-current="page"':""}>${ic(i)}<span>${a}</span>${cg!==a&&areaAlert(a)?'<i class="tdot"></i>':""}</button>`).join("");
  requestAnimationFrame(()=>{const bb=$("#tabbar button.on");slideInd($("#tabbar"),$("#tabbar .blob"),bb,"x")});drawBellDot();drawAreas()}
-/* Cockpit: as áreas ficam no topo (pílula deslizante) e as páginas da área numa faixa logo abaixo. */
-const AREAS=[["Visão","home"],["Clientes","users"],["Receita","wallet"],["Produto","sparkle"],["Sistema","shield"]];
-const areaLast={};
-const areaAlert=g=>PAGES.some(p=>p.g===g&&p.id!==S.route&&p.b&&(p.bc==="b"||p.bc==="w")&&p.b());
-function drawAreas(){const cur=PAGES.find(x=>x.id===S.route)||PAGES[0];areaLast[cur.g]=cur.id;const box=$("#ckAreas");if(!box)return;
+/* As áreas ficam no topo (pílula deslizante) e as páginas da área numa faixa logo abaixo. */
+function drawAreas(){const cur=curPage();areaLast[cur.g]=cur.id;const box=$("#ckAreas");if(!box)return;
  box.innerHTML=AREAS.map(([g,i])=>`<button type="button" data-area="${g}" class="${cur.g===g?"on":""}"${cur.g===g?' aria-current="true"':""}>${ic(i)}<span>${g}</span>${cur.g!==g&&areaAlert(g)?'<i class="adot"></i>':""}</button>`).join("");
- $("#ckSub").innerHTML=`<div class="subin"><span class="sg">${esc(cur.g)}</span>`+PAGES.filter(p=>p.g===cur.g).map(p=>{const b=p.b?p.b():0;return`<button type="button" data-go="${p.id}" class="${p.id===S.route?"on":""}"${p.id===S.route?' aria-current="page"':""}>${ic(p.ic)}<span>${p.n}</span>${b?`<span class="nb ${p.bc||""}">${b}</span>`:""}</button>`}).join("")+`</div>`;
- requestAnimationFrame(()=>{slideInd($("#ckAreasWrap"),$("#ckPill"),box.querySelector("button.on"),"x");const s=$("#ckSub button.on");if(s&&s.offsetLeft+s.offsetWidth>$("#ckSub").clientWidth)$("#ckSub").scrollLeft=s.offsetLeft-24})}
+ const list=PAGES.filter(p=>p.g===cur.g),sub=$("#ckSub");sub.hidden=list.length<2;
+ sub.innerHTML=`<div class="subin">`+list.map(p=>{const b=p.b?p.b():0;return`<button type="button" data-go="${p.id}" class="${p.id===S.route?"on":""}"${p.id===S.route?' aria-current="page"':""}>${ic(p.ic)}<span>${p.n}</span>${b?`<span class="nb ${p.bc||""}">${b}</span>`:""}</button>`}).join("")+`</div>`;
+ requestAnimationFrame(()=>{slideInd($("#ckAreasWrap"),$("#ckPill"),box.querySelector("button.on"),"x");const s=$("#ckSub button.on");if(s&&s.offsetLeft+s.offsetWidth>sub.clientWidth)sub.scrollLeft=s.offsetLeft-24})}
 function placeNav(){const on=$("#nav button.on");slideInd($("#nav"),$("#nav .ind"),on,"y")}
 $("#nav").addEventListener("pointerover",e=>{const b=e.target.closest("button");const hv=$("#nav .hov");if(!b||!hv){if(hv)hv.style.opacity=0;return}slideInd($("#nav"),hv,b,"y")});
 $("#nav").addEventListener("pointerleave",()=>{const hv=$("#nav .hov");if(hv)hv.style.opacity=0});
@@ -96,8 +97,11 @@ function trend(values,unit){const k=unit==="m"?3:14;if(values.length<k)return{};
 const serK=k=>{const s=mrrSeries(k);if(!s)return null;const t=trend(s.values,s.unit);return{values:s.values,labels:s.labels,fc:t.fc||[],band:t.band||[],flabels:t.flab||[],unit:s.unit}};
 const mrrAgo=days=>{const H=D.dash?.mrrHistory||[];const target=addDays(spToday(),-days);const x=[...H].reverse().find(h=>h.day<=target);return x||null};
 
-/* ============================ CENTRAL ============================ */
+/* ============================ INÍCIO ============================ */
+// Só o que pede decisão: quatro números, o que precisa de você, os planos do app e a saúde do sistema.
+// Gráficos e análises ficam em Relatórios.
 let HERO=null;
+const TASKS_FIRST=4; // o resto da fila abre com "Ver todos"
 function centralTasks(){const T=[];
  trialSoon().slice(0,3).forEach(p=>T.push({k:"t"+p.id,ic:"hourglass",c:"info",t:`Teste de ${p.name} ${p.left<=0?"acaba hoje":`acaba em ${plural(p.left,"dia","dias")}`}`,s:`${plan(p.planId).name} · ${p.wa?"WhatsApp ligado · ":""}${plural(p.days30,"dia de uso","dias de uso")} no mês`,a:[...(can("users.access")?[["+7 dias","extend7",p.id]]:[]),...(can("charges.manage")?[["Cobrar","charge",p.id]]:[])]}));
  expSoon().slice(0,2).forEach(p=>T.push({k:"e"+p.id,ic:"clock",c:"warn",t:`Plano de ${p.name} ${p.left<=0?"vence hoje":`vence em ${plural(p.left,"dia","dias")}`}`,s:`${plan(p.planId).name} · ${p.src||"acesso manual"}`,a:[...(can("users.access")?[["+30 dias","extend30",p.id]]:[]),...(can("charges.manage")?[["Cobrar","charge",p.id]]:[])]}));
@@ -110,73 +114,73 @@ const greet=()=>{const h=+new Intl.DateTimeFormat("pt-BR",{hour:"numeric",hour12
 const todayLong=()=>new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long",timeZone:"America/Sao_Paulo"});
 function mrrDelta(){const m=mrr(),a=mrrAgo(30);if(!a||!a.mrrCents)return null;return(m-a.mrrCents)/a.mrrCents*100}
 const deltaPill=(v,txt)=>v===null||v===undefined||!isFinite(v)?`<span class="pill">${esc(txt||since())}</span>`:`<span class="delta ${v<0?"dn":""}">${ic(v<0?"arrow-down":"arrow-up")}${Math.abs(v).toFixed(1).replace(".",",")}%</span>`;
+const pctTxt=v=>`${v>=0?"+":"−"}${Math.abs(v).toFixed(1).replace(".",",")}%`;
+// Cartão de número que leva para a página com o detalhe.
+const kpiLink=([l,v,f,i,to,chip,note,up],k)=>`<a class="card glow kpi kgo rise" href="#${to}" data-go="${to}" style="--d:${1+k}"><div class="lab">${ic(i)}<span>${l}</span>${ic("arrow-right","i kar")}</div><div class="val"><span data-count="${v}" data-fmt="${f}">0</span></div><div class="foot">${chip?`<span class="delta ${up?"":"dn"}">${esc(chip)}</span>`:""}<span>${esc(note)}</span></div></a>`;
+// Planos do app com o interruptor da vitrine (a confirmação é a mesma da página Vitrine).
+function homePlans(){const ed=can("plans.manage");const L=SAVED.filter(p=>!p.isNew).slice().sort((a,b)=>a.order-b.order);const n={live:0,ready:0,draft:0,off:0};L.forEach(p=>n[tierOf(p).k]++);
+ const row=p=>{const t=tierOf(p),paid=p.price>0||p.year>0,price=paid?(p.interval==="year"?`${brl(p.price)}/ano`:`${brl(p.price)}/mês`):"Grátis",subs=p.subs?.active||0;
+  const right=t.k==="off"?`<button class="btn sm g" type="button" data-act="vt-edit" data-id="${esc(p.id)}">Editar</button>`
+   :`<span class="hpl-st ${t.k==="live"?"on":""}">${t.k==="live"?"No ar":"Fora"}</span><button class="sw" type="button" role="switch" aria-checked="${t.k==="live"}" data-act="vt-toggle" data-id="${esc(p.id)}" aria-label="${esc(p.name)} na vitrine do app" ${ed?"":"disabled"}></button>`;
+  return`<div class="hpl-r is-${t.k}" style="--pc:var(--c${p.col})"><span class="hpl-d"></span><span class="hpl-n"><b>${esc(p.name)}</b><small>${price} · ${subs?plural(subs,"assinante","assinantes"):"sem assinantes"}</small></span>${right}</div>`};
+ return`<section class="card rise hplans" style="--d:6"><div class="hd"><span class="hico">${ic("rocket")}</span><div><h2>Planos no app</h2><p class="sub">${plural(n.live,"plano no ar","planos no ar")}${n.ready?` · ${plural(n.ready,"pronto para lançar","prontos para lançar")}`:""}</p></div></div>
+  ${L.length?`<div class="hpl">${L.map(row).join("")}</div>`:`<div class="empty">${ic("layers")}Nenhum plano criado ainda.</div>`}
+  <div class="hpl-f"><button class="btn sm p" type="button" data-go="vitrine">${ic("rocket")}Vitrine e pagamentos</button><button class="btn sm g" type="button" data-go="planos">${ic("layers")}Estúdio de planos</button></div></section>`}
+function homeHealth(){const ok=SVCS.filter(s=>s.st==="ok").length,bad=SVCS.filter(s=>s.st!=="ok");
+ return`<section class="card hsys rise" style="--d:7"><span class="hico" style="color:${bad.length?"var(--warn)":"var(--good)"}">${ic(bad.length?"alert":"check-circle")}</span><div class="hsys-t"><b>${SVCS.length?`${ok} de ${SVCS.length} serviços em ordem`:"Sem dados das integrações"}</b><small>${bad.length?`${esc(bad.map(s=>s.n).join(", "))} ${bad.length>1?"pedem":"pede"} atenção`:"Pulsinho, WhatsApp, pagamentos e avisos sem falhas agora"}</small></div><span class="hsys-d" aria-hidden="true">${SVCS.map(v=>`<i class="sdot ${v.st}" title="${esc(v.n)}"></i>`).join("")}</span><button class="btn sm g" type="button" data-go="pulsinho">Detalhes${ic("arrow-right")}</button></section>`}
+V.central=()=>{if(PREFS.simple)return simpleCentral();const m=D.dash?.metrics||{},sg=D.dash?.segments||{},s=segs(),tasks=centralTasks(),od=overdue(),odSum=od.reduce((a,c)=>a+c.cents,0),ts=trialSoon(),dl=mrrDelta(),a30=mrrAgo(30);
+ const subs=m.activeSubscriptions||0,subsD=a30?subs-a30.activeSubscriptions:null;
+ const K=[["Receita mensal",mrr(),"brl","wallet","relatorios",dl!==null?pctTxt(dl):"",dl!==null?"em 30 dias":`${brl0(mrr()*12)} por ano`,dl===null||dl>=0],
+  ["Assinantes",subs,"int","crown","pessoas",subsD?`${subsD>0?"+":"−"}${Math.abs(subsD)}`:"",subsD!==null?"em 30 dias":`${int(m.users||people.length)} contas na base`,!subsD||subsD>0],
+  ["Em teste",sg.trial??s.teste,"int","gift","acessos",ts.length?plural(ts.length,"acaba","acabam"):"",ts.length?"em 3 dias":"nenhum acabando",!ts.length],
+  ["A receber",pendSum(),"brl0","receipt","cobrancas",od.length?plural(od.length,"vencida","vencidas"):"",od.length?brl0(odSum):"nada vencido",!od.length]];
+ return`${ph(greet(),`${todayLong()} · ${tasks.length?plural(tasks.length,"item pede","itens pedem")+" sua atenção":"tudo em dia por enquanto"}`,ro("charges.manage",`<button class="btn p" type="button" data-act="charge">${ic("plus")}Nova cobrança</button>`))}
+ <div class="kpis">${K.map(kpiLink).join("")}</div>
+ <div class="grid g-h mb">
+  <section class="card rise" style="--d:5"><div class="hd"><span class="hico">${ic("bolt")}</span><div><h2>Precisa de você</h2><p class="sub">Resolva daqui. Cada ação entra na auditoria.</p></div><span class="pill br" id="tcount">${plural(tasks.length,"pendente","pendentes")}</span></div>
+   <div class="list" id="tasks">${tasks.map((t,i)=>taskHtml(t,i,6)).join("")||`<div class="empty">${ic("check-circle")}Tudo em dia por agora.</div>`}</div>${tasks.length>TASKS_FIRST?`<button class="btn sm g tmore" type="button" data-act="tasks-all">${ic("chev-down")}Ver todos (${tasks.length})</button>`:""}</section>
+  ${homePlans()}</div>
+ ${homeHealth()}`};
 
-V.central=()=>{if(PREFS.simple)return simpleCentral();const m=D.dash?.metrics||{},sg=D.dash?.segments||{},s=segs(),tasks=centralTasks(),od=overdue(),odSum=od.reduce((a,c)=>a+c.cents,0),ts=trialSoon();
- const newDay=people.filter(p=>p.created<=1).length,online=D.live?.online?.length||0,today=D.live?.today||D.stats?.days?.at(-1)||{};const ser=serK(S.range),dl=mrrDelta();
- const R12=D.dash?.revenueByMonth||[];const rev30=+m.revenueCents30d||0,rev30p=+m.revenuePrevCents30d||0;
+/* ============================ RELATÓRIOS ============================ */
+V.relatorios=()=>{const m=D.dash?.metrics||{},ser=serK(S.range),dl=mrrDelta(),hasLine=!!ser&&ser.values.some(v=>v>0);
+ const R12=D.dash?.revenueByMonth||[];const rev30=+m.revenueCents30d||0;const today=D.live?.today||D.stats?.days?.at(-1)||{};
  const J=D.dash?.journey||{};const F=[["Criaram conta",J.accounts||0],["Salvaram algo no app",J.savedData||0],["Ligaram o WhatsApp",J.whatsappLinked||0],["Configuraram lembretes",J.remindersConfigured||0],["Têm plano ativo",J.planAssigned||0]];
  const coh=(D.stats?.cohorts||[]).filter(c=>c.size>0),heat=D.stats?.heat,hmax=heat?Math.max(1,...heat.flat()):1;let peak=null;if(heat){let best=-1;heat.forEach((r,d)=>r.forEach((v,h)=>{if(v>best){best=v;peak=[d,h]}}));if(best<=0)peak=null}
- const DW=["seg","ter","qua","qui","sex","sáb","dom"];const aiDays=(D.stats?.days||[]).slice(-14),ai30=(D.stats?.days||[]).reduce((a,d)=>a+d.ai,0),aiToday=today.ai||0;
- return`${ph(greet(),`${todayLong()} · ${tasks.length?plural(tasks.length,"item pede","itens pedem")+" sua atenção":"tudo em dia por enquanto"}`,`<button class="btn" type="button" data-act="customize">${ic("sliders")}Personalizar</button><button class="btn" type="button" data-act="report">${ic("download")}Resumo em CSV</button>${ro("charges.manage",`<button class="btn p" type="button" data-act="charge">${ic("plus")}Nova cobrança</button>`)}`)}
- <div class="hero" data-blk="receita">
+ const DW=["seg","ter","qua","qui","sex","sáb","dom"];const ai30=(D.stats?.days||[]).reduce((a,d)=>a+d.ai,0),aiToday=today.ai||0;
+ const acc=(D.dash?.accountsByDay||[]).slice(-30).map(x=>x.total);
+ const tiles=[["Pessoas na base",m.users||people.length,"users",`+${int(m.newUsers30d||0)} em 30 dias`,acc.length>1?0:-1],["Ativas no mês",m.activeUsers30d||0,"pulse",`${pct((m.activeUsers30d||0)/Math.max(1,m.users||people.length)*100)} da base`,-1],["Conversas com o Pulsinho",ai30,"sparkle",`${int(aiToday)} hoje · 30 dias`,-1],["Mensagens no WhatsApp",m.whatsappReceived30d||0,"whatsapp","recebidas em 30 dias",-1]];
+ return`${ph("Relatórios","Receita, uso e crescimento com os números reais do app",`<button class="btn" type="button" data-act="report">${ic("download")}Baixar CSV</button>`)}
+ <div class="hero solo">
   <section class="card glow mrr rise" style="--d:1"><div class="row w" style="align-items:flex-start"><div><div class="muted small" style="font-weight:550">Receita mensal recorrente</div>
    <div class="row" style="margin-top:10px;align-items:center;gap:12px"><span class="big"><span data-count="${mrr()}" data-fmt="brl">R$ 0,00</span></span>${deltaPill(dl,"sem histórico de 30 dias")}</div>
-   <div class="row w small" style="margin-top:10px;gap:18px;color:var(--mute)"><span>Anual <b class="num" style="color:var(--ink)" data-count="${mrr()*12}" data-fmt="brl0">0</b></span><span>Ticket médio <b class="num" style="color:var(--ink)">${brl(Math.round(mrr()/Math.max(1,m.activeSubscriptions||0)))}</b></span><span>Recebido em 30 dias <b class="num" style="color:var(--ink)">${brl0(rev30)}</b></span></div></div>
-   <span class="sp"></span><div class="seg" role="group" aria-label="Período">${[["30","30 dias"],["90","90 dias"],["365","12 meses"]].map(([k,l])=>`<button type="button" data-range="${k}" class="${S.range===k?"on":""}">${l}</button>`).join("")}</div></div>
-   <div id="heroBox" style="margin-top:16px">${ser?`<div class="chart" id="hero"><svg role="img" aria-label="Receita recorrente no período"></svg><div class="tip"></div></div><div class="legend" style="margin-top:6px"><span><i style="background:var(--brand)"></i>Receita recorrente</span>${ser.fc.length?`<span><i class="dsh"></i>Tendência</span><span><i style="background:var(--brand);opacity:.18"></i>Faixa provável</span>`:""}</div>`:collect(`O gráfico usa uma fotografia diária da receita, gravada sempre que a Central abre. A primeira foi em <b>${fmtDay((D.dash?.mrrHistory||[])[0]?.day||spToday())}</b>; a linha aparece a partir do segundo dia.`,"trend")}</div></section>
-  <section class="card brief rise" style="--d:2"><div class="bh"><span class="mascot" data-mascot>${MASCOT}</span><div style="flex:1"><h2>Resumo de agora</h2><p class="sub">Calculado com os números reais do painel</p></div></div>
-   <p style="margin:14px 0 6px;font-size:14px;line-height:1.5"><span id="typed" class="typed"></span></p>
-   <div>
-    <div class="bitem fade" style="--d:6"><span class="ico" style="background:var(--good-soft);color:var(--good)">${ic("trend")}</span><span><b>${plural(newDay,"conta nova","contas novas")}</b> desde ontem · <b>${m.activeUsers30d||0}</b> pessoas ativas no mês (${pct((m.activeUsers30d||0)/Math.max(1,m.users||people.length)*100)}).</span></div>
-    <div class="bitem fade" style="--d:7"><span class="ico" style="background:var(--info-soft);color:var(--info)">${ic("hourglass")}</span><span><b>${plural(ts.length,"teste acaba","testes acabam")}</b> em até 3 dias · ${plural(sg.trial||s.teste,"pessoa","pessoas")} em teste agora.</span><button class="btn sm" data-go="acessos" type="button">Ver</button></div>
-    <div class="bitem fade" style="--d:8"><span class="ico" style="background:var(--bad-soft);color:var(--bad)">${ic("receipt")}</span><span><b>${plural(od.length,"cobrança vencida","cobranças vencidas")}</b>${od.length?` somam ${brl(odSum)}`:""}.</span><button class="btn sm" data-go="cobrancas" type="button">Ver</button></div>
-    <div class="bitem fade" style="--d:9"><span class="ico" style="background:var(--brand-soft);color:var(--brand-ink)">${ic("sparkle")}</span><span><b>${plural(aiToday,"conversa","conversas")}</b> com o Pulsinho hoje · <b>${int(m.whatsappReceived30d||0)}</b> mensagens no WhatsApp em 30 dias.</span></div>
-   </div></section></div>
- <div class="kpis" data-blk="numeros">${[["Pessoas na base",m.users||people.length,"int","users","var(--c4)",(D.dash?.accountsByDay||[]).slice(-30).map(x=>x.total),`+${m.newUsers30d||0}`,"em 30 dias",true],
-  ["Assinaturas ativas",m.activeSubscriptions||0,"int","crown","var(--c1)",(D.dash?.mrrHistory||[]).slice(-30).map(x=>x.activeSubscriptions),(()=>{const a=mrrAgo(30);return a?`${(m.activeSubscriptions||0)-a.activeSubscriptions>=0?"+":""}${(m.activeSubscriptions||0)-a.activeSubscriptions}`:""})(),mrrAgo(30)?"em 30 dias":since(),true],
-  ["Em teste",sg.trial??s.teste,"int","gift","var(--c2)",null,plural(ts.length,"acaba","acabam"),"em até 3 dias",ts.length===0],
-  ["A receber",pendSum(),"brl0","wallet","var(--c3)",null,plural(od.length,"vencida","vencidas"),od.length?brl0(odSum):"",od.length===0]].map(([l,v,f,i,c,d,dl2,ds,up],k)=>`<article class="card glow kpi rise" style="--d:${3+k}"><div class="lab">${ic(i)}${l}</div><div class="val"><span data-count="${v}" data-fmt="${f}">0</span></div><div class="foot">${dl2?`<span class="delta ${up?"":"dn"}" style="height:20px">${up&&dl2.startsWith("+")?ic("arrow-up"):""}${esc(dl2)}</span>`:""}${esc(ds)}</div>${d&&d.length>1?`<div style="margin-top:10px"><svg class="spark" data-sp="${k}" aria-hidden="true"></svg></div>`:""}</article>`).join("")}</div>
- <section class="card glow clive rise mb" id="cLive" data-blk="aovivo" style="--d:3"><div class="row w" style="gap:16px;align-items:center"><span class="hico" style="color:var(--good)">${ic("pulse")}</span><div><div class="small muted">Agora no app</div><div class="row" style="gap:10px;align-items:baseline"><b class="num" id="cLiveN" style="font-size:26px;letter-spacing:-.04em">${online}</b><span class="live"><i></i>${PREFS.live==="pause"?"pausado":"ao vivo"}</span></div></div><div class="avs" id="cLiveAv">${avStack()}</div><div class="cspark"><svg class="spark" id="cLiveSp" aria-hidden="true"></svg><small class="muted">acessos por hora, hoje</small></div><span class="sp"></span><button class="btn" type="button" data-go="aovivo">Ver ao vivo${ic("arrow-right")}</button></div></section>
- <div class="grid g-a mb" data-blk="acoes">
-  <section class="card rise" style="--d:7"><div class="hd"><span class="hico">${ic("bolt")}</span><div><h2>Fila de ações</h2><p class="sub">Resolva daqui. Cada ação entra na auditoria.</p></div><span class="pill br" id="tcount">${plural(tasks.length,"pendente","pendentes")}</span></div>
-   <div class="list" id="tasks">${tasks.map((t,i)=>taskHtml(t,i)).join("")||`<div class="empty">${ic("check-circle")}Tudo em dia por agora.</div>`}</div></section>
-  <section class="card rise" style="--d:8"><div class="hd"><span class="hico">${ic("pulse")}</span><div><h2>Saúde do sistema</h2><p class="sub"><b class="num" style="color:${SVCS.every(s=>s.st==="ok")?"var(--good)":"var(--warn)"}">${SVCS.filter(s=>s.st==="ok").length} de ${SVCS.length}</b> serviços em ordem · estado real do servidor</p></div><button class="btn sm g" data-go="pulsinho" type="button">Detalhes${ic("arrow-right")}</button></div>
-   ${SVCS.length?svcHub():""}<div class="svlist">${SVCS.map(v=>`<div class="svl ${v.st}"><span class="nm"><span class="sdot ${v.st}"></span>${esc(v.n)}</span><span class="svm">${esc(v.m)}</span><span class="pill ${v.st}"><i></i>${v.st==="ok"?"Ok":v.st==="ba"?"Falha":"Atenção"}</span></div>`).join("")||`<div class="empty">${ic("info")}Sem dados das integrações.</div>`}</div></section></div>
- <div class="grid g-c mb" data-blk="planos">
-  <section class="card rise" style="--d:9"><div class="hd"><span class="hico">${ic("bars")}</span><div><h2>Receita recebida por plano</h2><p class="sub">Últimos 12 meses · cobranças pagas (Pix e Stripe)</p></div></div>
+   <div class="row w small" style="margin-top:10px;gap:8px 18px;color:var(--mute)"><span>Anual <b class="num" style="color:var(--ink)" data-count="${mrr()*12}" data-fmt="brl0">0</b></span><span>Ticket médio <b class="num" style="color:var(--ink)">${brl(Math.round(mrr()/Math.max(1,m.activeSubscriptions||0)))}</b></span><span>Recebido em 30 dias <b class="num" style="color:var(--ink)">${brl0(rev30)}</b></span></div></div>
+   <span class="sp"></span>${hasLine?`<div class="seg" role="group" aria-label="Período">${[["30","30 dias"],["90","90 dias"],["365","12 meses"]].map(([k,l])=>`<button type="button" data-range="${k}" class="${S.range===k?"on":""}">${l}</button>`).join("")}</div>`:""}</div>
+   <div id="heroBox" style="margin-top:16px">${hasLine?`<div class="chart" id="hero"><svg role="img" aria-label="Receita recorrente no período"></svg><div class="tip"></div></div><div class="legend" style="margin-top:6px"><span><i style="background:var(--brand)"></i>Receita recorrente</span>${ser.fc.length?`<span><i class="dsh"></i>Tendência</span><span><i style="background:var(--brand);opacity:.18"></i>Faixa provável</span>`:""}</div>`:collect(mrr()?`A linha do tempo aparece a partir do segundo dia de fotografias da receita (a primeira foi em <b>${fmtDay((D.dash?.mrrHistory||[])[0]?.day||spToday())}</b>).`:"Ainda sem receita recorrente. A linha aparece quando o primeiro plano pago estiver ativo.","trend")}</div></section></div>
+ <div class="rtiles mb">${tiles.map(([l,v,i,s,sp],k)=>`<article class="card rtile rise" style="--d:${2+k}"><div class="lab">${ic(i)}<span>${l}</span></div><b class="num" data-count="${v}" data-fmt="int">0</b><small>${esc(s)}</small>${sp>=0?`<svg class="spark" data-sp="${sp}" aria-hidden="true"></svg>`:""}</article>`).join("")}</div>
+ <div class="grid g-c mb">
+  <section class="card rise" style="--d:6"><div class="hd"><span class="hico">${ic("bars")}</span><div><h2>Receita recebida por plano</h2><p class="sub">Últimos 12 meses · cobranças pagas (Pix e Stripe)</p></div></div>
    ${R12.some(x=>x.totalCents>0)?`<div class="legend" style="margin-bottom:14px" id="revleg"></div><div class="cols" id="revcols"></div>`:collect("Nenhuma cobrança paga nos últimos 12 meses. Quando houver, a receita aparece aqui separada por plano.","receipt")}</section>
-  <section class="card rise" style="--d:10"><div class="hd"><span class="hico">${ic("sparkle")}</span><div><h2>Uso do Pulsinho</h2><p class="sub">Conversas com a IA por dia · 14 dias</p></div><b class="num">${int(ai30)}<small class="muted" style="font-weight:400"> em 30 dias</small></b></div>
+  <section class="card rise" style="--d:7"><div class="hd"><span class="hico">${ic("sparkle")}</span><div><h2>Uso do Pulsinho</h2><p class="sub">Conversas com a IA por dia · 14 dias</p></div><b class="num">${int(ai30)}<small class="muted" style="font-weight:400"> em 30 dias</small></b></div>
    ${ai30?`<div class="cols" id="aicols" style="height:170px"></div>`:collect(`Nenhuma conversa registrada ainda (${since()}).`,"sparkle")}
-   <div class="dash"></div><div class="row small w" style="gap:16px"><span class="muted">Hoje</span><b class="num">${int(aiToday)}</b><span class="muted">Por pessoa ativa (30 dias)</span><b class="num">${(ai30/Math.max(1,D.stats?.mau||0)).toFixed(1).replace(".",",")}</b><span class="sp"></span><span class="tiny muted">Custo em R$ fica no painel da Vercel</span></div></section></div>
- <div class="grid g2 mb" data-blk="funil">
-  <section class="card rise" style="--d:11"><div class="hd"><span class="hico">${ic("filter")}</span><div><h2>Marcos de uso</h2><p class="sub">Quantas contas chegaram a cada marco</p></div></div>
+   <div class="dash"></div><div class="row small w" style="gap:6px 16px"><span class="muted">Hoje</span><b class="num">${int(aiToday)}</b><span class="muted">Por pessoa ativa (30 dias)</span><b class="num">${(ai30/Math.max(1,D.stats?.mau||0)).toFixed(1).replace(".",",")}</b><span class="sp"></span><span class="tiny muted">Custo em R$ fica no painel da Vercel</span></div></section></div>
+ <div class="grid g2 mb">
+  <section class="card rise" style="--d:8"><div class="hd"><span class="hico">${ic("filter")}</span><div><h2>Marcos de uso</h2><p class="sub">Quantas contas chegaram a cada marco</p></div></div>
    <div class="fun">${F.map(([l,v],i)=>`<div class="st"><span>${l}</span><div class="tr2"><i style="width:${Math.max(6,v/Math.max(1,F[0][1])*100)}%;--d:${i}">${int(v)}</i></div><span class="v">${pct(v/Math.max(1,F[0][1])*100)}<small>da base</small></span></div>`).join("")}</div></section>
-  <section class="card rise" style="--d:12"><div class="hd"><span class="hico">${ic("grid")}</span><div><h2>Retenção por semana de entrada</h2><p class="sub">Quem chegou em cada semana e voltou nas seguintes</p></div></div>
-   ${coh.length?`<div class="coh"><span></span>${Array.from({length:8},(_,i)=>`<span class="h">S${i+1}</span>`).join("")}${(D.stats.cohorts||[]).map((c,r)=>{const lab=fmtDay(c.week);return`<span class="l">${lab}<small>${plural(c.size,"pessoa","pessoas")}</small></span>${Array.from({length:8},(_,i)=>{if(c.retained[i]==null||!c.size)return`<span></span>`;const v=Math.round(c.retained[i]/c.size*100);return`<span class="c" style="--d:${r*8+i};background:color-mix(in srgb,var(--brand) ${Math.round(12+v*.78)}%,var(--panel2));color:${v>52?"#fff":"var(--ink2)"}" title="${lab} · semana ${i+1}: ${v}% (${c.retained[i]} de ${c.size})">${v}</span>`}).join("")}`}).join("")}</div>
+  <section class="card rise" style="--d:9"><div class="hd"><span class="hico">${ic("grid")}</span><div><h2>Retenção por semana de entrada</h2><p class="sub">Quem chegou em cada semana e voltou nas seguintes</p></div></div>
+   ${coh.length?`<div class="cohw"><div class="coh"><span></span>${Array.from({length:8},(_,i)=>`<span class="h">S${i+1}</span>`).join("")}${(D.stats.cohorts||[]).map((c,r)=>{const lab=fmtDay(c.week);return`<span class="l">${lab}<small>${plural(c.size,"pessoa","pessoas")}</small></span>${Array.from({length:8},(_,i)=>{if(c.retained[i]==null||!c.size)return`<span></span>`;const v=Math.round(c.retained[i]/c.size*100);return`<span class="c" style="--d:${r*8+i};background:color-mix(in srgb,var(--brand) ${Math.round(12+v*.78)}%,var(--panel2));color:${v>52?"#fff":"var(--ink2)"}" title="${lab} · semana ${i+1}: ${v}% (${c.retained[i]} de ${c.size})">${v}</span>`}).join("")}`}).join("")}</div></div>
    <div class="ramp" style="margin-top:12px"><span>0%</span><div>${[15,35,55,75,95].map(x=>`<i style="background:color-mix(in srgb,var(--brand) ${Math.round(12+x*.78)}%,var(--panel2))"></i>`).join("")}</div><span>100% voltaram</span></div>`:collect(`A retenção usa a primeira visita registrada de cada pessoa (${since()}). As semanas aparecem conforme novas contas chegam.`,"grid")}</section></div>
- <div class="grid g-c" data-blk="uso">
-  <section class="card rise" style="--d:13"><div class="hd"><span class="hico">${ic("clock")}</span><div><h2>Quando as pessoas usam</h2><p class="sub">Aberturas do app por dia da semana e hora · 30 dias</p></div></div>
-   ${heat&&peak?`<div class="heat"><span></span>${Array.from({length:24},(_,h)=>`<span class="h">${h}</span>`).join("")}${DW.map((d,r)=>`<span class="l">${d}</span>${heat[r].map((v,h)=>`<span class="c" style="--d:${h+r*3};background:color-mix(in srgb,var(--brand) ${Math.round(6+v/hmax*90)}%,var(--panel2))" title="${d} ${h}h · ${plural(v,"abertura","aberturas")}"></span>`).join("")}`).join("")}</div>
-   <div class="row" style="margin-top:12px;justify-content:space-between"><div class="ramp"><span>menos</span><div>${[.1,.3,.5,.7,.9].map(x=>`<i style="background:color-mix(in srgb,var(--brand) ${Math.round(6+x*90)}%,var(--panel2))"></i>`).join("")}</div><span>mais</span></div><span class="small muted">Pico: <b style="color:var(--ink)">${DW[peak[0]]}, ${peak[1]}h</b> · boa hora para lembretes</span></div>`:collect(`O mapa aparece com os primeiros acessos registrados (${since()}).`,"clock")}</section>
-  <section class="card rise" style="--d:14"><div class="hd"><span class="hico">${ic("bell")}</span><div><h2>Atividade recente</h2><p class="sub">Acessos ao app e ações da equipe, sem conteúdo pessoal</p></div><span class="live"><i></i>agora</span></div><div class="feed" id="feed"></div></section></div>`};
-function feedItems(){const acc=(D.live?.log||[]).slice(0,10).map(r=>({t:r.startAt,c:r.channel==="whatsapp"?"good":"info",i:devIcon(r.device,r.channel),h:`<span class="who2">${esc(firstName(r.name)||mask(r.email)||"Alguém")}</span> ${r.channel==="whatsapp"?"conversou pelo WhatsApp":"abriu o app"}`,s:`${areaN(r.area)} · ${devLabel(r.device,r.channel)}`}));
- const aud=AUD.slice(0,10).map(a=>({t:a.at,c:"brand",i:AUDK[a.k][0],h:`<span class="who2">${esc(a.who)}</span> ${esc(a.what)}`,s:AUDK[a.k][2]}));
- return[...acc,...aud].filter(x=>x.t).sort((a,b)=>String(b.t).localeCompare(String(a.t))).slice(0,8)}
-const feedItem=x=>`<div class="fe"><span class="d" style="background:var(--${x.c}-soft);color:var(--${x.c==="brand"?"brand-ink":x.c})">${ic(x.i)}</span><span>${x.h}<small>${esc(x.s)}</small></span><time data-iso="${esc(x.t)}">${relTime(x.t)}</time></div>`;
-function drawFeed(){const f=$("#feed");if(!f)return;const L=feedItems();f.innerHTML=L.map(feedItem).join("")||`<div class="empty">${ic("bell")}Nada registrado ainda.</div>`}
-V.central.after=()=>{if(PREFS.simple)return;const m=$("#main");const order=PREFS.blocks;const map=Object.fromEntries($$("[data-blk]",m).map(n=>[n.dataset.blk,n]));order.forEach(([k,on])=>{const n=map[k];if(n){n.hidden=!on;m.append(n)}});
- const ser=serK(S.range);HERO=ser?lineChart($("#hero"),{...ser,color:"var(--brand)",fmt:v=>brl(Math.round(v)),axis:axisBrl,h:260}):null;
+ <section class="card rise" style="--d:10"><div class="hd"><span class="hico">${ic("clock")}</span><div><h2>Quando as pessoas usam</h2><p class="sub">Aberturas do app por dia da semana e hora · 30 dias</p></div></div>
+  ${heat&&peak?`<div class="heatw"><div class="heat"><span></span>${Array.from({length:24},(_,h)=>`<span class="h">${h}</span>`).join("")}${DW.map((d,r)=>`<span class="l">${d}</span>${heat[r].map((v,h)=>`<span class="c" style="--d:${h+r*3};background:color-mix(in srgb,var(--brand) ${Math.round(6+v/hmax*90)}%,var(--panel2))" title="${d} ${h}h · ${plural(v,"abertura","aberturas")}"></span>`).join("")}`).join("")}</div></div>
+  <div class="row w" style="margin-top:12px;justify-content:space-between;gap:10px"><div class="ramp"><span>menos</span><div>${[.1,.3,.5,.7,.9].map(x=>`<i style="background:color-mix(in srgb,var(--brand) ${Math.round(6+x*90)}%,var(--panel2))"></i>`).join("")}</div><span>mais</span></div><span class="small muted">Pico: <b style="color:var(--ink)">${DW[peak[0]]}, ${peak[1]}h</b> · boa hora para lembretes</span></div>`:collect(`O mapa aparece com os primeiros acessos registrados (${since()}).`,"clock")}</section>`};
+V.relatorios.after=()=>{const ser=serK(S.range);HERO=ser&&$("#hero")?lineChart($("#hero"),{...ser,color:"var(--brand)",fmt:v=>brl(Math.round(v)),axis:axisBrl,h:260}):null;
  const R12=D.dash?.revenueByMonth||[];if($("#revcols")){const ids=[...new Set(R12.flatMap(x=>Object.keys(x.byPlan||{})))];const tot=id=>R12.reduce((a,x)=>a+(x.byPlan?.[id]||0),0);ids.sort((a,b)=>tot(b)-tot(a));
   const top=ids.slice(0,4),rest=ids.slice(4);const series=top.map(id=>({name:id==="avulsa"?"Avulsas":plan(id).name,color:id==="avulsa"?"var(--c6)":`var(--c${plan(id).col})`,values:R12.map(x=>x.byPlan?.[id]||0)}));if(rest.length)series.push({name:"Outros",color:"var(--c5)",values:R12.map(x=>rest.reduce((a,id)=>a+(x.byPlan?.[id]||0),0))});
   $("#revleg").innerHTML=series.map(s=>`<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join("");
   stackCols($("#revcols"),{labels:R12.map(x=>mfmt(new Date(Date.parse(x.month+"-15T12:00:00")))),fcFrom:99,fmt:v=>brl0(v),series})}
  const aiDays=(D.stats?.days||[]).slice(-14);if($("#aicols"))stackCols($("#aicols"),{labels:aiDays.map(d=>sd(new Date(Date.parse(d.day+"T12:00:00")))),ticks:i=>i%3===1,fcFrom:99,fmt:v=>plural(Math.round(v),"conversa","conversas"),axis:v=>Math.round(v),series:[{name:"Conversas",color:"var(--c1)",values:aiDays.map(d=>d.ai)}]});
- const kd=[(D.dash?.accountsByDay||[]).slice(-30).map(x=>x.total),(D.dash?.mrrHistory||[]).slice(-30).map(x=>x.activeSubscriptions)],kc=["var(--c4)","var(--c1)"];$$("[data-sp]").forEach(s=>spark(s,kd[s.dataset.sp],kc[s.dataset.sp]));
- const hrs=(D.live?.today?.hours||[]).slice(0,(D.live?.hour??new Date().getHours())+1);spark($("#cLiveSp"),hrs.length>1?hrs:[0,0],"var(--good)");
- drawFeed();
- const tt=$("#typed"),m2=D.dash?.metrics||{};const dl=mrrDelta();const txt=mrr()?`Receita recorrente de ${brl(mrr())} com ${plural(m2.activeSubscriptions||0,"assinatura ativa","assinaturas ativas")}${dl!==null?`, ${dl>=0?"alta":"queda"} de ${Math.abs(dl).toFixed(1).replace(".",",")}% em 30 dias`:""}.`:`Ainda sem receita recorrente. ${plural(m2.users||people.length,"conta criada","contas criadas")}, ${plural(m2.activeUsers30d||0,"ativa","ativas")} no mês.`;
- if(!tt)return;if(RM){tt.textContent=txt;tt.classList.remove("typed")}else{let i=0;const ty=setInterval(()=>{if(!document.body.contains(tt)){clearInterval(ty);return}tt.textContent=txt.slice(0,++i);if(i>=txt.length){clearInterval(ty);setTimeout(()=>tt.classList.remove("typed"),1500)}},16)}};
-function setRange(k){S.range=k;$("#dateLab").textContent={"30":"30 dias","90":"90 dias","365":"12 meses"}[k];$$("[data-range]").forEach(b=>b.classList.toggle("on",b.dataset.range===k));thumbs($("#main"));const ser=serK(k);if(HERO&&ser&&$("#hero"))HERO.update(ser);else if(S.route==="central")refresh()}
+ const kd=[(D.dash?.accountsByDay||[]).slice(-30).map(x=>x.total)];$$("[data-sp]").forEach(s=>spark(s,kd[s.dataset.sp],"var(--c4)"))};
+function setRange(k){S.range=k;$$("[data-range]").forEach(b=>b.classList.toggle("on",b.dataset.range===k));thumbs($("#main"));const ser=serK(k);if(HERO&&ser&&$("#hero"))HERO.update(ser);else if(S.route==="relatorios")refresh()}
 
 /* ---------- modo simples ---------- */
 function simpleCentral(){const ts=trialSoon(),od=overdue(),tasks=centralTasks().filter(t=>t.k[0]==="t"||t.k[0]==="c"||t.k[0]==="e"),dl=mrrDelta();
@@ -204,7 +208,7 @@ async function liveFetch(){const cur=D.live?.cursor||"";const r=await request("l
 async function liveTick(force){if(liveBusy||(!force&&document.hidden))return;liveBusy=true;try{const prev=D.live;const r=await liveFetch();D.live=r;liveFails=0;
   const before=new Set((prev?.online||[]).map(o=>o.uid)),now=new Set(r.online.map(o=>o.uid));const joined=r.online.filter(o=>!before.has(o.uid)),left=[...before].filter(u=>!now.has(u));
   livePill();if(S.route==="aovivo")liveDraw(prev?joined:[],prev?left:[]);
-  if(S.route==="central"){const c=$("#cLiveN");if(c)c.textContent=r.online.length;const av=$("#cLiveAv");if(av)av.innerHTML=avStack();drawFeed()}
+  if(S.route==="central"){const c=$("#cLiveN");if(c)c.textContent=r.online.length;const av=$("#cLiveAv");if(av)av.innerHTML=avStack()}
   $$("time[data-iso]").forEach(t=>t.textContent=relTime(t.dataset.iso));
   if(prev&&PREFS.alerts.online&&joined.length&&!$("#modal.on"))toast(joined.length===1?`${firstName(joined[0].name)||"Alguém"} abriu o app agora`:`${joined.length} pessoas abriram o app agora`,"","pulse")}
  catch(err){liveFails++;if(liveFails===3)toast(`A atualização ao vivo falhou: ${errText(err)}`,"","alert");if(err.status===401||err.status===403){clearInterval(liveT);liveT=null}}
