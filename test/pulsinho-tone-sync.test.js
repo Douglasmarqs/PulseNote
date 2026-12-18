@@ -90,3 +90,37 @@ test("servidor: o jeito enviado com a pergunta vale já nela; valor inválido é
     resolved.forEach((file, i) => { if (saved[i]) require.cache[file] = saved[i]; else delete require.cache[file]; });
   }
 });
+
+// Bug real: o 1º "Jeito do Pulsinho" nunca ia para a nuvem. O campo ainda não
+// existia no documento (base undefined) e a cópia das bases por JSON descartava
+// a chave; a gravação saía vazia e a tela voltava para "Amigável".
+test("sync: campo novo (sem versão anterior) continua contando como alterado", async () => {
+  const dir = path.join(os.tmpdir(), `state-sync-${process.pid}.mjs`);
+  fs.writeFileSync(dir, read("src/state-sync.js"));
+  try {
+    const { cloneBases, cloneState, mergeDirtyState, changedStateKeys } = await import(dir);
+    const observed = { nickname: "Dodô" };
+    const stored = { nickname: "Dodô", pulsinhoTone: "carinhoso" };
+    const dirty = {};
+    for (const field of changedStateKeys(observed, stored)) dirty[field] = cloneState(observed[field]);
+    assert.ok("pulsinhoTone" in dirty);
+    // o jeito antigo perdia a chave:
+    assert.equal("pulsinhoTone" in cloneState(dirty), false);
+    const bases = cloneBases(dirty);
+    assert.ok("pulsinhoTone" in bases);
+    const remote = { nickname: "Dodô" };
+    assert.equal(mergeDirtyState(remote, stored, bases).pulsinhoTone, "carinhoso");
+    // guardado no aparelho (JSON) a chave sobrevive como null e o merge segue igual
+    const restored = JSON.parse(JSON.stringify(cloneBases(dirty, { forStorage: true })));
+    assert.ok("pulsinhoTone" in restored);
+    assert.equal(mergeDirtyState(remote, stored, restored).pulsinhoTone, "carinhoso");
+    // campos existentes não mudam de comportamento
+    assert.deepEqual(cloneBases({ tasks: [{ id: 1 }] }), { tasks: [{ id: 1 }] });
+  } finally {
+    fs.rmSync(dir, { force: true });
+  }
+  const app = read("src/app.js");
+  assert.match(app, /const basesAtStart = cloneBases\(dirtyBases\);/);
+  assert.match(app, /JSON\.stringify\(cloneBases\(dirtyBases, \{ forStorage: true \}\)\)/);
+  assert.match(app, /from "\.\/state-sync\.js\?v=2"/);
+});

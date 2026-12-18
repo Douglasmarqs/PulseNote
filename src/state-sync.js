@@ -11,6 +11,19 @@ export function cloneState(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+// Cópia das "versões anteriores" dos campos alterados. Um campo que ainda
+// não existia no documento tem base undefined, e JSON.parse(JSON.stringify())
+// descarta a chave inteira: o campo deixava de contar como alterado e a
+// gravação saía vazia (ex.: o 1º "Jeito do Pulsinho" nunca ia para a nuvem).
+// Aqui a chave é mantida (valor undefined); ao guardar no aparelho vira null.
+export function cloneBases(bases, { forStorage = false } = {}) {
+  const out = {};
+  for (const [field, base] of Object.entries(bases || {})) {
+    out[field] = base === undefined ? (forStorage ? null : undefined) : cloneState(base);
+  }
+  return out;
+}
+
 function equal(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 
 function itemKey(item) {

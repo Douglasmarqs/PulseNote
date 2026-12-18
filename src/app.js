@@ -6,7 +6,7 @@ import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
 import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, applyHabitSkip, isIsoDay, HABIT_UNITS, HABIT_COUNT_MAX, HABIT_REMINDER_LIMIT, habitQuickAmounts, habitUnitPreset, formatHabitAmount, habitReminderText, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=117";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
-import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
+import { cloneState, cloneBases, changedStateKeys, mergeDirtyState } from "./state-sync.js?v=2";
 import * as NoteVault from "./note-vault.js?v=1";
 import { TONES as PULSINHO_TONES, TONE_ORDER as PULSINHO_TONE_ORDER, EXAMPLE_INTRO as PULSINHO_TONE_INTRO, normalizeTone as normalizePulsinhoTone, greetingLine as pulsinhoGreetingLine, INTRO_LEAD as PULSINHO_INTRO_LEAD, parseNicknameAlts, NICK_ALTS_MAX } from "./pulsinho-tone.js?v=2";
 import { askVaultPassword, vaultMenu, confirmVaultReset, closeVaultSheet, padlockSvg } from "./note-vault-ui.js?v=1";
@@ -34,16 +34,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=118";
+} from "./app/profile.js?v=119";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=118";
+} from "./app/xlsx-export.js?v=119";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=118";
-import { normalizeMoneyWords } from "./app/money-words.js?v=118";
+} from "./app/recurring.js?v=119";
+import { normalizeMoneyWords } from "./app/money-words.js?v=119";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -627,7 +627,7 @@ function persistPendingSync() {
   const key = pendingSyncKey();
   if (!key) return;
   try {
-    if (Object.keys(dirtyBases).length) localStorage.setItem(key, JSON.stringify(dirtyBases));
+    if (Object.keys(dirtyBases).length) localStorage.setItem(key, JSON.stringify(cloneBases(dirtyBases, { forStorage: true })));
     else localStorage.removeItem(key);
   } catch { /* armazenamento indisponível; o estado atual segue em memória */ }
 }
@@ -688,7 +688,7 @@ async function performSyncToServer() {
   const clean = stripUndefinedDeep(storableState(state));
   delete clean.fcmTokens;
   delete clean.serverNotifications;
-  const basesAtStart = cloneState(dirtyBases);
+  const basesAtStart = cloneBases(dirtyBases);
   const versionsAtStart = { ...dirtyVersions };
   const approxBytes = new Blob([JSON.stringify(clean)]).size;
   if (approxBytes > 900_000) {
