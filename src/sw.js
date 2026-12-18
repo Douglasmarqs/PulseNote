@@ -119,6 +119,7 @@ const CORE_ASSETS = [
   "/src/plan-cards.js",
   "/src/plan-checkout.css",
   "/src/plan-checkout.js",
+  "/src/trial-notice.js",
   "/src/vendor/qrcode.js",
   "/src/web-motion.js",
   "/src/auth-boards.css",

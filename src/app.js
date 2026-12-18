@@ -12,6 +12,7 @@ import { TONES as PULSINHO_TONES, TONE_ORDER as PULSINHO_TONE_ORDER, EXAMPLE_INT
 import { askVaultPassword, vaultMenu, confirmVaultReset, closeVaultSheet, padlockSvg } from "./note-vault-ui.js?v=1";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
 import { createPlanCheckout } from "./plan-checkout.js?v=2";
+import { createTrialNotice } from "./trial-notice.js?v=1";
 import {
   onAuthStateChanged,
   signOut,
@@ -2281,6 +2282,31 @@ const planCheckout = createPlanCheckout({
   openComparison: () => openPlansSheet(),
 });
 
+// Teste grátis visível: faixa no Início (com os dias que faltam) e, se a
+// conta perder recursos ao terminar, uma tela única explicando o que muda.
+const trialNotice = createTrialNotice({
+  host: () => document.querySelector("#dashboardView .bd-dash-main"),
+  after: ".bd-ws",
+  onSubscribe: (planId) => openPlanCheckout({ planId, step: "choose" }),
+  storage: (() => { try { return window.localStorage; } catch { return null; } })(),
+  reduced: () => prefersReducedMotion(),
+});
+// Data de hoje no fuso de São Paulo, o mesmo que o servidor usa no validUntil.
+function billingTodayIso() {
+  try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
+  catch { return todayIso; }
+}
+// Prévia (?designPreview=1&trial=5|1|ended): um teste fictício do Pro para ver
+// a faixa e a tela de fim sem conta real.
+function previewTrialStatus(mode) {
+  const today = billingTodayIso();
+  const shift = (days) => { const d = new Date(`${today}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+  const left = mode === "ended" ? -1 : Math.max(0, Math.min(13, Number(mode) || 0));
+  const validUntil = shift(left);
+  return { plans: DEMO_PLANS, afterTrial: { mode: "plan", plan: DEMO_PLANS.find((plan) => plan.id === "gratis") },
+    subscription: { planId: "pro", status: "active", trial: true, validUntil, startedAt: shift(left - 6), expired: mode === "ended" } };
+}
+
 function billingCheckoutOptions(extra = {}) {
   return {
     plans: billingView.plans,
@@ -2459,6 +2485,8 @@ async function loadBillingSettings(force = false) {
       ] };
     renderBillingPlans();
     renderBillingExtras();
+    const previewTrial = new URLSearchParams(window.location.search).get("trial");
+    if (previewTrial) trialNotice.update(previewTrialStatus(previewTrial), billingTodayIso());
     const actions = document.getElementById("billingActions");
     if (actions) actions.hidden = true;
     return null;
@@ -2501,6 +2529,7 @@ async function loadBillingSettings(force = false) {
       subscription: active ? current : null };
     renderBillingPlans();
     renderBillingExtras();
+    trialNotice.update(data, billingTodayIso());
     if (billingAwaitingCard) {
       if (active && current.provider === "stripe") {
         billingAwaitingCard = false;
