@@ -64,7 +64,7 @@ test("plano sem preço no cartão continua assinável quando o Pix está ligado"
 
 test("app: assinar abre o fluxo novo (escolher → pagar → Pix → pronto)", () => {
   const app = appSource();
-  assert.match(app, /import \{ createPlanCheckout \} from "\.\/plan-checkout\.js\?v=1";/);
+  assert.match(app, /import \{ createPlanCheckout \} from "\.\/plan-checkout\.js\?v=2";/);
   assert.match(app, /const planCheckout = createPlanCheckout\(\{\s*api: billingApi,/);
   // "Assinar" no cartão vai direto à forma de pagamento; o selo do plano abre o passo 1.
   assert.match(app, /function choosePlan\(planId, button\) \{[\s\S]*?openPlanCheckout\(\{ planId, step: "pay" \}\)/);

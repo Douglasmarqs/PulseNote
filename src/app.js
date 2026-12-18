@@ -11,7 +11,7 @@ import * as NoteVault from "./note-vault.js?v=1";
 import { TONES as PULSINHO_TONES, TONE_ORDER as PULSINHO_TONE_ORDER, EXAMPLE_INTRO as PULSINHO_TONE_INTRO, normalizeTone as normalizePulsinhoTone, greetingLine as pulsinhoGreetingLine, INTRO_LEAD as PULSINHO_INTRO_LEAD, parseNicknameAlts, NICK_ALTS_MAX } from "./pulsinho-tone.js?v=2";
 import { askVaultPassword, vaultMenu, confirmVaultReset, closeVaultSheet, padlockSvg } from "./note-vault-ui.js?v=1";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
-import { createPlanCheckout } from "./plan-checkout.js?v=1";
+import { createPlanCheckout } from "./plan-checkout.js?v=2";
 import {
   onAuthStateChanged,
   signOut,
@@ -2312,7 +2312,8 @@ function reopenPendingPix() {
 }
 
 function billingCardOptions() {
-  return { interval: billingView.interval, currentPlanId: billingView.currentPlanId, trialEligible: billingView.trialEligible, altPay: Boolean(billingView.methods?.pix) };
+  // O teste grátis do plano só vale no cartão: sem cartão ligado, o selo some.
+  return { interval: billingView.interval, currentPlanId: billingView.currentPlanId, trialEligible: billingView.trialEligible, altPay: Boolean(billingView.methods?.pix), cardTrial: Boolean(billingView.methods?.card) };
 }
 
 function renderBillingPlans() {

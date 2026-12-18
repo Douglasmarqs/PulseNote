@@ -8,7 +8,7 @@
 // Pix é desenhado aqui mesmo, a partir do código: nada é buscado fora.
 // ════════════════════════════════════════════════════════════════════
 import qrcode from "./vendor/qrcode.js";
-import { PLAN_FEATURE_LABELS, aiDailyLimitOf, planBenefits, planPriceView } from "./plan-cards.js";
+import { PLAN_FEATURE_LABELS, aiDailyLimitOf, planBenefits, planPriceView, planGlyph, yearlySavingsLabel } from "./plan-cards.js";
 
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = (cents) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format((Number(cents) || 0) / 100);
@@ -100,20 +100,23 @@ export function createPlanCheckout({ api, toast, onPaid, openComparison }) {
   function htmlChoose() {
     const p = plan();
     const yearly = st.plans.some(hasYear);
-    const savings = Math.max(0, ...st.plans.map((item) => Number(item.yearlySavingsPct) || 0));
+    const savings = yearlySavingsLabel(st.plans);
     const picks = st.plans.map((item) => {
       const price = planPriceView(item, st.interval);
       const free = isFree(item, st.interval);
-      const value = free ? "Grátis" : price.main.replace(/^R\$\s?/, "");
       const trial = Number(item.trialDays) > 0 && st.trialEligible && st.methods?.card && !free;
-      const sub = item.id === st.currentPlanId ? "Seu plano" : trial ? `${item.trialDays} dias grátis` : item.tagline || item.description || "";
+      const current = item.id === st.currentPlanId;
       const accent = ACCENTS.includes(item.accent) ? item.accent : "violet";
-      return `<button type="button" class="pk-pick pc-accent-${accent}${item.id === st.planId ? " is-sel" : ""}" role="radio" aria-checked="${item.id === st.planId}" data-pk-plan="${esc(item.id)}">
-        ${item.badge ? `<span class="pk-badge">${esc(item.badge)}</span>` : ""}
-        <span class="pk-ck" aria-hidden="true">${I.check}</span>
-        <span class="pk-pn">${esc(item.name)}</span>
-        <span class="pk-pt">${esc(sub)}</span>
-        <span class="pk-pv">${esc(value)}${free ? "" : `<small>${esc(price.suffix)}</small>`}</span>
+      const value = free ? "Grátis" : price.main.replace(/^R\$\s?/, "");
+      const yearNote = !free && st.interval === "year" && hasYear(item) ? `${money(item.yearlyPriceCents).replace(/,00$/, "")}/ano` : "";
+      const tags = [
+        item.badge ? `<span class="pk-tag-b">${esc(item.badge)}</span>` : "",
+        current ? `<span class="pk-tag-c">Seu plano</span>` : "",
+      ].join("");
+      return `<button type="button" class="pk-pick pc-accent-${accent}${item.id === st.planId ? " is-sel" : ""}${item.highlight ? " is-hl" : ""}" role="radio" aria-checked="${item.id === st.planId}" data-pk-plan="${esc(item.id)}">
+        <span class="pk-pico" aria-hidden="true">${planGlyph(item, "pk-i")}<span class="pk-ck">${I.check}</span></span>
+        <span class="pk-pmain"><span class="pk-pn">${esc(item.name)}${tags}</span><span class="pk-pt">${trial ? `<b>${item.trialDays} dias grátis</b> · ` : ""}${esc(item.tagline || item.description || "")}</span></span>
+        <span class="pk-pv">${free ? `<strong>Grátis</strong>` : `<strong><i>R$</i>${esc(value)}</strong><small>${esc(price.suffix)}</small>`}${yearNote ? `<em>${esc(yearNote)}</em>` : ""}</span>
       </button>`;
     }).join("");
     const rows = p ? [
@@ -125,7 +128,7 @@ export function createPlanCheckout({ api, toast, onPaid, openComparison }) {
       <div class="pk-body">
         <h2 class="pk-h" id="pkTitle">Escolha o plano<br>certo para você</h2>
         <p class="pk-s">Troque ou cancele quando quiser. Sem fidelidade.</p>
-        ${yearly ? `<div class="pk-seg" role="radiogroup" aria-label="Ciclo de cobrança"><button type="button" role="radio" aria-checked="${st.interval === "month"}" class="${st.interval === "month" ? "is-on" : ""}" data-pk-interval="month">Mensal</button><button type="button" role="radio" aria-checked="${st.interval === "year"}" class="${st.interval === "year" ? "is-on" : ""}" data-pk-interval="year">Anual${savings ? `<em>−${savings}%</em>` : ""}</button><i aria-hidden="true"></i></div>` : ""}
+        ${yearly ? `<div class="pk-seg" role="radiogroup" aria-label="Ciclo de cobrança"><button type="button" role="radio" aria-checked="${st.interval === "month"}" class="${st.interval === "month" ? "is-on" : ""}" data-pk-interval="month">Mensal</button><button type="button" role="radio" aria-checked="${st.interval === "year"}" class="${st.interval === "year" ? "is-on" : ""}" data-pk-interval="year">Anual${savings ? `<em>${savings}</em>` : ""}</button><i aria-hidden="true"></i></div>` : ""}
         <div class="pk-picks" role="radiogroup" aria-label="Planos" data-n="${st.plans.length}">${picks}</div>
         <div class="pk-cmp" aria-live="polite">${rows.map(([label, value]) => `<div class="pk-row"><span>${esc(label)}</span>${value === true ? `<b class="is-yes">${I.check}Incluso</b>` : value === false ? `<b class="is-no">${I.dash}Não</b>` : `<b>${esc(value)}</b>`}</div>`).join("")}</div>
         <button type="button" class="pk-link" data-pk="compare">Comparar todos os recursos</button>
@@ -283,12 +286,12 @@ export function createPlanCheckout({ api, toast, onPaid, openComparison }) {
     if (intervalBtn) {
       if (st.interval === intervalBtn.dataset.pkInterval) return;
       st.interval = intervalBtn.dataset.pkInterval;
-      const keepScroll = view().querySelector(".pk-picks")?.scrollLeft || 0;
+      const keepScroll = view().querySelector(".pk-body")?.scrollTop || 0;
       render(0);
-      const picks = view().querySelector(".pk-picks");
-      if (picks) picks.scrollLeft = keepScroll;
+      const body = view().querySelector(".pk-body");
+      if (body) body.scrollTop = keepScroll;
       requestAnimationFrame(slidePill);
-      if (!reduced()) view().querySelectorAll(".pk-pv").forEach((el) => el.animate?.([{ opacity: 0, transform: "translateY(5px)" }, { opacity: 1, transform: "none" }], { duration: 260 }));
+      if (!reduced()) view().querySelectorAll(".pk-pv").forEach((el) => el.animate?.([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 260 }));
       return;
     }
     const methodBtn = event.target.closest("[data-pk-method]");

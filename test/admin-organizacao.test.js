@@ -108,10 +108,16 @@ test("troca de página com direção (avança/volta) e respeito a movimento redu
   assert.match(css, /prefers-reduced-motion:reduce[\s\S]*view-transition-new\(main\)\{animation:none\}/);
 });
 
-test("selo do plano cabe inteiro no cartão estreito do celular", () => {
+test("seletor de planos do app: um cartão largo por plano, sem textos cortados", () => {
   const ck = read("src/plan-checkout.css");
-  const rule = ck.slice(ck.indexOf(".pk-badge {"), ck.indexOf("}", ck.indexOf(".pk-badge {")));
-  assert.match(rule, /left: 50%; transform: translateX\(-50%\)/);
-  assert.match(rule, /max-width: calc\(100% \+ 16px\)/);
-  assert.match(read("src/index.html"), /plan-checkout\.css\?v=2/);
+  const js = read("src/plan-checkout.js");
+  // Lista vertical: nada de rolagem lateral nem cartão cortado na borda.
+  assert.match(ck, /\.pk-picks \{ display: grid; gap: 10px;/);
+  assert.doesNotMatch(ck, /overflow-x: auto; scroll-snap-type: x mandatory/);
+  assert.doesNotMatch(ck, /-webkit-line-clamp: 2/);
+  assert.doesNotMatch(ck, /\.pk-badge \{/);
+  // Ícone na cor do plano, selo e "Seu plano" ao lado do nome, preço à direita.
+  for (const part of ['class="pk-pico"', 'class="pk-tag-b"', 'class="pk-tag-c">Seu plano', 'class="pk-pv"']) assert.ok(js.includes(part), part);
+  assert.match(js, /planGlyph\(item, "pk-i"\)/);
+  assert.match(ck, /\.pk-pick\.is-sel \{\n  border-color: var\(--pc-a\);/);
 });

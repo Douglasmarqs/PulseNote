@@ -74,3 +74,27 @@ test("app usa o componente na vitrine e na página Planos", () => {
   assert.match(html, /<button type="button" class="pfx-chip is-plan" id="profilePlanChip"/);
   assert.match(fs.readFileSync(path.join(__dirname, "../src/sw.js"), "utf8"), /"\/src\/plan-cards\.js"/);
 });
+
+test("anual: 'até −X%' quando o desconto varia entre planos; ícone de cada plano", async () => {
+  const m = await load();
+  assert.equal(m.yearlySavingsLabel([{ yearlySavingsPct: 17 }, { yearlySavingsPct: 19 }, { yearlySavingsPct: 20 }]), "até −20%");
+  assert.equal(m.yearlySavingsLabel([{ yearlySavingsPct: 17 }, { yearlySavingsPct: 17 }]), "−17%");
+  assert.equal(m.yearlySavingsLabel([{ priceCents: 0 }]), "");
+  assert.deepEqual(["gratis", "pro", "casal", "familia", "parceria"].map((id) => m.planGlyphKey({ id, priceCents: ["gratis", "parceria"].includes(id) ? 0 : 990 })),
+    ["leaf", "spark", "heart", "home", "star"]);
+  // O cartão de Configurações mostra o ícone do plano no lugar da bolinha.
+  const html = m.renderPlanCard({ id: "casal", name: "Casal", priceCents: 3990, accent: "rose" });
+  assert.match(html, /<span class="pc-ico" aria-hidden="true"><svg class="pc-i"/);
+  assert.doesNotMatch(html, /pc-dot/);
+});
+
+test("cartões: sem cartão ligado não prometem teste grátis; espaçamento não é zerado por outras telas", async () => {
+  const m = await load();
+  const card = { id: "pro", name: "Pro", priceCents: 2990, trialDays: 7, checkoutAvailable: true };
+  assert.match(m.renderPlanCard(card, { trialEligible: true }), /7 dias grátis para testar/);
+  assert.doesNotMatch(m.renderPlanCard(card, { trialEligible: true, cardTrial: false }), /dias grátis/);
+  assert.match(appSource(), /cardTrial: Boolean\(billingView\.methods\?\.card\)/);
+  const css = fs.readFileSync(path.join(__dirname, "../src/plan-cards.css"), "utf8");
+  assert.match(css, /\.pc-card \.pc-benefits \{ display: grid; gap: 11px; margin: 20px 0 0; padding: 18px 0 0;/);
+  assert.match(css, /\.pc-card \.pc-price-note \{ min-height: 18px; margin: 6px 0 0;/);
+});
