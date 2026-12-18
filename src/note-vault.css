@@ -120,6 +120,10 @@
 
 /* Celular: o cadeado entra na mesma faixa das pastas, ao lado do "+". */
 @media (max-width: 760px) {
+  /* O espaço de 8px entre cadeado e "+" é do computador. No celular a grade
+     já tem folga; com o cadeado escondido, essa margem empurrava o "+" 8px
+     para fora e a tela cortava o botão. */
+  .bn-lib-head .bn-vault-btn + .bn-new-note { margin-left: 0; }
   .bn-library:has(.bn-vault-btn:not([hidden])) { grid-template-columns: minmax(0, 1fr) 40px 40px; }
   .bn-lib-head .bn-vault-btn { grid-column: 2; grid-row: 1; width: 40px; height: 40px; margin: 0; border-radius: 999px; }
   .bn-library:has(.bn-vault-btn:not([hidden])) .bn-lib-head .bn-new-note { grid-column: 3; margin-left: 0; }

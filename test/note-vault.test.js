@@ -144,3 +144,12 @@ test("servidor: IA e WhatsApp não leem, não editam e não apagam notas trancad
   assert.match(read("api/_lib/checklistActions.js"), /const notes = readableNotes\(state\?\.notes\);/);
   assert.match(read("api/_lib/autopilot.js"), /!note\.locked && !asText\(note\.folder\)/);
 });
+
+// Celular: com o cadeado escondido, a margem de 8px entre cadeado e "+" (do
+// computador) empurrava o botão "+" 8px para fora e a tela o cortava.
+test("celular: margem entre cadeado e + não vale quando a grade já tem folga", () => {
+  const css = read("src/note-vault.css");
+  const mobile = css.slice(css.indexOf("@media (max-width: 760px)"));
+  assert.match(mobile, /\.bn-lib-head \.bn-vault-btn \+ \.bn-new-note \{ margin-left: 0; \}/);
+  assert.match(read("src/index.html"), /note-vault\.css\?v=2/);
+});
