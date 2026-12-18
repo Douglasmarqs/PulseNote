@@ -6,6 +6,7 @@ const { buildFinanceForecast } = require("./_lib/financeForecast");
 const { askPulsinho } = require("./_lib/pulsinhoAssistant");
 const { loadFinanceState, PRIVATE_WORKSPACES } = require("./_lib/financeState");
 const { sendTestPush } = require("./_lib/pushSend");
+const { TONES } = require("./_lib/pulsinhoTone");
 
 function bodyOf(req) {
   if (typeof req.body === "string") {
@@ -71,7 +72,12 @@ module.exports = async (req, res) => {
       sharedSpace ? loadFinanceState(db, decoded.uid, workspaceId) : null,
     ]);
     const finance = sharedFinance || personal;
-    const state = finance.shared ? { ...personal.state, ...finance.state } : personal.state;
+    const mergedState = finance.shared ? { ...personal.state, ...finance.state } : personal.state;
+    // O app manda o jeito que a pessoa acabou de escolher: vale já nesta
+    // pergunta, mesmo que a gravação na nuvem ainda esteja a caminho.
+    const state = typeof body.pulsinhoTone === "string" && Object.prototype.hasOwnProperty.call(TONES, body.pulsinhoTone)
+      ? { ...mergedState, pulsinhoTone: body.pulsinhoTone }
+      : mergedState;
     const quota = createAiQuota({ db, uid: decoded.uid, actor: { email: decoded.email || "", emailVerified: decoded.email_verified === true } });
     const result = await askPulsinho({
       quota,

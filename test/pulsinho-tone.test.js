@@ -122,7 +122,7 @@ test("app: cartão Jeito do Pulsinho, outros apelidos e o chat grava o que o ser
   assert.match(html, /id="settingsNicknameAltsInput"/);
   assert.match(app, /function applyPulsinhoProfile\(profile\)/);
   assert.match(app, /function handlePulsinhoPayload\(payload\) \{\n  applyPulsinhoProfile\(payload\?\.profile\);/);
-  assert.match(app, /function setPulsinhoTone\(toneId\) \{[^]*?state\.pulsinhoTone = next;\n  saveState\(\);\n  syncToServer\(\);/);
+  assert.match(app, /async function setPulsinhoTone\(toneId\) \{[^]*?state\.pulsinhoTone = next;\n  saveState\(\);\n  const work = syncToServer\(\);/);
   assert.match(app, /if \(newAlts\.length\) state\.nicknameAlts = newAlts;/);
   assert.match(app, /const inline = key === "aparencia" \|\| key === "inteligencia" \|\| key === "pulsinho";/);
   assert.match(read("src/boards.css"), /\.st-tone-opt\.active \{/);
