@@ -78,6 +78,7 @@ const { userClock, isHabitsCommand, parseReminderReply, parseHabitButton, result
 const { listAutopilotSuggestions, executeAutopilotSuggestion } = require("./_lib/autopilotService");
 const { findSuggestion, formatSuggestionsForWhatsApp } = require("./_lib/autopilot");
 const { checkAutopilotAccess } = require("./_lib/autopilotAccess");
+const { isLockedNote, readableNotes } = require("./_lib/lockedNotes");
 const { askPulsinho, purchaseAmountFromQuestion } = require("./_lib/pulsinhoAssistant");
 const { META_GRAPH_VERSION } = require("./_lib/metaGraph");
 const { geminiAllowedForPersonalText } = require("./_lib/geminiFetch");
@@ -1700,12 +1701,14 @@ async function searchNotes(fb, uid, query) {
   const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const q = norm(query);
   if (!q) return [];
-  return notes.filter((n) => norm(n.title).includes(q) || norm(n.description).includes(q)).slice(0, 5);
+  // Nota trancada: só o título conta (o conteúdo está cifrado no app).
+  return notes.filter((n) => norm(n.title).includes(q) || (!isLockedNote(n) && norm(n.description).includes(q))).slice(0, 5);
 }
 
 async function deleteNoteByQuery(fb, uid, query) {
   return withUserData(fb, uid, (state) => {
-    const notes = Array.isArray(state.notes) ? state.notes : [];
+    // Notas trancadas não são apagadas por mensagem: só no app, com a senha.
+    const notes = readableNotes(state.notes);
     const titleMatches = findBestMatches(query, notes, "title");
     const matches = titleMatches.length ? titleMatches : findBestMatches(query, notes, "description");
     if (!matches.length) return undefined;
@@ -2973,6 +2976,7 @@ module.exports = async (req, res) => {
           } else {
             let msg = `🔍 Encontrei ${matches.length} nota${matches.length === 1 ? "" : "s"}:`;
             for (const n of matches) {
+              if (isLockedNote(n)) { msg += `\n• 🔒 *${n.title}* — trancada (abra no app com a senha)`; continue; }
               const preview = (n.description || "").slice(0, 60);
               msg += `\n• *${n.title}*${preview ? ` — ${preview}${n.description.length > 60 ? "…" : ""}` : ""}`;
             }

@@ -1,0 +1,126 @@
+/* ==========================================================================
+   Notas trancadas — cadeado, cartões, painel da nota e janelas de senha.
+   ========================================================================== */
+
+/* Cadeado desenhado (alça sobe e gira ao destrancar) */
+.pn-padlock { width: 100%; height: 100%; overflow: visible; }
+.pn-padlock-shackle { transform-origin: 33px 22px; transition: transform .42s cubic-bezier(.34, 1.4, .5, 1); }
+.is-open > .pn-padlock .pn-padlock-shackle,
+.is-open .pn-padlock-shackle { transform: translateY(-5px) rotate(28deg); }
+
+/* ── Cartão na biblioteca ── */
+.bn-card-lock { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 5px; vertical-align: -3px; border-radius: 6px; color: var(--bd-primary); background: var(--bd-primary-soft); }
+.bn-card-lock .i { width: 11px; height: 11px; }
+.bn-card-lock.is-open { color: var(--bd-text-3); background: color-mix(in srgb, var(--bd-text-3) 14%, transparent); }
+.bn-card-body--locked { display: flex !important; align-items: center; gap: 8px; min-height: 44px; padding: 10px 12px; border-radius: 10px; color: var(--bd-text-3); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--bd-text-3) 7%, transparent) 0 6px, transparent 6px 12px); font-weight: 600; letter-spacing: .01em; -webkit-line-clamp: unset !important; }
+.bn-card-body--locked .i { flex: none; width: 15px; height: 15px; }
+
+/* Botão do cadeado no topo da biblioteca */
+.bn-vault-btn { flex: none; margin-left: auto; }
+.bn-vault-btn[hidden] { display: none !important; }
+.bn-vault-btn + .bn-new-note { margin-left: 8px; }
+.bn-vault-btn .bn-vault-open { display: none; }
+.bn-vault-btn.is-open { color: var(--bd-primary); background: var(--bd-primary-soft); }
+.bn-vault-btn.is-open .bn-vault-open { display: block; }
+.bn-vault-btn.is-open .bn-vault-closed { display: none; }
+
+/* ── Nota aberta, ainda trancada ── */
+.bn-nd-locked { display: grid; justify-items: center; align-content: center; gap: 10px; flex: 1; min-height: 320px; padding: 32px 20px 40px; text-align: center; }
+.bn-nd-locked[hidden] { display: none; }
+.bn-nd-locked-art { width: 76px; height: 76px; padding: 14px; border-radius: 24px; color: var(--bd-primary); background: radial-gradient(120% 120% at 30% 20%, color-mix(in srgb, var(--bd-primary) 28%, transparent), color-mix(in srgb, var(--bd-primary) 10%, transparent)); box-shadow: 0 18px 40px -22px var(--bd-primary); --pn-vault-hole: var(--bd-card); animation: pnVaultFloat 3.2s ease-in-out infinite; }
+.bn-nd-locked h3 { margin: 8px 0 0; max-width: 28ch; font-size: 19px; font-weight: 760; color: var(--bd-text); overflow-wrap: anywhere; }
+.bn-nd-locked p { margin: 0; max-width: 32ch; font-size: 14px; line-height: 1.45; color: var(--bd-text-2); }
+.bn-nd-locked .bd-btn { margin-top: 8px; min-height: 44px; padding: 0 20px; }
+.bn-detail.is-locked > :not(.bn-detail-head):not(.bn-nd-locked) { display: none !important; }
+.bn-detail.is-locked .bn-nd-status, .bn-detail.is-locked .bn-nd-count { visibility: hidden; }
+@keyframes pnVaultFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+
+/* ── Janelas de senha ── */
+.pn-vault { position: fixed; inset: 0; z-index: 2100; display: grid; place-items: center; padding: 20px; background: rgba(8, 10, 24, .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: pnVaultIn .18s ease-out; }
+.pn-vault.is-leaving { animation: pnVaultOut .2s ease-in forwards; }
+.pn-vault-card { position: relative; display: grid; gap: 0; width: min(100%, 380px); max-height: calc(100dvh - 40px); overflow: auto; padding: 24px 20px 18px; border-radius: 22px; border: 1px solid var(--bd-line); background: var(--bd-card); color: var(--bd-text); box-shadow: var(--bd-shadow-pop); text-align: center; animation: pnVaultUp .26s cubic-bezier(.2, .9, .3, 1); }
+.pn-vault.is-leaving .pn-vault-card { animation: pnVaultDown .2s ease-in forwards; }
+.pn-vault-lock { justify-self: center; width: 58px; height: 58px; padding: 10px; border-radius: 18px; color: var(--bd-primary); background: var(--bd-primary-soft); --pn-vault-hole: var(--bd-card); }
+.pn-vault-lock.is-new { color: #fff; background: linear-gradient(140deg, var(--bd-primary), var(--bd-violet, #7b61ff)); --pn-vault-hole: color-mix(in srgb, var(--bd-primary) 70%, #000); }
+.pn-vault-lock.is-danger { color: var(--bd-red); background: var(--bd-red-soft); }
+.pn-vault-lock.is-open { color: var(--bd-green); background: color-mix(in srgb, var(--bd-green) 16%, transparent); transition: color .3s, background .3s; }
+.pn-vault h2 { margin: 14px 0 0; font-size: 18px; font-weight: 760; line-height: 1.3; }
+.pn-vault-text { margin: 6px auto 0; max-width: 34ch; font-size: 14px; line-height: 1.45; color: var(--bd-text-2); }
+.pn-vault-fields { display: grid; gap: 12px; margin-top: 18px; text-align: left; }
+.pn-vault-field { display: grid; gap: 6px; }
+.pn-vault-field > span:first-child { font-size: 12.5px; font-weight: 650; color: var(--bd-text-2); }
+.pn-vault-field em { font-style: normal; font-weight: 500; color: var(--bd-text-3); }
+.pn-vault-input { position: relative; display: flex; align-items: center; }
+.pn-vault-input input { width: 100%; min-height: 46px; padding: 0 44px 0 14px; border-radius: 12px; border: 1px solid var(--bd-line-strong, var(--bd-line)); background: var(--bd-card-2); color: var(--bd-text); font: inherit; font-size: 16px; letter-spacing: .02em; }
+.pn-vault-input input[type="password"] { letter-spacing: .18em; }
+.pn-vault-input input:focus { outline: 0; border-color: var(--bd-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bd-primary) 22%, transparent); }
+.pn-vault-eye { position: absolute; right: 4px; display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 10px; background: transparent; color: var(--bd-text-3); cursor: pointer; }
+.pn-vault-eye .i { width: 18px; height: 18px; }
+.pn-vault-eye:hover, .pn-vault-eye[aria-pressed="true"] { color: var(--bd-text); }
+.pn-vault-warn { display: flex; gap: 8px; align-items: flex-start; margin: 2px 0 0; padding: 10px 12px; border-radius: 12px; font-size: 12.5px; line-height: 1.4; color: var(--bd-text-2); background: color-mix(in srgb, var(--bd-amber, #f59e0b) 12%, transparent); }
+.pn-vault-warn .i { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--bd-amber, #f59e0b); }
+.pn-vault-switch { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--bd-card-2); font-size: 14px; font-weight: 600; cursor: pointer; }
+.pn-vault-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.pn-vault-switch > span { display: inline-flex; align-items: center; gap: 8px; }
+.pn-vault-switch > span .i { width: 18px; height: 18px; color: var(--bd-primary); }
+.pn-vault-switch > i, .pn-vault-toggle { position: relative; flex: none; width: 38px; height: 22px; border-radius: 99px; background: var(--bd-line-strong, #3a3f5c); transition: background .2s; order: 2; margin-left: auto; }
+.pn-vault-switch > i::after, .pn-vault-toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .22s cubic-bezier(.3, 1.4, .5, 1); }
+.pn-vault-switch input:checked + i, .pn-vault-toggle.is-on { background: var(--bd-green); }
+.pn-vault-switch input:checked + i::after, .pn-vault-toggle.is-on::after { transform: translateX(16px); }
+.pn-vault-switch input:focus-visible + i { box-shadow: var(--bd-focus); }
+.pn-vault-hintbtn { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: var(--bd-primary); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+.pn-vault-hintbtn .i { width: 15px; height: 15px; }
+.pn-vault-hint { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--bd-card-2); font-size: 13.5px; color: var(--bd-text); }
+.pn-vault-err { margin: 12px 0 0; font-size: 13.5px; font-weight: 600; color: var(--bd-red); }
+.pn-vault-err[hidden] { display: none; }
+.pn-vault-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+.pn-vault-actions--single { grid-template-columns: 1fr; }
+.pn-vault-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 12px; border-radius: 13px; border: 1px solid var(--bd-line); background: var(--bd-card-2); color: var(--bd-text); font: inherit; font-size: 15px; font-weight: 680; cursor: pointer; transition: transform .12s, filter .15s; }
+.pn-vault-btn:active { transform: scale(.98); }
+.pn-vault-btn.is-ok { border-color: transparent; background: var(--bd-primary); color: #fff; }
+.pn-vault-btn.is-danger { background: var(--bd-red); }
+.pn-vault-btn:disabled { opacity: .75; cursor: progress; }
+.pn-vault-btn.is-busy::before { content: ""; width: 15px; height: 15px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .45); border-top-color: #fff; animation: pnVaultSpin .7s linear infinite; }
+.pn-vault-bio { display: inline-flex; align-items: center; justify-content: center; gap: 8px; justify-self: center; min-height: 44px; margin-top: 10px; padding: 0 16px; border: 0; border-radius: 12px; background: transparent; color: var(--bd-primary); font: inherit; font-size: 14.5px; font-weight: 680; cursor: pointer; }
+.pn-vault-bio .i { width: 20px; height: 20px; }
+
+/* Painel "Senha das notas" */
+.pn-vault-list { display: grid; gap: 6px; margin-top: 18px; text-align: left; }
+.pn-vault-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border: 1px solid var(--bd-line); border-radius: 14px; background: var(--bd-card-2); color: var(--bd-text); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, transform .12s; }
+.pn-vault-row:hover { border-color: color-mix(in srgb, var(--bd-primary) 50%, var(--bd-line)); }
+.pn-vault-row:active { transform: scale(.99); }
+.pn-vault-row:focus-visible { outline: 0; box-shadow: var(--bd-focus); }
+.pn-vault-row-ico { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; color: var(--bd-primary); background: var(--bd-primary-soft); }
+.pn-vault-row-ico .i { width: 18px; height: 18px; }
+.pn-vault-row-copy { display: grid; gap: 2px; min-width: 0; }
+.pn-vault-row-copy b { font-size: 14.5px; font-weight: 680; }
+.pn-vault-row-copy small { font-size: 12.5px; color: var(--bd-text-2); }
+.pn-vault-row > .i { width: 16px; height: 16px; color: var(--bd-text-3); }
+.pn-vault-row.is-danger .pn-vault-row-ico { color: var(--bd-red); background: var(--bd-red-soft); }
+.pn-vault-row.is-danger b { color: var(--bd-red); }
+
+@keyframes pnVaultIn { from { opacity: 0; } }
+@keyframes pnVaultOut { to { opacity: 0; } }
+@keyframes pnVaultUp { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+@keyframes pnVaultDown { to { opacity: 0; transform: translateY(12px) scale(.98); } }
+@keyframes pnVaultSpin { to { transform: rotate(360deg); } }
+
+@media (max-width: 560px) {
+  .pn-vault { align-items: end; padding: 0; }
+  .pn-vault-card { width: 100%; max-height: 92dvh; border-radius: 24px 24px 0 0; padding: 22px 18px calc(18px + env(safe-area-inset-bottom)); animation-name: pnVaultSheet; }
+  .pn-vault.is-leaving .pn-vault-card { animation-name: pnVaultSheetOut; }
+}
+@keyframes pnVaultSheet { from { transform: translateY(100%); } }
+@keyframes pnVaultSheetOut { to { transform: translateY(100%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pn-vault, .pn-vault-card, .bn-nd-locked-art { animation: none !important; }
+  .pn-padlock-shackle { transition: none; }
+}
+
+/* Celular: o cadeado entra na mesma faixa das pastas, ao lado do "+". */
+@media (max-width: 760px) {
+  .bn-library:has(.bn-vault-btn:not([hidden])) { grid-template-columns: minmax(0, 1fr) 40px 40px; }
+  .bn-lib-head .bn-vault-btn { grid-column: 2; grid-row: 1; width: 40px; height: 40px; margin: 0; border-radius: 999px; }
+  .bn-library:has(.bn-vault-btn:not([hidden])) .bn-lib-head .bn-new-note { grid-column: 3; margin-left: 0; }
+}

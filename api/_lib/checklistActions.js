@@ -1,4 +1,5 @@
 "use strict";
+const { readableNotes } = require("./lockedNotes");
 
 // Checklist pelo Pulsinho (WhatsApp e chat do app). Uma checklist é uma
 // nota com `checklist: [{ id, text, done, qty? }]`, o mesmo formato da aba
@@ -118,7 +119,7 @@ function isShoppingTitle(title) {
 // Lista alvo: entre as notas que já têm checklist; se a pessoa nomeou uma
 // nota sem checklist ("põe na nota Viagem"), ela também serve.
 function resolveChecklistNote(raw, state, resolveTarget, names = []) {
-  const notes = Array.isArray(state?.notes) ? state.notes : [];
+  const notes = readableNotes(state?.notes);
   const withList = notes.filter((note) => Array.isArray(note?.checklist) && note.checklist.length);
   const hasRef = Boolean(String(raw?.targetId || raw?.query || raw?.title || "").trim());
   if (!hasRef) {
@@ -150,7 +151,7 @@ function normalizeChecklistAction(type, raw, ctx) {
     const title = cleanText(raw.title, 80) || (items.length ? "Lista" : "");
     if (!items.length) return { ok: false, ask: `Quais itens entram na lista${title && title !== "Lista" ? ` “${title}”` : ""}?` };
     // Já existe uma lista com esse nome? Junta nela em vez de duplicar.
-    const existing = (state?.notes || []).find((note) => Array.isArray(note?.checklist) && note.checklist.length && plain(note.title) === plain(title));
+    const existing = readableNotes(state?.notes).find((note) => Array.isArray(note?.checklist) && note.checklist.length && plain(note.title) === plain(title));
     if (existing) return normalizeChecklistAction("append_checklist_items", { ...raw, targetId: existing.id }, ctx);
     const checklist = items.map((item) => toItem(item, makeId));
     const record = {

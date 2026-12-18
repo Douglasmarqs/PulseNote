@@ -167,7 +167,7 @@ function buildSuggestions(state = {}, now = new Date()) {
   }
 
   const notes = asArray(state.notes)
-    .filter((note) => note?.id && asArray(note.checklist).some((item) => checklistText(item) && !checklistDone(item)))
+    .filter((note) => note?.id && !note.locked && asArray(note.checklist).some((item) => checklistText(item) && !checklistDone(item)))
     .slice(0, MAX_SUGGESTIONS_PER_KIND);
   for (const note of notes) {
     const pending = asArray(note.checklist)
@@ -231,7 +231,7 @@ function buildSuggestions(state = {}, now = new Date()) {
   }
 
   // Notas sem pasta/categoria: propõe uma organização por palavras-chave.
-  const looseNotes = asArray(state.notes).filter((note) => note?.id && !asText(note.folder) && !asText(note.category));
+  const looseNotes = asArray(state.notes).filter((note) => note?.id && !note.locked && !asText(note.folder) && !asText(note.category));
   if (looseNotes.length >= 3) {
     const existingFolders = [...new Set(asArray(state.notes).map((note) => asText(note.folder)).filter(Boolean))];
     const plan = looseNotes.map((note) => {
@@ -312,7 +312,7 @@ function applySuggestionAction(state, suggestionItem, action, now = new Date()) 
     result = { type: "task", id: task.id, title: asText(task.title), message: action === "complete_task" ? "Tarefa concluída." : "Tarefa reagendada para amanhã." };
   } else if (action === "mark_checklist_item" || action === "convert_note_to_task") {
     const notes = asArray(state.notes);
-    const note = notes.find((item) => item.id === suggestionItem.target.id);
+    const note = notes.find((item) => item.id === suggestionItem.target.id && !item.locked);
     if (!note) throw Object.assign(new Error("stale_suggestion"), { status: 409 });
     if (action === "mark_checklist_item") {
       const index = suggestionItem.metadata.itemIndex;

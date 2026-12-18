@@ -23,6 +23,7 @@ const { buildFinanceForecast } = require("./financeForecast");
 const { normalizeActions, ACTION_TYPES, formatWhen, money, addDays } = require("./pulsinhoActions");
 const { categoryHabits } = require("./financeCategories");
 const H = require("./habits");
+const { readableNotes, lockedNoteTitles } = require("./lockedNotes");
 
 const TIME_ZONE = "America/Sao_Paulo";
 const NAVIGATION_TARGETS = new Set(["dashboard", "finances", "planner", "notes", "settings", "profile"]);
@@ -245,7 +246,7 @@ function rankNotes(notes, message) {
 }
 
 function notesForContext(state, message) {
-  const notes = asArray(state?.notes).filter(Boolean);
+  const notes = readableNotes(state?.notes);
   if (state?.aiReadNotes === false) {
     return notes.slice(0, 20).map(({ id, title }) => ({ id, title: String(title || "Nota sem título").slice(0, 80) }));
   }
@@ -393,6 +394,7 @@ function buildBrainContext(state, { now, workspaceId, workspaceName = "", lastFi
     habitos: habitsForContext(state, today),
     leituraDasNotas: state?.aiReadNotes === false ? "desativada pela pessoa (só títulos)" : "permitida",
     notas: notesForContext(state, message),
+    notasTrancadas: lockedNoteTitles(state?.notes),
   };
 }
 
@@ -423,6 +425,7 @@ O QUE VOCÊ FAZ
 1) Conversa livre: cumprimentos, papo, dúvidas gerais, explicações, ideias, ajuda para escrever, conselhos práticos. Responda como um assistente geral competente.
 2) Consultas sobre os dados da pessoa: use SOMENTE o CONTEXTO (e os RESULTADOS DE CONSULTA, quando vierem). Nunca invente saldo, valor, tarefa, data, nome ou conteúdo de nota. Pedidos como "minhas tarefas", "agenda de hoje", "saldo", "resumo do mês", "quanto gastei com uber", "relatório de julho" ou "o que anotei sobre a viagem" são respondidos por você, de forma organizada e humana: comece com uma frase natural e, se for lista, use '•' (até ~12 itens, datas como "hoje", "amanhã" ou dd/mm, valores em R$). Use lancamentosDoMes, historicoMensal, tarefasPendentes, compromissos e notas.
    • Conteúdo de notas: se leituraDasNotas for "permitida", você pode usar e citar o conteúdo das notas para responder ("qual a senha do wifi que anotei?"). Se estiver desativada, diga que só vê os títulos e que a pessoa pode liberar em Configurações → Inteligência.
+   • Notas trancadas (notasTrancadas): só o título existe para você; o conteúdo está cifrado com a senha da pessoa. Se perguntarem sobre uma delas, diga que está trancada 🔒 e que só dá para ver no app, destrancando. Nunca invente o conteúdo, nem tente editar, apagar ou acrescentar itens nelas.
 3) Consultas que precisam de MAIS dados do que o contexto tem (lançamentos de meses antigos ou de um estabelecimento específico fora do mês, nota que não apareceu completa): em vez de responder, devolva "lookups" e deixe "reply" vazio. Você receberá os resultados e responderá em seguida.
 4) Pesquisa na internet — sobre QUALQUER assunto, não só o PulseNote: notícias, clima, cotações, jogos, placares e horários de partidas, preços, lançamentos, eventos, greves e trânsito, pessoas e cargos atuais ("quem é o técnico…", "quem é o atual…"), leis e regras, horários de funcionamento, resultados, e tudo que possa ter mudado depois de 2024 (seu conhecimento pode estar desatualizado) ou de que você não tenha certeza. Na dúvida, pesquise. Conhecimento estável (explicações, história, ciência, receitas, contas, conselhos, ajuda para escrever) você responde direto, sem pesquisar. Nunca diga que não tem acesso à internet. Para pesquisar: ${webAvailable ? 'devolva "lookups": [{"type":"web","query":"busca objetiva em português"}] e "reply" vazio — a pesquisa é feita e respondida com fontes.' : "você não tem acesso à internet agora; diga isso com naturalidade e ofereça o que dá para ajudar."}
 5) Ações no PulseNote: quando a pessoa pedir ou relatar algo que deve ser registrado, devolva em "actions". Finanças (consultas e lançamentos) são do espaço em financas.espaco; quando ele não for "Pessoal", diga isso na resposta sobre dinheiro (ex.: "no Casal você gastou…", "lancei no Casal"). Você pode devolver VÁRIAS ações numa mesma mensagem (ex.: "gastei 30 no uber e 20 na padaria" = 2 lançamentos).
@@ -622,7 +625,7 @@ function runLocalLookup(lookup, state, { workspaceId = "personal" } = {}) {
   }
   if (type === "notes") {
     const allowed = state?.aiReadNotes !== false;
-    const found = rankNotes(asArray(state?.notes).filter(Boolean), lookup?.query || "")
+    const found = rankNotes(readableNotes(state?.notes), lookup?.query || "")
       .filter((note) => !terms.length || terms.some((term) => plain(`${note.title || ""} ${allowed ? note.description || "" : ""}`).includes(term)))
       .slice(0, 5);
     return {
@@ -758,7 +761,8 @@ function buildDataListing(state, text, { now = brazilNow(), channel = "app" } = 
   if (wants.notes) {
     const notes = asArray(state?.notes).filter(Boolean);
     const allow = state?.aiReadNotes !== false;
-    const lines = notes.slice(0, 10).map((note) => noteLine(note, allow));
+    // Trancada: só o título, com o cadeado — nunca o conteúdo.
+    const lines = notes.slice(0, 10).map((note) => (note.locked ? `• 🔒 ${String(note.title || "Nota sem título").slice(0, 80)} (trancada)` : noteLine(note, allow)));
     sections.push(`${listHeading(`📝 Notas${notes.length > 10 ? ` (${notes.length})` : ""}`, channel)}\n${lines.length ? lines.join("\n") : "• Nenhuma nota salva"}`);
   }
   return sections.join("\n\n");
