@@ -4,13 +4,14 @@
 import { auth, db, sendVerificationEmail } from "./firebase-init.js";
 import { createOnboarding, hasUserData } from "./onboarding.js";
 import { defaultNotificationPrefs, normalizeNotificationPrefs } from "./notification-prefs.js";
-import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, applyHabitSkip, isIsoDay, HABIT_UNITS, HABIT_COUNT_MAX, HABIT_REMINDER_LIMIT, habitQuickAmounts, habitUnitPreset, formatHabitAmount, habitReminderText, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=116";
+import { HABIT_PRESETS, HABIT_AUTO_PRESETS, HABIT_ICON_GROUPS, HABIT_ICON_TONE, HABIT_ICON_LABELS, HABIT_TONE_LABELS, HABIT_TONES, HABIT_LIMIT, WEEK_ORDER, normalizeHabit, normalizeHabits, habitIndex, habitDayValue, habitDayState, habitWeek, habitStreak, habitBestStreak, habitRate, habitsToday, habitsWeekCompare, habitNoSpendWeek, applyHabitCheck, applyHabitSkip, isIsoDay, HABIT_UNITS, HABIT_COUNT_MAX, HABIT_REMINDER_LIMIT, habitQuickAmounts, habitUnitPreset, formatHabitAmount, habitReminderText, habitScheduleLabel, habitPreset, habitTwin, habitDoneDays, isScheduledOn, weekdayOf, weekStartOf, addDays as habitAddDays } from "./habits.js?v=117";
 import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, changedStateKeys, mergeDirtyState } from "./state-sync.js";
 import * as NoteVault from "./note-vault.js?v=1";
 import { TONES as PULSINHO_TONES, TONE_ORDER as PULSINHO_TONE_ORDER, EXAMPLE_INTRO as PULSINHO_TONE_INTRO, normalizeTone as normalizePulsinhoTone, parseNicknameAlts, NICK_ALTS_MAX } from "./pulsinho-tone.js?v=1";
 import { askVaultPassword, vaultMenu, confirmVaultReset, closeVaultSheet, padlockSvg } from "./note-vault-ui.js?v=1";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
+import { createPlanCheckout } from "./plan-checkout.js?v=1";
 import {
   onAuthStateChanged,
   signOut,
@@ -33,16 +34,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=116";
+} from "./app/profile.js?v=117";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=116";
+} from "./app/xlsx-export.js?v=117";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=116";
-import { normalizeMoneyWords } from "./app/money-words.js?v=116";
+} from "./app/recurring.js?v=117";
+import { normalizeMoneyWords } from "./app/money-words.js?v=117";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -2182,7 +2183,9 @@ function handleBillingReturnParams() {
   const billing = params.get("billing");
   const pay = params.get("pay");
   if (!billing && !pay) return;
-  if (billing === "charge_success" || billing === "success") showToast("Pagamento enviado! A confirmação pode levar alguns instantes.");
+  if (billing === "charge_success") showToast("Pagamento enviado! A confirmação pode levar alguns instantes.");
+  else if (billing === "success") { billingAwaitingCard = true; showToast("Pagamento enviado! Estamos confirmando com o cartão."); }
+  else if (billing === "boleto") showToast("Boleto gerado! O plano é liberado quando o banco compensar (até 2 dias úteis).");
   else if (billing === "cancelled") showToast("Pagamento cancelado. Nada foi cobrado.");
   setTimeout(() => { try { openSettingsSection("plano"); } catch { /* tela ainda carregando */ } }, 600);
   params.delete("billing");
@@ -2191,14 +2194,66 @@ function handleBillingReturnParams() {
   const query = params.toString();
   try { window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`); } catch { /* sem history */ }
 }
+// Configurações → Plano: Pix gerado e ainda não pago, aviso de renovação
+// (Pix e boleto não renovam sozinhos) e o histórico de pagamentos.
+const BILLING_METHOD_VIEW = {
+  pix: { label: "Pix", icon: "i-bolt", cls: "is-pix" },
+  card: { label: "Cartão", icon: "i-card", cls: "is-card" },
+  boleto: { label: "Boleto", icon: "i-receipt", cls: "is-boleto" },
+  pix_manual: { label: "Pix direto", icon: "i-bolt", cls: "is-pix" },
+  other: { label: "Pagamento", icon: "i-receipt", cls: "is-boleto" },
+};
+function billingFullDate(iso) {
+  const [year, month, day] = String(iso || "").slice(0, 10).split("-").map(Number);
+  if (!year || !month || !day) return "";
+  return `${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`;
+}
+function billingDaysUntil(isoDate) {
+  const now = new Date();
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const [year, month, day] = String(isoDate || "").slice(0, 10).split("-").map(Number);
+  if (!year || !month || !day) return null;
+  return Math.round((Date.UTC(year, month - 1, day) - today) / 86400000);
+}
+function renderBillingExtras() {
+  const host = document.getElementById("billingExtras");
+  if (!host) return;
+  const parts = [];
+  const pending = billingView.pendingCheckout;
+  if (pending && pending.method === "pix" && pending.code) {
+    const plan = billingView.plans.find((item) => item.id === pending.planId);
+    parts.push(`<div class="pk-note is-warn"><span class="pk-spin" aria-hidden="true"></span><div><b>Pix aguardando pagamento</b><small>${escapeHtml(plan ? `Plano ${plan.name}` : "Seu plano")} · ${billingMoney(pending.amountCents)}. Assim que você pagar, liberamos na hora.</small></div><button type="button" class="pk-btn is-sm" data-billing-pending>Ver código</button></div>`);
+  }
+  const sub = billingView.subscription;
+  if (sub && sub.provider !== "stripe" && !sub.trial && sub.validUntil) {
+    const left = billingDaysUntil(sub.validUntil);
+    const plan = billingView.plans.find((item) => item.id === sub.planId);
+    const payable = plan && (Number(plan.priceCents) > 0 || Number(plan.yearlyPriceCents) > 0);
+    if (left !== null && left >= 0 && left <= 7 && payable && !pending) {
+      const when = left === 0 ? "vence hoje" : left === 1 ? "vence amanhã" : `vence em ${left} dias`;
+      parts.push(`<div class="pk-note"><div><b>Seu plano ${escapeHtml(plan.name)} ${when}</b><small>Pix e boleto não renovam sozinhos. Renove para continuar com tudo liberado depois de ${billingFullDate(sub.validUntil)}.</small></div><button type="button" class="pk-btn is-primary is-sm" data-billing-renew="${escapeHtml(plan.id)}">Renovar agora</button></div>`);
+    }
+  }
+  const history = Array.isArray(billingView.history) ? billingView.history : [];
+  if (history.length) {
+    parts.push(`<div class="pk-hist"><h4>Pagamentos</h4>${history.map((item) => {
+      const method = BILLING_METHOD_VIEW[item.method] || BILLING_METHOD_VIEW.other;
+      return `<div class="pk-hrow"><span class="pk-mi ${method.cls}" aria-hidden="true"><svg class="pk-i"><use href="#${method.icon}"/></svg></span><span><b>${escapeHtml(item.note || "Pagamento PulseNote")}</b><small>${billingFullDate(item.paidAt)} · ${method.label}</small></span><strong>${billingMoney(item.amountCents)}</strong></div>`;
+    }).join("")}</div>`);
+  }
+  host.hidden = !parts.length;
+  host.innerHTML = parts.join("");
+}
+
 function billingMoney(cents) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format((Number(cents) || 0) / 100);
 }
 
-async function billingApi(action, method = "GET", body) {
+async function billingApi(action, method = "GET", body, query = null) {
   if (!currentUser) throw new Error("unauthorized");
   const token = await currentUser.getIdToken();
-  const response = await fetch(`/api/billing?action=${encodeURIComponent(action)}`, {
+  const extra = query ? Object.entries(query).map(([key, value]) => `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join("") : "";
+  const response = await fetch(`/api/billing?action=${encodeURIComponent(action)}${extra}`, {
     method,
     headers: { "Authorization": `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),
@@ -2212,14 +2267,60 @@ async function billingApi(action, method = "GET", body) {
 // Os cartões vêm de plan-cards.js — o mesmo componente da prévia ao vivo
 // do Estúdio de planos no painel. O administrador controla tudo o que
 // aparece aqui (preço, anual, vantagens, selo, destaque, cor, botão, ordem).
-let billingView = { plans: [], currentPlanId: null, interval: "month", trialEligible: true, preview: false };
+let billingView = { plans: [], currentPlanId: null, interval: "month", trialEligible: true, preview: false, methods: {}, pendingCheckout: null, history: [], subscription: null };
+// Volta do checkout do cartão (?billing=success): mostra "Bem-vindo" quando a
+// assinatura aparecer ativa — o webhook do Stripe pode chegar segundos depois.
+let billingAwaitingCard = false;
+let billingAwaitingTries = 0;
+
+// Assinar: escolher o plano → forma de pagamento → Pix (QR) → pronto.
+const planCheckout = createPlanCheckout({
+  api: billingApi,
+  toast: showToast,
+  onPaid: () => { loadBillingSettings(true); },
+  openComparison: () => openPlansSheet(),
+});
+
+function billingCheckoutOptions(extra = {}) {
+  return {
+    plans: billingView.plans,
+    currentPlanId: billingView.currentPlanId,
+    trialEligible: billingView.trialEligible,
+    methods: billingView.methods,
+    interval: billingView.interval,
+    preview: billingView.preview,
+    ...extra,
+  };
+}
+
+function openPlanCheckout(extra = {}) {
+  if (!billingView.plans.length) { openSettingsSection("plano"); loadBillingSettings(true); return false; }
+  closePlansSheet();
+  return planCheckout.open(billingCheckoutOptions(extra));
+}
+
+// Reabre o Pix que a pessoa gerou e ainda não pagou (o mesmo código).
+function reopenPendingPix() {
+  const pending = billingView.pendingCheckout;
+  if (!pending || pending.method !== "pix" || !pending.code) return;
+  openPlanCheckout({
+    planId: pending.planId,
+    interval: pending.interval === "year" ? "year" : "month",
+    step: "pix",
+    pix: { chargeId: pending.id, mode: pending.mode || "manual", code: pending.code, expiresAt: pending.expiresAt, amountCents: pending.amountCents, grantDays: pending.grantDays, planId: pending.planId, interval: pending.interval },
+  });
+}
+
+function billingCardOptions() {
+  return { interval: billingView.interval, currentPlanId: billingView.currentPlanId, trialEligible: billingView.trialEligible, altPay: Boolean(billingView.methods?.pix) };
+}
 
 function renderBillingPlans() {
   const grid = document.getElementById("billingPlanGrid");
   const tools = document.getElementById("billingPlanTools");
   if (!grid) return;
   const { plans, interval } = billingView;
-  const options = { interval, currentPlanId: billingView.currentPlanId, trialEligible: billingView.trialEligible };
+  const options = billingCardOptions();
   grid.hidden = !plans.length;
   grid.innerHTML = plans.length ? renderPlanCards(plans, options) : "";
   if (tools) {
@@ -2243,33 +2344,27 @@ function setBillingInterval(interval) {
     button.classList.toggle("is-on", on);
     button.setAttribute("aria-checked", String(on));
   });
-  const options = { interval, currentPlanId: billingView.currentPlanId, trialEligible: billingView.trialEligible };
+  const options = billingCardOptions();
   document.querySelectorAll(".pn-plans-cards, #billingPlanGrid").forEach((host) => {
     host.innerHTML = renderPlanCards(billingView.plans, options);
     if (!prefersReducedMotion()) host.querySelectorAll(".pc-price strong").forEach((el) => el.animate?.([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.16, 1, .3, 1)" }));
   });
 }
 
-async function choosePlan(planId, button) {
+// "Assinar" num cartão: vai direto para a forma de pagamento desse plano.
+function choosePlan(planId, button) {
   const plan = billingView.plans.find((item) => item.id === planId);
   if (!plan || button?.disabled) return;
-  if (billingView.preview) { showToast(`Prévia: o pagamento do plano ${plan.name} não abre aqui.`); return; }
-  const original = button?.innerHTML;
-  if (button) { button.disabled = true; button.textContent = "Abrindo pagamento seguro…"; }
-  try {
-    const result = await billingApi("checkout", "POST", { planId, interval: billingView.interval });
-    window.location.assign(result.url);
-  } catch (error) {
-    console.error("Falha ao iniciar checkout:", error.code || error.message);
-    if (button) { button.disabled = false; button.innerHTML = original; }
-    showToast("Não foi possível abrir o pagamento agora.");
-  }
+  const free = !(Number(plan.priceCents) || 0) && !(billingView.interval === "year" && Number(plan.yearlyPriceCents));
+  if (free) { showToast("O plano gratuito não tem cobrança."); return; }
+  if (!billingView.methods?.card && !billingView.methods?.pix && !billingView.methods?.boleto) { showToast("Os pagamentos ainda não foram ativados. Tente mais tarde."); return; }
+  openPlanCheckout({ planId, step: "pay" });
 }
 
 // Página cheia "Planos": vitrine + comparação + perguntas frequentes.
 function fillPlansSheet(sheet) {
   const { plans, interval } = billingView;
-  const options = { interval, currentPlanId: billingView.currentPlanId, trialEligible: billingView.trialEligible };
+  const options = billingCardOptions();
   sheet.querySelector(".pn-plans-interval").innerHTML = renderIntervalToggle(plans, interval);
   sheet.querySelector(".pn-plans-cards").innerHTML = renderPlanCards(plans, options);
   const compare = renderComparison(plans);
@@ -2298,7 +2393,7 @@ function openPlansSheet() {
       </section>
       <div class="pn-plans-cards"></div>
       <ul class="pn-plans-trust">
-        <li><svg class="i"><use href="#i-lock"/></svg>Pagamento seguro pelo Stripe</li>
+        <li><svg class="i"><use href="#i-lock"/></svg>Pagamento seguro, com Pix na hora</li>
         <li><svg class="i"><use href="#i-check"/></svg>Cancele quando quiser</li>
         <li><svg class="i"><use href="#i-shield"/></svg>Seus dados sempre seus</li>
       </ul>
@@ -2335,7 +2430,11 @@ document.addEventListener("click", (event) => {
   if (interval) { setBillingInterval(interval.dataset.planInterval); return; }
   const choose = event.target.closest?.(".pc-scope [data-plan-choose]");
   if (choose) { choosePlan(choose.dataset.planChoose, choose); return; }
-  if (event.target.closest?.("#billingCompareBtn, #profilePlanChip, [data-open-plans]")) openPlansSheet();
+  if (event.target.closest?.("#billingCompareBtn")) { openPlansSheet(); return; }
+  if (event.target.closest?.("#profilePlanChip, [data-open-plans]")) { openPlanCheckout({ step: "choose" }); return; }
+  if (event.target.closest?.("[data-billing-pending]")) { reopenPendingPix(); return; }
+  const renew = event.target.closest?.("[data-billing-renew]");
+  if (renew) openPlanCheckout({ planId: renew.dataset.billingRenew, step: "pay" });
 });
 
 async function loadBillingSettings(force = false) {
@@ -2351,8 +2450,14 @@ async function loadBillingSettings(force = false) {
     statusBadge.textContent = "Prévia visual";
     statusBadge.className = "billing-status-badge";
     statusText.textContent = "Vitrine de demonstração: os botões não abrem pagamento neste preview seguro.";
-    billingView = { ...billingView, plans: DEMO_PLANS, currentPlanId: "gratis", trialEligible: true, preview: true };
+    billingView = { ...billingView, plans: DEMO_PLANS, currentPlanId: "gratis", trialEligible: true, preview: true,
+      methods: { card: true, pix: true, pixMode: "stripe", boleto: true }, pendingCheckout: null, subscription: null,
+      history: [
+        { id: "demo-h2", amountCents: 1990, note: "Plano Pro · mensal", planId: "pro", paidAt: "2026-11-18T12:00:00.000Z", method: "pix" },
+        { id: "demo-h1", amountCents: 1990, note: "Plano Pro · mensal", planId: "pro", paidAt: "2026-10-18T12:00:00.000Z", method: "card" },
+      ] };
     renderBillingPlans();
+    renderBillingExtras();
     const actions = document.getElementById("billingActions");
     if (actions) actions.hidden = true;
     return null;
@@ -2390,8 +2495,20 @@ async function loadBillingSettings(force = false) {
           : "Escolha um plano para ativar os recursos correspondentes.";
     // Vitrine: mesmos cartões da prévia do Estúdio de planos do painel.
     billingView = { ...billingView, plans: data.plans || [], currentPlanId: active ? current.planId : (onFree ? (data.plans || []).find((plan) => !plan.priceCents)?.id || null : null),
-      trialEligible: data.trialEligible !== false, preview: false };
+      trialEligible: data.trialEligible !== false, preview: false,
+      methods: data.payment?.methods || {}, pendingCheckout: data.pendingCheckout || null, history: Array.isArray(data.history) ? data.history : [],
+      subscription: active ? current : null };
     renderBillingPlans();
+    renderBillingExtras();
+    if (billingAwaitingCard) {
+      if (active && current.provider === "stripe") {
+        billingAwaitingCard = false;
+        openPlanCheckout({ planId: current.planId, step: "ok", paid: { status: "paid", planId: current.planId, validUntil: current.validUntil || null, kind: "card" } });
+      } else if (billingAwaitingTries < 5) {
+        billingAwaitingTries += 1;
+        setTimeout(() => loadBillingSettings(true), 3000);
+      } else billingAwaitingCard = false;
+    }
     document.getElementById("billingActions").hidden = current.provider !== "stripe";
     return data;
   }).catch((error) => {
@@ -17437,6 +17554,11 @@ function highlightItem(itemId) {
         setTimeout(() => row.classList.remove("notify-highlight"), 2600);
       }, 260);
     }
+    return;
+  }
+  // Aviso de renovação do plano (push): abre Configurações → Plano.
+  if (String(itemId).startsWith("billing:")) {
+    openSettingsSection("plano");
     return;
   }
   // Alerta de orçamento (push): abre o limite da categoria em Controle.

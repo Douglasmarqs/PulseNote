@@ -2,7 +2,8 @@
 
 const crypto = require("node:crypto");
 const { getAdmin, requireAdmin, configuredAdminEmails, configuredPrimaryAdminEmail, hasPermission, ROLE_LABELS, ROLE_PERMISSIONS, ASSIGNABLE_ROLES, normalizeRole, saoPauloToday } = require("./_lib/admin");
-const { DEFAULT_FEATURES, getRuntimeConfig, normalizeRuntimeConfig } = require("./_lib/adminConfig");
+const { DEFAULT_FEATURES, getRuntimeConfig, normalizeRuntimeConfig, normalizePaymentMethods } = require("./_lib/adminConfig");
+const { renewalRecord } = require("./_lib/renewals");
 const { normalizeShowcase, normalizeOrder, sortPlans } = require("./_lib/plans");
 const { checkSearchProviders } = require("./_lib/webSearch");
 const { brazilNow } = require("./_lib/pulsinhoBrain");
@@ -880,7 +881,18 @@ async function updateConfig(db, actor, body) {
     next.trial = { enabled, planId: planId || current.trial.planId, days, enabledAt: enabled ? (current.trial.enabled ? current.trial.enabledAt || now : now) : "" };
   }
   if (body.payment !== undefined) {
-    next.payment = { pixKey: text(body.payment?.pixKey, 140), pixHolder: text(body.payment?.pixHolder, 100), instructions: text(body.payment?.instructions, 400) };
+    // Só muda o que veio: a Vitrine manda as formas de pagamento e a página
+    // de Cobranças manda a chave Pix, sem uma apagar o que a outra salvou.
+    const sent = body.payment || {};
+    const keep = current.payment || {};
+    next.payment = {
+      pixKey: sent.pixKey !== undefined ? text(sent.pixKey, 140) : keep.pixKey,
+      pixHolder: sent.pixHolder !== undefined ? text(sent.pixHolder, 100) : keep.pixHolder,
+      pixCity: sent.pixCity !== undefined ? text(sent.pixCity, 15) : keep.pixCity,
+      instructions: sent.instructions !== undefined ? text(sent.instructions, 400) : keep.instructions,
+      methods: sent.methods !== undefined ? normalizePaymentMethods(sent.methods) : keep.methods,
+    };
+    if (sent.methods !== undefined && Object.values(next.payment.methods).every((on) => !on)) fail(400, "payment_methods_empty");
   }
   const config = normalizeRuntimeConfig(next);
   const changed = ["features", "maintenance", "access", "trial", "payment"].filter((key) => body[key] !== undefined);
@@ -1040,7 +1052,8 @@ async function updateCharge(db, actor, body) {
   const ref = db.collection("adminCharges").doc(id);
   return db.runTransaction(async (tx) => {
     const previous = await tx.get(ref);
-    if (!previous.exists || previous.data().source !== "manual") fail(404, "charge_not_found");
+    // Pix gerado pela pessoa no app (copia e cola) também é confirmado aqui.
+    if (!previous.exists || !["manual", "plan_pix"].includes(previous.data().source)) fail(404, "charge_not_found");
     if (previous.data().status !== "manual_pending") fail(409, "charge_already_finalized");
     const charge = previous.data();
     let granted = null;
@@ -1048,7 +1061,10 @@ async function updateCharge(db, actor, body) {
       const entitlementRef = db.collection("adminEntitlements").doc(charge.uid);
       const entitlement = await tx.get(entitlementRef);
       granted = grantFromCharge(entitlement.exists ? entitlement.data() : null, charge);
-      if (granted) tx.set(entitlementRef, { ...granted, updatedBy: actor.uid });
+      if (granted) {
+        tx.set(entitlementRef, { ...granted, updatedBy: actor.uid });
+        tx.set(db.collection("billingRenewals").doc(charge.uid), renewalRecord(granted, charge));
+      }
     }
     tx.update(ref, { status, updatedAt: new Date().toISOString(), updatedBy: actor.uid, ...(status === "manual_received" ? { paidAt: new Date().toISOString() } : {}) });
     tx.create(db.collection("adminAudit").doc(), { at: new Date().toISOString(), actorUid: actor.uid,

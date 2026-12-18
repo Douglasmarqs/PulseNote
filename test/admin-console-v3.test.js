@@ -11,7 +11,7 @@ const vm = require("node:vm");
 
 const root = path.join(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const CLASSIC = ["core", "data", "pages", "people", "money", "admin-pages", "actions"];
+const CLASSIC = ["core", "data", "pages", "people", "money", "vitrine", "admin-pages", "actions"];
 const html = read("src/console.html");
 const scripts = Object.fromEntries(CLASSIC.map((name) => [name, read(`src/console/${name}.js`)]));
 const boot = read("src/console/boot.js");

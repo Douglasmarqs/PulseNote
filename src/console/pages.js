@@ -24,6 +24,7 @@ const PAGES=[
  {g:"Visão",id:"aovivo",n:"Acessos ao vivo",s:"Ao vivo",ic:"pulse",k:"v",b:()=>D.live?.online?.length||0,bc:"g"},
  {g:"Clientes",id:"pessoas",n:"Pessoas",s:"Pessoas",ic:"users",k:"p",b:()=>people.length},
  {g:"Clientes",id:"acessos",n:"Acessos e testes",s:"Acessos",ic:"gift",k:"a",b:()=>trialSoon().length,bc:"w"},
+ {g:"Receita",id:"vitrine",n:"Vitrine e lançamentos",s:"Vitrine",ic:"rocket",k:"t"},
  {g:"Receita",id:"planos",n:"Estúdio de planos",s:"Planos",ic:"layers",k:"l"},
  {g:"Receita",id:"cobrancas",n:"Cobranças",s:"Cobranças",ic:"wallet",k:"b",b:()=>overdue().length,bc:"b"},
  {g:"Produto",id:"recursos",n:"Recursos por plano",s:"Recursos",ic:"sliders",k:"r"},

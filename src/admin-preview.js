@@ -29,6 +29,9 @@ const plans = [
   { id: "familia", name: "Família", description: "Finanças da casa, juntas.", tagline: "Finanças da casa, juntas", priceCents: 4990, billingInterval: "month", currency: "BRL", active: true, visibility: "public", accent: "green", order: 30, highlight: false, badge: "", ctaLabel: "", trialDays: 0, yearlyPriceCents: 47900, stripePriceId: "price_demoFam", stripePriceIdYear: null, aiDailyLimit: 0,
     benefits: ["Tudo do Pro", "Espaços financeiros compartilhados", "IA sem limite", "Sugestões inteligentes pelo WhatsApp", "Suporte prioritário"],
     features: { whatsapp: true, aiParsing: true, reminders: true, autopilot: true, mediaRecognition: true, whatsappReminders: true, pushNotifications: true, pdfReports: true }, updatedAt: iso(20) },
+  { id: "casal", name: "Casal", description: "Finanças a dois, metas e listas juntas.", tagline: "Finanças a dois", priceCents: 3990, yearlyPriceCents: 38900, billingInterval: "month", currency: "BRL", active: true, visibility: "private", accent: "rose", order: 40, highlight: false, trialDays: 0,
+    benefits: ["Tudo do Pro para duas pessoas", "Metas e listas compartilhadas"],
+    features: { whatsapp: true, aiParsing: true, reminders: true, autopilot: false, mediaRecognition: true, whatsappReminders: true, pushNotifications: true, pdfReports: true }, updatedAt: iso(2) },
   { id: "parceria", name: "Parceria", description: "Cortesia para parceiros e criadores.", tagline: "Acesso cortesia", priceCents: 0, billingInterval: "month", currency: "BRL", active: true, visibility: "private", accent: "amber", order: 90, highlight: false, badge: "", ctaLabel: "", trialDays: 0, yearlyPriceCents: null, stripePriceId: null, stripePriceIdYear: null, aiDailyLimit: 0,
     benefits: ["Tudo do Família", "Acesso antecipado a novidades"],
     features: { whatsapp: true, aiParsing: true, reminders: true, autopilot: true, mediaRecognition: true, whatsappReminders: true, pushNotifications: true, pdfReports: true }, updatedAt: iso(40) },
@@ -96,7 +99,7 @@ const config = {
   maintenance: { enabled: false, message: "Estamos melhorando o PulseNote. Voltamos já!", eta: "", allowAdmins: true, startedAt: "" },
   access: { noPlan: "plan", noPlanPlanId: "gratis" },
   trial: { enabled: true, planId: "pro", days: 7, enabledAt: iso(30) },
-  payment: { pixKey: "financeiro@pulsenote.example", pixHolder: "PulseNote Tecnologia", instructions: "Envie o comprovante pelo WhatsApp do suporte." },
+  payment: { pixKey: "financeiro@pulsenote.example", pixHolder: "PulseNote Tecnologia", pixCity: "Sao Paulo", instructions: "Envie o comprovante pelo WhatsApp do suporte.", methods: { card: true, pix: true, boleto: false } },
   supportEmail: "suporte@pulsenote.example",
 };
 
@@ -366,6 +369,7 @@ export async function previewRequest(action, body, query = {}) {
       return { id: charge.id, status: charge.status, granted: body.status === "manual_received" && charge.planId ? { planId: charge.planId, validUntil: day(charge.grantDays || 30) } : null };
     }
     case "config-update": {
+      if (body?.payment?.methods && !Object.values(body.payment.methods).some(Boolean)) return fail("payment_methods_empty", 400);
       for (const key of Object.keys(body || {})) config[key] = { ...(config[key] || {}), ...clone(body[key]) };
       if (body.maintenance) config.maintenance.startedAt = body.maintenance.enabled ? new Date().toISOString() : "";
       return { config: clone(config) };

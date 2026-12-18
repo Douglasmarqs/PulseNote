@@ -22,8 +22,8 @@ const FEATURE_ORDER = ["whatsapp", "aiParsing", "mediaRecognition", "reminders",
 export const PLAN_ACCENTS = ["violet", "blue", "green", "amber", "rose", "slate"];
 
 export const PLAN_FAQ = [
-  ["Posso cancelar quando quiser?", "Sim. Você cancela em Configurações → Plano, sem multa. O acesso continua até o fim do período já pago."],
-  ["Quais formas de pagamento?", "Cartão de crédito e Pix pelo checkout seguro do Stripe. O PulseNote nunca vê nem guarda o número do seu cartão."],
+  ["Posso cancelar quando quiser?", "Sim. No cartão você cancela em Configurações → Plano, sem multa. Pix e boleto valem pelo período pago e não renovam sozinhos — avisamos antes de vencer."],
+  ["Quais formas de pagamento?", "Pix com QR Code na hora, cartão de crédito e, no plano anual, boleto — conforme o que estiver ativo. O PulseNote nunca vê nem guarda o número do seu cartão."],
   ["O que acontece com meus dados se eu mudar de plano?", "Nada se perde. Notas, tarefas e finanças continuam suas em qualquer plano — só os recursos extras mudam."],
   ["Como funciona o teste grátis?", "Quando o plano oferece dias grátis, a cobrança só começa depois deles. O teste vale uma vez por conta."],
 ];
@@ -101,14 +101,15 @@ export function renderIntervalToggle(plans, interval = "month") {
 }
 
 // Estado do botão de cada cartão.
-function ctaFor(plan, { interval, currentPlanId, preview }) {
+function ctaFor(plan, { interval, currentPlanId, preview, altPay }) {
   const isCurrent = currentPlanId && currentPlanId === plan.id;
   if (isCurrent) return { label: "Seu plano atual", disabled: true, current: true };
   const free = !(Number(plan.priceCents) || 0) && !(interval === "year" && Number(plan.yearlyPriceCents));
   const custom = String(plan.ctaLabel || "").trim();
   if (free) return { label: custom || "Plano gratuito", disabled: !preview, free: true };
   const available = interval === "year" && plan.billingInterval !== "year" && Number(plan.yearlyPriceCents) ? plan.checkoutAvailableYear : plan.checkoutAvailable;
-  if (!available && !preview) return { label: "Em breve", disabled: true };
+  // Sem preço no cartão, o plano ainda pode ser pago por Pix (QR Code no app).
+  if (!available && !preview && !altPay) return { label: "Em breve", disabled: true };
   return { label: custom || `Assinar ${plan.name}`, disabled: false };
 }
 
