@@ -4,6 +4,8 @@ const crypto = require("node:crypto");
 const { getAdmin, isConfiguredAdminAccount, saoPauloToday, roleGrantActive } = require("./admin");
 const { getRuntimeConfig } = require("./adminConfig");
 const { publicPlan, sortPlans } = require("./plans");
+const { buildPixCode } = require("./pixCode");
+const { renewalRecord } = require("./renewals");
 
 const OFFICIAL_APP_URL = "https://pulse-note-5erj.vercel.app";
 
@@ -129,6 +131,175 @@ async function ensureCustomer(firebase, user) {
   return customer.id;
 }
 
+// ── Formas de pagamento na hora de assinar ───────────────────────────
+// card: assinatura que renova sozinha (Stripe Checkout).
+// pix: paga o período agora; QR do Stripe (confirma sozinho) ou, sem
+//      Stripe, o copia e cola da chave do painel (o administrador confirma).
+// boleto: só no plano anual, pelo Stripe Checkout.
+const SELF_SOURCES = ["plan_pix", "plan_boleto"];
+const PIX_STRIPE_SECONDS = 30 * 60;
+const PIX_MANUAL_DAYS = 3;
+
+function availableMethods(config) {
+  const methods = config?.payment?.methods || {};
+  const stripe = Boolean(process.env.STRIPE_SECRET_KEY);
+  const pixMode = !methods.pix ? null : stripe ? "stripe" : config.payment.pixKey ? "manual" : null;
+  return {
+    card: Boolean(methods.card && stripe),
+    pix: Boolean(pixMode),
+    pixMode,
+    // O Pix direto vira copia e cola quando o Pix do Stripe falha.
+    pixFallback: Boolean(methods.pix && stripe && config.payment.pixKey),
+    boleto: Boolean(methods.boleto && stripe),
+  };
+}
+
+function chargeMethod(charge) {
+  if (charge.method) return charge.method;
+  if (charge.source === "stripe") return "card";
+  if (charge.source === "manual") return "pix_manual";
+  return charge.provider === "stripe" ? "card" : "other";
+}
+
+// Valor e dias liberados conforme o ciclo escolhido.
+function planPrice(plan, interval) {
+  const yearlyOfMonthly = interval === "year" && plan.billingInterval !== "year";
+  const amountCents = yearlyOfMonthly ? Number(plan.yearlyPriceCents) || 0 : Number(plan.priceCents) || 0;
+  const yearly = yearlyOfMonthly || plan.billingInterval === "year";
+  return { amountCents, grantDays: yearly ? 365 : 30, interval: yearly ? "year" : "month" };
+}
+
+async function loadSellablePlan(db, planId, interval) {
+  const id = String(planId || "").trim().toLowerCase();
+  if (!/^[a-z0-9_-]{2,40}$/.test(id)) throw billingError(400, "invalid_plan");
+  const snapshot = await db.collection("adminPlans").doc(id).get();
+  const plan = snapshot.data();
+  if (!snapshot.exists || plan.active === false || plan.visibility === "private") throw billingError(404, "plan_unavailable");
+  if (interval === "year" && plan.billingInterval !== "year" && !(Number(plan.yearlyPriceCents) > 0)) throw billingError(409, "plan_interval_unavailable");
+  const price = planPrice(plan, interval);
+  if (!Number.isSafeInteger(price.amountCents) || price.amountCents < 100) throw billingError(409, "plan_not_paid");
+  return { id, plan, ...price };
+}
+
+// Cancela Pix/boletos gerados antes e não pagos (a pessoa começou de novo).
+async function cancelOpenSelfCharges(db, uid, keepId = "") {
+  const open = await db.collection("adminCharges").where("uid", "==", uid).limit(30).get();
+  const now = new Date().toISOString();
+  const stale = open.docs.filter((entry) => entry.id !== keepId && SELF_SOURCES.includes(entry.data()?.source) && entry.data()?.status === "manual_pending");
+  if (!stale.length) return 0;
+  const batch = db.batch();
+  for (const entry of stale) batch.update(entry.ref, { status: "manual_cancelled", cancelReason: "replaced", updatedAt: now });
+  await batch.commit();
+  return stale.length;
+}
+
+function chargeTitle(plan, interval) {
+  return `Plano ${plan.name || "PulseNote"} · ${interval === "year" ? "anual" : "mensal"}`;
+}
+
+async function createPixPayment(firebase, user, planId, interval = "month") {
+  const db = firebase.firestore();
+  const config = await getRuntimeConfig(db);
+  const methods = availableMethods(config);
+  if (!methods.pix) throw billingError(409, "method_unavailable");
+  const sale = await loadSellablePlan(db, planId, interval);
+  await cancelOpenSelfCharges(db, user.uid);
+  const ref = db.collection("adminCharges").doc();
+  const now = new Date();
+  const base = { uid: user.uid, email: user.email || "", amountCents: sale.amountCents, currency: "BRL", note: chargeTitle(sale.plan, sale.interval),
+    planId: sale.id, grantDays: sale.grantDays, interval: sale.interval, status: "manual_pending", source: "plan_pix", method: "pix",
+    dueDate: saoPauloToday(), createdAt: now.toISOString(), updatedAt: now.toISOString() };
+  if (methods.pixMode === "stripe") {
+    try {
+      const customerId = await ensureCustomer(firebase, user);
+      const intent = await stripeRequest("payment_intents", {
+        amount: String(sale.amountCents),
+        currency: "brl",
+        customer: customerId,
+        "payment_method_types[0]": "pix",
+        "payment_method_data[type]": "pix",
+        "payment_method_options[pix][expires_after_seconds]": String(PIX_STRIPE_SECONDS),
+        confirm: "true",
+        description: base.note,
+        "metadata[firebase_uid]": user.uid,
+        "metadata[charge_id]": ref.id,
+        "metadata[plan_id]": sale.id,
+      });
+      const qr = intent?.next_action?.pix_display_qr_code;
+      if (!qr?.data) throw billingError(502, "pix_qr_missing");
+      const expiresAt = qr.expires_at ? new Date(Number(qr.expires_at) * 1000).toISOString() : new Date(now.getTime() + PIX_STRIPE_SECONDS * 1000).toISOString();
+      await ref.set({ ...base, provider: "stripe", providerRef: intent.id, pixMode: "stripe", expiresAt });
+      return { chargeId: ref.id, mode: "stripe", code: qr.data, expiresAt, amountCents: sale.amountCents, grantDays: sale.grantDays, planId: sale.id, interval: sale.interval };
+    } catch (error) {
+      // Conta Stripe sem Pix ativo: usa o copia e cola da chave do painel.
+      if (!methods.pixFallback) throw error.status ? error : billingError(502, "billing_provider_error");
+      console.error("stripe_pix_unavailable", { code: error.code || error.message });
+    }
+  }
+  const code = buildPixCode({ key: config.payment.pixKey, name: config.payment.pixHolder, city: config.payment.pixCity,
+    amountCents: sale.amountCents, txid: `PN${ref.id}`, description: base.note });
+  const expiresAt = new Date(now.getTime() + PIX_MANUAL_DAYS * 86400000).toISOString();
+  await ref.set({ ...base, provider: "pix_manual", pixMode: "manual", expiresAt });
+  return { chargeId: ref.id, mode: "manual", code, expiresAt, amountCents: sale.amountCents, grantDays: sale.grantDays, planId: sale.id, interval: sale.interval,
+    holder: config.payment.pixHolder || "" };
+}
+
+async function createBoletoCheckout(firebase, user, planId) {
+  const db = firebase.firestore();
+  const config = await getRuntimeConfig(db);
+  if (!availableMethods(config).boleto) throw billingError(409, "method_unavailable");
+  const sale = await loadSellablePlan(db, planId, "year");
+  if (sale.interval !== "year") throw billingError(409, "boleto_yearly_only");
+  await cancelOpenSelfCharges(db, user.uid);
+  const ref = db.collection("adminCharges").doc();
+  const now = new Date().toISOString();
+  const customerId = await ensureCustomer(firebase, user);
+  const base = appBaseUrl();
+  const session = await stripeRequest("checkout/sessions", {
+    mode: "payment",
+    customer: customerId,
+    client_reference_id: user.uid,
+    "payment_method_types[0]": "boleto",
+    "payment_method_options[boleto][expires_after_days]": "3",
+    "line_items[0][price_data][currency]": "brl",
+    "line_items[0][price_data][unit_amount]": String(sale.amountCents),
+    "line_items[0][price_data][product_data][name]": chargeTitle(sale.plan, "year"),
+    "line_items[0][quantity]": "1",
+    locale: "pt-BR",
+    success_url: `${base}/app?billing=boleto`,
+    cancel_url: `${base}/app?billing=cancelled`,
+    "metadata[firebase_uid]": user.uid,
+    "metadata[charge_id]": ref.id,
+    "payment_intent_data[metadata][charge_id]": ref.id,
+    "payment_intent_data[metadata][firebase_uid]": user.uid,
+  });
+  await ref.set({ uid: user.uid, email: user.email || "", amountCents: sale.amountCents, currency: "BRL", note: chargeTitle(sale.plan, "year"),
+    planId: sale.id, grantDays: sale.grantDays, interval: "year", status: "manual_pending", source: "plan_boleto", method: "boleto",
+    provider: "stripe", providerRef: session.id, dueDate: saoPauloToday(), createdAt: now, updatedAt: now,
+    expiresAt: new Date(Date.now() + 5 * 86400000).toISOString() });
+  return { url: session.url };
+}
+
+// A tela do Pix pergunta de tempos em tempos se o pagamento caiu.
+async function chargeStatus(firebase, user, chargeId) {
+  const id = String(chargeId || "").trim();
+  if (!/^[A-Za-z0-9_-]{6,128}$/.test(id)) throw billingError(400, "invalid_charge");
+  const db = firebase.firestore();
+  const ref = db.collection("adminCharges").doc(id);
+  const snapshot = await ref.get();
+  const charge = snapshot.data();
+  if (!snapshot.exists || charge.uid !== user.uid) throw billingError(404, "charge_not_found");
+  if (charge.status === "paid" || charge.status === "manual_received") {
+    const entitlement = await db.collection("adminEntitlements").doc(user.uid).get();
+    return { status: "paid", planId: charge.planId || null, validUntil: entitlement.data()?.validUntil || null };
+  }
+  if (charge.status === "manual_pending" && charge.expiresAt && charge.expiresAt <= new Date().toISOString()) {
+    await ref.update({ status: "manual_cancelled", cancelReason: "expired", updatedAt: new Date().toISOString() });
+    return { status: "expired" };
+  }
+  return { status: charge.status === "manual_pending" ? "pending" : "cancelled" };
+}
+
 async function publicBillingState(firebase, user) {
   const db = firebase.firestore();
   const [plansSnapshot, entitlementSnapshot, config, chargesSnapshot] = await Promise.all([
@@ -159,9 +330,25 @@ async function publicBillingState(firebase, user) {
     trial: entitlement.data().source === "trial",
     expired: Boolean(entitlement.data().validUntil && saoPauloToday() > entitlement.data().validUntil),
   } : { planId: null, status: "unassigned", provider: null, validUntil: null, trial: false, expired: false };
-  const charges = chargesSnapshot.docs
-    .map((entry) => ({ id: entry.id, ...entry.data() }))
-    .filter((charge) => charge.status === "manual_pending")
+  const allCharges = chargesSnapshot.docs.map((entry) => ({ id: entry.id, ...entry.data() }));
+  const nowIso = new Date().toISOString();
+  // Pix/boleto que a própria pessoa gerou ao assinar não viram "cobrança
+  // pendente" (seria um aviso falso se ela desistiu); o último ainda válido
+  // volta como pendingCheckout para retomar a tela de pagamento.
+  const selfStarted = (charge) => SELF_SOURCES.includes(charge.source);
+  const pendingCheckout = allCharges
+    .filter((charge) => selfStarted(charge) && charge.status === "manual_pending" && (!charge.expiresAt || charge.expiresAt > nowIso))
+    .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
+    .map((charge) => ({ id: charge.id, method: charge.method || "pix", planId: charge.planId || null, interval: charge.interval || "month",
+      amountCents: Number(charge.amountCents) || 0, expiresAt: charge.expiresAt || null, mode: charge.pixMode || null }))[0] || null;
+  const history = allCharges
+    .filter((charge) => charge.status === "paid" || charge.status === "manual_received")
+    .sort((a, b) => String(b.paidAt || b.createdAt || "").localeCompare(String(a.paidAt || a.createdAt || "")))
+    .slice(0, 12)
+    .map((charge) => ({ id: charge.id, amountCents: Number(charge.amountCents) || 0, note: charge.note || "", planId: charge.planId || null,
+      paidAt: charge.paidAt || charge.createdAt || null, method: chargeMethod(charge) }));
+  const charges = allCharges
+    .filter((charge) => charge.status === "manual_pending" && !selfStarted(charge))
     .sort((a, b) => String(a.dueDate || "9999").localeCompare(String(b.dueDate || "9999")))
     .map((charge) => ({ id: charge.id, amountCents: Number(charge.amountCents) || 0, note: charge.note || "Cobrança PulseNote",
       dueDate: charge.dueDate || null, planId: charge.planId || null, grantDays: charge.grantDays || null }));
@@ -170,8 +357,8 @@ async function publicBillingState(firebase, user) {
       bypass: config.maintenance.allowAdmins !== false && await isAdminUser(db, user) }
     : { enabled: false };
   const manualPayment = config.payment.pixKey ? { pixKey: config.payment.pixKey, pixHolder: config.payment.pixHolder, instructions: config.payment.instructions } : null;
-  return { configured: stripeConfigured(), plans, subscription, charges, maintenance, trialEligible,
-    payment: { online: stripeConfigured(), manual: charges.length ? manualPayment : null } };
+  return { configured: stripeConfigured(), plans, subscription, charges, maintenance, trialEligible, history, pendingCheckout,
+    payment: { online: stripeConfigured(), manual: charges.length ? manualPayment : null, methods: availableMethods(config) } };
 }
 
 // Pagamento de uma cobrança avulsa pelo Stripe Checkout (cartão ou Pix,
@@ -218,11 +405,26 @@ async function markChargePaid(db, chargeId, uid, providerRef) {
       const entitlementRef = db.collection("adminEntitlements").doc(uid);
       const entitlement = await tx.get(entitlementRef);
       granted = grantFromCharge(entitlement.exists ? entitlement.data() : null, charge);
-      if (granted) tx.set(entitlementRef, { ...granted, updatedBy: "stripe" });
+      if (granted) {
+        tx.set(entitlementRef, { ...granted, updatedBy: "stripe" });
+        tx.set(db.collection("billingRenewals").doc(uid), renewalRecord(granted, charge));
+      }
     }
     const now = new Date().toISOString();
     tx.update(ref, { status: "paid", paidAt: now, updatedAt: now, provider: "stripe", providerRef: providerRef || null });
     return { chargeId, paid: true, granted };
+  });
+}
+
+async function cancelSelfCharge(db, chargeId, uid, reason) {
+  const ref = db.collection("adminCharges").doc(chargeId);
+  return db.runTransaction(async (tx) => {
+    const snapshot = await tx.get(ref);
+    const charge = snapshot.data();
+    if (!snapshot.exists || charge.uid !== uid) return { ignored: true, reason: "charge_not_found" };
+    if (charge.status !== "manual_pending" || !SELF_SOURCES.includes(charge.source)) return { ignored: true, reason: "charge_not_pending" };
+    tx.update(ref, { status: "manual_cancelled", cancelReason: reason, updatedAt: new Date().toISOString() });
+    return { chargeId, cancelled: true };
   });
 }
 
@@ -236,6 +438,7 @@ async function createCheckout(firebase, user, planId, interval = "month") {
   ]);
   const plan = planSnapshot.data();
   if (!planSnapshot.exists || plan.active === false) throw billingError(404, "plan_unavailable");
+  if (!availableMethods(await getRuntimeConfig(db)).card) throw billingError(409, "method_unavailable");
   // Anual só quando o plano tem preço anual próprio no Stripe.
   const yearly = interval === "year" && plan.billingInterval !== "year";
   const priceId = yearly ? plan.stripePriceIdYear : plan.stripePriceId;
@@ -317,6 +520,16 @@ async function applyStripeEvent(firebase, event) {
     if (object.payment_status !== "paid") return { pending: true, chargeId };
     return markChargePaid(db, chargeId, uid, object.payment_intent || object.id);
   }
+  // Pix gerado no app (PaymentIntent): pago libera o plano; expirado cancela.
+  if (event.type === "payment_intent.succeeded" && object.metadata?.charge_id) {
+    if (!uid) return { ignored: true };
+    return markChargePaid(db, String(object.metadata.charge_id), uid, object.id);
+  }
+  if (["payment_intent.payment_failed", "payment_intent.canceled", "checkout.session.async_payment_failed", "checkout.session.expired"].includes(event.type)) {
+    const chargeId = String(object.metadata?.charge_id || "");
+    if (!uid || !chargeId) return { ignored: true };
+    return cancelSelfCharge(db, chargeId, uid, event.type);
+  }
   if (["checkout.session.completed", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"].includes(event.type)) {
     const planId = String(object.metadata?.plan_id || "").toLowerCase();
     if (!uid || !/^[a-z0-9_-]{2,40}$/.test(planId)) return { ignored: true };
@@ -373,6 +586,11 @@ module.exports = {
   publicBillingState,
   createCheckout,
   createChargeCheckout,
+  createPixPayment,
+  createBoletoCheckout,
+  chargeStatus,
+  availableMethods,
+  planPrice,
   createPortal,
   grantFromCharge,
   maybeStartAutoTrial,

@@ -14,6 +14,15 @@ const DEFAULT_FEATURES = Object.freeze({
 const PLAN_ID_RE = /^[a-z0-9_-]{2,40}$/;
 const str = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
+const DEFAULT_PAYMENT_METHODS = Object.freeze({ card: true, pix: true, boleto: false });
+function normalizePaymentMethods(value) {
+  const out = {};
+  for (const [key, fallback] of Object.entries(DEFAULT_PAYMENT_METHODS)) {
+    out[key] = typeof value?.[key] === "boolean" ? value[key] : fallback;
+  }
+  return out;
+}
+
 function normalizeRuntimeConfig(data = {}) {
   const features = {};
   for (const [key, fallback] of Object.entries(DEFAULT_FEATURES)) {
@@ -50,7 +59,11 @@ function normalizeRuntimeConfig(data = {}) {
     payment: {
       pixKey: str(data.payment?.pixKey, 140),
       pixHolder: str(data.payment?.pixHolder, 100),
+      // Cidade do recebedor no Pix copia e cola (o banco mostra ao pagar).
+      pixCity: str(data.payment?.pixCity, 15),
       instructions: str(data.payment?.instructions, 400),
+      // Formas de pagamento oferecidas na hora de assinar (painel → Vitrine).
+      methods: normalizePaymentMethods(data.payment?.methods),
     },
     supportEmail: typeof data.supportEmail === "string" ? data.supportEmail.slice(0, 180) : "",
   };
@@ -77,4 +90,4 @@ function assertFeatureEnabled(config, feature) {
   }
 }
 
-module.exports = { DEFAULT_FEATURES, normalizeRuntimeConfig, getRuntimeConfig, assertFeatureEnabled };
+module.exports = { DEFAULT_FEATURES, DEFAULT_PAYMENT_METHODS, normalizePaymentMethods, normalizeRuntimeConfig, getRuntimeConfig, assertFeatureEnabled };

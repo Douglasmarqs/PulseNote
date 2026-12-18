@@ -55,6 +55,7 @@ const { Receiver } = require("@upstash/qstash");
 const { getRuntimeConfig } = require("./_lib/adminConfig");
 const { getUserEntitlements } = require("./_lib/admin");
 const { META_GRAPH_VERSION } = require("./_lib/metaGraph");
+const { dueRenewals } = require("./_lib/renewals");
 const DEFAULT_TIME_ZONE = "America/Sao_Paulo";
 
 function validTimeZone(value) {
@@ -97,6 +98,7 @@ const COOLDOWN_HOURS = {
 };
 
 function cooldownHoursFor(key) {
+  if (key.startsWith("planRenewal")) return 0;
   if (key.startsWith("task_") || key.startsWith("budget") || key === "monthlyReport" || key.startsWith("habit")) return 0;
   if (key.startsWith("event_")) return COOLDOWN_HOURS.event;
   return COOLDOWN_HOURS[key] ?? 24;
@@ -645,6 +647,39 @@ module.exports = async (req, res) => {
       if (invalidTokens.length > 0) {
         await docSnap.ref.update({ "data.fcmTokens": FieldValue.arrayRemove(...invalidTokens) });
       }
+    }
+
+    // Pix não renova sozinho: aviso único 3 dias antes do vencimento.
+    try {
+      const renewals = await dueRenewals(db, todayInTimeZone(now, DEFAULT_TIME_ZONE));
+      for (const item of renewals) {
+        const userSnap = snap.docs.find((entry) => entry.id === item.uid);
+        const state = userSnap?.data()?.data || {};
+        const tokens = Array.isArray(state.fcmTokens) ? state.fcmTokens : [];
+        const channelsFor = [];
+        if (runtime.features.pushNotifications && state.appReminderOptIn !== false && tokens.length) channelsFor.push("push");
+        let phone = null;
+        if (runtime.features.whatsapp && state.whatsappLinkedPhone) {
+          phone = await verifiedReminderWhatsAppPhone(db, item.uid, state.whatsappLinkedPhone).catch(() => null);
+          if (phone) channelsFor.push("whatsapp");
+        }
+        let delivered = false;
+        for (const channel of channelsFor) {
+          try {
+            const send = channel === "push"
+              ? async () => { const result = await sendPush(fb, tokens.slice(0, 500), item.notification); if (!result.accepted) throw new Error("push_no_tokens_accepted"); }
+              : () => sendWhatsAppReminder(phone, item.notification.plain);
+            if (await deliverChannel(db, item.uid, item.notification, channel, now, send)) { accepted[channel]++; delivered = true; }
+          } catch (err) {
+            (err.retryDeferred ? deferredErrors : errors).push({ uid: item.uid, key: item.notification.key, channel, error: err.message });
+          }
+        }
+        // Sem canal ligado, o aviso fica só no app (Configurações → Plano).
+        if (delivered || !channelsFor.length) await item.ref.set({ remindedFor: item.record.validUntil, remindedAt: now.toISOString() }, { merge: true });
+        if (delivered) notified++;
+      }
+    } catch (err) {
+      errors.push({ uid: "-", key: "planRenewal", channel: "-", error: err.message });
     }
 
     if (errors.length || deferredErrors.length) {
