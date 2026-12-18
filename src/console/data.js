@@ -21,7 +21,7 @@ const ERRORS={permission_denied:"Seu papel não permite essa ação.",owner_requ
  member_not_active:"Essa pessoa já está suspensa.",member_not_suspended:"Essa pessoa não está suspensa.",member_not_found:"Pessoa não encontrada na equipe.",invalid_access_until:"A data precisa ser hoje ou depois.",
  role_in_use:"Há pessoas com esse papel. Troque o papel delas antes de apagar.",too_many_roles:"Limite de papéis criados atingido.",invalid_role_label:"Dê um nome ao papel.",
  approval_not_pending:"Esse pedido já foi decidido.",approval_already_decided:"Esse pedido já foi decidido.",invalid_idle_minutes:"Escolha um tempo válido.",unknown_role:"Papel desconhecido.",nothing_to_update:"Nada para salvar.",invalid_role_permissions:"Permissões inválidas.",owner_permissions_fixed:"As permissões do proprietário não mudam.",approval_not_found:"Pedido não encontrado.",access_expired:"Seu acesso ao painel terminou.",
- internal_error:"Erro no servidor. Tente de novo em instantes.",unauthorized:"Sua sessão expirou. Entre novamente.",network:"Sem conexão com o servidor. Tente de novo."};
+ payment_methods_empty:"Deixe pelo menos uma forma de pagamento ligada.",internal_error:"Erro no servidor. Tente de novo em instantes.",unauthorized:"Sua sessão expirou. Entre novamente.",network:"Sem conexão com o servidor. Tente de novo."};
 const errText=e=>{const c=e?.message||"";return ERRORS[c]||(c.startsWith("HTTP")?"Falha de comunicação com o servidor.":c||"Algo deu errado.")};
 const reqId=()=>globalThis.crypto?.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g,()=>Math.floor(Math.random()*16).toString(16));
 
@@ -94,7 +94,7 @@ const personOf=uid=>byUid.get(uid)||null;
 /* ---------- cobranças ---------- */
 const CST={manual_pending:"pendente",manual_received:"paga",paid:"paga",manual_cancelled:"cancelada",failed:"falhou"};
 function toCharge(c){const p=personOf(c.uid);return{id:c.id,uid:c.uid,pid:p?.id||0,email:c.email||p?.email||"",desc:c.note||(c.planId?`Plano ${plan(c.planId).name}`:"Cobrança"),cents:+c.amountCents||0,dueDate:c.dueDate||null,due:diffDays(c.dueDate),
- st:CST[c.status]||"pendente",manual:c.source==="manual",method:c.provider==="stripe"||c.status==="paid"?"Stripe":"Pix direto",planId:c.planId||null,grantDays:c.grantDays||null,createdAt:c.createdAt||"",paidAt:c.paidAt||""}}
+ st:CST[c.status]||"pendente",manual:c.source==="manual"||(c.source==="plan_pix"&&c.provider==="pix_manual"),fromApp:c.source==="plan_pix"||c.source==="plan_boleto",method:c.method==="boleto"?"Boleto":c.method==="card"?"Cartão":c.method==="pix"?(c.provider==="stripe"?"Pix (Stripe)":"Pix direto"):c.provider==="stripe"||c.status==="paid"?"Stripe":"Pix direto",planId:c.planId||null,grantDays:c.grantDays||null,createdAt:c.createdAt||"",paidAt:c.paidAt||""}}
 const who=c=>personOf(c.uid)||{id:0,uid:c.uid,name:c.email?c.email.split("@")[0]:"Conta removida",email:c.email||"",photo:""};
 const pendSum=()=>charges.filter(c=>c.st==="pendente").reduce((s,c)=>s+c.cents,0);
 const overdue=()=>charges.filter(c=>c.st==="pendente"&&c.due!==null&&c.due<0);
@@ -141,7 +141,7 @@ function describe(e){const d=e.details||{},a=String(e.action||""),tp=personOf(e.
  if(a==="plan_saved")return["plan",`salvou o plano ${pn(e.target)}`,[["Preço","",d.priceCents!=null?brl(+d.priceCents):"—"],["Vitrine","",d.visibility==="private"?"privado":"pública"],["Ativo","",d.active===false?"não":"sim"]]];
  if(a==="plans_reordered")return["plan","reordenou a vitrine de planos",[["Ordem","",(d.ids||[]).map(pn).join(", ")||"—"]]];
  if(a==="maintenance_enabled"||a==="maintenance_disabled")return["config",a==="maintenance_enabled"?"ativou a manutenção":"encerrou a manutenção",[["Manutenção",a==="maintenance_enabled"?"Desligada":"Ativa",a==="maintenance_enabled"?"Ativa":"Desligada"]]];
- if(a==="config_updated"){const L={features:"Recursos",maintenance:"Manutenção",access:"Quem está sem plano",trial:"Teste automático",payment:"Pix"};const sec=d.sections||[];return["config",`mudou ${sec.length===1?(L[sec[0]]||sec[0]).toLowerCase():"a configuração do app"}`,sec.map(k=>[L[k]||k,"","alterado"])]}
+ if(a==="config_updated"){const L={features:"Recursos",maintenance:"Manutenção",access:"Quem está sem plano",trial:"Teste automático",payment:"Pagamento"};const sec=d.sections||[];return["config",`mudou ${sec.length===1?(L[sec[0]]||sec[0]).toLowerCase():"a configuração do app"}`,sec.map(k=>[L[k]||k,"","alterado"])]}
  if(a==="admin_access_granted")return["team",`deu acesso ao painel para ${(d.email||"").split("@")[0]||"alguém"}`,[["Papel","—",roleName(d.role)]]];
  if(a==="admin_access_revoked")return["team",`tirou o acesso de ${(d.email||"").split("@")[0]||"alguém"}`,[["Painel","Com acesso","Sem acesso"]]];
  if(a.startsWith("team_member_")){const op=a.slice(12),t=TEAM.find(x=>x.uid===e.target),n=t?.name||(d.email||"").split("@")[0]||"alguém";const m={role:`mudou o papel de ${n}`,until:`mudou o prazo de ${n}`,suspend:`suspendeu ${n}`,resume:`reativou ${n}`,remove:`tirou ${n} da equipe`,signout:`encerrou as sessões de ${n}`}[op]||`alterou ${n}`;
