@@ -7,11 +7,79 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const acorn = require("acorn");
 const { withoutDashes } = require("../api/_lib/plainDash");
 
 const root = path.join(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+
+// Textos de um arquivo JS: cada string ('…', "…") e cada pedaço de template
+// (`…` entre as ${}), com as aspas. Leitor próprio (sem dependência):
+// pula comentários e expressões regulares.
+const REGEX_AFTER_WORD = new Set(["return", "typeof", "case", "do", "else", "in", "of", "void", "delete", "throw", "new", "instanceof", "yield", "await"]);
+function jsStrings(src) {
+  const out = [];
+  const braces = []; // pilha: "t" = chave que fecha um ${ de template
+  let i = 0;
+  let prev = ""; // último caractere significativo (ou palavra) fora de texto
+  const readTemplate = () => {
+    // i está logo depois de ` ou de } que fecha ${
+    const start = i - 1;
+    while (i < src.length) {
+      const c = src[i];
+      if (c === "\\") { i += 2; continue; }
+      if (c === "`") { i += 1; out.push(src.slice(start, i)); prev = "a"; return; }
+      if (c === "$" && src[i + 1] === "{") { out.push(src.slice(start, i)); i += 2; braces.push("t"); prev = "{"; return; }
+      i += 1;
+    }
+  };
+  while (i < src.length) {
+    const c = src[i];
+    if (c === "/" && src[i + 1] === "/") { const n = src.indexOf("\n", i); i = n < 0 ? src.length : n; continue; }
+    if (c === "/" && src[i + 1] === "*") { const n = src.indexOf("*/", i + 2); i = n < 0 ? src.length : n + 2; continue; }
+    if (/\s/.test(c)) { i += 1; continue; }
+    if (c === "'" || c === '"') {
+      const start = i; i += 1;
+      while (i < src.length && src[i] !== c && src[i] !== "\n") i += src[i] === "\\" ? 2 : 1;
+      i += 1; out.push(src.slice(start, i)); prev = "a"; continue;
+    }
+    if (c === "`") { i += 1; readTemplate(); continue; }
+    if (c === "{") { braces.push("b"); prev = "{"; i += 1; continue; }
+    if (c === "}") { const kind = braces.pop(); i += 1; if (kind === "t") readTemplate(); else prev = "}"; continue; }
+    if (c === "/") {
+      const regex = !prev || /[(,=:[!&|?{};+\-*%<>~^]/.test(prev) || REGEX_AFTER_WORD.has(prev);
+      if (regex) {
+        i += 1; let inClass = false;
+        while (i < src.length && src[i] !== "\n") {
+          const r = src[i];
+          if (r === "\\") { i += 2; continue; }
+          if (r === "[") inClass = true; else if (r === "]") inClass = false; else if (r === "/" && !inClass) break;
+          i += 1;
+        }
+        i += 1; while (/[a-z]/i.test(src[i] || "")) i += 1;
+        prev = "a"; continue;
+      }
+      prev = "/"; i += 1; continue;
+    }
+    if (/[\w$]/.test(c)) { let j = i; while (j < src.length && /[\w$]/.test(src[j])) j += 1; const word = src.slice(i, j); prev = REGEX_AFTER_WORD.has(word) ? word : "a"; i = j; continue; }
+    if (c === ")" || c === "]") { prev = "a"; i += 1; continue; }
+    prev = c; i += 1;
+  }
+  return out;
+}
+
+// Tira comentários HTML <!-- … --> sem expressão regular (corta pelo índice).
+function withoutHtmlComments(html) {
+  let out = "";
+  let at = 0;
+  for (;;) {
+    const open = html.indexOf("<!--", at);
+    if (open < 0) return out + html.slice(at);
+    out += html.slice(at, open);
+    const close = html.indexOf("-->", open + 4);
+    if (close < 0) return out;
+    at = close + 3;
+  }
+}
 
 function listJs(dir) {
   return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((entry) => {
@@ -25,14 +93,7 @@ test("nenhum texto do app, do servidor ou da IA usa travessão", () => {
   const offenders = [];
   for (const file of [...listJs("src"), ...listJs("api")]) {
     const src = read(file);
-    let tokens = null;
-    for (const sourceType of ["module", "script"]) {
-      try { tokens = [...acorn.tokenizer(src, { ecmaVersion: "latest", sourceType, allowHashBang: true })]; break; } catch { /* tenta o outro */ }
-    }
-    assert.ok(tokens, `não consegui ler ${file}`);
-    for (const token of tokens) {
-      if (token.type.label !== "string" && token.type.label !== "template") continue;
-      const raw = src.slice(token.start, token.end);
+    for (const raw of jsStrings(src)) {
       if (!raw.includes("—")) continue;
       // "—" sozinho é marcador de "sem valor" em tabela, não pontuação.
       if (/^["'`]?—["'`]?$/.test(raw) || /">—<\/span>/.test(raw)) continue;
@@ -46,7 +107,7 @@ test("nenhum texto do app, do servidor ou da IA usa travessão", () => {
 
 test("páginas públicas sem travessão no texto visível nem no título", () => {
   for (const file of ["src/login.html", "src/forgot-password.html", "src/privacy.html", "src/index.html", "src/llms.txt", "src/manifest.json"]) {
-    const visible = read(file).replace(/<!--[\s\S]*?-->/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/id="bdDateText">—</, "");
+    const visible = withoutHtmlComments(read(file)).replace(/\/\*[\s\S]*?\*\//g, "").replace(/id="bdDateText">—</, "");
     assert.ok(!visible.includes("—"), `${file} ainda tem travessão`);
   }
   assert.match(read("src/login.html"), /<title>Entrar · PulseNote<\/title>/);
