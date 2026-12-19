@@ -11,7 +11,7 @@ import * as NoteVault from "./note-vault.js?v=1";
 import { TONES as PULSINHO_TONES, TONE_ORDER as PULSINHO_TONE_ORDER, EXAMPLE_INTRO as PULSINHO_TONE_INTRO, normalizeTone as normalizePulsinhoTone, greetingLine as pulsinhoGreetingLine, INTRO_LEAD as PULSINHO_INTRO_LEAD, parseNicknameAlts, NICK_ALTS_MAX } from "./pulsinho-tone.js?v=2";
 import { askVaultPassword, vaultMenu, confirmVaultReset, closeVaultSheet, padlockSvg } from "./note-vault-ui.js?v=1";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
-import { createPlanCheckout } from "./plan-checkout.js?v=2";
+import { createPlanCheckout } from "./plan-checkout.js?v=3";
 import { createTrialNotice } from "./trial-notice.js?v=1";
 import {
   onAuthStateChanged,
@@ -35,16 +35,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=119";
+} from "./app/profile.js?v=120";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=119";
+} from "./app/xlsx-export.js?v=120";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=119";
-import { normalizeMoneyWords } from "./app/money-words.js?v=119";
+} from "./app/recurring.js?v=120";
+import { normalizeMoneyWords } from "./app/money-words.js?v=120";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
