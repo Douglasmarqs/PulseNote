@@ -774,8 +774,12 @@ body.pn-scrolled:not(.pn-scrolling) .pn-scroll-line { opacity: 0 !important; }
   /* Folga no fim do texto: a última linha sobe acima da pílula (escrevendo)
      e, lendo, sobra um espaço livre embaixo — tocar nele leva o cursor ao
      fim (web-motion.js), como no Notas do iPhone. */
-  .bn-detail .bn-detail-scroll { padding-bottom: 28vh !important; }
-  .bn-detail.is-writing .bn-detail-scroll { padding-bottom: 132px !important; }
+  /* A folga é um bloco de verdade no fim (::after), não padding: no Safari
+     do iPhone o padding de baixo de uma área que rola em flex não conta na
+     rolagem, e a última linha não conseguia subir acima da pílula. */
+  .bn-detail .bn-detail-scroll { padding-bottom: 0 !important; }
+  .bn-detail .bn-detail-scroll::after { content: ""; display: block; flex: none; height: 28vh; pointer-events: none; }
+  .bn-detail.is-writing .bn-detail-scroll::after { height: 150px; }
   /* Escrevendo no texto com o teclado aberto: a linha de detalhes e as abas
      saem do caminho e o texto ganha a altura delas. */
   .bn-detail-wrap.pn-kb-open .bn-detail.is-writing:not([data-tab="check"]) :is(.bn-nd-chips, .bn-nd-tabs) { display: none !important; }

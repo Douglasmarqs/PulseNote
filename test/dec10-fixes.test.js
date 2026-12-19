@@ -129,7 +129,7 @@ test("D4: resposta aparece ao digitar; sem botão 'Ver se cabe'", () => {
 test("D6: cursor fica acima da barra de formatação enquanto digita", () => {
   assert.match(motion, /const keepCaretVisible = \(\) =>/);
   assert.match(motion, /selectionchange/);
-  assert.match(webCss, /\.bn-detail \.bn-detail-scroll \{[^}]*padding-bottom: 28vh/);
+  assert.match(webCss, /\.bn-detail \.bn-detail-scroll::after \{[^}]*height: 28vh/);
 });
 
 test("D6: nota reabre na posição onde a pessoa parou", () => {

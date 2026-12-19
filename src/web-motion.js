@@ -1064,13 +1064,16 @@
         if (!ndBody.contains(range.endContainer)) return null;
         const end = range.cloneRange();
         end.collapse(false);
-        const rects = end.getClientRects();
+        // Retângulo zerado (o Safari às vezes devolve 0,0 para o cursor numa
+        // linha nova da lista): vale como "sem medida" e cai no bloco.
+        const rects = [...end.getClientRects()].filter((r) => r.height > 0 || r.top !== 0 || r.left !== 0);
         if (rects.length) return rects[rects.length - 1];
         // Linha vazia (só <br>): mede o próprio bloco.
         const node = end.endContainer.nodeType === 1 ? end.endContainer : end.endContainer.parentElement;
-        const block = node?.childNodes?.[end.endOffset]?.getBoundingClientRect ? node.childNodes[end.endOffset] : node;
-        const rect = block?.getBoundingClientRect?.();
-        if (!rect) return null;
+        const child = node?.childNodes?.[end.endOffset];
+        let rect = child?.getBoundingClientRect ? child.getBoundingClientRect() : null;
+        if (!rect || (!rect.height && !rect.top)) rect = node?.getBoundingClientRect?.();
+        if (!rect || (!rect.height && !rect.top)) return null;
         const line = parseFloat(getComputedStyle(ndBody).lineHeight) || 26;
         return { top: rect.top, bottom: Math.min(rect.bottom, rect.top + line) };
       };
@@ -1082,9 +1085,17 @@
         if (!caret) return;
         const box = ndScroll.getBoundingClientRect();
         const line = parseFloat(getComputedStyle(ndBody).lineHeight) || 26;
+        // Chão = o mais alto entre: fim da área de texto, topo da pílula e
+        // fim da área visível (acima do teclado). A pílula conta mesmo
+        // escondida (teclado ainda abrindo): ela ocupa o mesmo lugar e
+        // aparece logo depois, por cima da linha do cursor.
         const bar = doc.getElementById("noteDetailToolbar");
-        const barRect = bar && getComputedStyle(bar).position === "absolute" && getComputedStyle(bar).visibility !== "hidden" ? bar.getBoundingClientRect() : null;
-        const floor = Math.min(box.bottom, barRect && barRect.height ? barRect.top : box.bottom) - line * 0.6;
+        const barRect = bar && getComputedStyle(bar).position === "absolute" ? bar.getBoundingClientRect() : null;
+        const vv = window.visualViewport;
+        let floor = box.bottom;
+        if (vv && phone.matches) floor = Math.min(floor, vv.offsetTop + vv.height - (barRect?.height ? barRect.height + 10 : 0));
+        if (barRect?.height) floor = Math.min(floor, barRect.top);
+        floor -= Math.round(line * 0.5) + 12;
         // Teto: abaixo do degradê do alto da área de texto (14px), para a
         // linha do cursor nunca ficar meio apagada sob a barra do topo.
         const ceiling = box.top + 20;
@@ -1092,10 +1103,22 @@
         else if (caret.top < ceiling) ndScroll.scrollTop -= Math.ceil(ceiling - caret.top);
       };
       const queueCaret = () => { if (!caretFrame) caretFrame = requestAnimationFrame(keepCaretVisible); };
-      ["input", "keyup", "focus", "pointerup"].forEach((type) => ndBody.addEventListener(type, queueCaret));
+      // O iPhone rola a tela sozinho logo depois de cada letra (para mostrar
+      // o cursor acima do teclado, sem saber da pílula): confere de novo
+      // quando ele termina, senão a linha voltava para trás da pílula.
+      let caretLate = 0;
+      const queueCaretSoon = () => {
+        queueCaret();
+        clearTimeout(caretLate);
+        caretLate = setTimeout(() => { queueCaret(); caretLate = setTimeout(queueCaret, 220); }, 90);
+      };
+      ["input", "keyup", "focus", "pointerup"].forEach((type) => ndBody.addEventListener(type, queueCaretSoon));
       doc.addEventListener("selectionchange", () => { if (doc.activeElement === ndBody) queueCaret(); });
-      // Teclado abrindo/fechando ou a pílula aparecendo: confere de novo.
-      window.visualViewport?.addEventListener("resize", () => setTimeout(queueCaret, 60));
+      // Teclado abrindo/fechando, a tela rolando ou a pílula aparecendo:
+      // confere de novo.
+      window.visualViewport?.addEventListener("resize", () => setTimeout(queueCaretSoon, 60));
+      window.visualViewport?.addEventListener("scroll", queueCaret);
+      toolbar?.addEventListener("animationend", queueCaret);
       new MutationObserver(queueCaret).observe(ndWrap, { attributes: true, attributeFilter: ["class"] });
 
       // Toque no espaço livre abaixo do texto: o cursor vai para o fim
