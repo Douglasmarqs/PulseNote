@@ -337,7 +337,7 @@ export function createPlanCheckout({ api, toast, onPaid, openComparison }) {
     } catch (error) {
       restore();
       const code = error?.code || error?.message || "";
-      toast?.(code === "method_unavailable" ? "Essa forma de pagamento foi desligada agora. Escolha outra." : code === "plan_unavailable" ? "Este plano saiu da vitrine. Escolha outro." : "Não foi possível abrir o pagamento agora. Tente de novo em instantes.");
+      toast?.(code === "method_unavailable" ? "Essa forma de pagamento foi desligada agora. Escolha outra." : code === "plan_unavailable" ? "Este plano saiu da vitrine. Escolha outro." : code === "too_many_requests" ? "Muitas tentativas seguidas. Espere alguns minutos e tente de novo." : "Não foi possível abrir o pagamento agora. Tente de novo em instantes.");
     }
   }
 

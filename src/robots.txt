@@ -1,0 +1,13 @@
+# PulseNote — só as páginas públicas são para buscadores.
+User-agent: *
+Allow: /$
+Allow: /login
+Allow: /privacy
+Allow: /icons/
+Allow: /llms.txt
+Disallow: /api/
+Disallow: /admin
+Disallow: /app
+Disallow: /forgot-password
+
+Sitemap: https://pulse-note-5erj.vercel.app/sitemap.xml

@@ -2162,7 +2162,7 @@ function renderBillingCharges(data) {
         console.error("Falha ao iniciar pagamento:", error.code || error.message);
         button.disabled = false;
         button.textContent = original;
-        showToast("Não foi possível abrir o pagamento agora.");
+        showToast(error.code === "too_many_requests" ? "Muitas tentativas seguidas. Espere alguns minutos e tente de novo." : "Não foi possível abrir o pagamento agora.");
       }
     }));
     host.querySelector("[data-copy-pix]")?.addEventListener("click", async (event) => {
@@ -2748,7 +2748,7 @@ function bindSettingsView() {
       console.error("Falha ao abrir portal de cobrança:", error.code || error.message);
       button.disabled = false;
       button.textContent = original;
-      showSettingsMsg("Não foi possível abrir a gestão da assinatura agora.", "error");
+      showSettingsMsg(error.code === "too_many_requests" ? "Muitas tentativas seguidas. Espere alguns minutos e tente de novo." : "Não foi possível abrir a gestão da assinatura agora.", "error");
     }
   });
 
@@ -3841,6 +3841,7 @@ function financeSpaceErrorMessage(error, fallback) {
     space_not_found: "Esse espaço não existe mais.",
     owner_cannot_leave: "Quem administra não pode sair do próprio espaço.",
     finance_spaces_unavailable: "O servidor não respondeu agora. Tente de novo em alguns segundos.",
+    too_many_requests: "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.",
   };
   if (!navigator.onLine) return "Você está sem internet. Conecte-se e tente de novo.";
   return map[error?.code] || fallback;

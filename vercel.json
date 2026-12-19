@@ -179,6 +179,18 @@
       "destination": "/src/favicon.ico"
     },
     {
+      "source": "/robots.txt",
+      "destination": "/src/robots.txt"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/src/sitemap.xml"
+    },
+    {
+      "source": "/llms.txt",
+      "destination": "/src/llms.txt"
+    },
+    {
       "source": "/icons/(.*)",
       "destination": "/src/icons/$1"
     },
