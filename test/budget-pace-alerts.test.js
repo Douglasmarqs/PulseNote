@@ -33,7 +33,7 @@ test("três níveis: acima do ritmo, quase no limite e passou do limite", () => 
   assert.deepEqual(alerts.map((a) => a.key), ["budget_transporte_over", "budget_lazer_near", "budget_mercado_pace"]);
   const [over, near, pace] = alerts;
   assert.equal(over.title, "Transporte passou do limite");
-  assert.match(over.body, /R\$ 650,00 de R\$ 600,00 neste mês — R\$ 50,00 acima\./);
+  assert.match(over.body, /R\$ 650,00 de R\$ 600,00 neste mês, R\$ 50,00 acima\./);
   assert.equal(near.title, "Lazer quase no limite");
   assert.match(near.body, /^Restam R\$ 40,00 de R\$ 500,00 para 18 dias/);
   assert.equal(pace.title, "Mercado acima do ritmo");

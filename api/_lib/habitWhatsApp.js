@@ -140,8 +140,8 @@ function habitsSummary(state, today) {
     }
   }
   const head = sum.due
-    ? sum.done === sum.due ? `🎉 *Hoje: ${sum.done} de ${sum.due} hábitos — tudo feito!*` : `🌱 *Hoje: ${sum.done} de ${sum.due} hábitos*`
-    : "🌱 *Nenhum hábito combinado para hoje* — dia de folga 😌";
+    ? sum.done === sum.due ? `🎉 *Hoje: ${sum.done} de ${sum.due} hábitos, tudo feito!*` : `🌱 *Hoje: ${sum.done} de ${sum.due} hábitos*`
+    : "🌱 *Nenhum hábito combinado para hoje*. Dia de folga 😌";
   const others = habits.filter((h) => !h.paused && !sum.items.find((i) => i.habit.id === h.id && (i.due || i.state === "skip")));
   const tail = rows.length ? "Toque em *Marcar hábito* 👇 ou me conte do seu jeito (“bebi 500 ml”, “pula a academia hoje”)." : "";
   const off = others.length ? `Outros dias: ${others.slice(0, 4).map((h) => h.name).join(", ")}${others.length > 4 ? "…" : ""}.` : "";

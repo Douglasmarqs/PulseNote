@@ -52,7 +52,7 @@ test("fila do Início mostra os primeiros itens e abre o resto em Ver todos", ()
 });
 
 test("topo desconta o entalhe do iPhone e a barra de baixo fica presa na borda", () => {
-  assert.match(html, /<link rel="stylesheet" href="\/src\/console-vitrine\.css\?v=1">\n<link rel="stylesheet" href="\/src\/console-org\.css\?v=2">\n<\/head>/);
+  assert.match(html, /<link rel="stylesheet" href="\/src\/console-vitrine\.css\?v=2">\n<link rel="stylesheet" href="\/src\/console-org\.css\?v=2">\n<\/head>/);
   assert.match(css, /:root\{--sat:env\(safe-area-inset-top,0px\)/);
   // Margem e posição presa iguais: a barra não desce por cima do título.
   assert.match(css, /\.top\{margin-top:calc\(12px \+ var\(--sat\)\);top:calc\(12px \+ var\(--sat\)\)\}/);

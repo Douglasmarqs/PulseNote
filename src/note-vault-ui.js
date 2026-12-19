@@ -230,7 +230,7 @@ export function confirmVaultReset({ count }) {
     const sheet = mount(`<form class="pn-vault-card" role="alertdialog" aria-modal="true" aria-labelledby="pnVaultTitle" novalidate>
         <div class="pn-vault-lock is-danger">${padlockSvg()}</div>
         <h2 id="pnVaultTitle">Esqueceu a senha?</h2>
-        <p class="pn-vault-text">Sem a senha ninguém consegue abrir as notas trancadas — nem o suporte. Para começar de novo, ${count === 1 ? "a nota trancada é apagada" : `as ${count} notas trancadas são apagadas`} e você cria uma senha nova. As outras notas não mudam.</p>
+        <p class="pn-vault-text">Sem a senha ninguém consegue abrir as notas trancadas, nem o suporte. Para começar de novo, ${count === 1 ? "a nota trancada é apagada" : `as ${count} notas trancadas são apagadas`} e você cria uma senha nova. As outras notas não mudam.</p>
         <label class="pn-vault-field" for="pnVaultConfirm"><span>Digite APAGAR para confirmar</span>
           <span class="pn-vault-input"><input id="pnVaultConfirm" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" /></span></label>
         <p class="pn-vault-err" role="alert" hidden></p>

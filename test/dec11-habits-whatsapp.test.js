@@ -144,7 +144,7 @@ test("lista cai para texto se a Meta recusar", async () => {
 });
 
 test("ajuda e boas-vindas ensinam o novo jeito", () => {
-  assert.match(hook.HELP_MESSAGE, /"hábitos" — mostro o dia e você marca pela lista/);
+  assert.match(hook.HELP_MESSAGE, /"hábitos" → mostro o dia e você marca pela lista/);
   assert.match(hook.HELP_MESSAGE, /Lembrete tocou\? Responda "feito", a quantidade \("350 ml"\) ou "pular"/);
   assert.match(hook.HELP_MESSAGE, /"me lembra de beber água às 10, 14 e 18"/);
 });

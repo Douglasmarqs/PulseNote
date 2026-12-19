@@ -264,7 +264,7 @@
     color: var(--bd-primary-ink); transition: transform .12s ease, background .15s ease;
   }
   .bd-teaser-chip svg.i { width: 14px; height: 14px; flex: none; }
-  .bd-teaser-chip.is-primary { border-color: transparent; background: linear-gradient(135deg, #6a5cff, #4d40f9); color: #fff; box-shadow: 0 10px 20px -12px rgba(77, 64, 249, .9); }
+  .bd-teaser-chip.is-primary { border-color: transparent; background: #5046f7; color: #fff; box-shadow: 0 10px 20px -12px rgba(77, 64, 249, .9); }
   .bd-teaser-chip.is-quiet { border-color: transparent; background: transparent; color: var(--bd-text-2); padding: 0 10px; }
   .bd-teaser-chip:active { transform: scale(.95); background: color-mix(in srgb, var(--bd-primary) 16%, var(--bd-card)); }
   .bd-teaser-chip.is-primary:active { background: linear-gradient(135deg, #5d4ff5, #4336e8); }

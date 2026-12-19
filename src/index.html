@@ -9,15 +9,15 @@
     <meta property="og:type" content="website"/>
     <meta property="og:site_name" content="PulseNote"/>
     <meta property="og:locale" content="pt_BR"/>
-    <meta property="og:title" content="PulseNote — Tarefas, notas e finanças num só lugar"/>
+    <meta property="og:title" content="PulseNote: tarefas, notas e finanças num só lugar"/>
     <meta property="og:description" content="Tarefas, lembretes, notas, hábitos e finanças num só lugar, com o Pulsinho: um copiloto de IA que entende texto, voz e WhatsApp. Pessoal, casal, família ou empresa."/>
     <meta property="og:url" content="https://pulse-note-5erj.vercel.app/"/>
     <meta property="og:image" content="https://pulse-note-5erj.vercel.app/icons/og-image.jpg"/>
     <meta property="og:image:width" content="1200"/>
     <meta property="og:image:height" content="630"/>
-    <meta property="og:image:alt" content="PulseNote — tarefas, notas e finanças num só lugar"/>
+    <meta property="og:image:alt" content="PulseNote: tarefas, notas e finanças num só lugar"/>
     <meta name="twitter:card" content="summary_large_image"/>
-    <meta name="twitter:title" content="PulseNote — Tarefas, notas e finanças num só lugar"/>
+    <meta name="twitter:title" content="PulseNote: tarefas, notas e finanças num só lugar"/>
     <meta name="twitter:description" content="Tarefas, lembretes, notas, hábitos e finanças num só lugar, com o Pulsinho: um copiloto de IA que entende texto, voz e WhatsApp. Pessoal, casal, família ou empresa."/>
     <meta name="twitter:image" content="https://pulse-note-5erj.vercel.app/icons/og-image.jpg"/>
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"PulseNote","url":"https://pulse-note-5erj.vercel.app/","description":"Tarefas, lembretes, notas, hábitos e finanças num só lugar, com o Pulsinho: um copiloto de IA que entende texto, voz e WhatsApp. Pessoal, casal, família ou empresa.","applicationCategory":"ProductivityApplication","operatingSystem":"Web, iOS, Android","inLanguage":"pt-BR","browserRequirements":"Requer JavaScript","offers":{"@type":"Offer","price":"0","priceCurrency":"BRL","description":"Plano gratuito"},"publisher":{"@type":"Organization","name":"PulseNote","url":"https://pulse-note-5erj.vercel.app/","logo":"https://pulse-note-5erj.vercel.app/icons/icon-512.png"}}</script>
@@ -185,9 +185,9 @@
     <!-- Camada de experiência: uma linguagem única para todas as áreas. -->
     <link rel="stylesheet" href="/src/experience.css?v=8" />
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
-    <link rel="stylesheet" href="/src/boards.css?v=44" />
+    <link rel="stylesheet" href="/src/boards.css?v=45" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
-    <link rel="stylesheet" href="/src/refine.css?v=15" />
+    <link rel="stylesheet" href="/src/refine.css?v=16" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
     <link rel="stylesheet" href="/src/finance-v2.css?v=18" />
     <!-- Perfil v3 -->
@@ -199,7 +199,7 @@
     <!-- Estilo Vidro: superfícies de destaque e valores em partes -->
     <link rel="stylesheet" href="/src/note-vault.css?v=2" />
     <link rel="stylesheet" href="/src/glass.css?v=2" />
-    <link rel="stylesheet" href="/src/web.css?v=34" />
+    <link rel="stylesheet" href="/src/web.css?v=35" />
   </head>
   <body class="bd">
     <!-- Tela de abertura já no HTML: aparece na primeira pintura, antes de
@@ -371,7 +371,7 @@
 
       <!-- ========== SIDEBAR (desktop) ========== -->
       <aside class="bd-sidebar" aria-label="Barra lateral">
-        <a class="bd-brand" href="#" data-nav-home aria-label="PulseNote — Início">
+        <a class="bd-brand" href="#" data-nav-home aria-label="PulseNote, ir para o Início">
           <span class="bd-brand-mark bd-mascot" aria-hidden="true"><span class="bd-mascot__eyes"><i></i><i></i></span><svg class="bd-mascot__pulse" viewBox="0 0 120 26"><path d="M0,13 L28,13 L36,3 L44,23 L52,13 L64,13 L70,6 L76,20 L82,13 L120,13"/></svg></span>
           <strong>PulseNote</strong>
         </a>
@@ -410,7 +410,7 @@
 
         <!-- TOP BAR -->
         <header class="bd-topbar">
-          <a class="bd-mobile-brand" href="#" data-nav-home aria-label="PulseNote — Início"><span class="bd-brand-mark bd-mascot" aria-hidden="true"><span class="bd-mascot__eyes"><i></i><i></i></span><svg class="bd-mascot__pulse" viewBox="0 0 120 26"><path d="M0,13 L28,13 L36,3 L44,23 L52,13 L64,13 L70,6 L76,20 L82,13 L120,13"/></svg></span><strong>PulseNote</strong></a>
+          <a class="bd-mobile-brand" href="#" data-nav-home aria-label="PulseNote, ir para o Início"><span class="bd-brand-mark bd-mascot" aria-hidden="true"><span class="bd-mascot__eyes"><i></i><i></i></span><svg class="bd-mascot__pulse" viewBox="0 0 120 26"><path d="M0,13 L28,13 L36,3 L44,23 L52,13 L64,13 L70,6 L76,20 L82,13 L120,13"/></svg></span><strong>PulseNote</strong></a>
           <div class="bd-titles">
             <p id="todayLabel" class="sr-only">Hoje</p>
             <h1 id="viewTitle">Seu dia em foco</h1>
@@ -419,7 +419,7 @@
           <div class="bd-top-slot" id="bdTopSlot"></div>
           <div class="bd-top-actions" id="bdTopActions">
             <div class="bd-date-pill" id="bdDatePill"><svg class="i"><use href="#i-calendar"/></svg><span id="bdDateText">—</span></div>
-            <label class="bd-search" title="Filtra esta tela — Enter busca em tudo (ou Ctrl/Cmd+K)">
+            <label class="bd-search" title="Filtra esta tela. Enter busca em tudo (ou Ctrl/Cmd+K)">
               <button type="button" class="bd-icon-btn" id="bdSearchBtn" aria-label="Pesquisar"><svg class="i"><use href="#i-search"/></svg></button>
               <input id="globalSearch" type="text" inputmode="search" autocomplete="off" autocorrect="off" placeholder="Pesquisar" />
             </label>
@@ -1954,7 +1954,7 @@
                   </div>
                   <div class="st-block">
                     <h3 class="st-block-title"><svg class="i"><use href="#i-repeat"/></svg>Atualizar o app</h3>
-                    <p class="task-meta">Se o app parecer travado numa versão antiga, isto limpa o cache local e recarrega a versão mais recente — nenhum dado é apagado.</p>
+                    <p class="task-meta">Se o app parecer travado numa versão antiga, isto limpa o cache local e recarrega a versão mais recente. Nenhum dado é apagado.</p>
                     <button id="settingsForceUpdate" class="ghost-button">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.3-6.4L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.3 6.4L3 16"/><path d="M3 21v-5h5"/></svg>
                 <span>Buscar versão mais recente</span>
@@ -1962,7 +1962,7 @@
                   </div>
                   <div class="st-block st-block--danger">
                     <h3 class="st-block-title"><svg class="i"><use href="#i-alert"/></svg>Excluir conta</h3>
-                    <p class="task-meta">Apaga permanentemente sua conta e todos os seus dados. Não tem como desfazer — baixe um backup antes.</p>
+                    <p class="task-meta">Apaga permanentemente sua conta e todos os seus dados. Não tem como desfazer, então baixe um backup antes.</p>
                     <button id="settingsDeleteAccountBtn" class="ghost-button danger-button">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.5 20h19L12 3z"/><path d="M12 9.5v4.3"/><path d="M12 17h.01"/></svg><span>Excluir minha conta</span>
               </button>
@@ -2112,7 +2112,7 @@
         </div>
         <form id="finRuleForm" class="modal-body bf-modal-form">
           <input type="hidden" id="ruleId" />
-          <p class="bf-modal-help">Quando um lançamento tiver o texto abaixo na descrição, o PulseNote já preenche o tipo e a categoria — no formulário, na leitura por IA, foto ou áudio.</p>
+          <p class="bf-modal-help">Quando um lançamento tiver o texto abaixo na descrição, o PulseNote já preenche o tipo e a categoria: no formulário, na leitura por IA, foto ou áudio.</p>
           <label class="field"><span class="field-label">Se a descrição contiver</span><input id="ruleMatch" class="field-input" maxlength="40" placeholder="Ex.: Uber, Salário, Netflix" required data-pn-msg="Informe o texto que a descrição deve conter." /></label>
           <div class="bf-modal-grid">
             <label class="field"><span class="field-label">Classificar como</span><select id="ruleType" class="field-input"><option value="despesa">Despesa</option><option value="receita">Receita</option></select></label>
@@ -2211,8 +2211,8 @@
     <script src="/src/monthly-insights.js?v=1"></script>
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=37" defer></script>
-    <script src="/src/web-motion.js?v=34" defer></script>
-    <script type="module" src="/src/app.js?v=120"></script>
+    <script src="/src/web-motion.js?v=35" defer></script>
+    <script type="module" src="/src/app.js?v=121"></script>
     <script type="module" src="/src/push-notifications.js?v=36"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>

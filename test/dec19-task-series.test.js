@@ -86,7 +86,7 @@ test("add_task com repetição cria UMA ação com a série e pergunta a priorid
   assert.equal(action.series[0].id, action.record.id);
   assert.equal(new Set(action.series.map((t) => t.seriesId)).size, 1);
   assert.deepEqual(action.series.map((t) => t.seriesIndex), [1, 2, 3, 4, 5, 6, 7]);
-  assert.match(action.summary, /^🔁 Lembrete “Tomar remédio” — todo dia às 08:00, de hoje a 25\/12 · 7 vezes/);
+  assert.match(action.summary, /^🔁 Lembrete “Tomar remédio” · todo dia às 08:00, de hoje a 25\/12 · 7 vezes/);
   assert.deepEqual(serializeAction(action).series.length, 7);
 
   applyActionToState(state, action);

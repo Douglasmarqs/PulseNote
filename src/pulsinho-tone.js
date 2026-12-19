@@ -10,7 +10,7 @@ export const TONES = {
   profissional: {
     id: "profissional", label: "Profissional", emoji: "🤝", level: 1,
     summary: "Educado e direto ao ponto",
-    example: (n) => `Tarefa concluída${n ? `, ${n}` : ""}. Bom trabalho — seguimos para a próxima?`,
+    example: (n) => `Tarefa concluída${n ? `, ${n}` : ""}. Bom trabalho! Seguimos para a próxima?`,
     hello: (n) => `Olá${n ? `, ${n}` : ""}. Como posso ajudar?`,
     traits: ["Sem gírias", "Usa o apelido pouco", "Emoji raro"],
   },

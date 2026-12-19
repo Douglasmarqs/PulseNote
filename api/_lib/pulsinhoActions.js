@@ -318,7 +318,7 @@ function normalizeAction(raw, ctx) {
       action: {
         type, risk: "auto", record, lowConfidence,
         categoryAlternatives: alternatives,
-        summary: `${record.emoji} ${kind === "receita" ? "Receita" : "Gasto"} de ${money(amount)} — ${record.description} (${catText}), ${formatWhen(date, "", today)}`,
+        summary: `${record.emoji} ${kind === "receita" ? "Receita" : "Gasto"} de ${money(amount)} · ${record.description} (${catText}), ${formatWhen(date, "", today)}`,
       },
     };
   }
@@ -369,7 +369,7 @@ function normalizeAction(raw, ctx) {
       action: {
         type, risk: "auto", record, askPriority, ...(series ? { series } : {}),
         ...(twin ? { twin: { id: twin.id, title: twin.title, priority: twin.priority || "Media", priorityLabel: priorityLabel(twin.priority) } } : {}),
-        summary: `${series ? "🔁 Lembrete" : "📋 Tarefa"} “${title}”${when ? ` — ${when}` : ""}${dueTime ? ` (${reminderLabel(reminder)})` : ""}${priority === "Alta" || priority === "Urgente" ? ` · prioridade ${priorityLabel(priority).toLowerCase()}` : ""}`,
+        summary: `${series ? "🔁 Lembrete" : "📋 Tarefa"} “${title}”${when ? ` · ${when}` : ""}${dueTime ? ` (${reminderLabel(reminder)})` : ""}${priority === "Alta" || priority === "Urgente" ? ` · prioridade ${priorityLabel(priority).toLowerCase()}` : ""}`,
       },
     };
   }
@@ -389,7 +389,7 @@ function normalizeAction(raw, ctx) {
       ok: true,
       action: {
         type, risk: "auto", record,
-        summary: `📅 Compromisso “${title}” — ${formatWhen(date, time, today)}${location ? ` · ${location}` : ""}${time ? ` (${reminderLabel(reminder)})` : ""}`,
+        summary: `📅 Compromisso “${title}” · ${formatWhen(date, time, today)}${location ? ` · ${location}` : ""}${time ? ` (${reminderLabel(reminder)})` : ""}`,
       },
     };
   }

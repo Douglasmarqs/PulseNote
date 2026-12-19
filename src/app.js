@@ -35,16 +35,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=120";
+} from "./app/profile.js?v=121";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=120";
+} from "./app/xlsx-export.js?v=121";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=120";
-import { normalizeMoneyWords } from "./app/money-words.js?v=120";
+} from "./app/recurring.js?v=121";
+import { normalizeMoneyWords } from "./app/money-words.js?v=121";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -1821,15 +1821,15 @@ function renderSettingsQuick() {
   setText("stQuickWaSub", linked ? "Conectado" : "Anote gastos e tarefas por mensagem");
   document.getElementById("stQuickWaSub")?.classList.toggle("is-on", linked);
   document.getElementById("stQuickPush")?.setAttribute("aria-checked", String(pushOn));
-  setText("stQuickPushSub", pushOn ? "Ativas — lembretes de tarefas e agenda" : "Lembretes de tarefas e agenda");
+  setText("stQuickPushSub", pushOn ? "Ativas: lembretes de tarefas e agenda" : "Lembretes de tarefas e agenda");
   const remind = document.getElementById("stQuickWaRemind");
   if (remind) {
     remind.setAttribute("aria-checked", String(waRemind));
     remind.classList.toggle("is-locked", !linked);
   }
-  setText("stQuickWaRemindSub", linked ? (waRemind ? "Ativos — tarefas, agenda e orçamento" : "Tarefas, agenda e orçamento") : "Conecte o WhatsApp para ativar");
+  setText("stQuickWaRemindSub", linked ? (waRemind ? "Ativos: tarefas, agenda e orçamento" : "Tarefas, agenda e orçamento") : "Conecte o WhatsApp para ativar");
   document.getElementById("stQuickNotes")?.setAttribute("aria-checked", String(notesOn));
-  setText("stQuickNotesSub", notesOn ? "Responde com base no que você anotou" : "Desligado — o Pulsinho vê só os títulos");
+  setText("stQuickNotesSub", notesOn ? "Responde com base no que você anotou" : "Desligado: o Pulsinho vê só os títulos");
   const on = [linked, pushOn, waRemind, notesOn].filter(Boolean).length;
   setText("stQuickCount", `${on} de 4`);
   root.classList.toggle("is-complete", on === 4);
@@ -1864,7 +1864,7 @@ function bindSettingsQuick() {
     }
     if (event.target.closest("#stQuickWaRemind")) {
       if (!state.whatsappLinkedPhone) {
-        showToast("Conecte o WhatsApp primeiro — depois é só ligar os lembretes.");
+        showToast("Conecte o WhatsApp primeiro. Depois é só ligar os lembretes.");
         startWhatsappLink();
         return;
       }
@@ -1885,7 +1885,7 @@ const ST_NOTIF_PREFS = [
   { key: "habits", icon: "check-circle", label: "Hábitos", hint: "Lembrete na hora de cada hábito, o que faltou às 21h e o resumo de domingo." },
   { key: "monthlyReport", icon: "sparkle", label: "Relatório do mês", hint: "No dia 1, os 3 aprendizados do mês que acabou." },
   { key: "spending", icon: "wallet", label: "Alertas de gastos", hint: "Quando as despesas passam de 70% e 90% das receitas do mês." },
-  { key: "budgetPace", parent: "spending", icon: "trend-up", label: "Ritmo do orçamento", hint: "Quando uma categoria sai do ritmo, chega a 90% ou passa do limite — no máximo um aviso por etapa no mês." },
+  { key: "budgetPace", parent: "spending", icon: "trend-up", label: "Ritmo do orçamento", hint: "Quando uma categoria sai do ritmo, chega a 90% ou passa do limite, com no máximo um aviso por etapa no mês." },
 ];
 
 function renderNotifPrefs() {
@@ -2513,7 +2513,7 @@ async function loadBillingSettings(force = false) {
       name: currentPlan ? `Plano ${currentPlan.name}` : onFree ? "Plano gratuito" : "Sem plano",
       status: trialUntil ? `Teste até ${trialUntil}` : active ? "Ativo" : current.expired ? "Vencido" : current.planId ? "Pausado" : onFree ? "Ativo" : "Inativo",
       tone: active || onFree ? "on" : current.planId ? "warn" : "",
-      desc: currentPlan?.description || (active ? "Recursos do seu plano liberados." : onFree ? "Planner, notas, finanças, backup e o Pulsinho com uso diário limitado — sem cobrança." : "Escolha um plano para liberar mais recursos."),
+      desc: currentPlan?.description || (active ? "Recursos do seu plano liberados." : onFree ? "Planner, notas, finanças, backup e o Pulsinho com uso diário limitado, sem cobrança." : "Escolha um plano para liberar mais recursos."),
     };
     renderSettingsBoard();
     statusText.textContent = onFree
@@ -2570,7 +2570,7 @@ function startWhatsappLink() {
   const waLink = `https://wa.me/${WHATSAPP_BOT_NUMBER_DIGITS}?text=${prefilledText}`;
   window.open(waLink, "_blank", "noopener,noreferrer");
 
-  showToast("Abrindo o WhatsApp — é só apertar enviar! 🚀");
+  showToast("Abrindo o WhatsApp, é só apertar enviar! 🚀");
 }
 
 function renderWhatsAppSettings() {
@@ -2819,7 +2819,7 @@ function bindSettingsView() {
     if (newNick && !NICKNAME_RE.test(newNick)) return { error: "Apelido: use só letras (até 24), sem números ou símbolos." };
     // Outros apelidos (até 2): o Pulsinho alterna com o principal.
     const altsParsed = parseNicknameAlts(altsInput?.value || "", newNick);
-    if (altsParsed.invalid.length) return { error: `Outros apelidos: “${altsParsed.invalid[0]}” não vale — use só letras, separando por vírgula.`, field: altsInput };
+    if (altsParsed.invalid.length) return { error: `Outros apelidos: “${altsParsed.invalid[0]}” não vale. Use só letras, separando por vírgula.`, field: altsInput };
     if (altsParsed.alts.length && !newNick) return { error: "Preencha o apelido principal antes dos outros.", field: nickInput };
     const newAlts = newNick ? altsParsed.alts : [];
     const sameAlts = newAlts.join("|") === bdNicknameAlts().join("|");
@@ -3531,7 +3531,7 @@ function createDesignPreviewState(mode = "1") {
     title: "Reunião extraordinária de planejamento financeiro familiar e revisão do orçamento anual",
     date: todayIso,
     time: "08:00",
-    location: "Centro Empresarial Antônio Carlos Jobim — Torre Internacional, sala 1284",
+    location: "Centro Empresarial Antônio Carlos Jobim, Torre Internacional, sala 1284",
     notes: "",
     reminderMinutes: 1440,
   });
@@ -3834,7 +3834,7 @@ function financeSpaceErrorMessage(error, fallback) {
     verified_email_required: "Confirme seu e-mail para criar ou entrar em espaços compartilhados. Já confirmou? Saia e entre de novo.",
     unauthorized: "Sua sessão expirou. Entre de novo para continuar.",
     invalid_name: "Use um nome com pelo menos 2 caracteres.",
-    invalid_invite: "Confira o e-mail do convite — ele não pode ser o seu próprio.",
+    invalid_invite: "Confira o e-mail do convite: ele não pode ser o seu próprio.",
     already_member: "Essa pessoa já faz parte do espaço.",
     member_limit: "Este espaço já tem o máximo de 12 membros.",
     owner_required: "Só quem administra o espaço pode convidar pessoas.",
@@ -3941,7 +3941,7 @@ function renderPulsinhoConversation({ loading = false, error = "" } = {}) {
   root.classList.toggle("is-loading", loading);
   const hour = new Date().getHours();
   const hello = pulsinhoGreetingLine(hour, bdFirstName(), currentPulsinhoTone());
-  const introText = `${hello} ${PULSINHO_INTRO_LEAD[currentPulsinhoTone()]} Pode falar comigo do seu jeito: registro gastos, crio tarefas e lembretes, marco compromissos, anoto ideias, monto checklists (“lista de mercado: leite, pão”), acompanho seus hábitos (“bebi 2 copos”) — ou a gente só conversa.`;
+  const introText = `${hello} ${PULSINHO_INTRO_LEAD[currentPulsinhoTone()]} Pode falar comigo do seu jeito: registro gastos, crio tarefas e lembretes, marco compromissos, anoto ideias, monto checklists (“lista de mercado: leite, pão”), acompanho seus hábitos (“bebi 2 copos”). Ou a gente só conversa.`;
   // Primeira vez que o painel aparece: o Pulsinho acena, "digita" e a
   // saudação surge palavra por palavra. Depois disso, fica estática.
   if (pulsinhoIntroState === "pending" && pulsinhoConversation.length) pulsinhoIntroState = "done";
@@ -5354,7 +5354,7 @@ function confirmPulsinhoActions() {
   const applied = applyPulsinhoActions(actions);
   pulsinhoConversation.push({
     role: "assistant",
-    content: applied.length ? "Pronto!" : "Esses itens já não existem mais — talvez tenham sido alterados. Nada foi alterado.",
+    content: applied.length ? "Pronto!" : "Esses itens já não existem mais. Talvez tenham sido alterados. Nada foi alterado.",
     provider: "pulse-engine",
     actions: applied,
   });
@@ -7326,8 +7326,8 @@ async function setPulsinhoTone(toneId) {
   }
   if (token !== toneSaveToken) return; // outra escolha veio depois
   const pending = Object.prototype.hasOwnProperty.call(dirtyBases, "pulsinhoTone");
-  if (signedIn && !pending) setToneStatus("done", `Pulsinho no jeito ${tone.label} ${tone.emoji} — vale no app e no WhatsApp.`);
-  else setToneStatus("pending", `Jeito ${tone.label} ${tone.emoji} salvo neste aparelho — vai para o WhatsApp assim que a conexão voltar.`);
+  if (signedIn && !pending) setToneStatus("done", `Pulsinho no jeito ${tone.label} ${tone.emoji}. Vale no app e no WhatsApp.`);
+  else setToneStatus("pending", `Jeito ${tone.label} ${tone.emoji} salvo neste aparelho. Vai para o WhatsApp assim que a conexão voltar.`);
 }
 
 function bdFirstName() {
@@ -7406,9 +7406,9 @@ function applyViewHeading(view) {
   const compact = window.matchMedia("(max-width: 760px)").matches; // textos curtos do quadro mobile
   const headings = {
     dashboard: [`${greeting}, ${first}!`, compact ? "Seu panorama de hoje." : "Aqui está o seu panorama de hoje."],
-    planner: ["Planner", "Organize suas tarefas, compromissos e hábitos."],
-    notes: [`Notas, ${first}!`, compact ? "Capture ideias, organize e aja." : "Capture ideias, organize informações e transforme em ação."],
-    finances: ["Finanças", "Organize, acompanhe e evolua suas finanças."],
+    planner: ["Planner", compact ? "Tarefas, compromissos e hábitos." : "Tarefas, compromissos e hábitos, dia a dia."],
+    notes: [`Notas, ${first}!`, compact ? "Ideias, listas e anotações." : "Ideias, listas e anotações, com pastas e busca."],
+    finances: ["Finanças", compact ? "Lançamentos, limites e o que sobra." : "Lançamentos, limites e quanto ainda dá para gastar."],
     profile: ["Perfil", "Seu progresso, conquistas e estatísticas"],
     settings: ["Configurações", "Gerencie sua conta, preferências, integrações e segurança."],
   };
@@ -8449,7 +8449,7 @@ function renderPushCard() {
     </div>${whatsappLine}`;
   }
   if (status.code === "unsupported") {
-    return `<div class="bd-push is-muted"><span class="bd-push-ico">${bdIcon("bell")}</span><div class="bd-push-copy"><strong>Este navegador não recebe push</strong><small>Use o Chrome, Edge ou Safari atualizado — ou instale o PulseNote como app.</small></div></div>${whatsappLine}`;
+    return `<div class="bd-push is-muted"><span class="bd-push-ico">${bdIcon("bell")}</span><div class="bd-push-copy"><strong>Este navegador não recebe push</strong><small>Use o Chrome, Edge ou Safari atualizado, ou instale o PulseNote como app.</small></div></div>${whatsappLine}`;
   }
   if (status.code === "denied") {
     return `<div class="bd-push is-warn"><span class="bd-push-ico">${bdIcon("alert")}</span><div class="bd-push-copy"><strong>Notificações bloqueadas</strong><small>${status.ios ? "No iPhone: Ajustes → Notificações → PulseNote → Permitir Notificações." : "Libere as notificações do site nas configurações do navegador (ícone de cadeado ao lado do endereço)."}</small></div></div>${whatsappLine}`;
@@ -9514,11 +9514,11 @@ function hbStripHtml(list, x, day) {
 function hbTopText(sum, compare, list, day) {
   if (day !== todayIso) {
     if (!sum.due) return "Nada combinado para este dia.";
-    if (sum.done === sum.due) return "Tudo feito neste dia 🎉";
+    if (sum.done === sum.due) return "Tudo feito neste dia.";
     return `${sum.done} de ${sum.due} feitos. Esqueceu de marcar algo? Toque para corrigir.`;
   }
-  if (!sum.due) return list.some((h) => !h.paused) ? "Nenhum hábito combinado para hoje. Dia de folga 😌" : "Todos os hábitos estão pausados.";
-  if (sum.done === sum.due) return "Tudo feito hoje! 🎉 As sequências estão garantidas.";
+  if (!sum.due) return list.some((h) => !h.paused) ? "Nenhum hábito combinado para hoje. Dia de folga." : "Todos os hábitos estão pausados.";
+  if (sum.done === sum.due) return "Tudo feito hoje. As sequências estão garantidas.";
   const open = sum.items.filter((i) => i.due && i.state === "open").map((i) => i.habit);
   let text = open.length ? `${open.length === 1 ? "Falta" : "Faltam"} ${hbNames(open)}.` : "O que dava para fazer hoje já foi.";
   if (compare.now !== null && compare.prev !== null) {
@@ -9672,7 +9672,7 @@ function hbToastAfter(before, after, day, snap) {
     const diff = now.value - was.value;
     if (now.done && !was.done) {
       const s = habitStreak(after, todayIso, x);
-      showToast(`${after.name}: meta batida${when}! ${formatHabitAmount(now.value, after.unit)} 🎉${s.count >= 2 && day === todayIso ? ` 🔥 ${s.count} ${s.unit === "semana" ? "semanas" : "dias"}.` : ""}`, { tone: "success", ...undo });
+      showToast(`${after.name}: meta batida${when}! ${formatHabitAmount(now.value, after.unit)}.${s.count >= 2 && day === todayIso ? ` Sequência de ${s.count} ${s.unit === "semana" ? "semanas" : "dias"}.` : ""}`, { tone: "success", ...undo });
     } else {
       const sign = diff >= 0 ? "+" : "−";
       showToast(`${sign}${formatHabitAmount(Math.abs(diff), after.unit)} · ${after.name}: ${hbNum(now.value)} de ${formatHabitAmount(after.target, after.unit)}${when}`, undo);
@@ -9681,7 +9681,7 @@ function hbToastAfter(before, after, day, snap) {
   }
   if (now.done && !was.done) {
     const s = habitStreak(after, todayIso, x);
-    const streak = s.count >= 2 && day === todayIso ? ` 🔥 ${s.count} ${s.unit === "semana" ? "semanas" : "dias"} seguidos.` : "";
+    const streak = s.count >= 2 && day === todayIso ? ` Sequência de ${s.count} ${s.unit === "semana" ? "semanas" : "dias"}.` : "";
     showToast(`${after.name}: feito${when}!${streak}`, { tone: "success", ...undo });
   } else if (!now.done && was.done) showToast(`${after.name}: desmarcado${when}.`, undo);
 }
@@ -12416,7 +12416,7 @@ function convertNoteToTask(id) {
   const note = state.notes.find((item) => item.id === id);
   if (!note) return;
   if (note.convertedToTaskId) {
-    showToast("Essa nota já virou tarefa — abrindo o Planner.");
+    showToast("Essa nota já virou tarefa. Abrindo o Planner.");
     setView("planner");
     return;
   }
@@ -13209,7 +13209,7 @@ window.addEventListener("pulsenote:synced", (event) => {
   ndAwaitingSync = false;
   syncErrorToastAt = Date.now();
   setNdStatus("error");
-  showToast("Não foi possível salvar a nota na nuvem. Ela está guardada neste aparelho — toque em Salvar para tentar de novo.");
+  showToast("Não foi possível salvar a nota na nuvem. Ela está guardada neste aparelho. Toque em Salvar para tentar de novo.");
 });
 // Gravação que não responde (rede presa): não fica "Salvando…" para sempre.
 function ndArmSyncFallback() {
@@ -15155,7 +15155,7 @@ function showMonthCloseRecap(monthKey, receitas, despesas, saldoFinal) {
   const mood = isPositive ? "happy" : "worried";
   const message = isPositive
     ? `Fechou no azul! O saldo de ${formatCurrency(saldoFinal)} segue automaticamente pro próximo mês.`
-    : `Fechou no vermelho — o saldo de ${formatCurrency(saldoFinal)} vai começar o próximo mês já negativo.`;
+    : `Fechou no vermelho: o saldo de ${formatCurrency(saldoFinal)} vai começar o próximo mês já negativo.`;
 
   const overlay = document.createElement("div");
   overlay.id = "monthCloseRecap";
@@ -15596,7 +15596,7 @@ function bindAiQuickEntry() {
     const text = normalizeMoneyWords(input.value.trim());
     if (text.length < 2) return;
     if (!/\d/.test(text)) {
-      setStatus('Inclua o valor na frase — ex.: "almoço 32".', { error: true });
+      setStatus('Inclua o valor na frase, por exemplo: "almoço 32".', { error: true });
       input.focus();
       return;
     }
@@ -16741,14 +16741,14 @@ const FIN_MEDIA_ERRORS = {
   ai_not_configured: "A leitura por IA ainda não foi configurada no servidor.",
   feature_disabled: "A leitura de comprovantes e áudios está desligada no momento.",
   maintenance: "O PulseNote está em manutenção. Tente de novo em instantes.",
-  daily_limit: "Você atingiu o limite diário de leituras de comprovantes e áudios. Amanhã libera de novo — ou preencha manualmente.",
+  daily_limit: "Você atingiu o limite diário de leituras de comprovantes e áudios. Amanhã libera de novo, ou preencha manualmente.",
   unauthorized: "Sua sessão expirou. Recarregue a página e entre de novo.",
   media_too_large: "Arquivo grande demais. Use uma foto ou um PDF de até 2,5 MB.",
   unsupported_media: "Formato não suportado. Use foto (JPG, PNG, WEBP), PDF ou áudio.",
   audio_not_understood: "Não consegui entender o áudio. Tente falar mais perto do microfone.",
   ai_rate_limited: "O limite da IA foi atingido por agora. Tente em alguns minutos.",
   timeout: "A leitura demorou demais. Confira sua internet e tente de novo.",
-  offline: "Sem internet agora. Conecte-se e tente de novo — ou preencha manualmente.",
+  offline: "Sem internet agora. Conecte-se e tente de novo, ou preencha manualmente.",
   network: "Não consegui falar com o servidor. Tente de novo em instantes.",
   unreadable: "Não achei um valor nesse arquivo. Tente uma foto mais nítida ou preencha manualmente.",
 };
@@ -16883,7 +16883,7 @@ async function handleFinReceipt(file) {
         sub: `${data.description || "Boleto"} · ${formatCurrency(data.amount)} · vence ${finDayMonth(assessment.dueDate)}`,
         actions: [
           { label: `Agendar para ${finDayMonth(assessment.dueDate)}`, icon: "calendar", run: () => scheduleBillFromReceipt(data, assessment.dueDate) },
-          { label: "Já paguei — lançar hoje", icon: "check", run: () => { fillExpenseFormFrom({ ...data, date: todayIso }, "foto"); showToast("Confira os dados e toque em Registrar."); } },
+          { label: "Já paguei, lançar hoje", icon: "check", run: () => { fillExpenseFormFrom({ ...data, date: todayIso }, "foto"); showToast("Confira os dados e toque em Registrar."); } },
         ],
       });
       return;
@@ -17207,7 +17207,7 @@ function renderFinReport() {
   let html;
   if (!report.ready) {
     const left = window.PulseMonthly.MIN_EXPENSES - report.expensesCount;
-    html = `<div class="bf-rep-empty"><p>O relatório de ${escapeHtml(name)} aparece quando o mês tiver ao menos ${window.PulseMonthly.MIN_EXPENSES} despesas lançadas${report.expensesCount ? ` — ${report.expensesCount === 1 ? "há 1" : `há ${report.expensesCount}`}, ${left === 1 ? "falta 1" : `faltam ${left}`}` : ""}.</p></div>`;
+    html = `<div class="bf-rep-empty"><p>O relatório de ${escapeHtml(name)} aparece quando o mês tiver ao menos ${window.PulseMonthly.MIN_EXPENSES} despesas lançadas${report.expensesCount ? `. Por enquanto ${report.expensesCount === 1 ? "há 1" : `há ${report.expensesCount}`}, ${left === 1 ? "falta 1" : `faltam ${left}`}` : ""}.</p></div>`;
   } else {
     const change = report.despesasChange;
     const delta = change === null || change === 0 ? "" : `<small class="bf-rep-delta ${change > 0 ? "is-up" : "is-down"}">${bdIcon(change > 0 ? "trend-up" : "trend-down")}${Math.abs(change)}% vs ${escapeHtml(report.prevMonthName.slice(0, 3))}</small>`;
@@ -17241,7 +17241,7 @@ function finReportFlagTab(report) {
   const fresh = report.ready && report.monthKey === lastMonth && Number(todayIso.slice(8, 10)) <= 10
     && state.financialSettings?.reportSeen !== finReportSeenKey();
   tab.classList.toggle("has-new", fresh);
-  if (fresh) tab.setAttribute("aria-label", `Análise — relatório de ${report.monthName} disponível`);
+  if (fresh) tab.setAttribute("aria-label", `Análise: relatório de ${report.monthName} disponível`);
   else tab.removeAttribute("aria-label");
 }
 
@@ -18202,7 +18202,7 @@ function finPlanReading(plan) {
   const monthName = BD_MONTHS_LONG[Number(plan.monthKey.slice(5, 7)) - 1].toLowerCase();
   if (plan.phase === "past") {
     if (plan.income <= 0) return { tone: "muted", text: `Nenhuma entrada registrada em ${monthName}.` };
-    if (plan.free >= 0) return { tone: "good", text: `Em ${monthName} sobraram ${formatCurrency(plan.free)}${plan.income > 0 ? ` — ${pctLabel((plan.free / plan.income) * 100)} do que entrou` : ""}.` };
+    if (plan.free >= 0) return { tone: "good", text: `Em ${monthName} sobraram ${formatCurrency(plan.free)}${plan.income > 0 ? `, ${pctLabel((plan.free / plan.income) * 100)} do que entrou` : ""}.` };
     return { tone: "bad", text: `Em ${monthName} as saídas passaram ${formatCurrency(-plan.free)} das entradas.` };
   }
   if (plan.phase === "future") {
@@ -18312,7 +18312,7 @@ function renderFinPlan() {
   if (plan.income <= 0 && plan.phase !== "past") {
     body.innerHTML = `<div class="bf-plan-empty">
       <strong>Comece dizendo quanto entra no mês</strong>
-      <span>Com o salário (ou outra renda) registrado, o PulseNote desconta as contas e mostra quanto fica livre para gastar — por dia e por compra.${plan.spent > 0 ? ` Até agora: ${formatCurrency(plan.spent)} em gastos.` : ""}</span>
+      <span>Com o salário (ou outra renda) registrado, o PulseNote desconta as contas e mostra quanto fica livre para gastar, por dia e por compra.${plan.spent > 0 ? ` Até agora: ${formatCurrency(plan.spent)} em gastos.` : ""}</span>
       ${canEditFinanceWorkspace() ? `<span class="bf-plan-empty-acts"><button type="button" class="primary-button" data-plan-income>${bdIcon("plus")}<span>Lançar receita</span></button><button type="button" class="bf-ghost-btn" data-plan-recur>${bdIcon("calendar")}<span>Salário todo mês</span></button></span>` : ""}
     </div>`;
     renderFinPlanAi(plan, null);
@@ -18391,7 +18391,7 @@ function finPlanUpdateTest(plan = finPlanData()) {
   const after = free - amount;
   if (after >= 0) {
     out.classList.add("is-ok");
-    out.innerHTML = `<b>Cabe no plano.</b> Depois dela ficam ${formatCurrency(after)} livres${plan.daysLeft > 0 ? ` — ${formatCurrency(after / plan.daysLeft)} por dia` : ""}.`;
+    out.innerHTML = `<b>Cabe no plano.</b> Depois dela ficam ${formatCurrency(after)} livres${plan.daysLeft > 0 ? `, ${formatCurrency(after / plan.daysLeft)} por dia` : ""}.`;
   } else {
     out.classList.add("is-bad");
     const next = plan.nextIncome;
@@ -18657,9 +18657,9 @@ function finBudgetHeroHtml(stats) {
   const future = !running && daysLeft > 0;
   if (future) forecast = "O mês ainda não começou: os limites valem a partir do dia 1.";
   else if (!running) forecast = spent <= total ? `Fechou ${formatCurrency(total - spent)} abaixo do total dos limites.` : `Fechou ${formatCurrency(spent - total)} acima do total dos limites.`;
-  else if (early) forecast = `A previsão do mês aparece a partir do dia 7 — antes disso uma compra só distorce tudo.`;
+  else if (early) forecast = `A previsão do mês aparece a partir do dia 7. Antes disso, uma compra só distorce tudo.`;
   else if (diff >= 0) forecast = `No ritmo atual você fecha o mês <b>${formatCurrency(diff)} abaixo</b> do planejado.`;
-  else forecast = `No ritmo atual o mês fecha <b>${formatCurrency(-diff)} acima</b> do planejado${hot ? ` — ${escapeHtml(finCatName(hot.goal.categoryId))} é quem mais puxa` : ""}.`;
+  else forecast = `No ritmo atual o mês fecha <b>${formatCurrency(-diff)} acima</b> do planejado${hot ? `, e ${escapeHtml(finCatName(hot.goal.categoryId))} é quem mais puxa` : ""}.`;
   const perDay = running && daysLeft > 0 ? free / daysLeft : 0;
   return `<div class="bb-hero is-${tone}">
     <div class="bb-hero-ring" role="img" aria-label="${pct}% do total dos limites usado${running ? `; o mês já passou ${Math.round(expected)}%` : ""}">
@@ -18799,7 +18799,7 @@ function finBudgetBuilderHtml() {
         <div class="bb-b-save"><span>Guardar</span><div class="bb-b-seg" role="radiogroup" aria-label="Quanto guardar">${saveOptions.map((p) => `<button type="button" role="radio" aria-checked="${b.customSave == null && b.savePct === p}" data-bb-save-pct="${p}">${p ? `${p}%` : "Nada"}</button>`).join("")}</div></div>
         <div class="bb-b-bar" id="bbAlloc">${finBudgetBuilderBarHtml()}</div>
       </section>
-      ${b.income > 0 ? "" : `<p class="bb-b-hint">${bdIcon("info")}<span>Sem renda informada o plano usa a sua média de gastos${finBudgetHasHistory() ? "" : " — digite quanto entra para dividir automaticamente"}.</span></p>`}
+      ${b.income > 0 ? "" : `<p class="bb-b-hint">${bdIcon("info")}<span>Sem renda informada o plano usa a sua média de gastos${finBudgetHasHistory() ? "" : ": digite quanto entra para dividir automaticamente"}.</span></p>`}
       <section class="bb-b-list" aria-label="Limites por categoria">
         ${visible.map(finBudgetBuilderRowHtml).join("")}
         ${hidden > 0 ? `<button type="button" class="bb-b-more" data-bb-more>${bdIcon("plus")}<span>Mais ${hidden} categoria${hidden === 1 ? "" : "s"}</span></button>` : ""}
@@ -19020,7 +19020,7 @@ function finBudgetSheetHtml(categoryId, draftLimit) {
   } else {
     top = `<div class="bb-s-new">${bdIcon("sparkle")}<span>${avg
       ? `Nos últimos 3 meses você gastou em média <b>${formatCurrency(avg)}</b> por mês com ${escapeHtml(name)}. Um limite um pouco acima disso costuma funcionar bem.`
-      : `Ainda não há gastos recentes com ${escapeHtml(name)}. Comece com um valor confortável — dá para ajustar quando quiser.`}</span></div>`;
+      : `Ainda não há gastos recentes com ${escapeHtml(name)}. Comece com um valor confortável. Dá para ajustar quando quiser.`}</span></div>`;
   }
   const facts = [
     ["Mês passado", prevSpent ? formatCurrency(prevSpent) : "—"],
@@ -19413,7 +19413,7 @@ function renderFinSavings() {
   if (!root) return;
   const goals = (state.savingsGoals || []).filter(finInWs);
   if (!goals.length) {
-    root.innerHTML = `<div class="bf-empty">${bdIcon("piggy")}<strong>Guarde para o que importa</strong><span>Crie uma meta — viagem, reserva de emergência, carro — e acompanhe quanto já foi guardado.</span><button type="button" class="bf-ghost-btn" data-savings-new>${bdIcon("plus")}Criar meta</button></div>`;
+    root.innerHTML = `<div class="bf-empty">${bdIcon("piggy")}<strong>Guarde para o que importa</strong><span>Crie uma meta (viagem, reserva de emergência, carro) e acompanhe quanto já foi guardado.</span><button type="button" class="bf-ghost-btn" data-savings-new>${bdIcon("plus")}Criar meta</button></div>`;
     return;
   }
   root.innerHTML = goals.map((goal) => {
@@ -19687,7 +19687,7 @@ function renderFinSubscriptions() {
     alert = `${name} ficou mais cara: de ${formatCurrency(pc.from)} para ${formatCurrency(pc.to)}.`;
   } else if (increases.length > 1) {
     const extra = increases.reduce((sum, item) => sum + item.priceChange.diff * (item.cadence === "annual" ? 1 : 12), 0);
-    alert = `${increases.length} assinaturas ficaram mais caras — ${formatCurrency(extra)} a mais por ano.`;
+    alert = `${increases.length} assinaturas ficaram mais caras: ${formatCurrency(extra)} a mais por ano.`;
   }
   const canEdit = canEditFinanceWorkspace();
   const visible = finSubsShowAll ? items : items.slice(0, FIN_SUBS_PREVIEW);
@@ -20069,7 +20069,7 @@ function renderFinRecurrents() {
   const nav = document.querySelector("#finNavRecur");
   if (nav) nav.textContent = recurrents.length ? finJoinNames(recurrents.slice(0, 4).map((r) => r.description)) + (recurrents.length > 4 ? "…" : "") : "Nenhuma cadastrada";
   if (!recurrents.length) {
-    el.innerHTML = `<div class="bf-empty">${bdIcon("repeat")}<strong>Automatize o que se repete</strong><span>Assinaturas, salário, aluguel — cadastre uma vez e o lançamento entra sozinho no dia.</span></div>`;
+    el.innerHTML = `<div class="bf-empty">${bdIcon("repeat")}<strong>Automatize o que se repete</strong><span>Assinaturas, salário, aluguel: cadastre uma vez e o lançamento entra sozinho no dia.</span></div>`;
     return;
   }
   const canEdit = canEditFinanceWorkspace();
@@ -20159,7 +20159,7 @@ function renderFinScheduled() {
   const nav = document.querySelector("#finNavSched");
   if (nav) nav.textContent = items.length ? finJoinNames(items.slice(0, 3).map((item) => item.description)) : "Nada agendado";
   if (!items.length) {
-    root.innerHTML = `<div class="bf-empty">${bdIcon("calendar")}<strong>Nada agendado</strong><span>Agende boletos e contas avulsas — eles entram na projeção do “Posso gastar?”.</span><button type="button" class="bf-ghost-btn" data-sched-new>${bdIcon("plus")}Agendar conta</button></div>`;
+    root.innerHTML = `<div class="bf-empty">${bdIcon("calendar")}<strong>Nada agendado</strong><span>Agende boletos e contas avulsas. Elas entram na projeção do “Posso gastar?”.</span><button type="button" class="bf-ghost-btn" data-sched-new>${bdIcon("plus")}Agendar conta</button></div>`;
     return;
   }
   const list = finAutoShowAll.sched ? items : items.slice(0, FIN_AUTO_PREVIEW.sched);

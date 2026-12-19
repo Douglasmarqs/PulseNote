@@ -219,7 +219,7 @@ test("login mantém todos os campos e botões usados pelo auth.js", () => {
   assert.match(html, /data-switch="login"/);
   assert.match(html, /href="\/forgot-password"/);
   assert.match(html, /Continuar com o Google/);
-  assert.match(html, /Sua vida, organizada/);
+  assert.match(html, /Você escreve “almoço 32”/);
 });
 
 test("introdução fluida: toques mudam só o item, passos deslizam e sync não redesenha à toa", () => {

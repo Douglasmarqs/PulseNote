@@ -58,6 +58,7 @@
 const crypto = require("node:crypto");
 const { AsyncLocalStorage } = require("node:async_hooks");
 const { FieldValue, getFirebaseAdmin } = require("./_lib/firebaseAdmin");
+const { withoutDashes } = require("./_lib/plainDash");
 const {
   parseWorkspaceCommand, listMemberSpaces, chooseWorkspaceForTarget, resolveWorkspace,
   inWorkspace, workspaceFinances, stateForWorkspace, workspaceLine, withSpaceData, isFinanceAction,
@@ -245,7 +246,7 @@ async function sendWhatsAppPayload(to, payload) {
 // guardado para o histórico da conversa do Pulsinho.
 function decorateOutgoing(body) {
   const store = messageContext.getStore();
-  let text = String(body || "");
+  let text = withoutDashes(String(body || ""));
   if (!store) return text;
   if (store.greetingPrefix && !store.greeted) {
     text = `${store.greetingPrefix}\n${text}`;
@@ -695,7 +696,7 @@ async function setTaskPriorityFromWhatsApp(fb, uid, phone, taskId, priority) {
     return { task: tasks[index], count: ids.size, twin: twinWithOtherPriority(tasks, tasks[index]) };
   }, `set_task_priority_${priority}`);
   if (!result || result.missing) {
-    await sendWhatsAppMessage(phone, "Não encontrei mais essa tarefa — talvez tenha sido apagada no app.");
+    await sendWhatsAppMessage(phone, "Não encontrei mais essa tarefa. Talvez tenha sido apagada no app.");
     return;
   }
   const lead = `✅ Prioridade *${priorityLabel(priority)}* em “${result.task.title}”${result.count > 1 ? ` (os ${result.count} lembretes)` : ""}.`;
@@ -1524,7 +1525,7 @@ async function buildAgendaMessage(fb, uid, filter, todayIso) {
   }
 
   if (relevantTasks.length === 0 && relevantEvents.length === 0) {
-    if (filter === "atrasadas") return "✅ Nenhuma tarefa atrasada — tudo em dia!";
+    if (filter === "atrasadas") return "✅ Nenhuma tarefa atrasada, tudo em dia!";
     return `${title}: nada por aqui no momento 🎉`;
   }
 
@@ -1644,7 +1645,7 @@ function formatDeleteChoices(result) {
   const lines = result.choices.map((choice, index) => {
     const date = String(choice.date || "").slice(0, 10);
     const reference = String(choice.id || "").slice(0, 6);
-    return `${index + 1}) ${String(choice.title).slice(0, 65)}${date ? ` — ${date}` : ""}${reference ? ` (#${reference})` : ""}`;
+    return `${index + 1}) ${String(choice.title).slice(0, 65)}${date ? ` · ${date}` : ""}${reference ? ` (#${reference})` : ""}`;
   });
   return `Encontrei ${result.choices.length} ${noun}s parecidas. Não apaguei nenhuma. Qual delas deseja excluir?\n${lines.join("\n")}\n\nResponda com o número ou *cancelar* (até 10 minutos).`;
 }
@@ -1906,7 +1907,7 @@ async function handleHabitButton(fb, uid, phone, replyId) {
   }
   const date = parsed.date || today;
   if (date > today || date < habitAddDays(today, -7)) {
-    await sendWhatsAppMessage(phone, "Esse botão é de um dia muito antigo — por aqui dá para mexer só nos últimos 7 dias. Mande *hábitos* para ver hoje.");
+    await sendWhatsAppMessage(phone, "Esse botão é de um dia muito antigo: por aqui dá para mexer só nos últimos 7 dias. Mande *hábitos* para ver hoje.");
     return true;
   }
   if (parsed.action === "do" || parsed.action === "add") {
@@ -2061,7 +2062,7 @@ async function handleBrainMessage({ fb, uid, phone, rawText, history, categories
       options,
     });
     const list = options.map((id, i) => `${i + 1}) ${categories.find((c) => c.id === id)?.label || id}`).join("\n");
-    await sendWhatsAppMessage(phone, `${brain.reply ? `${brain.reply}\n` : ""}Só me confirma a categoria de R$ ${formatWhatsAppAmount(r.amount)} — ${r.description}. Me diz o número:\n${list}`);
+    await sendWhatsAppMessage(phone, `${brain.reply ? `${brain.reply}\n` : ""}Só me confirma a categoria de R$ ${formatWhatsAppAmount(r.amount)} · ${r.description}. Me diz o número:\n${list}`);
     return true;
   }
 
@@ -2143,7 +2144,7 @@ async function handlePulsinhoConfirmation(fb, uid, phone, decision, pending, { f
       await clearPendingAssistantAction(fb, uid);
       await sendWhatsAppMessage(phone, "Essa confirmação expirou. Me peça de novo; nada foi alterado.");
     } else if (!applied.done.length) {
-      await sendWhatsAppMessage(phone, "Não encontrei mais esses itens — talvez já tenham sido alterados no app. Nada foi alterado.");
+      await sendWhatsAppMessage(phone, "Não encontrei mais esses itens. Talvez já tenham sido alterados no app. Nada foi alterado.");
     } else {
       await sendWhatsAppMessage(phone, `✅ Pronto!\n${applied.done.map(confirmedActionLine).join("\n")}`);
     }
@@ -2271,22 +2272,22 @@ const { OFFICIAL_APP_URL } = require("./_lib/billing");
 const PRIVACY_URL = `${String(process.env.APP_BASE_URL || process.env.PUBLIC_APP_URL || OFFICIAL_APP_URL).trim().replace(/\/$/, "")}/privacy`;
 
 const HELP_MESSAGE = `🤖 *O que eu faço por aqui*
-Pode falar comigo do seu jeito, como numa conversa normal — não precisa decorar comando. Dá até pra pedir várias coisas numa frase só.
+Pode falar comigo do seu jeito, como numa conversa normal, não precisa decorar comando. Dá até pra pedir várias coisas numa frase só.
 
 💬 *Conversa*
 "bom dia pulsinho", tirar dúvidas, pedir ideias, ajuda pra escrever uma mensagem…
-"me chama de Sam" — passo a te chamar pelo apelido (aqui e no app); "me chama de Sam ou Samuca" — alterno entre os dois
-"intimidade" — escolhe meu jeito de falar: profissional, amigável, parceiro ou carinhoso
+"me chama de Sam" → passo a te chamar pelo apelido (aqui e no app); "me chama de Sam ou Samuca" → alterno entre os dois
+"intimidade" → escolhe meu jeito de falar: profissional, amigável, parceiro ou carinhoso
 
 💸 *Finanças*
 "gastei 45 no mercado" · "recebi 200 de freela"
-"gastei 30 no uber e 25 na padaria" — registro os dois
-"errei, foi 60" — corrijo o lançamento
+"gastei 30 no uber e 25 na padaria" → registro os dois
+"errei, foi 60" → corrijo o lançamento
 "quanto gastei com uber esse mês?" · "como estão minhas finanças?"
-"posso comprar um tênis de 300?" — simulo com suas contas previstas
-"modo casal" · "modo família" · "modo empresa" · "modo pessoal" — escolho onde lanço (o mesmo modo do app)
-"manda o PDF do mês passado" — relatório em arquivo
-📷 foto de cupom, comprovante ou boleto — leio o valor
+"posso comprar um tênis de 300?" → simulo com suas contas previstas
+"modo casal" · "modo família" · "modo empresa" · "modo pessoal" → escolho onde lanço (o mesmo modo do app)
+"manda o PDF do mês passado" → relatório em arquivo
+📷 foto de cupom, comprovante ou boleto → leio o valor
 
 📋 *Tarefas e lembretes*
 "me lembra de pagar a luz segunda às 9h"
@@ -2296,38 +2297,38 @@ Pode falar comigo do seu jeito, como numa conversa normal — não precisa decor
 "marca dentista quinta às 14h" · "o que tenho essa semana?"
 
 🌱 *Hábitos*
-"hábitos" — mostro o dia e você marca pela lista
-"fiz academia" · "bebi 500 ml" · "li ontem" — marco na hora
+"hábitos" → mostro o dia e você marca pela lista
+"fiz academia" · "bebi 500 ml" · "li ontem" → marco na hora
 Lembrete tocou? Responda "feito", a quantidade ("350 ml") ou "pular"
-"pula a academia hoje" — o dia não conta como falta
+"pula a academia hoje" → o dia não conta como falta
 "cria o hábito meditar seg, qua e sex às 7h" · "me lembra de beber água às 10, 14 e 18"
-"põe o ícone 📚 na leitura" · "deixa a academia azul" — escolho o ícone e a cor
-"minha meta de água agora é 10 copos" · "academia agora 4x por semana" — mudo a meta
-"quais ícones tem?" — mostro as opções
+"põe o ícone 📚 na leitura" · "deixa a academia azul" → escolho o ícone e a cor
+"minha meta de água agora é 10 copos" · "academia agora 4x por semana" → mudo a meta
+"quais ícones tem?" → mostro as opções
 
 📝 *Notas*
-"anota: ideia do app de receitas" — salvo exatamente como você escreveu
-"qual a senha do wifi que anotei?" — respondo com base nas suas notas
-📷 foto com legenda "nota" — transcrevo e salvo com sua confirmação
+"anota: ideia do app de receitas" → salvo exatamente como você escreveu
+"qual a senha do wifi que anotei?" → respondo com base nas suas notas
+📷 foto com legenda "nota" → transcrevo e salvo com sua confirmação
 
 ☑️ *Checklists*
-"lista de mercado: 2 leite, pão e café" — crio a lista com quantidades
+"lista de mercado: 2 leite, pão e café" → crio a lista com quantidades
 "põe ovos na lista do mercado" · "peguei o leite e o pão" (marco) · "desmarca o pão"
 "o que falta na lista do mercado?" · "limpa o carrinho" (tiro os marcados, com sua confirmação)
 
 📄 *PDF na hora*
-"transforma minha nota da viagem em PDF" · "faz um PDF com essa lista" — te mando o arquivo aqui
-(imagens e planilhas eu ainda não gero — te mostro em texto ou em PDF)
+"transforma minha nota da viagem em PDF" · "faz um PDF com essa lista" → te mando o arquivo aqui
+(imagens e planilhas eu ainda não gero, te mostro em texto ou em PDF)
 
 🌐 *Internet*
-"quais as notícias de hoje?" · "quanto tá o dólar?" — pesquiso e cito as fontes
+"quais as notícias de hoje?" · "quanto tá o dólar?" → pesquiso e cito as fontes
 
 🎙️ Também entendo *áudio*: é só falar.
 
 🔐 Exclusões sempre pedem sua confirmação (e nunca por áudio). Tudo fica sincronizado com o app.
-✨ "sugestões" — mostra o que dá para resolver agora (tarefas atrasadas, notas, assinaturas).`;
+✨ "sugestões" → mostra o que dá para resolver agora (tarefas atrasadas, notas, assinaturas).`;
 
-const GOAL_RETIRED_MESSAGE = "As metas com etapas saíram do PulseNote 🙂\n• Meta de dinheiro (juntar pra viagem, reserva): crie em *Finanças → Controle → Metas financeiras*.\n• Algo que você quer repetir (ler, treinar, beber água): vira um hábito — mande, por exemplo, \"cria o hábito ler 10 minutos\".";
+const GOAL_RETIRED_MESSAGE = "As metas com etapas saíram do PulseNote 🙂\n• Meta de dinheiro (juntar pra viagem, reserva): crie em *Finanças → Controle → Metas financeiras*.\n• Algo que você quer repetir (ler, treinar, beber água): vira um hábito. Mande, por exemplo, \"cria o hábito ler 10 minutos\".";
 
 // Boas-vindas depois de vincular, em três partes curtas:
 // (1) confirmação + exemplos prontos para copiar; (2) modo em uso, ajuda e
@@ -2356,7 +2357,7 @@ Eu sou o *Pulsinho*, seu assistente. O que você me mandar aqui entra direto no 
 🎙️ Pode mandar *áudio* e 📷 *foto* de comprovante ou boleto que eu leio e registro.`,
     `📂 Estou lançando em *${workspaceLabel}*, o mesmo modo escolhido em Finanças no app. Para trocar, mande *modo pessoal*, *modo casal*, *modo família* ou *modo empresa*.
 
-🌱 *Hábitos:* é só me contar (*fiz academia*, *bebi 500 ml*) que eu marco — ou mande *hábitos* e marque pela lista. Quando o lembrete tocar, responda *feito*. Também escolho o ícone e a meta: *põe o ícone 📚 na leitura*, *minha meta de água agora é 10 copos*.
+🌱 *Hábitos:* é só me contar (*fiz academia*, *bebi 500 ml*) que eu marco, ou mande *hábitos* e marque pela lista. Quando o lembrete tocar, responda *feito*. Também escolho o ícone e a meta: *põe o ícone 📚 na leitura*, *minha meta de água agora é 10 copos*.
 
 📋 *ajuda* mostra tudo o que eu faço · *saldo* mostra como está o mês.
 🔐 Nada é apagado sem a sua confirmação. Como cuido dos seus dados: ${PRIVACY_URL}`,
@@ -2488,13 +2489,13 @@ async function handleMediaButton(fb, uid, phone, replyId, pending, categories, t
       title, dueDate: pending.assessment?.dueDate || "", priority: "Media",
     }, today, "[boleto recebido por foto/PDF]");
     await clearPendingMediaEntry(fb, uid);
-    await sendWhatsAppMessage(phone, `✅ Tarefa “${task.title}” criada${task.dueDate ? ` para ${formatDateBr(task.dueDate)}` : " sem vencimento legível — defina a data no Planner para receber lembrete"}. Não registrei o boleto como pago.`);
+    await sendWhatsAppMessage(phone, `✅ Tarefa “${task.title}” criada${task.dueDate ? ` para ${formatDateBr(task.dueDate)}` : " sem vencimento legível: defina a data no Planner para receber lembrete"}. Não registrei o boleto como pago.`);
     return true;
   }
   if (action === "sched" && pending.entry && /^\d{4}-\d{2}-\d{2}$/.test(String(pending.assessment?.dueDate || ""))) {
     const item = await scheduleBillFromWhatsApp(fb, uid, pending.entry, pending.assessment.dueDate);
     await clearPendingMediaEntry(fb, uid);
-    await sendWhatsAppMessage(phone, `🗓️ Conta agendada: *${item.description}* — R$ ${formatWhatsAppAmount(item.amount)} para ${formatDateBr(item.date, { includeYear: true })}.\nEla aparece em Finanças › Controle › Próximos 30 dias e entra na previsão do mês. Quando pagar, toque em *Paguei* nessa lista.`);
+    await sendWhatsAppMessage(phone, `🗓️ Conta agendada: *${item.description}* · R$ ${formatWhatsAppAmount(item.amount)} para ${formatDateBr(item.date, { includeYear: true })}.\nEla aparece em Finanças › Controle › Próximos 30 dias e entra na previsão do mês. Quando pagar, toque em *Paguei* nessa lista.`);
     return true;
   }
   if (action === "save" && pending.entry) {
@@ -2531,7 +2532,7 @@ module.exports = async (req, res) => {
   const rawBody = await readRawBody(req);
   const signature = req.headers["x-hub-signature-256"];
   if (!verifyMetaSignature(rawBody, signature, process.env.WHATSAPP_APP_SECRET)) {
-    console.error("Webhook do WhatsApp: assinatura ausente/inválida (ou WHATSAPP_APP_SECRET não configurado) — recusando.");
+    console.error("Webhook do WhatsApp: assinatura ausente/inválida (ou WHATSAPP_APP_SECRET não configurado); recusando.");
     return res.status(401).end();
   }
 
@@ -2874,7 +2875,7 @@ module.exports = async (req, res) => {
           await sendWhatsAppMessage(fromPhone, "Não achei um lançamento correspondente feito por aqui. Não apaguei nada.");
         } else {
           const verb = entry.type === "receita" ? "a receita" : "o gasto";
-          await sendWhatsAppButtons(fromPhone, `Excluir ${verb} de R$ ${formatWhatsAppAmount(entry.amount)} — ${entry.description || "sem descrição"} (${formatDateBr(entry.date)})?`, [
+          await sendWhatsAppButtons(fromPhone, `Excluir ${verb} de R$ ${formatWhatsAppAmount(entry.amount)} · ${entry.description || "sem descrição"} (${formatDateBr(entry.date)})?`, [
             { id: `fin:confirm_delete:${entry.id}`, title: "Sim, excluir" },
             { id: `fin:cancel_delete:${entry.id}`, title: "Cancelar" },
           ], "Nada muda sem a sua confirmação.");
@@ -2994,7 +2995,7 @@ module.exports = async (req, res) => {
           const verb = updated.type === "receita" ? "Receita" : "Gasto";
           await sendWhatsAppMessage(
             fromPhone,
-            `✏️ Corrigido: ${verb} de R$ ${formatWhatsAppAmount(updated.amount)} — ${updated.description || "sem descrição"} (${formatDateBr(updated.date, { includeYear: true })}).`
+            `✏️ Corrigido: ${verb} de R$ ${formatWhatsAppAmount(updated.amount)} · ${updated.description || "sem descrição"} (${formatDateBr(updated.date, { includeYear: true })}).`
           );
         }
         return respondOk();
@@ -3008,7 +3009,7 @@ module.exports = async (req, res) => {
           let msg = `🔍 Encontrei ${matches.length} lançamento${matches.length === 1 ? "" : "s"}:`;
           for (const f of matches) {
             const verb = f.type === "receita" ? "+" : "-";
-            msg += `\n• ${verb}R$ ${formatWhatsAppAmount(f.amount)} — ${f.description || "sem descrição"} (${formatDateBr(f.date)})`;
+            msg += `\n• ${verb}R$ ${formatWhatsAppAmount(f.amount)} · ${f.description || "sem descrição"} (${formatDateBr(f.date)})`;
           }
           await sendWhatsAppMessage(fromPhone, msg);
         }
@@ -3033,7 +3034,7 @@ module.exports = async (req, res) => {
           await sendWhatsAppMessage(fromPhone, out?.action ? `✅ ${out.action.summary}` : (out?.ask || `Não achei nenhuma tarefa parecida com "${result.task.query}" 🤔`));
         } else if (action === "create") {
           const task = await createTaskFromWhatsApp(fb, uid, result.task, today, rawText);
-          const created = `✅ 📋 Tarefa criada: "${task.title}"${task.dueDate ? ` — vence em ${formatDateBr(task.dueDate)}` : ""}${task.dueTime ? ` às ${task.dueTime} (lembrete ${task.reminder === 0 ? "na hora" : `${task.reminder} min antes`})` : ""}${task.priority === "Alta" ? " 🔴 prioridade alta" : ""}.${!task.dueDate ? " Defina a data no Planner para receber um lembrete." : !task.dueTime ? " Defina um horário no Planner para receber um aviso com antecedência." : ""}`;
+          const created = `✅ 📋 Tarefa criada: "${task.title}"${task.dueDate ? `, vence em ${formatDateBr(task.dueDate)}` : ""}${task.dueTime ? ` às ${task.dueTime} (lembrete ${task.reminder === 0 ? "na hora" : `${task.reminder} min antes`})` : ""}${task.priority === "Alta" ? " 🔴 prioridade alta" : ""}.${!task.dueDate ? " Defina a data no Planner para receber um lembrete." : !task.dueTime ? " Defina um horário no Planner para receber um aviso com antecedência." : ""}`;
           if (!(await followUpCreatedTask(fb, uid, fromPhone, task, rawText, created))) await sendWhatsAppMessage(fromPhone, created);
         } else if (action === "complete") {
           const task = await completeTaskByQuery(fb, uid, result.task.query, today);
@@ -3061,7 +3062,7 @@ module.exports = async (req, res) => {
             await sendWhatsAppMessage(fromPhone, "Manda o conteúdo da anotação junto, tipo: \"anota: ideia pro projeto X\".");
           } else {
             const note = await createNoteFromWhatsApp(fb, uid, { title: result.note.title, description: content }, today, rawText);
-            await sendWhatsAppMessage(fromPhone, `✅ 📝 Anotado! "${note.title}" salvo nas suas notas — o conteúdo foi salvo exatamente como você escreveu.`);
+            await sendWhatsAppMessage(fromPhone, `✅ 📝 Anotado! "${note.title}" salvo nas suas notas. O conteúdo foi salvo exatamente como você escreveu.`);
           }
         } else if (action === "search") {
           const matches = await searchNotes(fb, uid, result.note.query);
@@ -3070,9 +3071,9 @@ module.exports = async (req, res) => {
           } else {
             let msg = `🔍 Encontrei ${matches.length} nota${matches.length === 1 ? "" : "s"}:`;
             for (const n of matches) {
-              if (isLockedNote(n)) { msg += `\n• 🔒 *${n.title}* — trancada (abra no app com a senha)`; continue; }
+              if (isLockedNote(n)) { msg += `\n• 🔒 *${n.title}* · trancada (abra no app com a senha)`; continue; }
               const preview = (n.description || "").slice(0, 60);
-              msg += `\n• *${n.title}*${preview ? ` — ${preview}${n.description.length > 60 ? "…" : ""}` : ""}`;
+              msg += `\n• *${n.title}*${preview ? ` · ${preview}${n.description.length > 60 ? "…" : ""}` : ""}`;
             }
             await sendWhatsAppMessage(fromPhone, msg);
           }
@@ -3099,7 +3100,7 @@ module.exports = async (req, res) => {
         const event = await createEventFromWhatsApp(fb, uid, result.event, rawText);
         await sendWhatsAppMessage(
           fromPhone,
-          `✅ 📅 Compromisso marcado: "${event.title}" em ${formatDateBr(event.date)}${event.time ? ` às ${event.time} (lembrete ${event.reminder === 0 ? "na hora" : `${event.reminder} min antes`})` : ""}${event.location && event.location !== "Sem local" ? ` — ${event.location}` : ""}.${!event.time ? " Defina um horário no Planner para receber um lembrete." : ""}`
+          `✅ 📅 Compromisso marcado: "${event.title}" em ${formatDateBr(event.date)}${event.time ? ` às ${event.time} (lembrete ${event.reminder === 0 ? "na hora" : `${event.reminder} min antes`})` : ""}${event.location && event.location !== "Sem local" ? `, em ${event.location}` : ""}.${!event.time ? " Defina um horário no Planner para receber um lembrete." : ""}`
         );
         return respondOk();
       }
@@ -3116,7 +3117,7 @@ module.exports = async (req, res) => {
         const verb = entry.type === "receita" ? "essa receita" : "esse gasto";
         await sendWhatsAppMessage(
           fromPhone,
-          `Não consegui identificar bem a categoria de ${verb} (R$ ${formatWhatsAppAmount(entry.amount)} — ${entry.description}). Me diz o número:\n${listMsg}`
+          `Não consegui identificar bem a categoria de ${verb} (R$ ${formatWhatsAppAmount(entry.amount)} · ${entry.description}). Me diz o número:\n${listMsg}`
         );
         return respondOk();
       }
@@ -3197,7 +3198,7 @@ module.exports = async (req, res) => {
         // a opção era só "Criar tarefa", que ficava fora das Finanças.
         const schedulable = /^\d{4}-\d{2}-\d{2}$/.test(String(assessment.dueDate || "")) && result.entry.type !== "receita";
         await sendWhatsAppButtons(fromPhone,
-          `Li *${result.entry.description}* — R$ ${formatWhatsAppAmount(result.entry.amount)}. ${assessment.dueDate ? `Vencimento: ${formatDateBr(assessment.dueDate, { includeYear: true })}. ` : ""}Não há confirmação de pagamento; o que deseja fazer?`, schedulable ? [
+          `Li *${result.entry.description}* · R$ ${formatWhatsAppAmount(result.entry.amount)}. ${assessment.dueDate ? `Vencimento: ${formatDateBr(assessment.dueDate, { includeYear: true })}. ` : ""}Não há confirmação de pagamento; o que deseja fazer?`, schedulable ? [
             { id: `media:sched:${token}`, title: "Agendar conta" },
             { id: `media:save:${token}`, title: "Já paguei" },
             { id: `media:cancel:${token}`, title: "Cancelar" },

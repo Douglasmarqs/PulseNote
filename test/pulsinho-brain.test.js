@@ -41,7 +41,7 @@ test("resposta de saudação usa o nome, o período do dia e o resumo real da ag
     events: [{ id: "e", title: "Dentista", date: "2025-01-24", time: "15:30" }],
   };
   const reply = buildSmallTalkReply({ kind: "greeting", greeting: "morning" }, { name: "Douglas Marques", state, now, seed: "x" });
-  assert.match(reply, /^Bom dia, Douglas! ☀️ Hoje você tem 1 tarefa e 1 compromisso — o próximo é “Dentista” às 15:30\./);
+  assert.match(reply, /^Bom dia, Douglas! ☀️ Hoje você tem 1 tarefa e 1 compromisso\. O próximo é “Dentista” às 15:30\./);
   const night = buildSmallTalkReply({ kind: "greeting", greeting: "night" }, { name: "Douglas", state, now: { ...now, hour: 21, time: "21:00" }, seed: "x" });
   assert.match(night, /Amanhã|amanhã/);
   assert.doesNotMatch(buildSmallTalkReply({ kind: "thanks" }, { name: "Usuário", state: {}, now, seed: "x" }), /Usuário/);

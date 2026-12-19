@@ -109,7 +109,7 @@ test("WhatsApp: jeito salvo vira o tom da mesma mensagem; comandos e lista de op
   assert.match(src, /replyId\.startsWith\("tone:"\) && TONES\[replyId\.slice\(5\)\]/);
   assert.match(src, /greetingLine\(small\.greeting, firstName\(turnStore\.userName\), `\$\{today\}\|\$\{rawText\}`, turnStore\.pulsinhoTone\)/);
   assert.match(src, /if \(saved\.offerTone\) await sendToneMenu\(phone, "amigavel"\);/);
-  assert.match(src, /"intimidade" — escolhe meu jeito de falar/);
+  assert.match(src, /"intimidade" → escolhe meu jeito de falar/);
   assert.match(src, /delete state\.nicknameAlts;/);
 });
 

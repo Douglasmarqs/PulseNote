@@ -69,9 +69,9 @@ test("uma mensagem com várias intenções vira vários registros, com resumo de
     const { replies } = await sim.say("gastei 30 no uber e 25 na padaria, e me lembra de pagar a luz dia 10/03/2099 às 9h");
     assert.equal(replies.length, 1);
     assert.match(replies[0].text, /Feito!/);
-    assert.match(replies[0].text, /R\$\s*30,00 — Uber/);
-    assert.match(replies[0].text, /R\$\s*25,00 — Padaria/);
-    assert.match(replies[0].text, /Tarefa “Pagar a luz” — 10\/03\/2099 às 09:00 \(lembrete na hora\)/);
+    assert.match(replies[0].text, /R\$\s*30,00 · Uber/);
+    assert.match(replies[0].text, /R\$\s*25,00 · Padaria/);
+    assert.match(replies[0].text, /Tarefa “Pagar a luz” · 10\/03\/2099 às 09:00 \(lembrete na hora\)/);
     const state = sim.state();
     assert.deepEqual(state.finances.map((f) => [f.description, f.amount, f.category, f.source]), [
       ["Padaria", 25, "alimentacao", "whatsapp"], ["Uber", 30, "transporte", "whatsapp"],
@@ -215,7 +215,7 @@ test("comandos claros também passam pela IA quando ela está disponível", asyn
       },
     });
     const { replies } = await sim.say("minhas tarefas");
-    assert.equal(replies[0].text, "Você tem 2 pendências:\n• Enviar proposta — hoje\n• Comprar ração");
+    assert.equal(replies[0].text, "Você tem 2 pendências:\n• Enviar proposta, hoje\n• Comprar ração");
     assert.equal(sim.modelCalls.length, 1);
   } finally { restore(); }
 });
@@ -228,7 +228,7 @@ test("'apagar último gasto' pede confirmação antes de excluir", async () => {
     const sim = createSimulator({ state, model: async () => { throw new Error("não usa IA"); } });
     const ask = await sim.say("apagar último gasto");
     assert.equal(ask.replies[0].kind, "buttons");
-    assert.match(ask.replies[0].text, /Excluir o gasto de R\$ 45,00 — Mercado/);
+    assert.match(ask.replies[0].text, /Excluir o gasto de R\$ 45,00 · Mercado/);
     assert.equal(sim.state().finances.length, 1, "nada é apagado sem o botão");
     const done = await sim.press("fin:confirm_delete:wa_11111111-2222-3333-4444-555555555555");
     assert.match(done.replies[0].text, /Excluí “Mercado”/);

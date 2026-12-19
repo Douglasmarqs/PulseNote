@@ -226,7 +226,7 @@ function buildLocalAssistantAnswer(question, context, forecast, { fallback = fal
     ? ` Aliás, sua próxima pendência é “${tasks[0].title}”.`
     : events[0]?.title ? ` Aliás, seu próximo compromisso é “${events[0].title}”.` : "";
   return {
-    reply: `Tô aqui! 😊 ${busy ? "Foram muitas perguntas seguidas e a IA pediu uma pausa curtinha" : "Só que a minha IA de conversa não respondeu agora"} — me manda de novo em alguns segundos. Enquanto isso, comandos diretos funcionam normalmente: “gastei 30 no mercado”, “me lembra de pagar a luz amanhã às 9h” ou “minhas tarefas”.${next}`,
+    reply: `Tô aqui! 😊 ${busy ? "Foram muitas perguntas seguidas e a IA pediu uma pausa curtinha" : "Só que a minha IA de conversa não respondeu agora"}. Me manda de novo em alguns segundos. Enquanto isso, comandos diretos funcionam normalmente: “gastei 30 no mercado”, “me lembra de pagar a luz amanhã às 9h” ou “minhas tarefas”.${next}`,
     navigationTarget: null,
     followUps: ["Como estão minhas finanças?", "Quais tarefas estão pendentes?", "Quais compromissos vêm agora?"],
     provider: "pulse-engine",

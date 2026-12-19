@@ -21,6 +21,6 @@ function lockedNoteTitles(notes, limit = 15) {
     .map((note) => String(note.title || "Nota sem título").slice(0, 80));
 }
 
-const LOCKED_NOTE_REPLY = "Essa nota está trancada com a senha das notas 🔒 — por segurança eu não consigo ver nem mudar o conteúdo dela. Abra no app e destranque para ver.";
+const LOCKED_NOTE_REPLY = "Essa nota está trancada com a senha das notas 🔒 Por segurança eu não consigo ver nem mudar o conteúdo dela. Abra no app e destranque para ver.";
 
 module.exports = { isLockedNote, readableNotes, lockedNoteTitles, LOCKED_NOTE_REPLY };
