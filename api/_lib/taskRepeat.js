@@ -108,7 +108,8 @@ function cutSpans(text, spans) {
   for (const [from, to] of [...spans].sort((a, b) => b[0] - a[0])) out = `${out.slice(0, from)} ${out.slice(to)}`;
   return out
     .replace(/\s+([,.;!?])/g, "$1")
-    .replace(/(?:\s*,\s*)+(?=,|$)/g, "")
+    .replace(/,(?:\s*,)+/g, ",")
+    .replace(/,\s*$/, "")
     .replace(/\s+(?:e|,)\s*$/i, "")
     .replace(/\s{2,}/g, " ")
     .trim();
