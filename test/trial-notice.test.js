@@ -47,17 +47,17 @@ test("teste grátis: estado, dias que faltam e progresso", async () => {
 test("teste grátis: faixa do Início muda de tom nos 2 últimos dias", async () => {
   const tn = await load();
   const calm = tn.trialBannerHtml(tn.trialState(status(), "2026-12-14"));
-  assert.match(calm, /Você está testando o Pro/);
-  assert.match(calm, /Faltam 5 dias · até 18 de dez/);
+  assert.match(calm, /Teste grátis do Pro/);
+  assert.match(calm, /Faltam 5 dias<span class="tn-date"> · até 18 de dez<\/span>/);
   assert.match(calm, /role="progressbar"[^>]*aria-valuemax="7" aria-valuenow="2"/);
   assert.match(calm, /data-trial="subscribe">Assinar</);
   assert.match(calm, /data-trial="hide" aria-label="Esconder até amanhã"/);
   assert.doesNotMatch(calm, /is-soon/);
   const soon = tn.trialBannerHtml(tn.trialState(status(), "2026-12-17"));
   assert.match(soon, /class="tn [^"]*is-soon/);
-  assert.match(soon, /Seu teste do Pro acaba amanhã/);
-  assert.match(soon, /Depois, sua conta volta para o Essencial\./);
-  assert.match(tn.trialBannerHtml(tn.trialState(status(), "2026-12-18")), /acaba hoje/);
+  assert.match(soon, />Acaba amanhã</);
+  assert.match(soon, /Teste do Pro<span class="tn-date"> · até 18 de dez<\/span>/);
+  assert.match(tn.trialBannerHtml(tn.trialState(status(), "2026-12-18")), />Acaba hoje</);
   // Com acesso completo para quem está sem plano, não promete que algo muda.
   const full = tn.trialBannerHtml(tn.trialState(status({}, { mode: "full", plan: null }), "2026-12-17"));
   assert.doesNotMatch(full, /volta para/);
@@ -91,6 +91,6 @@ test("teste grátis: ligado no app, no CSS e no cache", () => {
   const css = src("plan-checkout.css");
   for (const cls of [".tn {", ".tn.is-soon", ".tn-bar", ".tn-end {", ".tn-end-card", ".tn-end-act", ".tn-lrow", "html.tn-open"]) assert.ok(css.includes(cls), cls);
   assert.match(css, /\.bd-dash-main:has\(> \.tn\) \{ grid-template-areas: "ws ws" "tn tn" "kpis kpis"/);
-  assert.match(src("index.html"), /plan-checkout\.css\?v=3/);
+  assert.match(src("index.html"), /plan-checkout\.css\?v=4/);
   assert.match(src("sw.js"), /"\/src\/trial-notice\.js",/);
 });

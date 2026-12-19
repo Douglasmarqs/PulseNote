@@ -52,21 +52,22 @@ export function trialLosses(plan, after) {
 
 const leftText = (left) => (left <= 0 ? "acaba hoje" : left === 1 ? "acaba amanhã" : `acaba em ${left} dias`);
 
+// Faixa compacta: uma linha (título curto + quando acaba), barra fina embaixo.
 export function trialBannerHtml(t) {
   if (!t || t.ended) return "";
   const accent = ACCENTS.includes(t.plan.accent) ? t.plan.accent : "violet";
   const soon = t.left <= 2;
-  const title = soon ? `Seu teste do ${esc(t.plan.name)} ${leftText(t.left)}` : `Você está testando o ${esc(t.plan.name)}`;
   const daysLeft = t.left + 1; // o último dia conta como dia de uso
-  const line = soon
-    ? `Vale até ${shortDay(t.validUntil)}.${t.after ? ` Depois, sua conta volta para o ${esc(t.after.name)}.` : ""}`
-    : `${daysLeft === 1 ? "Último dia" : `Faltam ${daysLeft} dias`} · até ${shortDay(t.validUntil)}. Tudo do plano liberado para você.`;
-  const bar = t.total ? `<div class="tn-bar" role="progressbar" aria-label="Dias de teste usados" aria-valuemin="0" aria-valuemax="${t.total}" aria-valuenow="${t.used}"><i style="width:${Math.max(4, Math.round(((t.used + 1) / t.total) * 100))}%"></i></div>` : "";
+  const title = soon ? `${leftText(t.left).replace(/^a/, "A")}` : `Teste grátis do ${esc(t.plan.name)}`;
+  // No celular a data some (.tn-date): a faixa fica em duas linhas curtas.
+  const date = `<span class="tn-date"> · até ${shortDay(t.validUntil)}</span>`;
+  const line = soon ? `Teste do ${esc(t.plan.name)}${date}` : `${daysLeft === 1 ? "Último dia" : `Faltam ${daysLeft} dias`}${date}`;
+  const bar = t.total ? `<span class="tn-bar" role="progressbar" aria-label="Dias de teste usados" aria-valuemin="0" aria-valuemax="${t.total}" aria-valuenow="${t.used}"><i style="width:${Math.max(4, Math.round(((t.used + 1) / t.total) * 100))}%"></i></span>` : "";
   return `<section class="tn pc-scope pc-accent-${accent}${soon ? " is-soon" : ""}" aria-label="Teste grátis">
     <span class="tn-ico" aria-hidden="true">${planGlyph(t.plan, "tn-i")}</span>
-    <div class="tn-txt"><b>${title}</b><small>${line}</small>${bar}</div>
+    <div class="tn-txt"><b>${title}</b><small>${line}</small></div>
     <button type="button" class="tn-cta" data-trial="subscribe">Assinar</button>
-    <button type="button" class="tn-x" data-trial="hide" aria-label="Esconder até amanhã">${ICON.close}</button>
+    <button type="button" class="tn-x" data-trial="hide" aria-label="Esconder até amanhã">${ICON.close}</button>${bar}
   </section>`;
 }
 
