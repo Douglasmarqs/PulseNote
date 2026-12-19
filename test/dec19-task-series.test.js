@@ -171,3 +171,30 @@ test("app: aplica série/edição com desfazer e responde 'alta' digitado", () =
   assert.match(app, /if \(answerPendingPriorityAsk\(question\)\)/);
   assert.match(app, /Vale para os \$\{Number\(task\.seriesTotal\)\} lembretes/);
 });
+
+test("Planner: série vira uma linha com faixa de dias, painel e folha que muda todos", () => {
+  const app = appSource();
+  const css = read("src/planner-v2.css");
+  assert.match(app, /function plannerSeriesMap\(\)/);
+  assert.match(app, /const shown = members\.find\(\(t\) => t\.dueDate === todayIso\) \|\| rep;/, "o dia de hoje fica em Hoje, mesmo feito");
+  assert.match(app, /open\.find\(\(t\) => !t\.dueDate \|\| t\.dueDate >= todayIso\)/, "dias perdidos não viram a linha da série");
+  assert.match(app, /new Set\(list\.map\(\(t\) => t\.dueDate\)\)\.size < 2/, "lembretes antigos de mesmo nome e datas diferentes também se juntam");
+  assert.match(app, /const isOpen = \(t\) => t\.status !== "Concluida" && t\.status !== "Cancelada" && !plannerHiddenBySeries\(t\);/);
+  assert.match(app, /renderPlannerTaskRow\(task, \{ list: true \}\)/);
+  assert.match(app, /class="pt-series-toggle" onclick="togglePlannerSeries\(/);
+  assert.match(app, /window\.togglePlannerSeries = togglePlannerSeries;/);
+  assert.match(app, /const flipKey = \(el\) => el\.dataset\.flip \|\| el\.dataset\.taskId;/);
+  assert.match(app, /function taskSheetSeriesTargets\(task, \{ all = false \} = \{\}\)/);
+  assert.match(app, /data-ts-delete-series/);
+  assert.match(app, /vale para os \$\{seriesOpen\} lembretes/);
+  assert.match(css, /\.pt-card\.is-expanded \.pt-series-panel \{ grid-template-rows: 1fr;/);
+  assert.match(css, /\.pt-strip-dots i\.is-missed/);
+  assert.match(css, /prefers-reduced-motion: reduce[\s\S]*\.pt-series-panel/);
+});
+
+test("Início: lembrete repetido mostra o ritmo e não multiplica atrasadas", () => {
+  const app = appSource();
+  assert.match(app, /sub: done \? \(series \? `Feito · \$\{seriesText\}` : "Tarefa concluída"\) : series \? `Lembrete · \$\{seriesText\}`/);
+  assert.match(app, /t\.status !== "Cancelada" && !plannerHiddenBySeries\(t\)\);\n  for \(const task of overdueTasks\)/);
+  assert.match(app, /`Atrasada · \$\{missed\} dias sem marcar`/);
+});

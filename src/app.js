@@ -3346,6 +3346,14 @@ function createDesignPreviewState(mode = "1") {
       { id: "preview-task-5", title: "Organizar despesas do mês", status: "Pendente", priority: "Media", dueDate: offsetDate(3), subtasks: [], recurrence: null },
       { id: "preview-task-6", title: "Atualizar controle de gastos", status: "Pendente", priority: "Alta", dueDate: offsetDate(-1), subtasks: [], recurrence: null },
       { id: "preview-task-7", title: "Enviar notas fiscais ao financeiro", status: "Pendente", priority: "Media", dueDate: offsetDate(-1), subtasks: [], recurrence: null },
+      // Lembrete que se repete (série do Pulsinho): 7 dias, 1 feito e 1 perdido.
+      ...Array.from({ length: 7 }, (_, i) => ({
+        id: `preview-series-${i + 1}`, title: "Tomar o remédio", status: i === 0 ? "Concluida" : "Pendente", priority: "Alta",
+        dueDate: offsetDate(i - 2), dueTime: "08:00", reminder: 0, completedAt: i === 0 ? offsetDate(-2) : "", subtasks: [], recurrence: null,
+        seriesId: "sr_preview", seriesIndex: i + 1, seriesTotal: 7, seriesFreq: "diaria", source: "pulsinho",
+      })),
+      // Lembretes antigos criados um por dia (sem série): também agrupam.
+      ...[0, 1, 2].map((n) => ({ id: `preview-water-${n}`, title: "Beber 2 litros de água", status: "Pendente", priority: "Media", dueDate: offsetDate(n), dueTime: "15:00", reminder: 0, subtasks: [], recurrence: null })),
     ],
     events: [
       { id: "preview-event-1", title: "Reunião de alinhamento", date: todayIso, time: "10:00", endTime: "11:00", location: "", notes: "", reminder: 30 },
@@ -7952,22 +7960,28 @@ function bdAgendaSnapshot() {
   for (const task of todayTasks) {
     const done = task.status === "Concluida";
     const important = task.priority === "Urgente" || task.priority === "Alta";
+    // Lembrete que se repete: diz o ritmo e em que dia está ("Todo dia · 3 de 7").
+    const series = plannerSeriesOf(task);
+    const seriesText = series ? `${plannerSeriesRhythm(series)} · ${series.members.indexOf(task) + 1} de ${series.total}` : "";
     items.push({
       kind: "task", order: done ? `4 ${task.dueTime || "99:99"}` : `2 ${task.dueTime || "99:98"} 1`,
-      icon: done ? "check-circle" : "task-check", tone: done ? "green" : important ? "amber" : "violet",
+      icon: done ? "check-circle" : series ? "repeat" : "task-check", tone: done ? "green" : important ? "amber" : "violet",
       title: task.title,
-      sub: done ? "Tarefa concluída" : `Tarefa${important ? ` · prioridade ${String(task.priority).toLowerCase()}` : ""}`,
+      sub: done ? (series ? `Feito · ${seriesText}` : "Tarefa concluída") : series ? `Lembrete · ${seriesText}` : `Tarefa${important ? ` · prioridade ${String(task.priority).toLowerCase()}` : ""}`,
       trail: task.dueTime ? { text: task.dueTime, cls: "time" } : { text: done ? "Feita" : "Hoje", cls: "soft" },
       done, id: task.id, view: "planner", focus: "tasks",
     });
   }
 
   // Atrasadas: mesmas do grupo "Atrasadas" do Planner, sempre no topo.
-  const overdueTasks = state.tasks.filter((t) => t && t.dueDate && t.dueDate < todayIso && t.status !== "Concluida" && t.status !== "Cancelada");
+  // Dias perdidos de um lembrete que ainda continua não viram vários itens.
+  const overdueTasks = state.tasks.filter((t) => t && t.dueDate && t.dueDate < todayIso && t.status !== "Concluida" && t.status !== "Cancelada" && !plannerHiddenBySeries(t));
   for (const task of overdueTasks) {
+    const series = plannerSeriesOf(task);
+    const missed = series ? series.open.filter((t) => t.dueDate && t.dueDate < todayIso).length : 0;
     items.push({
       kind: "overdue", order: `0 ${task.dueDate} ${task.dueTime || ""}`, icon: "alert", tone: "red",
-      title: task.title, sub: `Atrasada · venceu ${bdShortDate(task.dueDate)}`,
+      title: task.title, sub: missed > 1 ? `Atrasada · ${missed} dias sem marcar` : `Atrasada · venceu ${bdShortDate(task.dueDate)}`,
       trail: { text: "Atrasada", cls: "danger" }, overdue: true, id: task.id, view: "planner", focus: "tasks",
     });
   }
@@ -10464,10 +10478,10 @@ function openHabitSheet({ id = "", preset = "" } = {}) {
 // Lista organizada pelo que pede atenção primeiro: Atrasadas → Hoje →
 // Amanhã → Esta semana → Mais adiante → Sem data. Grupos vazios somem.
 function getPlannerTaskGroups() {
-  const isOpen = (t) => t.status !== "Concluida" && t.status !== "Cancelada";
+  const isOpen = (t) => t.status !== "Concluida" && t.status !== "Cancelada" && !plannerHiddenBySeries(t);
   const byDue = (a, b) => `${a.dueDate || "9999"}${a.dueTime || "99:99"}`.localeCompare(`${b.dueDate || "9999"}${b.dueTime || "99:99"}`) || (a.title || "").localeCompare(b.title || "");
   const weekEnd = getWeekDays(new Date(`${todayIso}T12:00:00`))[6];
-  const today = state.tasks.filter((t) => t.dueDate === todayIso && t.status !== "Cancelada").sort((a, b) => Number(a.status === "Concluida") - Number(b.status === "Concluida") || byDue(a, b));
+  const today = state.tasks.filter((t) => t.dueDate === todayIso && t.status !== "Cancelada" && !plannerHiddenBySeries(t)).sort((a, b) => Number(a.status === "Concluida") - Number(b.status === "Concluida") || byDue(a, b));
   const overdue = state.tasks.filter((t) => isOpen(t) && t.dueDate && t.dueDate < todayIso).sort(byDue);
   const tomorrow = state.tasks.filter((t) => isOpen(t) && t.dueDate === tomorrowIso).sort(byDue);
   const week = state.tasks.filter((t) => isOpen(t) && t.dueDate > tomorrowIso && t.dueDate <= weekEnd).sort(byDue);
@@ -10517,7 +10531,7 @@ function renderPlannerList() {
         <span class="bp-group-label">${g.label}</span>${meta}<span class="bp-group-caret">${bdIcon("chev-down")}</span>
       </button>
       ${g.key === "today" && g.items.length ? `<span class="bp-group-progress" aria-hidden="true"><i style="width:${Math.round((done / g.items.length) * 100)}%"></i></span>` : ""}
-      <div class="bp-group-body">${g.items.map(renderPlannerTaskRow).join("")}</div>
+      <div class="bp-group-body">${g.items.map((task) => renderPlannerTaskRow(task, { list: true })).join("")}</div>
     </section>`;
   }).join("");
 }
@@ -10529,6 +10543,148 @@ function renderPlannerList() {
 // risca o título antes de a tarefa mudar de lugar; tocar no corpo abre a
 // tarefa numa folha com todas as ações.
 const PLANNER_PRIORITY_TONE = { Baixa: "low", Media: "mid", Alta: "high", Urgente: "urgent" };
+
+// ── Lembretes que se repetem ("todo dia às 8h por 7 dias") ──────────
+// O Pulsinho cria um lembrete por dia (cada um com o seu aviso) ligados
+// por seriesId. Na lista eles viram UMA linha: a próxima vez, "3 de 7",
+// uma faixa com os dias (feito, perdido, hoje, próximos) e um painel que
+// abre com todos. Lembretes antigos criados um a um com o mesmo nome (e
+// datas diferentes) também se juntam, para não parecerem coisas diferentes.
+const plannerExpandedSeries = new Set();
+let plannerSeriesMemo = { tasks: null, size: -1, stamp: "", map: new Map() };
+const PN_FREQ_TEXT = { diaria: "Todo dia", semanal: "Toda semana", mensal: "Todo mês" };
+
+function plannerSeriesStamp(tasks) {
+  let hash = tasks.length;
+  for (const t of tasks) hash = (hash * 31 + `${t.id}${t.status}${t.dueDate}${t.dueTime}${t.priority}${t.title}`.length) | 0;
+  return String(hash);
+}
+
+function plannerSeriesMap() {
+  const tasks = state.tasks || [];
+  const stamp = plannerSeriesStamp(tasks);
+  if (plannerSeriesMemo.tasks === tasks && plannerSeriesMemo.stamp === stamp) return plannerSeriesMemo.map;
+  const isOpen = (t) => t.status !== "Concluida" && t.status !== "Cancelada";
+  const groups = new Map();
+  const add = (key, task, legacy) => {
+    if (!groups.has(key)) groups.set(key, { key, legacy, members: [] });
+    groups.get(key).members.push(task);
+  };
+  for (const t of tasks) {
+    if (t.seriesId && t.status !== "Cancelada") add(`s-${String(t.seriesId).replace(/[^\w-]/g, "")}`, t, false);
+  }
+  const legacy = new Map();
+  for (const t of tasks) {
+    if (t.seriesId || t.recurrence || !isOpen(t) || !t.dueDate) continue;
+    const key = pnTaskTitleKey(t.title);
+    if (!key) continue;
+    if (!legacy.has(key)) legacy.set(key, []);
+    legacy.get(key).push(t);
+  }
+  for (const list of legacy.values()) {
+    if (new Set(list.map((t) => t.dueDate)).size < 2) continue;
+    const first = [...list].sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
+    list.forEach((t) => add(`t-${String(first.id).replace(/[^\w-]/g, "")}`, t, true));
+  }
+  const map = new Map();
+  for (const group of groups.values()) {
+    if (group.members.length < 2) continue;
+    const members = group.members.sort((a, b) => `${a.dueDate || "9999"}${a.dueTime || ""}`.localeCompare(`${b.dueDate || "9999"}${b.dueTime || ""}`));
+    const open = members.filter(isOpen);
+    // A linha mostra o dia de hoje ou o próximo; dias que passaram sem
+    // marcar ficam na faixa ("1 perdido"). Só sem nada pela frente ela
+    // mostra o último perdido (aí aparece em Atrasadas).
+    const rep = open.find((t) => !t.dueDate || t.dueDate >= todayIso) || open[open.length - 1] || null;
+    const done = members.filter((t) => t.status === "Concluida").length;
+    let freq = members.find((t) => t.seriesFreq)?.seriesFreq || "";
+    if (!freq) {
+      const gaps = members.slice(1).map((t, i) => plannerDaysBetween(members[i].dueDate, t.dueDate));
+      if (gaps.length && gaps.every((g) => g === 1)) freq = "diaria";
+      else if (gaps.length && gaps.every((g) => g === 7)) freq = "semanal";
+    }
+    // O que aparece na lista: o dia de hoje (mesmo já feito, para o "Hoje"
+    // mostrar o visto) ou, sem nada hoje, a próxima vez.
+    const shown = members.find((t) => t.dueDate === todayIso) || rep;
+    const info = {
+      key: group.key, legacy: group.legacy, members, open, rep, shown, done, total: members.length, freq,
+      position: shown ? members.indexOf(shown) + 1 : members.length,
+      first: members[0].dueDate, last: members[members.length - 1].dueDate,
+    };
+    members.forEach((t) => map.set(t.id, info));
+  }
+  plannerSeriesMemo = { tasks, stamp, map };
+  return map;
+}
+
+function plannerSeriesOf(task) {
+  return task ? plannerSeriesMap().get(task.id) || null : null;
+}
+
+// Na lista: só a próxima vez de cada série aparece (as outras ficam no painel).
+function plannerHiddenBySeries(task) {
+  const info = plannerSeriesOf(task);
+  return Boolean(info?.shown && info.shown.id !== task.id);
+}
+
+function plannerSeriesRhythm(info, { withTime = false } = {}) {
+  const time = withTime ? info.rep?.dueTime || info.members[0]?.dueTime || "" : "";
+  let base = PN_FREQ_TEXT[info.freq] || `${info.total} lembretes`;
+  if (info.freq === "semanal" && info.rep?.dueDate) base = `Toda ${["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"][new Date(`${info.rep.dueDate}T12:00:00`).getDay()]}`;
+  if (info.freq === "mensal" && info.rep?.dueDate) base = `Todo dia ${Number(info.rep.dueDate.slice(8, 10))}`;
+  return time ? `${base} · ${time}` : base;
+}
+
+function plannerSeriesDayState(task, info) {
+  if (task.status === "Concluida") return "done";
+  if (task.dueDate && task.dueDate < todayIso) return "missed";
+  if (task.dueDate === todayIso) return "today";
+  return info.rep?.id === task.id ? "next" : "later";
+}
+
+function plannerSeriesDayShort(iso) {
+  const d = new Date(`${iso}T12:00:00`);
+  return { wd: BD_WEEKDAYS[d.getDay()].slice(0, 3), day: d.getDate(), month: BD_MONTHS[d.getMonth()] };
+}
+
+// Faixa compacta: um ponto por dia (até 14); acima disso, uma barra.
+function plannerSeriesStripHtml(info) {
+  const pct = Math.round((info.done / info.total) * 100);
+  const missed = info.members.filter((t) => plannerSeriesDayState(t, info) === "missed").length;
+  const caption = [
+    `${info.done} de ${info.total} feito${info.done === 1 ? "" : "s"}`,
+    missed ? `${missed} perdido${missed === 1 ? "" : "s"}` : "",
+    info.last && info.last >= todayIso ? `até ${info.last.slice(8, 10)}/${info.last.slice(5, 7)}` : "",
+  ].filter(Boolean).join(" · ");
+  const track = info.total <= 14
+    ? `<span class="pt-strip-dots">${info.members.map((t) => `<i class="is-${plannerSeriesDayState(t, info)}"></i>`).join("")}</span>`
+    : `<span class="pt-strip-bar"><i style="width:${pct}%"></i></span>`;
+  return `<span class="pt-strip" role="img" aria-label="${escapeHtml(caption)}">${track}<span class="pt-strip-cap">${escapeHtml(caption)}</span></span>`;
+}
+
+function plannerSeriesDaysHtml(info) {
+  const stateLabel = { done: "feito", missed: "não feito", today: "hoje", next: "próximo", later: "" };
+  return `<div class="pt-series-days" role="list">${info.members.map((t) => {
+    const st = plannerSeriesDayState(t, info);
+    const d = plannerSeriesDayShort(t.dueDate || todayIso);
+    const label = `${d.wd} ${d.day} de ${d.month}${t.dueTime ? ` às ${t.dueTime}` : ""}${stateLabel[st] ? `, ${stateLabel[st]}` : ""}`;
+    return `<button type="button" role="listitem" class="pt-day is-${st}" onclick="openTaskSheet('${t.id}')" aria-label="${escapeHtml(label)}"><small>${escapeHtml(st === "today" ? "Hoje" : d.wd)}</small><b>${d.day}</b><span class="pt-day-mark">${st === "done" ? bdIcon("check") : st === "missed" ? bdIcon("x") : ""}</span></button>`;
+  }).join("")}</div>`;
+}
+
+function togglePlannerSeries(key, button) {
+  const open = !plannerExpandedSeries.has(key);
+  if (open) plannerExpandedSeries.add(key); else plannerExpandedSeries.delete(key);
+  const card = button?.closest(".pt-card");
+  if (!card) return renderPlannerList();
+  card.classList.toggle("is-expanded", open);
+  button.setAttribute("aria-expanded", String(open));
+  if (open) {
+    const strip = card.querySelector(".pt-series-days");
+    const focus = strip?.querySelector(".pt-day.is-today, .pt-day.is-next, .pt-day.is-missed");
+    if (strip && focus) strip.scrollLeft = Math.max(0, focus.offsetLeft - strip.offsetLeft - 52);
+  }
+  button.setAttribute("aria-label", `${open ? "Recolher" : "Ver"} todos os dias`);
+}
 
 function plannerDaysBetween(fromIso, toIso) {
   return Math.round((new Date(`${toIso}T12:00:00`) - new Date(`${fromIso}T12:00:00`)) / 86400000);
@@ -10551,23 +10707,34 @@ function plannerCheckSvg() {
   return `<svg class="pt-check-svg" viewBox="0 0 24 24" aria-hidden="true"><circle class="pt-ring" cx="12" cy="12" r="10"/><circle class="pt-fill" cx="12" cy="12" r="10"/><path class="pt-tick" d="M7.4 12.4l3.1 3.1 6.1-6.6"/></svg>`;
 }
 
-function renderPlannerTaskRow(task) {
+function renderPlannerTaskRow(task, options = {}) {
   const isDone = task.status === "Concluida";
   const priority = PLANNER_PRIORITY_LABEL[task.priority] ? task.priority : "Media";
   const due = plannerDueInfo(task);
   const subtasks = task.subtasks || [];
   const doneCount = subtasks.filter((s) => s.done).length;
   const title = escapeHtml(task.title);
+  const series = plannerSeriesOf(task);
+  const inList = Boolean(options && options.list === true);
+  const seriesChip = series
+    ? `<span class="pt-series" title="Lembrete que se repete">${bdIcon("repeat")}${escapeHtml(inList ? plannerSeriesRhythm(series) : `${series.members.indexOf(task) + 1} de ${series.total}`)}</span>`
+    : "";
   const meta = [
     `<span class="pt-prio pt-prio--${PLANNER_PRIORITY_TONE[priority]}"><i></i>${PLANNER_PRIORITY_LABEL[priority]}</span>`,
     `<span class="pt-due is-${due.tone}">${bdIcon(due.icon)}${escapeHtml(due.text)}</span>`,
+    seriesChip,
     task.status === "Em andamento" ? `<span class="pt-tag">Em andamento</span>` : "",
     subtasks.length ? `<span class="pt-sub" title="Checklist: ${doneCount} de ${subtasks.length}"><b><i style="width:${Math.round((doneCount / subtasks.length) * 100)}%"></i></b>${doneCount}/${subtasks.length}</span>` : "",
-    task.recurrence ? `<span class="pt-rep" title="Repete">${bdIcon("repeat")}</span>` : "",
+    task.recurrence && !series ? `<span class="pt-rep" title="Repete ${escapeHtml((RECURRENCE_OPTIONS.find((o) => o.value === task.recurrence)?.label || "").toLowerCase())}">${bdIcon("repeat")}</span>` : "",
   ].join("");
-  return `<article class="bp-task pt-card${isDone ? " is-done" : ""}${due.tone === "late" ? " is-overdue" : ""}" data-task-id="${task.id}" data-priority="${priority}">
-    <button type="button" class="bp-check pt-check${isDone ? " is-done" : ""}" onclick="plannerCheckTask('${task.id}', this, event)" aria-pressed="${isDone}" aria-label="${isDone ? "Reabrir" : "Concluir"} tarefa: ${title}">${plannerCheckSvg()}</button>
-    <button type="button" class="pt-body" onclick="openTaskSheet('${task.id}')" aria-label="Abrir tarefa: ${title}"><span class="pt-title">${title}</span><span class="pt-meta">${meta}</span></button>
+  const asSeries = inList && series;
+  const expanded = asSeries && plannerExpandedSeries.has(series.key);
+  const position = asSeries ? `<span class="pt-series-pos" aria-hidden="true"><b>${series.position}</b>/${series.total}</span>` : "";
+  return `<article class="bp-task pt-card${isDone ? " is-done" : ""}${due.tone === "late" ? " is-overdue" : ""}${asSeries ? " is-series" : ""}${expanded ? " is-expanded" : ""}" data-task-id="${task.id}" data-priority="${priority}"${series ? ` data-flip="${series.key}"` : ""}>
+    <button type="button" class="bp-check pt-check${isDone ? " is-done" : ""}" onclick="plannerCheckTask('${task.id}', this, event)" aria-pressed="${isDone}" aria-label="${isDone ? "Reabrir" : "Concluir"} ${asSeries ? `o lembrete de ${due.text.toLowerCase()}` : "tarefa"}: ${title}">${plannerCheckSvg()}</button>
+    <button type="button" class="pt-body" onclick="openTaskSheet('${task.id}')" aria-label="Abrir ${asSeries ? "lembrete" : "tarefa"}: ${title}"><span class="pt-title">${title}</span><span class="pt-meta">${meta}</span>${asSeries ? plannerSeriesStripHtml(series) : ""}</button>
+    ${asSeries ? `<button type="button" class="pt-series-toggle" onclick="togglePlannerSeries('${series.key}', this)" aria-expanded="${expanded}" aria-label="${expanded ? "Recolher" : "Ver"} todos os dias">${position}<span class="pt-series-caret">${bdIcon("chev-down")}</span></button>
+    <div class="pt-series-panel"><div class="pt-series-inner">${plannerSeriesDaysHtml(series)}</div></div>` : ""}
   </article>`;
 }
 
@@ -10639,19 +10806,23 @@ function plannerCheckSparks(button, { count = 6, dist: baseDist = 20 } = {}) {
 function commitTaskStatusSmooth(id, status = "Concluida") {
   const view = document.querySelector("#plannerView");
   const cardsIn = () => [...(view?.querySelectorAll(".pt-card[data-task-id]") || [])].filter((el) => el.getClientRects().length);
-  const before = new Map(cardsIn().map((el) => [el.dataset.taskId, el.getBoundingClientRect().top]));
+  // Série: a linha passa a mostrar o próximo dia (outro id), então a
+  // animação segue a série, não o id.
+  const flipKey = (el) => el.dataset.flip || el.dataset.taskId;
+  const before = new Map(cardsIn().map((el) => [flipKey(el), el.getBoundingClientRect().top]));
   view?.classList.add("is-quiet-render");
   updateTaskStatus(id, status, { smooth: true });
   const moved = cardsIn();
   moved.forEach((el) => {
-    const old = before.get(el.dataset.taskId);
+    const old = before.get(flipKey(el));
     if (old == null) return;
     const delta = old - el.getBoundingClientRect().top;
     if (Math.abs(delta) < 1) return;
     el.animate([{ transform: `translateY(${delta}px)` }, { transform: "none" }], { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" });
   });
   if (status === "Concluida") {
-    const done = moved.find((el) => el.dataset.taskId === id);
+    const seriesKey = plannerSeriesOf(state.tasks.find((t) => t.id === id))?.key;
+    const done = moved.find((el) => el.dataset.taskId === id || (seriesKey && el.dataset.flip === seriesKey));
     done?.animate([{ backgroundColor: "color-mix(in srgb, var(--bd-green) 12%, transparent)" }, { backgroundColor: "transparent" }], { duration: 420, easing: "ease-out" });
   }
   window.setTimeout(() => view?.classList.remove("is-quiet-render"), 300);
@@ -10671,6 +10842,9 @@ function taskSheetHtml(task) {
   const dateChoice = !task.dueDate ? "none" : task.dueDate === todayIso ? "today" : task.dueDate === offsetDate(1) ? "tomorrow" : task.dueDate === nextWeek ? "nextweek" : "custom";
   const seg = (name, value, label, active) => `<button type="button" class="pt-seg-btn${active ? " is-on" : ""}" data-ts-${name}="${value}" aria-pressed="${active}">${label}</button>`;
   const statusLabel = { Pendente: "A fazer", "Em andamento": "Fazendo", Concluida: "Concluída", Cancelada: "Cancelada" };
+  const series = plannerSeriesOf(task);
+  const seriesOpen = series ? series.open.length : 0;
+  const allHint = series && seriesOpen > 1 ? `<small>vale para os ${seriesOpen} lembretes</small>` : "";
   return `<header class="pt-sheet-head">
       <button type="button" class="bp-check pt-check pt-check--lg${isDone ? " is-done" : ""}" data-ts-toggle aria-pressed="${isDone}" aria-label="${isDone ? "Reabrir" : "Concluir"} tarefa">${plannerCheckSvg()}</button>
       <textarea class="pt-sheet-title" id="ptSheetTitle" rows="1" maxlength="160" data-ts-title aria-label="Título da tarefa">${escapeHtml(task.title)}</textarea>
@@ -10679,7 +10853,8 @@ function taskSheetHtml(task) {
     <div class="pt-sheet-chips">
       <span class="pt-due is-${due.tone}">${bdIcon(due.icon)}${escapeHtml(due.text)}</span>
       <span class="pt-prio pt-prio--${PLANNER_PRIORITY_TONE[priority]}"><i></i>${PLANNER_PRIORITY_LABEL[priority]}</span>
-      ${task.recurrence ? `<span class="pt-tag">${bdIcon("repeat")}${escapeHtml(RECURRENCE_OPTIONS.find((o) => o.value === task.recurrence)?.label || "Repete")}</span>` : ""}
+      ${series ? `<span class="pt-tag">${bdIcon("repeat")}${escapeHtml(plannerSeriesRhythm(series))} · ${series.members.indexOf(task) + 1} de ${series.total}</span>`
+        : task.recurrence ? `<span class="pt-tag">${bdIcon("repeat")}${escapeHtml(RECURRENCE_OPTIONS.find((o) => o.value === task.recurrence)?.label || "Repete")}</span>` : ""}
     </div>
     <div class="pt-sheet-scroll">
       <section class="pt-sec">
@@ -10691,7 +10866,7 @@ function taskSheetHtml(task) {
         </div>
       </section>
       <section class="pt-sec">
-        <h4>${bdIcon("flag")}Prioridade</h4>
+        <h4>${bdIcon("flag")}Prioridade${allHint}</h4>
         <div class="pt-seg pt-seg--prio" role="group" aria-label="Prioridade">${["Baixa", "Media", "Alta", "Urgente"].map((p) => `<button type="button" class="pt-seg-btn pt-prio--${PLANNER_PRIORITY_TONE[p]}${priority === p ? " is-on" : ""}" data-ts-prio="${p}" aria-pressed="${priority === p}"><i></i>${PLANNER_PRIORITY_LABEL[p]}</button>`).join("")}</div>
       </section>
       <section class="pt-sec">
@@ -10708,14 +10883,20 @@ function taskSheetHtml(task) {
           </div>`).join("")}</div>
         <form class="pt-subadd" data-ts-sub-form><span>${bdIcon("plus")}</span><input type="text" maxlength="80" placeholder="Adicionar item" autocomplete="off" aria-label="Novo item da checklist" /></form>
       </section>
-      <section class="pt-sec">
+      ${series ? `<section class="pt-sec pt-sec--series">
+        <h4>${bdIcon("repeat")}Todos os dias<small>${series.done} de ${series.total} feitos</small></h4>
+        <div class="pt-progress" aria-hidden="true"><i style="width:${Math.round((series.done / series.total) * 100)}%"></i></div>
+        ${plannerSeriesDaysHtml(series).replace(/class="pt-day is-([a-z]+)"( onclick="openTaskSheet\('([^']+)'\)")/g, (all, st, rest, id) => `class="pt-day is-${st}${id === task.id ? " is-current" : ""}"${rest}${id === task.id ? ' aria-current="true"' : ""}`)}
+        <p class="pt-sec-note">Toque num dia para ver ou marcar só aquele. Nome, horário e prioridade mudam todos juntos.</p>
+      </section>` : `<section class="pt-sec">
         <h4>${bdIcon("repeat")}Repetir</h4>
         <div class="pt-seg pt-seg--row" role="group" aria-label="Repetição">${RECURRENCE_OPTIONS.map((o) => seg("rec", o.value || "none", { "": "Não", diaria: "Diária", semanal: "Semanal", mensal: "Mensal" }[o.value] || o.label, (task.recurrence || "") === o.value)).join("")}</div>
-      </section>
+      </section>`}
     </div>
-    <footer class="pt-sheet-foot">
+    <footer class="pt-sheet-foot${series ? " is-series" : ""}">
       <button type="button" class="pt-foot-btn" data-ts-edit>${bdIcon("pencil")}Editar lembrete e detalhes</button>
-      <button type="button" class="pt-foot-btn is-danger" data-ts-delete>${bdIcon("trash")}Excluir</button>
+      <button type="button" class="pt-foot-btn is-danger" data-ts-delete>${bdIcon("trash")}${series ? "Excluir este dia" : "Excluir"}</button>
+      ${series && series.members.length > 1 ? `<button type="button" class="pt-foot-btn is-danger" data-ts-delete-series>${bdIcon("trash")}Excluir os ${series.members.length}</button>` : ""}
     </footer>`;
 }
 
@@ -10784,7 +10965,11 @@ function closeTaskSheet(instant = false) {
   // Guarda o título que estiver sendo digitado antes de fechar.
   const title = wrap.querySelector("[data-ts-title]");
   const task = state.tasks.find((item) => item.id === taskSheetId);
-  if (title && task && title.value.trim() && title.value.trim() !== task.title) { task.title = title.value.trim(); saveState(); renderTasks(); renderPlanner(); }
+  if (title && task && title.value.trim() && title.value.trim() !== task.title) {
+    const value = title.value.trim();
+    taskSheetSeriesTargets(task, { all: true }).forEach((item) => { item.title = value; });
+    saveState(); renderTasks(); renderPlanner();
+  }
   taskSheetId = null;
   document.removeEventListener("keydown", onTaskSheetEscape);
   document.documentElement.classList.remove("pt-sheet-open");
@@ -10819,7 +11004,11 @@ function onTaskSheetClick(event) {
     else if (choice === "nextweek") { const d = new Date(`${todayIso}T12:00:00`); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); task.dueDate = toLocalIso(d); }
     return taskSheetCommit();
   }
-  if ((el = hit("[data-ts-prio]"))) { task.priority = el.dataset.tsPrio; return taskSheetCommit(); }
+  if ((el = hit("[data-ts-prio]"))) {
+    // Lembrete que se repete: a prioridade vale para todos os dias pendentes.
+    taskSheetSeriesTargets(task).forEach((item) => { item.priority = el.dataset.tsPrio; });
+    return taskSheetCommit();
+  }
   if ((el = hit("[data-ts-status]"))) { updateTaskStatus(task.id, el.dataset.tsStatus, { smooth: true }); renderTaskSheet(); return; }
   if ((el = hit("[data-ts-rec]"))) {
     task.recurrence = el.dataset.tsRec === "none" ? null : el.dataset.tsRec;
@@ -10841,19 +11030,50 @@ function onTaskSheetClick(event) {
     return;
   }
   if (hit("[data-ts-edit]")) { const id = task.id; closeTaskSheet(true); openPlannerTaskEditor(id); return; }
+  if (hit("[data-ts-delete-series]")) {
+    const series = plannerSeriesOf(task);
+    if (!series) return;
+    const ids = new Set(series.members.map((item) => item.id));
+    confirmDelete(`os ${ids.size} lembretes de`, task.title, "Some todos os dias, os feitos e os que faltam. Dá para desfazer logo em seguida.").then((ok) => {
+      if (!ok) return;
+      const removed = state.tasks.map((item, index) => ({ item, index })).filter(({ item }) => ids.has(item.id));
+      state.tasks = state.tasks.filter((item) => !ids.has(item.id));
+      closeTaskSheet(true);
+      saveState();
+      renderAll();
+      showToast(`${ids.size} lembretes excluídos.`, {
+        actionLabel: "Desfazer",
+        onAction: () => { removed.forEach(({ item, index }) => state.tasks.splice(Math.min(index, state.tasks.length), 0, item)); saveState(); renderAll(); },
+      });
+    });
+    return;
+  }
   if (hit("[data-ts-delete]")) {
     deleteTask(task.id).then((deleted) => { if (deleted) closeTaskSheet(true); });
   }
+}
+
+// Em uma série, nome vale para todos os dias; horário e prioridade, para os
+// que ainda vão acontecer (o que já foi feito fica como foi). Sem série, só ela.
+function taskSheetSeriesTargets(task, { all = false } = {}) {
+  const series = plannerSeriesOf(task);
+  if (!series) return [task];
+  const list = all ? series.members : series.members.filter((item) => item.status !== "Concluida" && item.status !== "Cancelada");
+  return list.includes(task) ? list : [task, ...list];
 }
 
 function onTaskSheetChange(event) {
   const task = state.tasks.find((item) => item.id === taskSheetId);
   if (!task) return;
   if (event.target.matches("[data-ts-date-input]")) { task.dueDate = event.target.value || ""; if (!task.dueDate) task.dueTime = ""; taskSheetCommit(); }
-  else if (event.target.matches("[data-ts-time]")) { task.dueTime = event.target.value || ""; if (task.dueTime && !task.dueDate) task.dueDate = todayIso; taskSheetCommit(); }
+  else if (event.target.matches("[data-ts-time]")) {
+    const time = event.target.value || "";
+    taskSheetSeriesTargets(task).forEach((item) => { item.dueTime = time; if (time && !item.dueDate) item.dueDate = todayIso; });
+    taskSheetCommit();
+  }
   else if (event.target.matches("[data-ts-title]")) {
     const value = event.target.value.trim();
-    if (value && value !== task.title) { task.title = value; taskSheetCommit({ rerender: false }); }
+    if (value && value !== task.title) { taskSheetSeriesTargets(task, { all: true }).forEach((item) => { item.title = value; }); taskSheetCommit({ rerender: false }); }
   }
 }
 
@@ -20295,6 +20515,7 @@ window.dragTask = dragTask;
 window.toggleTask = toggleTask;
 window.plannerCheckTask = plannerCheckTask;
 window.openTaskSheet = openTaskSheet;
+window.togglePlannerSeries = togglePlannerSeries;
 window.openTaskMoveMenu = openTaskMoveMenu;
 window.deleteTask = deleteTask;
 window.cycleTaskRecurrence = cycleTaskRecurrence;

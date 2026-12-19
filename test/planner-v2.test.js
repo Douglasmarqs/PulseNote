@@ -10,7 +10,7 @@ const html = read("src/index.html");
 const css = read("src/planner-v2.css");
 
 test("Planner: cartão de tarefa com check animado e folha da tarefa", () => {
-  assert.match(app, /function renderPlannerTaskRow\(task\)/);
+  assert.match(app, /function renderPlannerTaskRow\(task, options = \{\}\)/);
   assert.match(app, /class="bp-check pt-check/, "o check mantém .bp-check (faísca do web-motion)");
   assert.match(app, /function plannerCheckTask\(id, button, event\)/);
   assert.match(app, /card\.classList\.add\("is-completing"\)/);
