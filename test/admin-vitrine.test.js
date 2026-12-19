@@ -10,7 +10,7 @@ const html = read("src/console.html");
 
 test("página registrada na área Planos (primeira da área), com script e estilo próprios", () => {
   assert.match(read("src/console/pages.js"), /\{g:"Planos",id:"vitrine",n:"Vitrine e lançamentos",s:"Vitrine",ic:"rocket",k:"t"\},\n \{g:"Planos",id:"planos"/);
-  assert.match(html, /<script defer src="\/src\/console\/money\.js\?v=3"><\/script>\n<script defer src="\/src\/console\/vitrine\.js\?v=2"><\/script>/);
+  assert.match(html, /<script defer src="\/src\/console\/money\.js\?v=4"><\/script>\n<script defer src="\/src\/console\/vitrine\.js\?v=3"><\/script>/);
   assert.match(html, /<link rel="stylesheet" href="\/src\/console-vitrine\.css\?v=1">/);
   assert.match(vitrine, /^V\.vitrine=\(\)=>\{/m);
   assert.match(vitrine, /^V\.vitrine\.after=/m);

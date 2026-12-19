@@ -86,16 +86,43 @@ export function planPriceView(plan, interval = "month") {
 export function maxYearlySavings(plans) {
   return Math.max(0, ...(plans || []).map((plan) => Number(plan.yearlySavingsPct) || 0));
 }
+// "−20%" quando todos economizam igual; "até −20%" quando o desconto varia.
+export function yearlySavingsLabel(plans) {
+  const list = (plans || []).map((plan) => Number(plan.yearlySavingsPct) || 0).filter((value) => value > 0);
+  if (!list.length) return "";
+  return `${new Set(list).size > 1 ? "até " : ""}−${Math.max(...list)}%`;
+}
+
+// Ícone de cada plano (pelo nome; o padrão é a faísca). Usado no seletor e nos cartões.
+const GLYPH_PATHS = {
+  leaf: '<path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"/><path d="M5 19l7-7"/>',
+  spark: '<path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/><path d="M18.5 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
+  heart: '<path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/>',
+  home: '<path d="M4 11l8-6.5 8 6.5"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
+  star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
+};
+export function planGlyphKey(plan) {
+  const key = `${plan?.id || ""} ${plan?.name || ""}`.toLowerCase();
+  if (/casal|duo|dupla/.test(key)) return "heart";
+  if (/fam[ií]lia|casa|family/.test(key)) return "home";
+  if (/parceri|empresa|business|vip/.test(key)) return "star";
+  if (!(Number(plan?.priceCents) || 0) && !(Number(plan?.yearlyPriceCents) || 0)) return "leaf";
+  return "spark";
+}
+export function planGlyph(plan, cls = "pc-i") {
+  return svg(GLYPH_PATHS[planGlyphKey(plan)], cls);
+}
+
 export function hasYearlyOption(plans) {
   return (plans || []).some((plan) => plan.billingInterval !== "year" && Number(plan.yearlyPriceCents) > 0);
 }
 
 export function renderIntervalToggle(plans, interval = "month") {
   if (!hasYearlyOption(plans)) return "";
-  const savings = maxYearlySavings(plans);
+  const savings = yearlySavingsLabel(plans);
   return `<div class="pc-interval" role="radiogroup" aria-label="Ciclo de cobrança">
     <button type="button" role="radio" aria-checked="${interval === "month"}" class="${interval === "month" ? "is-on" : ""}" data-plan-interval="month">Mensal</button>
-    <button type="button" role="radio" aria-checked="${interval === "year"}" class="${interval === "year" ? "is-on" : ""}" data-plan-interval="year">Anual${savings ? `<em>−${savings}%</em>` : ""}</button>
+    <button type="button" role="radio" aria-checked="${interval === "year"}" class="${interval === "year" ? "is-on" : ""}" data-plan-interval="year">Anual${savings ? `<em>${savings}</em>` : ""}</button>
     <i class="pc-interval-pill" aria-hidden="true"></i>
   </div>`;
 }
@@ -124,15 +151,17 @@ export function renderPlanCard(plan, options = {}) {
   return `<article class="${classes}" data-plan-card="${esc(plan.id)}">
     ${plan.badge ? `<span class="pc-badge">${ICON.spark}${esc(plan.badge)}</span>` : ""}
     <header class="pc-head">
-      <span class="pc-dot" aria-hidden="true"></span>
-      <h3 class="pc-name">${esc(plan.name || "Plano")}</h3>
-      ${plan.tagline ? `<p class="pc-tagline">${esc(plan.tagline)}</p>` : plan.description ? `<p class="pc-tagline">${esc(plan.description)}</p>` : ""}
+      <span class="pc-ico" aria-hidden="true">${planGlyph(plan)}</span>
+      <div class="pc-head-t">
+        <h3 class="pc-name">${esc(plan.name || "Plano")}</h3>
+        ${plan.tagline ? `<p class="pc-tagline">${esc(plan.tagline)}</p>` : plan.description ? `<p class="pc-tagline">${esc(plan.description)}</p>` : ""}
+      </div>
     </header>
     <div class="pc-price${price.free ? " is-free" : ""}">
       <strong>${esc(price.main)}</strong>${price.suffix ? `<span>${esc(price.suffix)}</span>` : ""}
     </div>
     <p class="pc-price-note">${esc(price.note)}</p>
-    ${trialDays && trialEligible && !cta.current && !price.free ? `<span class="pc-trial">${ICON.gift}${trialDays} ${trialDays === 1 ? "dia" : "dias"} grátis para testar</span>` : ""}
+    ${trialDays && trialEligible && options.cardTrial !== false && !cta.current && !price.free ? `<span class="pc-trial">${ICON.gift}${trialDays} ${trialDays === 1 ? "dia" : "dias"} grátis para testar</span>` : ""}
     <button type="button" class="pc-cta${plan.highlight ? " is-primary" : ""}" data-plan-choose="${esc(plan.id)}" ${cta.disabled ? "disabled" : ""}>${cta.current ? ICON.check : ""}${esc(cta.label)}</button>
     <ul class="pc-benefits">${benefits.map((item) => `<li><span class="pc-tick">${ICON.check}</span><span>${esc(item)}</span></li>`).join("")}</ul>
   </article>`;

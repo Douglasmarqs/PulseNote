@@ -328,8 +328,14 @@ async function publicBillingState(firebase, user) {
     provider: entitlement.data().provider || entitlement.data().source || null,
     validUntil: entitlement.data().validUntil || null,
     trial: entitlement.data().source === "trial",
+    startedAt: entitlement.data().source === "trial" ? entitlement.data().trialStartedAt || null : null,
     expired: Boolean(entitlement.data().validUntil && saoPauloToday() > entitlement.data().validUntil),
   } : { planId: null, status: "unassigned", provider: null, validUntil: null, trial: false, expired: false };
+  // O que vale para quem está sem plano (e para quem terminou o teste): o app
+  // só fala em "voltar para o plano X" quando é isso mesmo que acontece.
+  const noPlanDoc = config.access?.noPlan === "plan" && config.access.noPlanPlanId
+    ? plansSnapshot.docs.find((entry) => entry.id === config.access.noPlanPlanId && entry.data()?.active !== false) : null;
+  const afterTrial = noPlanDoc ? { mode: "plan", plan: publicPlan(noPlanDoc.id, noPlanDoc.data() || {}, { stripeReady }) } : { mode: "full", plan: null };
   const allCharges = chargesSnapshot.docs.map((entry) => ({ id: entry.id, ...entry.data() }));
   const nowIso = new Date().toISOString();
   // Pix/boleto que a própria pessoa gerou ao assinar não viram "cobrança
@@ -358,7 +364,7 @@ async function publicBillingState(firebase, user) {
       bypass: config.maintenance.allowAdmins !== false && await isAdminUser(db, user) }
     : { enabled: false };
   const manualPayment = config.payment.pixKey ? { pixKey: config.payment.pixKey, pixHolder: config.payment.pixHolder, instructions: config.payment.instructions } : null;
-  return { configured: stripeConfigured(), plans, subscription, charges, maintenance, trialEligible, history, pendingCheckout,
+  return { configured: stripeConfigured(), plans, subscription, afterTrial, charges, maintenance, trialEligible, history, pendingCheckout,
     payment: { online: stripeConfigured(), manual: charges.length ? manualPayment : null, methods: availableMethods(config) } };
 }
 

@@ -69,7 +69,11 @@
   box-shadow: 0 8px 18px -8px var(--pc-a);
 }
 .pc-badge .pc-i { width: 13px; height: 13px; stroke-width: 2; }
-.pc-head { display: grid; gap: 4px; }
+.pc-head { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; gap: 14px; }
+.pc-head-t { display: grid; gap: 3px; min-width: 0; }
+.pc-ico { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 15px; background: var(--pc-a-soft); color: var(--pc-a-ink); }
+.pc-ico .pc-i { width: 23px; height: 23px; stroke-width: 1.9; }
+.is-highlight .pc-ico, .is-current .pc-ico { background: linear-gradient(140deg, var(--pc-a), var(--pc-a2)); color: #fff; box-shadow: 0 8px 18px -8px var(--pc-a); }
 .pc-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(140deg, var(--pc-a), var(--pc-a2)); box-shadow: 0 0 0 4px var(--pc-a-soft); margin-bottom: 8px; }
 .pc-name { margin: 0; font-size: 19px; font-weight: 760; letter-spacing: -.015em; line-height: 1.2; }
 .pc-tagline { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--pc-muted); }
@@ -78,7 +82,7 @@
 .pc-price span { font-size: 14px; font-weight: 600; color: var(--pc-muted); }
 .pc-price.is-free strong { color: var(--pc-text); }
 .is-highlight .pc-price.is-free strong { background: linear-gradient(120deg, var(--pc-a), var(--pc-a2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.pc-price-note { min-height: 18px; margin: 6px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--pc-faint); }
+.pc-card .pc-price-note { min-height: 18px; margin: 6px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--pc-faint); }
 .pc-trial { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; margin-top: 12px; padding: 5px 10px; border-radius: 99px; background: var(--pc-a-soft); color: var(--pc-a-ink); font-size: 12px; font-weight: 700; }
 .pc-trial .pc-i { width: 14px; height: 14px; }
 .pc-cta {
@@ -95,7 +99,7 @@
 .pc-cta:disabled { cursor: default; opacity: .62; }
 .is-current .pc-cta { opacity: 1; border-color: transparent; background: var(--pc-good-soft); color: var(--pc-good); box-shadow: none; }
 .pc-cta .pc-i { width: 17px; height: 17px; }
-.pc-benefits { display: grid; gap: 11px; margin: 20px 0 0; padding: 18px 0 0; border-top: 1px solid var(--pc-line); list-style: none; }
+.pc-card .pc-benefits { display: grid; gap: 11px; margin: 20px 0 0; padding: 18px 0 0; border-top: 1px solid var(--pc-line); list-style: none; }
 .pc-benefits li { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; line-height: 1.4; color: var(--pc-text); }
 .pc-tick { display: grid; place-items: center; flex: none; width: 20px; height: 20px; margin-top: -1px; border-radius: 50%; background: var(--pc-a-soft); color: var(--pc-a-ink); }
 .pc-tick .pc-i { width: 12px; height: 12px; stroke-width: 2.8; }

@@ -166,6 +166,28 @@ test("billing: teste automático só para conta nova, cobranças pendentes e pla
   assert.equal(old.subscription.status, "unassigned", "contas antigas não ganham teste automático");
 });
 
+test("billing: status diz quando o teste começou e o que vale depois dele", async () => {
+  const billing = require("../api/_lib/billing");
+  const db = fakeDb({
+    "adminPlans/pro": { name: "Pro", active: true, priceCents: 2990, visibility: "public", features: { whatsapp: true } },
+    "adminPlans/essencial": { name: "Essencial", active: true, priceCents: 0, visibility: "private" },
+    "adminEntitlements/u1": { planId: "pro", status: "active", source: "trial", trialStartedAt: "2026-06-01", validUntil: "2099-06-07" },
+    "adminEntitlements/u2": { planId: "pro", status: "active", source: "charge", trialStartedAt: "2026-06-01", validUntil: "2099-06-07" },
+    "systemConfig/global": { access: { noPlan: "plan", noPlanPlanId: "essencial" } },
+  });
+  const fb = { firestore: () => db };
+  const trial = await billing.publicBillingState(fb, { uid: "u1" });
+  assert.equal(trial.subscription.trial, true);
+  assert.equal(trial.subscription.startedAt, "2026-06-01");
+  assert.equal(trial.afterTrial.mode, "plan");
+  assert.equal(trial.afterTrial.plan.id, "essencial", "o plano de quem fica sem plano vem mesmo sendo privado");
+  const paid = await billing.publicBillingState(fb, { uid: "u2" });
+  assert.equal(paid.subscription.startedAt, null, "início do teste só aparece em teste");
+  db.docs.set("systemConfig/global", { access: { noPlan: "full" } });
+  const full = await billing.publicBillingState(fb, { uid: "u1" });
+  assert.deepEqual(full.afterTrial, { mode: "full", plan: null }, "acesso completo: nada muda ao fim do teste");
+});
+
 test("Stripe: cobrança avulsa só vira paga com payment_status=paid e libera o plano", async () => {
   const billing = require("../api/_lib/billing");
   const db = fakeDb({ "adminCharges/c1": { uid: "u1", status: "manual_pending", amountCents: 2990, planId: "pro", grantDays: 30 } });
