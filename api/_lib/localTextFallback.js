@@ -290,9 +290,10 @@ function extractTimeFromText(text) {
     return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
   }
 
-  const hOnly = working.match(/\b(?:às|as|a partir das|a partir de)\s*(\d{1,2})\s*h(?:oras)?\b/) ||
+  // "\b" não funciona antes de "à" (letra acentuada não é \w em JS).
+  const hOnly = working.match(/(?<![\p{L}\p{N}])(?:às|as|a partir das|a partir de)\s*(\d{1,2})\s*h(?:oras)?\b/u) ||
     working.match(/\b(\d{1,2})\s*h(?:oras)?\b/) ||
-    working.match(/\b(?:às|as)\s*(\d{1,2})\b(?!\s*\/|\s*de\s)/);
+    working.match(/(?<![\p{L}\p{N}])(?:às|as)\s*(\d{1,2})\b(?!\s*\/|\s*de\s|\s*(?:reais|real|vezes|dias?|%))/u);
   if (hOnly) {
     const h = parseInt(hOnly[1], 10);
     if (h >= 0 && h <= 23) return `${String(h).padStart(2, "0")}:00`;

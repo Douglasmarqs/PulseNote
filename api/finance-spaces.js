@@ -2,6 +2,7 @@
 
 const { createHash, randomUUID } = require("node:crypto");
 const { FieldValue, getFirebaseAdmin } = require("./_lib/firebaseAdmin");
+const { hitRateLimit, sendRateLimited } = require("./_lib/rateLimit");
 const {
   canEditFinanceSpace,
   cleanText,
@@ -194,6 +195,11 @@ module.exports = async (req, res) => {
     }
     const body = bodyOf(req);
     if (!body) return res.status(400).json({ error: "invalid_json" });
+    // Convites mandam e-mail para terceiros: limite mais curto só para eles.
+    const gate = body.action === "invite"
+      ? await hitRateLimit(db, `fsinvite_${decoded.uid}`, { limit: 10, windowMs: 60 * 60 * 1000 })
+      : await hitRateLimit(db, `fspace_${decoded.uid}`, { limit: 60, windowMs: 10 * 60 * 1000 });
+    if (!gate.ok) return sendRateLimited(res, gate);
     const handlers = { create: createSpace, invite: inviteMember, accept: acceptInvite, save: saveSpace, leave: leaveSpace };
     const handler = handlers[body.action];
     if (!handler) return res.status(400).json({ error: "invalid_action" });

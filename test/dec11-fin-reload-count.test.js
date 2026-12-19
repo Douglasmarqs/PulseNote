@@ -15,7 +15,7 @@ test("contagem dos valores: não começa com a abertura na frente e não recome�
   assert.match(motion, /function loadingUp\(\) \{[\s\S]*?appLoadingOverlay[\s\S]*?is-leaving[\s\S]*?\}/);
   assert.match(motion, /const firstVisit = !!section && !enteredSections\.has\(section\) && !loadingUp\(\);/);
   assert.match(motion, /if \(!enteredSections\.has\(section\)\) valuesEnter\(section\);/);
-  assert.match(html, /\/src\/web-motion\.js\?v=33/);
+  assert.match(html, /\/src\/web-motion\.js\?v=34/);
 });
 
 test("320px: Automação, topo de Finanças e Membros sem cortes", () => {

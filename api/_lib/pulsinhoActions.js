@@ -22,7 +22,7 @@ const { findBestMatches } = require("./parseCommandIntent");
 const { guessSpecificCategoryId } = require("./localTextFallback");
 const { learnedCategoryId } = require("./financeCategories");
 const { financeEmoji, cleanFinanceEmoji, guessFinanceEmoji, categoryEmoji } = require("./financeEmoji");
-const { mentionsPriority, twinWithOtherPriority, priorityLabel } = require("./taskPriority");
+const { mentionsPriority, twinWithOtherPriority, priorityLabel, taskTitleKey } = require("./taskPriority");
 const { CHECKLIST_TYPES, normalizeChecklistAction } = require("./checklistActions");
 const { HABIT_TYPES, normalizeHabitAction, applyHabitOp } = require("./habitActions");
 const { readableNotes } = require("./lockedNotes");
@@ -41,7 +41,7 @@ const BROAD_CATEGORY_IDS = new Set(Object.keys(BROAD_TO_SPECIFIC));
 
 const ACTION_TYPES = [
   "add_transaction", "add_task", "add_event", "add_note",
-  "complete_task", "edit_transaction",
+  "complete_task", "edit_task", "edit_transaction",
   "delete_transaction", "delete_task", "delete_note", "delete_event",
   ...CHECKLIST_TYPES,
   ...HABIT_TYPES,
@@ -142,6 +142,54 @@ function reminderLabel(minutes) {
 
 function categoryLabel(categories, id) {
   return asArray(categories).find((c) => c.id === id)?.label || id || "Outros";
+}
+
+// ── Lembretes que se repetem por um período ──
+// "me lembra de tomar o remédio todo dia às 8h por 7 dias" vira UMA série:
+// uma tarefa por dia (assim cada dia tem o seu aviso no horário), todas
+// com o mesmo seriesId. O app mostra a série junta e a prioridade/horário
+// valem para ela inteira. Sem fim ("todo dia"), é uma tarefa recorrente.
+const REPEAT_FREQS = ["diaria", "semanal", "mensal"];
+const SERIES_MAX = 60;
+const REPEAT_LABEL = { diaria: "todo dia", semanal: "toda semana", mensal: "todo mês" };
+
+function stepDate(iso, freq, n) {
+  if (freq === "diaria") return addDays(iso, n);
+  if (freq === "semanal") return addDays(iso, 7 * n);
+  const [y, m, d] = iso.split("-").map(Number);
+  const target = new Date(Date.UTC(y, m - 1 + n, 1));
+  const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(d, last));
+  return target.toISOString().slice(0, 10);
+}
+
+// Datas da série a partir da primeira: até "until" (inclusive) ou "count" vezes.
+function seriesDates(start, freq, { until = "", count = 0 } = {}) {
+  if (!validIsoDate(start) || !REPEAT_FREQS.includes(freq)) return [];
+  const limit = validIsoDate(until) && until >= start ? until : "";
+  const total = Number.isInteger(count) && count > 0 ? Math.min(count, SERIES_MAX) : 0;
+  if (!limit && !total) return [];
+  const cap = addDays(start, 366);
+  const dates = [];
+  for (let i = 0; dates.length < SERIES_MAX; i += 1) {
+    const date = stepDate(start, freq, i);
+    if (date > cap || (limit && date > limit) || (total && dates.length >= total)) break;
+    dates.push(date);
+  }
+  return dates;
+}
+
+function shortDate(iso) {
+  const [, m, d] = String(iso).split("-");
+  return `${d}/${m}`;
+}
+
+// Tarefas abertas que são "a mesma coisa": a mesma série ou o mesmo nome.
+function sameTaskGroup(tasks, task) {
+  const open = asArray(tasks).filter((item) => item && item.status !== "Concluida" && item.status !== "Cancelada");
+  if (task?.seriesId) return open.filter((item) => item.seriesId === task.seriesId);
+  const key = taskTitleKey(task?.title);
+  return key ? open.filter((item) => taskTitleKey(item.title) === key) : [task];
 }
 
 // ── Resolução de alvos (tarefa/nota/compromisso/lançamento) ──
@@ -285,24 +333,43 @@ function normalizeAction(raw, ctx) {
       dueDate = ctx.nowTime && dueTime <= ctx.nowTime ? addDays(today, 1) : today;
     }
     const reminder = reminderMinutes(raw.reminderMinutes, 15);
-    const priority = ["Baixa", "Media", "Alta", "Urgente"].includes(raw.priority) ? raw.priority : "Media";
+    // Sem prioridade na frase: cria como Média e pergunta qual é (o app
+    // mostra os botões; o WhatsApp pergunta por mensagem). Um palpite da IA
+    // não conta — quem decide é a pessoa.
+    const askPriority = !mentionsPriority(`${ctx.rawMessage || ""} ${raw.title || ""}`);
+    const priority = !askPriority && ["Baixa", "Media", "Alta", "Urgente"].includes(raw.priority) ? raw.priority : "Media";
+    const freq = REPEAT_FREQS.includes(raw.repeat) ? raw.repeat : "";
+    if (freq && !dueDate) dueDate = today;
+    // "todo dia às 8h" pedido às 10h: a primeira vez é amanhã, não hoje já vencido.
+    if (freq && dueDate === today && dueTime && ctx.nowTime && dueTime <= ctx.nowTime) dueDate = stepDate(today, freq, 1);
+    const dates = freq ? seriesDates(dueDate, freq, { until: raw.repeatUntil, count: Number(raw.repeatCount) }) : [];
     const record = {
       id: makeId(), title, status: "Pendente", priority, dueDate, createdAt: today, completedAt: "",
-      dueTime, reminder, sourceNoteId: "", subtasks: [], recurrence: null, ...origin,
+      dueTime, reminder, sourceNoteId: "", subtasks: [],
+      // Repete sem fim: uma tarefa recorrente (a próxima nasce ao concluir).
+      recurrence: freq && dates.length < 2 ? freq : null, ...origin,
     };
-    const when = formatWhen(dueDate, dueTime, today);
-    // Sem prioridade na frase: cria como Média e pergunta qual é (o app
-    // mostra os botões; o WhatsApp pergunta por mensagem).
-    const askPriority = !mentionsPriority(`${ctx.rawMessage || ""} ${raw.title || ""}`);
+    let series = null;
+    if (dates.length >= 2) {
+      const seriesId = `sr_${makeId()}`;
+      series = dates.map((date, index) => ({
+        ...record, id: index ? makeId() : record.id, dueDate: date,
+        seriesId, seriesIndex: index + 1, seriesTotal: dates.length, seriesFreq: freq,
+      }));
+      Object.assign(record, series[0]);
+    }
+    const when = series
+      ? `${REPEAT_LABEL[freq]}${dueTime ? ` às ${dueTime}` : ""}, de ${formatWhen(dates[0], "", today)} a ${shortDate(dates[dates.length - 1])} · ${dates.length} vezes`
+      : `${formatWhen(dueDate, dueTime, today)}${record.recurrence ? ` · repete ${REPEAT_LABEL[freq]}` : ""}`;
     // Já existe a mesma tarefa com outra prioridade: o app/WhatsApp
     // pergunta se mantém as duas ou exclui a outra.
     const twin = askPriority ? null : twinWithOtherPriority(state.tasks, record);
     return {
       ok: true,
       action: {
-        type, risk: "auto", record, askPriority,
+        type, risk: "auto", record, askPriority, ...(series ? { series } : {}),
         ...(twin ? { twin: { id: twin.id, title: twin.title, priority: twin.priority || "Media", priorityLabel: priorityLabel(twin.priority) } } : {}),
-        summary: `📋 Tarefa “${title}”${when ? ` — ${when}` : ""}${dueTime ? ` (${reminderLabel(reminder)})` : ""}${priority === "Alta" || priority === "Urgente" ? " · prioridade alta" : ""}`,
+        summary: `${series ? "🔁 Lembrete" : "📋 Tarefa"} “${title}”${when ? ` — ${when}` : ""}${dueTime ? ` (${reminderLabel(reminder)})` : ""}${priority === "Alta" || priority === "Urgente" ? ` · prioridade ${priorityLabel(priority).toLowerCase()}` : ""}`,
       },
     };
   }
@@ -351,6 +418,58 @@ function normalizeAction(raw, ctx) {
         patch: { status: "Concluida", completedAt: today },
         previous: { status: task.status || "Pendente", completedAt: task.completedAt || "" },
         summary: `✅ Tarefa concluída: “${itemTitle("task", task)}”`,
+      },
+    };
+  }
+
+  // Mudar uma tarefa/lembrete que JÁ existe (nunca cria outra): prioridade,
+  // nome, horário, antecedência ou dia. Prioridade, nome, horário e aviso
+  // valem para o grupo inteiro (mesma série ou mesmo nome); o dia só para
+  // a tarefa apontada.
+  if (type === "edit_task") {
+    const found = resolveTarget("task", raw, state, { onlyOpen: true });
+    let group = [];
+    if (found.status === "unique") group = sameTaskGroup(state.tasks, found.item);
+    else if (found.status === "ambiguous") {
+      const keys = new Set(found.items.map((item) => item.seriesId || taskTitleKey(item.title)));
+      if (keys.size !== 1) return { ok: false, ask: ambiguityQuestion("uma tarefa", found.items, "task") };
+      group = sameTaskGroup(state.tasks, found.items[0]);
+    }
+    if (!group.length) return { ok: false, ask: "Não achei essa tarefa entre as pendentes. Como ela se chama?" };
+    const main = found.status === "unique" ? found.item : group[0];
+    const patch = {};
+    if (["Baixa", "Media", "Alta", "Urgente"].includes(raw.priority)) patch.priority = raw.priority;
+    const newTitle = raw.query || raw.targetId ? capitalize(cleanText(raw.title, 140)) : "";
+    if (newTitle && taskTitleKey(newTitle) !== taskTitleKey(main.title)) patch.title = newTitle;
+    const time = validTime(raw.time);
+    if (time) patch.dueTime = time;
+    if (raw.noReminder === true) patch.reminder = "none";
+    else if (raw.reminderMinutes !== undefined && raw.reminderMinutes !== null && raw.reminderMinutes !== "") {
+      const minutes = reminderMinutes(raw.reminderMinutes, -1);
+      if (minutes >= 0) patch.reminder = minutes;
+    }
+    const date = validIsoDate(raw.date);
+    if (!Object.keys(patch).length && !date) return { ok: false, ask: `O que você quer mudar em “${itemTitle("task", main)}”? (prioridade, horário, dia ou nome)` };
+    const targets = group.filter((item) => Object.keys(patch).some((key) => (item[key] ?? "") !== patch[key]) || (date && item.id === main.id));
+    if (!targets.length) {
+      return { ok: false, ask: `“${itemTitle("task", main)}” já está assim${patch.priority ? ` (prioridade ${priorityLabel(patch.priority)})` : ""}.` };
+    }
+    const perTarget = Object.fromEntries(targets.map((item) => [item.id, { ...patch, ...(date && item.id === main.id ? { dueDate: date } : {}) }]));
+    const previous = Object.fromEntries(targets.map((item) => [item.id, Object.fromEntries(Object.keys(perTarget[item.id]).map((key) => [key, item[key] ?? ""]))]));
+    const changes = [
+      patch.priority && `prioridade ${priorityLabel(patch.priority)}`,
+      patch.title && `nome “${patch.title}”`,
+      patch.dueTime && `horário ${patch.dueTime}`,
+      patch.reminder === "none" ? "sem aviso" : patch.reminder !== undefined && reminderLabel(patch.reminder),
+      date && `dia ${formatWhen(date, "", today)}`,
+    ].filter(Boolean).join(", ");
+    const many = targets.length > 1 ? ` (${targets.length} lembretes)` : "";
+    return {
+      ok: true,
+      action: {
+        type, risk: "auto", targetId: main.id, targetIds: targets.map((item) => item.id), targetTitle: itemTitle("task", main),
+        patches: perTarget, previous,
+        summary: `✏️ “${itemTitle("task", main)}”${many}: ${changes}`,
       },
     };
   }
@@ -431,7 +550,7 @@ function normalizeActions(rawActions, ctx) {
 // ── Aplicação no estado (servidor/WhatsApp) ──
 const COLLECTION = {
   add_transaction: "finances", add_task: "tasks", add_event: "events", add_note: "notes",
-  complete_task: "tasks", edit_transaction: "finances",
+  complete_task: "tasks", edit_task: "tasks", edit_transaction: "finances",
   delete_transaction: "finances", delete_task: "tasks", delete_note: "notes", delete_event: "events",
   add_checklist: "notes", append_checklist_items: "notes", check_checklist_items: "notes", remove_checklist_items: "notes",
   add_habit: "habits", check_habit: "habits", edit_habit: "habits",
@@ -443,10 +562,26 @@ function applyActionToState(state, action) {
   const list = Array.isArray(state[key]) ? state[key] : (state[key] = []);
   if (action.type.startsWith("add_")) {
     if (list.some((item) => item?.id === action.record.id)) return { ok: true, record: action.record, duplicate: true };
+    // Série de lembretes: entra inteira, na ordem das datas.
+    if (Array.isArray(action.series) && action.series.length) {
+      list.unshift(...action.series.map((item) => ({ ...item })));
+      return { ok: true, record: action.record };
+    }
     // Compromissos entram no fim (mesmo padrão do app); o resto no topo.
     if (action.type === "add_event") list.push({ ...action.record });
     else list.unshift({ ...action.record });
     return { ok: true, record: action.record };
+  }
+  // Edição em grupo (série/mesmo nome): cada tarefa com o seu ajuste.
+  if (action.patches && typeof action.patches === "object") {
+    let first = null;
+    for (const [id, patch] of Object.entries(action.patches)) {
+      const at = list.findIndex((item) => item?.id === id);
+      if (at < 0) continue;
+      list[at] = { ...list[at], ...patch };
+      if (!first) first = list[at];
+    }
+    return first ? { ok: true, record: first } : { ok: false, missing: true };
   }
   const index = list.findIndex((item) => item?.id === action.targetId);
   if (index < 0) return { ok: false, missing: true };
@@ -472,6 +607,8 @@ function serializeAction(action) {
   if (action.record) base.record = action.record;
   if (action.targetId) Object.assign(base, { targetId: action.targetId, targetTitle: action.targetTitle });
   if (action.patch) Object.assign(base, { patch: action.patch, previous: action.previous });
+  if (action.patches) Object.assign(base, { patches: action.patches, targetIds: action.targetIds, previous: action.previous });
+  if (action.series) base.series = action.series;
   if (action.lowConfidence) Object.assign(base, { lowConfidence: true, categoryAlternatives: action.categoryAlternatives || [] });
   if (action.askPriority) base.askPriority = true;
   if (action.twin) base.twin = action.twin;
@@ -510,4 +647,6 @@ module.exports = {
   parseAmount,
   money,
   addDays,
+  seriesDates,
+  sameTaskGroup,
 };

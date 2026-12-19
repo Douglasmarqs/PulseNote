@@ -43,10 +43,20 @@ function isOpenTask(task) {
 }
 
 // Outras tarefas pendentes com o mesmo nome (a mais recente primeiro).
+// Os outros dias da MESMA série de lembretes não contam como repetidas.
 function findTaskTwins(tasks, task) {
   const key = taskTitleKey(task?.title);
   if (!key) return [];
-  return (Array.isArray(tasks) ? tasks : []).filter((item) => item && item.id !== task.id && isOpenTask(item) && taskTitleKey(item.title) === key);
+  return (Array.isArray(tasks) ? tasks : []).filter((item) => item && item.id !== task.id && isOpenTask(item)
+    && !(task.seriesId && item.seriesId === task.seriesId) && taskTitleKey(item.title) === key);
+}
+
+// A tarefa e os outros dias da mesma série (para mudar a prioridade de
+// todos de uma vez). Sem série, só ela.
+function taskSeriesMembers(tasks, task) {
+  if (!task) return [];
+  if (!task.seriesId) return [task];
+  return (Array.isArray(tasks) ? tasks : []).filter((item) => item && (item.id === task.id || (item.seriesId === task.seriesId && isOpenTask(item))));
 }
 
 // A gêmea que importa: mesma tarefa com OUTRA prioridade.
@@ -58,4 +68,4 @@ function priorityLabel(priority) {
   return PRIORITY_LABELS[priority] || "Média";
 }
 
-module.exports = { PRIORITIES, PRIORITY_LABELS, mentionsPriority, parsePriorityReply, taskTitleKey, findTaskTwins, twinWithOtherPriority, priorityLabel };
+module.exports = { PRIORITIES, PRIORITY_LABELS, mentionsPriority, parsePriorityReply, taskTitleKey, findTaskTwins, taskSeriesMembers, twinWithOtherPriority, priorityLabel };

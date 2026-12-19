@@ -846,3 +846,68 @@ button.hb-day { cursor: pointer; }
 @media (min-width: 761px) and (max-width: 900px) {
   #plannerView .bp-tabs.planner-tabs button { gap: 5px !important; padding: 0 6px !important; font-size: 13px !important; }
 }
+
+/* ── Lembrete que se repete: uma linha só ─────────────────────────────
+   Próxima vez + ritmo ("Todo dia · 08:00"), faixa com um ponto por dia
+   (feito, perdido, hoje, próximo) e um painel que abre com todos os dias. */
+.pt-series { color: var(--bd-primary-ink, var(--bd-primary)); font-weight: 600; }
+.pt-series .i { width: 12px; height: 12px; }
+.pt-strip { display: flex; align-items: center; gap: 10px; min-width: 0; margin-top: 2px; }
+.pt-strip-dots { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.pt-strip-dots i { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--bd-text) 12%, transparent); transition: background-color .3s ease, transform .3s var(--pv-spring); }
+.pt-strip-dots i.is-done { background: var(--bd-green); }
+.pt-strip-dots i.is-missed { background: color-mix(in srgb, var(--bd-red) 55%, transparent); }
+.pt-strip-dots i.is-today, .pt-strip-dots i.is-next { background: transparent; box-shadow: inset 0 0 0 2px var(--bd-primary); transform: scale(1.12); }
+.pt-strip-bar { flex: 0 0 64px; height: 5px; overflow: hidden; border-radius: 99px; background: color-mix(in srgb, var(--bd-text) 12%, transparent); }
+.pt-strip-bar i { display: block; height: 100%; border-radius: inherit; background: var(--bd-green); transition: width .4s var(--pv-ease); }
+.pt-strip-cap { min-width: 0; overflow: hidden; font-size: 11.5px; color: var(--bd-text-3); white-space: nowrap; text-overflow: ellipsis; }
+
+.pt-series-toggle { display: inline-flex; align-items: center; gap: 4px; align-self: start; min-height: 32px; margin: -2px 0 0; padding: 0 6px 0 9px; border: 1px solid var(--bd-line); border-radius: 99px; background: var(--bd-surface, transparent); color: var(--bd-text-2); font: inherit; font-size: 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .2s ease, border-color .2s ease; }
+.pt-series-toggle::before { content: ""; position: absolute; inset: -6px; }
+.pt-series-toggle { position: relative; }
+.pt-series-pos { font-variant-numeric: tabular-nums; color: var(--bd-text-3); }
+.pt-series-pos b { color: var(--bd-text); font-weight: 700; }
+.pt-series-caret { display: grid; place-items: center; width: 18px; height: 18px; transition: transform .32s var(--pv-ease); }
+.pt-series-caret .i { width: 14px; height: 14px; }
+.pt-card.is-expanded .pt-series-caret { transform: rotate(180deg); }
+.pt-card.is-expanded .pt-series-toggle { border-color: color-mix(in srgb, var(--bd-primary) 40%, var(--bd-line)); background: color-mix(in srgb, var(--bd-primary) 8%, transparent); }
+.pt-series-toggle:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--bd-focus); }
+@media (hover: hover) and (pointer: fine) { .pt-series-toggle:hover { border-color: color-mix(in srgb, var(--bd-primary) 35%, var(--bd-line)); } }
+
+/* Painel: abre medindo a própria altura (0fr → 1fr), sem pular. */
+.pt-series-panel { grid-column: 2 / -1; display: grid; grid-template-rows: 0fr; margin-top: -6px; transition: grid-template-rows .34s var(--pv-ease), margin-top .34s var(--pv-ease); }
+.pt-series-inner { min-height: 0; overflow: hidden; }
+.pt-card.is-expanded .pt-series-panel { grid-template-rows: 1fr; margin-top: 0; }
+.pt-series-days { display: flex; gap: 6px; padding: 2px 2px 4px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; scroll-snap-type: x proximity; opacity: 0; transform: translateY(-4px); transition: opacity .22s ease, transform .3s var(--pv-ease); }
+.pt-series-days::-webkit-scrollbar { display: none; }
+.pt-card.is-expanded .pt-series-days { opacity: 1; transform: none; transition-delay: .06s; }
+.pt-day { position: relative; flex: none; display: grid; justify-items: center; gap: 1px; width: 44px; padding: 6px 0 7px; border: 1px solid var(--bd-line); border-radius: 12px; background: var(--bd-surface, transparent); color: var(--bd-text-2); font: inherit; scroll-snap-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .18s ease, border-color .2s ease; }
+.pt-day:active { transform: scale(.94); }
+.pt-day small { font-size: 10.5px; font-weight: 600; letter-spacing: .01em; color: var(--bd-text-3); }
+.pt-day b { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--bd-text); }
+.pt-day-mark { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; }
+.pt-day-mark .i { width: 10px; height: 10px; stroke-width: 3; }
+.pt-day.is-done { border-color: color-mix(in srgb, var(--bd-green) 35%, var(--bd-line)); background: color-mix(in srgb, var(--bd-green) 8%, transparent); }
+.pt-day.is-done .pt-day-mark { background: var(--bd-green); color: #fff; }
+.pt-day.is-missed .pt-day-mark { background: color-mix(in srgb, var(--bd-red) 16%, transparent); color: var(--bd-red); }
+.pt-day.is-missed b { color: var(--bd-text-3); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.pt-day.is-today { border-color: var(--bd-primary); background: color-mix(in srgb, var(--bd-primary) 10%, transparent); }
+.pt-day.is-today small { color: var(--bd-primary-ink, var(--bd-primary)); }
+.pt-day.is-today .pt-day-mark, .pt-day.is-next .pt-day-mark { box-shadow: inset 0 0 0 2px var(--bd-primary); }
+.pt-day.is-later .pt-day-mark { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--bd-text) 18%, transparent); }
+.pt-day:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--bd-focus); }
+@media (prefers-reduced-motion: reduce) {
+  .pt-series-panel, .pt-series-days, .pt-series-caret, .pt-strip-dots i { transition: none; }
+}
+/* O botão "3/7" fica no canto do título: a faixa e os chips usam a largura toda. */
+.pt-card.is-series { grid-template-columns: auto minmax(0, 1fr); }
+.pt-card.is-series .pt-series-toggle { position: absolute; top: 9px; right: 6px; margin: 0; }
+.pt-card.is-series .pt-title { max-width: calc(100% - 66px); }
+.pt-card.is-series .pt-series-panel { grid-column: 2 / -1; }
+/* Folha da tarefa de uma série */
+.pt-sec--series .pt-series-days { opacity: 1; transform: none; margin: 2px -2px 0; }
+.pt-day.is-current { box-shadow: 0 0 0 2px var(--bd-primary); }
+.pt-sec-note { margin: 2px 0 0; font-size: 12px; line-height: 1.45; color: var(--bd-text-3); }
+.pt-sheet-foot.is-series { flex-wrap: wrap; }
+.pt-sheet-foot.is-series [data-ts-edit] { flex-basis: 100%; }
+.pt-sheet-foot.is-series .is-danger { flex: 1 1 0; }

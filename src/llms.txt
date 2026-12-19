@@ -1,0 +1,20 @@
+# PulseNote
+
+> PulseNote é um app brasileiro de produtividade pessoal que junta tarefas, lembretes, notas, hábitos e finanças num só lugar, com o Pulsinho — um copiloto de IA que entende texto, voz e mensagens do WhatsApp. Funciona no navegador e pode ser instalado como app (PWA). Uso pessoal, em casal, em família ou na empresa.
+
+## Páginas públicas
+
+- [Entrar ou criar conta](https://pulse-note-5erj.vercel.app/login): acesso ao app, com e-mail e senha ou Google.
+- [Privacidade e Termos de Uso](https://pulse-note-5erj.vercel.app/privacy): dados coletados, uso de IA, WhatsApp, pagamentos, segurança, direitos pela LGPD, reembolso e cookies.
+
+## O que o app faz
+
+- Planner: tarefas com data, horário, prioridade e lembretes (inclusive repetidos por um período), hábitos e calendário.
+- Notas: texto formatado, listas, checklist, pastas e notas trancadas com senha.
+- Finanças: receitas, despesas, cartões e parcelas, orçamentos por categoria e relatório mensal.
+- Pulsinho: cria tarefas, lançamentos e notas a partir de frases naturais no app ou no WhatsApp.
+
+## Observações
+
+- O conteúdo dos usuários é privado e não fica disponível publicamente.
+- Área administrativa e APIs não são públicas.

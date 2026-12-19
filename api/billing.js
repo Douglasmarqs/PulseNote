@@ -1,6 +1,7 @@
 "use strict";
 
 const { getAdmin } = require("./_lib/admin");
+const { hitRateLimit, sendRateLimited } = require("./_lib/rateLimit");
 const { requireUser, publicBillingState, createCheckout, createChargeCheckout, createPortal, createPixPayment, createBoletoCheckout, chargeStatus } = require("./_lib/billing");
 
 module.exports = async function billingApi(req, res) {
@@ -11,6 +12,11 @@ module.exports = async function billingApi(req, res) {
     const firebase = getAdmin();
     const user = await requireUser(req, firebase);
     const action = String(req.query?.action || "status");
+    // Ações que criam sessão na Stripe/Pix: no máximo 12 a cada 10 minutos.
+    if (req.method === "POST") {
+      const gate = await hitRateLimit(firebase.firestore(), `billing_${user.uid}`, { limit: 12, windowMs: 10 * 60 * 1000 });
+      if (!gate.ok) return sendRateLimited(res, gate);
+    }
     let result;
     if (req.method === "GET" && action === "status") result = await publicBillingState(firebase, user);
     else if (req.method === "POST" && action === "checkout") result = await createCheckout(firebase, user, req.body?.planId, req.body?.interval === "year" ? "year" : "month");

@@ -419,8 +419,14 @@ function buildBrainContext(state, { now, workspaceId, workspaceName = "", lastFi
   const pending = tasks
     .filter((t) => t && t.status !== "Concluida" && t.status !== "Cancelada")
     .sort((a, b) => String(a.dueDate || "9999").localeCompare(String(b.dueDate || "9999")))
+    // Lembretes de uma mesma série aparecem uma vez só (o próximo), com
+    // quantos ainda faltam — a IA trata a série como uma coisa só.
+    .filter((t, i, list) => !t.seriesId || list.findIndex((o) => o.seriesId === t.seriesId) === i)
     .slice(0, 30)
-    .map(({ id, title, dueDate, dueTime, priority }) => ({ id, title: String(title || "").slice(0, 100), dueDate: dueDate || "", dueTime: dueTime || "", priority }));
+    .map(({ id, title, dueDate, dueTime, priority, seriesId, seriesFreq, recurrence }) => ({
+      id, title: String(title || "").slice(0, 100), dueDate: dueDate || "", dueTime: dueTime || "", priority: priority || "Media",
+      ...(seriesId ? { repete: { como: seriesFreq || "diaria", restantes: tasks.filter((o) => o?.seriesId === seriesId && o.status !== "Concluida" && o.status !== "Cancelada").length } } : recurrence ? { repete: { como: recurrence, semFim: true } } : {}),
+    }));
 
   const recentFinance = lastFinanceEntry && Date.now() - Date.parse(lastFinanceEntry.createdAt || 0) < 30 * 60 * 1000
     ? { id: lastFinanceEntry.id, description: lastFinanceEntry.description, amount: lastFinanceEntry.amount, date: lastFinanceEntry.date, category: lastFinanceEntry.category }
@@ -503,7 +509,10 @@ O QUE VOCÊ FAZ
 
 QUANDO CRIAR AÇÕES
 • add_transaction: gasto ou receita que JÁ aconteceu ("gastei", "paguei", "comprei", "recebi", "ganhei", "caiu o salário", "35 de uber"). Perguntas ("posso gastar 50?", "quanto gastei?") e planos ("vou comprar") NÃO são lançamentos.
-• add_task: algo a fazer ou lembrar ("me lembra de...", "preciso...", "tenho que...", "cria uma tarefa"). Um "lembrete" é uma tarefa com data/hora: se a pessoa disser "me lembra às 15h", use time "15:00" e reminderMinutes 0 (avisar na hora). Sem pedido de antecedência, reminderMinutes 15.
+• add_task: algo a fazer ou lembrar ("me lembra de...", "preciso...", "tenho que...", "cria uma tarefa"). Um "lembrete" é uma tarefa com data/hora: se a pessoa disser "me lembra às 15h", use time "15:00" e reminderMinutes 0 (avisar na hora). Sem pedido de antecedência, reminderMinutes 15. Prioridade só quando a pessoa disser ("urgente", "importante", "sem pressa"); sem isso, NÃO mande priority — o sistema pergunta.
+  – Lembrete que se repete: UMA ação add_task com repeat ("diaria" | "semanal" | "mensal") e o fim em repeatUntil (YYYY-MM-DD) ou repeatCount (quantas vezes). "todo dia às 8h por uma semana" → repeat "diaria", repeatCount 7; "toda segunda até o fim do mês" → date = a próxima segunda, repeat "semanal", repeatUntil = último dia do mês; "todo dia" sem fim → só repeat "diaria". NUNCA crie várias add_task para a mesma coisa em dias diferentes.
+• edit_task: mudar uma tarefa/lembrete que JÁ EXISTE em tarefasPendentes — prioridade ("muda a prioridade do remédio pra alta", "deixa os lembretes da academia como urgente"), horário, antecedência do aviso (reminderMinutes; noReminder true tira o aviso), dia (date) ou nome (title = nome novo). query = nome atual (ou targetId). Mande só o que muda. Uma série (repete) é mudada inteira. NUNCA use add_task para mudar algo que já existe — isso duplicaria o lembrete.
+  – Resposta curta à pergunta de prioridade que o sistema acabou de fazer ("alta", "pode ser urgente") é edit_task na tarefa recém-criada.
 • add_event: compromisso com dia marcado (reunião, consulta, aniversário, viagem, aula). Sem data clara, pergunte a data em vez de criar.
 • add_note: guardar uma informação/ideia ("anota que...", "anota: ...", "salva isso", "guarda essa ideia"). Em "content" coloque o texto que a pessoa quer guardar exatamente com as palavras dela (sem o "anota:"); em "title", um rótulo curto de 2 a 6 palavras.
 • METAS: o app não tem mais "metas com etapas". Meta de dinheiro ("juntar 5 mil pra viagem", "quanto falta da minha meta?") fica em Finanças → Controle → Metas financeiras: responda por financas.metasFinanceiras e, para criar uma nova, diga que é por lá (você não cria). Meta de algo que se repete ("ler mais", "treinar 3x por semana", "beber mais água") vira hábito: ofereça ou crie add_habit.
@@ -543,7 +552,8 @@ emoji: em add_transaction, UM emoji do que foi comprado/recebido, pelo sentido d
 date: YYYY-MM-DD resolvendo datas relativas a partir de hoje (${now.today}); lançamentos sem data = hoje; "sexta" = a próxima sexta
 time: HH:MM em 24h
 reminderMinutes: minutos de antecedência do aviso (0 = na hora)
-priority: "Baixa" | "Media" | "Alta"
+priority: "Baixa" | "Media" | "Alta" | "Urgente"
+repeat: "diaria" | "semanal" | "mensal" (lembrete que se repete); repeatUntil: YYYY-MM-DD do último; repeatCount: quantas vezes
 location: local do compromisso
 target: quantidade por dia de um hábito de contar (8 copos)
 items: lista de itens da checklist (um texto por item)
@@ -576,6 +586,8 @@ FORMATO DE SAÍDA — responda APENAS com um JSON válido:
 EXEMPLOS (hoje = ${now.today})
 "gastei 32 no ifood" → {"reply":"Registrado! Bom apetite 😋","actions":[{"type":"add_transaction","amount":32,"transactionType":"despesa","categoryId":"alimentacao","title":"iFood","date":"${now.today}","categoryConfidence":"alta","emoji":"🛵"}],"followUps":["Quanto já gastei com delivery?"],"navigationTarget":null}
 "me lembra de ligar pro dentista amanhã às 10" → {"reply":"Pode deixar, eu te lembro!","actions":[{"type":"add_task","title":"Ligar para o dentista","date":"${addDays(now.today, 1)}","time":"10:00","reminderMinutes":0}],"followUps":[],"navigationTarget":null}
+"me lembra de tomar o remédio todo dia às 8h pelos próximos 5 dias" → {"reply":"Combinado, te lembro todo dia!","actions":[{"type":"add_task","title":"Tomar o remédio","date":"${now.today}","time":"08:00","reminderMinutes":0,"repeat":"diaria","repeatCount":5}],"followUps":[],"navigationTarget":null}
+"muda a prioridade do remédio pra urgente" → {"reply":"Feito!","actions":[{"type":"edit_task","query":"Tomar o remédio","priority":"Urgente"}],"followUps":[],"navigationTarget":null}
 "quanto posso gastar essa semana?" → resposta usando margemDiaria/margemSeguraParaGastar do contexto, sem ações.
 "me explica o que é CDI" → explicação curta e clara, sem ações.
 "minhas tarefas" → {"reply":"Você tem 3 tarefas pendentes:\n• Enviar proposta — hoje\n• ...","actions":[],"lookups":[],"followUps":["Me ajuda a priorizar?"],"navigationTarget":"planner"}
@@ -600,7 +612,8 @@ const GEMINI_SCHEMA = {
           amount: { type: "number" }, transactionType: { type: "string", enum: ["despesa", "receita"] },
           categoryId: { type: "string" }, categoryConfidence: { type: "string", enum: ["alta", "baixa"] },
           date: { type: "string" }, time: { type: "string" }, reminderMinutes: { type: "integer" },
-          priority: { type: "string", enum: ["Baixa", "Media", "Alta"] }, location: { type: "string" },
+          priority: { type: "string", enum: ["Baixa", "Media", "Alta", "Urgente"] }, location: { type: "string" },
+          repeat: { type: "string", enum: ["diaria", "semanal", "mensal"] }, repeatUntil: { type: "string" }, repeatCount: { type: "integer" },
           target: { type: "number" }, value: { type: "number" }, mode: { type: "string", enum: ["delta", "absolute"] },
           targetId: { type: "string" }, query: { type: "string" },
           items: { type: "array", items: { type: "string" } }, done: { type: "boolean" }, all: { type: "boolean" },
