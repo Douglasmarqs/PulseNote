@@ -38,7 +38,7 @@ test("relatório: resumo do mês e 3 aprendizados sobre assuntos diferentes", ()
   assert.equal(report.insights.length, 3);
   const [first, ...rest] = report.insights;
   assert.equal(first.title, "Restaurante/Delivery subiu 105%");
-  assert.equal(first.text, "Foram R$ 1.230, contra a média de R$ 600 — R$ 630 a mais.");
+  assert.equal(first.text, "Foram R$ 1.230, contra a média de R$ 600, R$ 630 a mais.");
   assert.deepEqual(first.compare, { label: "nov", value: 1230, baseLabel: "média", base: 600 });
   // O limite estourado também é de Restaurante: cede lugar a outro assunto.
   assert.ok(!rest.some((item) => item.id.startsWith("budgets:over:alimentacao")));

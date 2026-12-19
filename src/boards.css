@@ -399,13 +399,13 @@ body.bd::before { display: none !important; }
 .bd-confirm-rows .row b { margin-left: auto; font-weight: 600; color: var(--bd-text); text-align: right; }
 .bd-confirm-actions { display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; }
 .bd-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; padding: 0 14px; border: 1px solid var(--bd-line-strong); border-radius: 11px; background: var(--bd-card-2); color: var(--bd-text); font-size: 13px; font-weight: 600; }
-.bd-btn--primary { border-color: transparent; background: linear-gradient(135deg, #5b4ff5, #4d40f9); color: #fff; box-shadow: 0 10px 20px -10px rgba(77,64,249,.7); }
+.bd-btn--primary { border-color: transparent; background: #5046f7; color: #fff; box-shadow: 0 10px 20px -10px rgba(77,64,249,.7); }
 .bd-btn .i { width: 16px; height: 16px; stroke-width: 2.2; }
 .bd-chat-form { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 6px 6px 6px 14px; border: 1px solid var(--bd-line-strong); border-radius: 13px; background: var(--bd-input); }
 .bd-chat-form:focus-within { box-shadow: var(--bd-focus); border-color: var(--bd-primary); }
 .bd-chat-form input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--bd-text); font: inherit; font-size: 13px; }
 .bd-chat-form input::placeholder { color: var(--bd-text-3); }
-.bd-send { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; background: linear-gradient(135deg, #5b4ff5, #4d40f9); color: #fff; }
+.bd-send { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; background: #5046f7; color: #fff; }
 .bd-send .i { width: 16px; height: 16px; }
 
 /* ---------- Barra inferior (mobile) ---------- */
@@ -478,7 +478,7 @@ body.bd::before { display: none !important; }
   .bd-tab .bd-tab-icon { display: grid; place-items: center; width: 24px; height: 24px; }
   .bd-tab .bd-tab-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   .bd-tab.active { color: var(--bd-primary-ink); font-weight: 650; }
-  .bd-tab-fab { justify-self: center; display: grid; place-items: center; width: 52px; height: 52px; margin-top: -22px; border: 0; border-radius: 50%; background: linear-gradient(135deg, #6a5cff, #4d40f9); color: #fff; box-shadow: 0 12px 24px -8px rgba(77,64,249,.75), 0 0 0 5px color-mix(in srgb, var(--bd-bg) 92%, transparent); }
+  .bd-tab-fab { justify-self: center; display: grid; place-items: center; width: 52px; height: 52px; margin-top: -22px; border: 0; border-radius: 50%; background: #5046f7; color: #fff; box-shadow: 0 12px 24px -8px rgba(77,64,249,.75), 0 0 0 5px color-mix(in srgb, var(--bd-bg) 92%, transparent); }
 }
 
 /* ==========================================================================
@@ -743,7 +743,7 @@ body.bdo-open { overflow: hidden; }
 .modal-backdrop .segmented button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--bd-text-2); font-size: 13px; font-weight: 550; }
 .modal-backdrop .segmented button.active { background: var(--bd-seg-active); color: var(--bd-seg-active-ink); font-weight: 650; }
 .modal-backdrop .segmented button[hidden] { display: none; }
-.modal-backdrop .primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: 100%; height: 44px; border: 0; border-radius: 12px; background: linear-gradient(135deg, #5b4ff5, #4d40f9); color: #fff; font-size: 14.5px; font-weight: 650; }
+.modal-backdrop .primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: 100%; height: 44px; border: 0; border-radius: 12px; background: #5046f7; color: #fff; font-size: 14.5px; font-weight: 650; }
 .modal-backdrop .pqa-icon-rows { display: grid; gap: 10px; }
 .modal-backdrop .pqa-icon-row { display: flex; align-items: center; gap: 10px; padding: 4px 12px; border: 1px solid var(--bd-line); border-radius: 12px; background: var(--bd-card-2); }
 .modal-backdrop .pqa-icon-row .pqa-row-label { flex: 1; font-size: 13.5px; }
@@ -779,7 +779,7 @@ body.bdo-open { overflow: hidden; }
   .bp-agenda-head p, .bp-agenda-nav { display: none; }
   .bp-tasks { padding: 14px 10px 12px; }
   .bp-agenda-item { grid-template-columns: 42px minmax(0, 1fr); }
-  .bp-fab { position: fixed; right: 18px; bottom: calc(94px + env(safe-area-inset-bottom)); z-index: 45; display: grid; place-items: center; width: 52px; height: 52px; border: 0; border-radius: 50%; background: linear-gradient(135deg, #6a5cff, #4d40f9); color: #fff; box-shadow: 0 14px 28px -8px rgba(77,64,249,.8); }
+  .bp-fab { position: fixed; right: 18px; bottom: calc(94px + env(safe-area-inset-bottom)); z-index: 45; display: grid; place-items: center; width: 52px; height: 52px; border: 0; border-radius: 50%; background: #5046f7; color: #fff; box-shadow: 0 14px 28px -8px rgba(77,64,249,.8); }
   .bp-fab .i { width: 24px; height: 24px; stroke-width: 2.4; }
   .bp-shell .planner-week-body { grid-template-columns: minmax(0, 1fr); }
   .bp-shell .planner-month-weekdays, .bp-shell .planner-month-grid { min-width: 0; gap: 3px; }
@@ -1554,7 +1554,7 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
 .bf-srow-copy strong { overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .bf-srow-copy small { font-size: 11.5px; color: var(--bd-text-3); }
 .bf-srow-copy:hover strong { color: var(--bd-primary-ink); }
-.bf-confirm { height: 34px; padding: 0 16px; border: 0; border-radius: 9px; background: linear-gradient(135deg, #5b4ff5, #4d40f9); color: #fff; font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; box-shadow: 0 8px 18px -10px rgba(77,64,249,.8); }
+.bf-confirm { height: 34px; padding: 0 16px; border: 0; border-radius: 9px; background: #5046f7; color: #fff; font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; box-shadow: 0 8px 18px -10px rgba(77,64,249,.8); }
 .bf-confirm:focus-visible { outline: 0; box-shadow: var(--bd-focus); }
 .bf-sched .bf-amt { margin-left: auto; }
 .bf-ingest { min-height: 48px; }
@@ -1631,7 +1631,7 @@ body[data-active-view="finances"] .bd-date-pill { display: none; }
   .bf-back .i { width: 17px; height: 17px; }
   .bf-auto .bd-card-head { justify-content: flex-start; }
   .bf-auto .bd-card-head h3 { flex: 1; }
-  .bf-fab { position: fixed; right: 18px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 30; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: linear-gradient(135deg, #6a5cff, #4d40f9); color: #fff; box-shadow: 0 14px 28px -12px rgba(77,64,249,.9); cursor: pointer; }
+  .bf-fab { position: fixed; right: 18px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 30; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: #5046f7; color: #fff; box-shadow: 0 14px 28px -12px rgba(77,64,249,.9); cursor: pointer; }
   .bf-fab .i { width: 24px; height: 24px; }
   .bf-arow { grid-template-columns: 30px minmax(0, 1fr) auto 28px 28px; grid-template-areas: "ico name amt pause menu" "ico meta meta pause menu"; row-gap: 2px; column-gap: 8px; padding: 6px 0; }
   .bf-arow > .bf-row-ico { grid-area: ico; }
@@ -1670,7 +1670,7 @@ body:not([data-active-view="finances"]) .bf-fab { display: none; }
    ========================================================= */
 /* O CSS antigo pintava este botão de azul→ciano; volta ao violeta do sistema. */
 #plannerView #plannerNewTaskBtn.bp-new, #plannerView #plannerNewTaskBtn.bp-new:hover {
-  border: 0; background: linear-gradient(135deg, #5b4ff5, #4d40f9); color: #fff;
+  border: 0; background: #5046f7; color: #fff;
   box-shadow: 0 10px 20px -10px rgba(77,64,249,.7); transform: none; filter: none;
 }
 #plannerView #plannerNewTaskBtn.bp-new:hover { filter: brightness(1.08); }
@@ -1700,7 +1700,7 @@ body:not([data-active-view="finances"]) .bf-fab { display: none; }
 }
 #plannerQuickAddModal #plannerQuickAddType button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #plannerQuickAddModal #plannerQuickAddType button svg { flex: none; }
-#plannerQuickAddModal #plannerQuickAddType button.active { background: linear-gradient(135deg, #5b4ff5, #4d40f9); color: #fff; box-shadow: 0 8px 18px -10px rgba(77,64,249,.8); }
+#plannerQuickAddModal #plannerQuickAddType button.active { background: #5046f7; color: #fff; box-shadow: 0 8px 18px -10px rgba(77,64,249,.8); }
 #plannerQuickAddModal #plannerQuickAddType button[hidden] { display: none; }
 #plannerQuickAddModal input:not([type="checkbox"]):not(.pqa-row-control),
 #plannerQuickAddModal select, #plannerQuickAddModal textarea {
@@ -1726,7 +1726,7 @@ body:not([data-active-view="finances"]) .bf-fab { display: none; }
 #plannerQuickAddModal .pqa-delete { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: none; height: 50px; padding: 0 16px; border: 1px solid color-mix(in srgb, var(--bd-red) 38%, var(--bd-line)); border-radius: 14px; background: color-mix(in srgb, var(--bd-red) 8%, transparent); color: var(--bd-red); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 #plannerQuickAddModal .pqa-delete[hidden] { display: none; }
 #plannerQuickAddModal .pqa-delete .i { width: 16px; height: 16px; }
-#plannerQuickAddModal .form-actions .primary-button { flex: 1; width: 100%; height: 50px; justify-content: center; border: 0; border-radius: 14px; background: linear-gradient(135deg, #5b4ff5, #4d40f9) !important; color: #fff; font-size: 15.5px; font-weight: 700; box-shadow: 0 12px 24px -12px rgba(77,64,249,.8); }
+#plannerQuickAddModal .form-actions .primary-button { flex: 1; width: 100%; height: 50px; justify-content: center; border: 0; border-radius: 14px; background: #5046f7 !important; color: #fff; font-size: 15.5px; font-weight: 700; box-shadow: 0 12px 24px -12px rgba(77,64,249,.8); }
 #plannerQuickAddModal .reminder-custom-field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--bd-text-2); }
 #plannerQuickAddModal .reminder-custom-field[hidden] { display: none; }
 #plannerQuickAddModal .reminder-custom-field input { width: 90px; min-height: 40px; }
@@ -2056,7 +2056,7 @@ body.st-drawer-open { overflow: hidden; }
 .st-panel .avatar-circle { display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: linear-gradient(145deg, #55609a, #3b4577); color: #fff; font-weight: 700; }
 .st-panel .avatar-upload-info strong { font-size: 15px; }
 .st-panel .avatar-upload-info .muted { font-size: 12.5px; color: var(--bd-text-2); overflow: hidden; text-overflow: ellipsis; }
-#settingsView .st-panel .primary-button { border: 0; background: linear-gradient(135deg, #5b4ff5, #4d40f9); color: #fff; font-weight: 650; }
+#settingsView .st-panel .primary-button { border: 0; background: #5046f7; color: #fff; font-weight: 650; }
 #settingsView .st-panel .ghost-button { border: 1px solid var(--bd-line-strong); background: var(--bd-card-2); color: var(--bd-text); font-weight: 600; }
 #settingsView .st-panel .danger-button { border-color: color-mix(in srgb, var(--bd-red) 40%, transparent); background: var(--bd-red-soft); color: var(--bd-red); }
 .st-panel .avatar-upload-info { justify-items: start; text-align: left; }
@@ -3108,7 +3108,7 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
   transition: background .2s ease, color .2s ease, box-shadow .2s ease, transform .3s cubic-bezier(.3, 1.6, .5, 1); }
 .bd-composer .bd-send .i { width: 17px; height: 17px; transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
 .bd-chat-form .bd-composer input:placeholder-shown + .bd-send { opacity: 1; }
-.bd-chat-form .bd-composer input:not(:placeholder-shown) + .bd-send { background: linear-gradient(135deg, #6a5cff, #4d40f9); color: #fff; box-shadow: 0 8px 18px -8px rgba(77, 64, 249, .85); }
+.bd-chat-form .bd-composer input:not(:placeholder-shown) + .bd-send { background: #5046f7; color: #fff; box-shadow: 0 8px 18px -8px rgba(77, 64, 249, .85); }
 .bd-chat-form .bd-composer input:not(:placeholder-shown) + .bd-send .i { transform: translateX(1px) rotate(-8deg); }
 .bd-composer .bd-send:active { transform: scale(.88); }
 .bd-chat.is-thinking .bd-composer .bd-send { pointer-events: none; }

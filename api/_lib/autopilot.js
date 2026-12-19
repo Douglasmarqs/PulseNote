@@ -371,7 +371,7 @@ function applySuggestionAction(state, suggestionItem, action, now = new Date()) 
 function formatSuggestionsForWhatsApp(suggestions) {
   if (!suggestions.length) return "✨ Sugestões inteligentes: tudo em dia por enquanto. Aviso quando houver algo útil para resolver.";
   return [
-    "✨ *Sugestões inteligentes* — o que dá para resolver agora:",
+    "✨ *Sugestões inteligentes*: o que dá para resolver agora:",
     ...suggestions.map((item) => `${item.priority === "high" ? "⚠️" : "•"} ${item.title}\n${item.reason}\nCódigo: *${item.code}* · ${item.actionOptions.map((option) => option.label).join(" / ")}`),
     "Para executar, escolha a ação e confirme. Nenhuma mudança é feita automaticamente.",
   ].join("\n\n");

@@ -38,7 +38,7 @@ test("emoji: só um emoji válido; IA → palavras → categoria → padrão", (
 test("Pulsinho: o lançamento guarda o emoji e o resumo começa com ele", () => {
   const ai = normalizeAction({ type: "add_transaction", amount: 150, title: "Gasolina", categoryId: "transporte", emoji: "⛽" }, ctx());
   assert.equal(ai.action.record.emoji, "⛽");
-  assert.match(ai.action.summary, /^⛽ Gasto de R\$\s150,00 — Gasolina \((?!⛽)/u, "sem repetir o emoji na categoria");
+  assert.match(ai.action.summary, /^⛽ Gasto de R\$\s150,00 · Gasolina \((?!⛽)/u, "sem repetir o emoji na categoria");
   const words = normalizeAction({ type: "add_transaction", amount: 40, title: "Ração", categoryId: "pet", emoji: "não sei" }, ctx());
   assert.equal(words.action.record.emoji, "🐾", "emoji inválido da IA → palavras");
   const income = normalizeAction({ type: "add_transaction", amount: 5000, title: "Salário", transactionType: "receita", categoryId: "salario" }, ctx());

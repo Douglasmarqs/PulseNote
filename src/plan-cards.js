@@ -22,9 +22,9 @@ const FEATURE_ORDER = ["whatsapp", "aiParsing", "mediaRecognition", "reminders",
 export const PLAN_ACCENTS = ["violet", "blue", "green", "amber", "rose", "slate"];
 
 export const PLAN_FAQ = [
-  ["Posso cancelar quando quiser?", "Sim. No cartão você cancela em Configurações → Plano, sem multa. Pix e boleto valem pelo período pago e não renovam sozinhos — avisamos antes de vencer."],
-  ["Quais formas de pagamento?", "Pix com QR Code na hora, cartão de crédito e, no plano anual, boleto — conforme o que estiver ativo. O PulseNote nunca vê nem guarda o número do seu cartão."],
-  ["O que acontece com meus dados se eu mudar de plano?", "Nada se perde. Notas, tarefas e finanças continuam suas em qualquer plano — só os recursos extras mudam."],
+  ["Posso cancelar quando quiser?", "Sim. No cartão você cancela em Configurações → Plano, sem multa. Pix e boleto valem pelo período pago e não renovam sozinhos. Avisamos antes de vencer."],
+  ["Quais formas de pagamento?", "Pix com QR Code na hora, cartão de crédito e, no plano anual, boleto, conforme o que estiver ativo. O PulseNote nunca vê nem guarda o número do seu cartão."],
+  ["O que acontece com meus dados se eu mudar de plano?", "Nada se perde. Notas, tarefas e finanças continuam suas em qualquer plano. Só os recursos extras mudam."],
   ["Como funciona o teste grátis?", "Quando o plano oferece dias grátis, a cobrança só começa depois deles. O teste vale uma vez por conta."],
 ];
 

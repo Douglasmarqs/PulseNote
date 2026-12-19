@@ -163,8 +163,8 @@ function planHabitCheck(habit, state, { date, today, done = true, amount, absolu
     const left = Math.max(0, habit.target - value.value);
     if (!done || value.value < before.value) head = `↩️ ${habit.name}${when}: ${ofTarget(value.value, habit)}.`;
     // Já tinha batido a meta: não comemora de novo a cada copo.
-    else if (before.done) head = `${emoji} ${habit.name}${when}: ${H.formatHabitAmount(value.value, habit.unit)} — passou da meta de ${H.formatHabitAmount(habit.target, habit.unit)}! 👏`;
-    else if (value.done) head = `${emoji} ${habit.name}${when}: ${ofTarget(value.value, habit)} — meta do dia batida!${streak ? ` ${streak}.` : ""}`;
+    else if (before.done) head = `${emoji} ${habit.name}${when}: ${H.formatHabitAmount(value.value, habit.unit)}, passou da meta de ${H.formatHabitAmount(habit.target, habit.unit)}! 👏`;
+    else if (value.done) head = `${emoji} ${habit.name}${when}: ${ofTarget(value.value, habit)}, meta do dia batida!${streak ? ` ${streak}.` : ""}`;
     else head = `${emoji} ${habit.name}${when}: ${ofTarget(value.value, habit)}. ${left === 1 ? "Falta" : "Faltam"} ${H.formatHabitAmount(left, habit.unit)}.`;
   } else {
     head = done
@@ -180,7 +180,7 @@ function planHabitSkip(habit, state, { date, today, skip = true } = {}) {
   const was = Boolean(habit.skips?.[date]);
   const when = dayLabel(date, today) || " hoje";
   const value = H.habitDayValue(habit, date, null);
-  if (skip && value.done) return { changed: false, op: null, text: `${habit.name} já está feito${when} — não precisa pular 😉` };
+  if (skip && value.done) return { changed: false, op: null, text: `${habit.name} já está feito${when}, não precisa pular 😉` };
   if (was === skip) return { changed: false, op: null, text: skip ? `${habit.name}: esse dia já estava pulado${when} 👍` : `${habit.name}: esse dia já valia${when} 👍` };
   const op = { date, skip };
   const after = { ...habit, skips: H.applyHabitSkip(habit, op) };
@@ -223,7 +223,7 @@ function normalizeHabitAction(type, raw, ctx) {
   if (type === "add_habit") {
     const name = cleanText(raw.title || raw.name, 40);
     if (!name || name.length < 2) return { ok: false, ask: "Qual hábito você quer criar? Ex.: “academia seg, qua e sex”, “beber 8 copos de água por dia”." };
-    if (habits.length >= H.HABIT_LIMIT) return { ok: false, ask: `Você já tem ${H.HABIT_LIMIT} hábitos — o máximo. Pause ou exclua algum em Planner → Hábitos.` };
+    if (habits.length >= H.HABIT_LIMIT) return { ok: false, ask: `Você já tem ${H.HABIT_LIMIT} hábitos, que é o máximo. Pause ou exclua algum em Planner → Hábitos.` };
     const twin = H.habitTwin(habits, name);
     if (twin) return { ok: false, ask: `Você já tem o hábito “${twin.name}” 👍 Pra marcar, é só me mandar “fiz ${H.plainText(twin.name)}”.` };
     const plainName = H.plainText(name);
@@ -289,7 +289,7 @@ function normalizeHabitAction(type, raw, ctx) {
       return { ok: false, ask: `Não achei o hábito${label ? ` “${label}”` : ""}. Seus hábitos: ${names(habits.filter((h) => !h.paused).slice(0, 8))}.` };
     }
     const habit = found.item;
-    if (habit.auto) return { ok: false, ask: `“${habit.name}” marca sozinho pelo que você já lança no app — não precisa marcar 😉` };
+    if (habit.auto) return { ok: false, ask: `“${habit.name}” marca sozinho pelo que você já lança no app, não precisa marcar 😉` };
     let date = H.isIsoDay(raw.date) ? raw.date : today;
     if (date > today || date < H.addDays(today, -7)) date = today;
     if (raw.skip === true || raw.skip === false) {

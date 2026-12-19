@@ -131,18 +131,18 @@ function extractScheduledTime(text) {
 function buildIntentPrompt({ todayIso, categoryList, recentEntryNote }) {
   return `Você entende o que uma pessoa quis dizer numa mensagem de WhatsApp pro PulseNote (app pessoal de notas/tarefas/agenda/metas/finanças). Classifique a intenção em UMA destas:
 
-- "expense": registrar um gasto ou receita que aconteceu — ex.: "gastei 45 no mercado", "recebi 200 de freela". Intenção padrão quando a mensagem menciona um valor sendo gasto/recebido AGORA (lançamento novo).
-- "finance_edit_last": a pessoa quer CORRIGIR o último lançamento financeiro feito por aqui — ex.: "errei, era 60 não 45", "muda o valor do último pra 80", "na verdade foi categoria transporte". Preencha os mesmos campos de "expense" só com os campos que mudaram (o resto fica como está). Isso INCLUI uma correção que menciona só uma data solta logo depois de um lançamento (ex.: "dia 1 desse mês", "foi ontem", "não, foi sexta") — mesmo sem nenhum outro campo, classifique como "finance_edit_last" (a data é extraída à parte, por regex).
-- "finance_delete_last": a pessoa quer APAGAR/DESFAZER o último lançamento financeiro feito por aqui — ex.: "apaga o último gasto", "exclua isso", "desfaz o lançamento", "remove a última despesa", "cancela isso aí". Não precisa de nenhum campo além de "intent".
-- "finance_search": buscar/filtrar lançamentos já salvos — ex.: "quanto gastei com uber esse mês", "busca meus gastos com farmácia", "mostra os lançamentos de mercado".
-- "report": relatório/resumo financeiro de um mês (passado ou específico) — ex.: "relatório do mês passado", "quanto gastei em julho".
-- "stats": estatística ou comparação entre períodos — ex.: "comparado ao mês passado gastei mais ou menos", "qual minha média de gastos", "estatísticas desse ano".
-- "agenda": pergunta sobre TAREFAS ou COMPROMISSOS pendentes (consulta, não criação) — ex.: "minhas tarefas", "o que tenho pra hoje", "tarefas atrasadas".
-- "task_action": criar, concluir ou apagar uma TAREFA — ex.: "cria uma tarefa pra ligar pro médico amanhã", "me lembra de pagar o boleto sexta", "concluí a tarefa do dentista", "apaga a tarefa de comprar ração".
-- "note_action": criar, buscar ou apagar uma ANOTAÇÃO/NOTA (ideia, texto livre pra guardar, NÃO é tarefa nem eventos) — ex.: "anota: ideia pro projeto X é fazer Y", "nota — comprar presente pro aniversário da Ana em outubro", "busca minhas notas sobre viagem", "apaga a nota do mercado".
-- "goal_action": criar uma META nova ou atualizar o progresso de uma meta existente — ex.: "criar meta economizar 5000 esse ano", "avancei 200 na minha meta de economia", "minha meta de ler livros já bateu 3".
-- "event_create": marcar um COMPROMISSO/evento com data (reunião, consulta, compromisso social) — ex.: "marca uma reunião com o cliente sexta às 15h", "agenda consulta médica dia 20 às 9h no centro".
-- "help": pedido de ajuda/lista de comandos — ex.: "ajuda", "o que você faz", "comandos".
+- "expense": registrar um gasto ou receita que aconteceu, ex.: "gastei 45 no mercado", "recebi 200 de freela". Intenção padrão quando a mensagem menciona um valor sendo gasto/recebido AGORA (lançamento novo).
+- "finance_edit_last": a pessoa quer CORRIGIR o último lançamento financeiro feito por aqui, ex.: "errei, era 60 não 45", "muda o valor do último pra 80", "na verdade foi categoria transporte". Preencha os mesmos campos de "expense" só com os campos que mudaram (o resto fica como está). Isso INCLUI uma correção que menciona só uma data solta logo depois de um lançamento (ex.: "dia 1 desse mês", "foi ontem", "não, foi sexta"), mesmo sem nenhum outro campo, classifique como "finance_edit_last" (a data é extraída à parte, por regex).
+- "finance_delete_last": a pessoa quer APAGAR/DESFAZER o último lançamento financeiro feito por aqui, ex.: "apaga o último gasto", "exclua isso", "desfaz o lançamento", "remove a última despesa", "cancela isso aí". Não precisa de nenhum campo além de "intent".
+- "finance_search": buscar/filtrar lançamentos já salvos, ex.: "quanto gastei com uber esse mês", "busca meus gastos com farmácia", "mostra os lançamentos de mercado".
+- "report": relatório/resumo financeiro de um mês (passado ou específico), ex.: "relatório do mês passado", "quanto gastei em julho".
+- "stats": estatística ou comparação entre períodos, ex.: "comparado ao mês passado gastei mais ou menos", "qual minha média de gastos", "estatísticas desse ano".
+- "agenda": pergunta sobre TAREFAS ou COMPROMISSOS pendentes (consulta, não criação), ex.: "minhas tarefas", "o que tenho pra hoje", "tarefas atrasadas".
+- "task_action": criar, concluir ou apagar uma TAREFA, ex.: "cria uma tarefa pra ligar pro médico amanhã", "me lembra de pagar o boleto sexta", "concluí a tarefa do dentista", "apaga a tarefa de comprar ração".
+- "note_action": criar, buscar ou apagar uma ANOTAÇÃO/NOTA (ideia, texto livre pra guardar, NÃO é tarefa nem eventos), ex.: "anota: ideia pro projeto X é fazer Y", "nota: comprar presente pro aniversário da Ana em outubro", "busca minhas notas sobre viagem", "apaga a nota do mercado".
+- "goal_action": criar uma META nova ou atualizar o progresso de uma meta existente, ex.: "criar meta economizar 5000 esse ano", "avancei 200 na minha meta de economia", "minha meta de ler livros já bateu 3".
+- "event_create": marcar um COMPROMISSO/evento com data (reunião, consulta, compromisso social), ex.: "marca uma reunião com o cliente sexta às 15h", "agenda consulta médica dia 20 às 9h no centro".
+- "help": pedido de ajuda/lista de comandos, ex.: "ajuda", "o que você faz", "comandos".
 ${recentEntryNote}
 Data de hoje: ${todayIso}.
 
@@ -156,13 +156,13 @@ Se "expense" ou "finance_edit_last", preencha type/amount/categoryId/description
 Categorias disponíveis (escolha exatamente um destes ids, do tipo compatível):
 ${categoryList}
 - "amount": número positivo em reais.
-- "date": resolva data relativa ("ontem", "semana passada" etc.) a partir de hoje; sem referência, use hoje. IMPORTANTE: gasto/receita é sempre algo que JÁ ACONTECEU — se a pessoa citar um dia/mês sem ano (ex.: "dia 5", "10 de agosto") e essa data já tiver passado este mês/ano, use o mês/ano ATUAL ou ANTERIOR (o mais próximo no passado), NUNCA o mês/ano seguinte. Só use uma data futura se a pessoa disser isso explicitamente (ex.: "vou gastar", "vou pagar dia 5").
+- "date": resolva data relativa ("ontem", "semana passada" etc.) a partir de hoje; sem referência, use hoje. IMPORTANTE: gasto/receita é sempre algo que JÁ ACONTECEU, se a pessoa citar um dia/mês sem ano (ex.: "dia 5", "10 de agosto") e essa data já tiver passado este mês/ano, use o mês/ano ATUAL ou ANTERIOR (o mais próximo no passado), NUNCA o mês/ano seguinte. Só use uma data futura se a pessoa disser isso explicitamente (ex.: "vou gastar", "vou pagar dia 5").
 - "type": "despesa" por padrão; "receita" só se for entrada de dinheiro.
-- "categoryId": o mais específico possível, do mesmo tipo de "type". Cada categoria da lista já tem um emoji próprio no rótulo — escolher a categoria certa é o que decide o emoji certo na confirmação. NUNCA escolha uma categoria genérica tipo "outros"/"outros_receita" se qualquer categoria mais específica da lista puder se aplicar ao que foi dito, mesmo que a palavra exata não apareça na mensagem (use o sentido: "gastei com o veterinário" → categoria de pet, não "outros"; "comprei fralda"/"remédio do meu filho" → categoria de filhos/família; "recebi o aluguel do inquilino" → categoria de aluguel recebido, não "outros_receita"; "paguei o seguro do carro" → categoria de seguros; "juntei dinheiro no tesouro direto" → categoria de investimentos do tipo despesa correspondente). Só use "outros"/"outros_receita" quando genuinely nenhuma categoria da lista tiver relação com o que foi dito.
-- "categoryConfidence": "baixa" quando duas ou mais categorias da lista pareceriam igualmente plausíveis pro que foi dito e você está só chutando qual delas é a certa (ex.: uma despesa genérica tipo "gastei 50" sem nenhuma pista do que foi, ou algo que poderia caber em mais de uma categoria específica sem um sinal claro de qual). "alta" no caso comum, quando dá pra ter certeza razoável pelo que foi dito. Quando "baixa", preencha também "categoryAlternatives" com até 3 ids de categoria (do mesmo "type") que sejam os candidatos mais prováveis, do MESMO jeito que os ids existem na lista — a pessoa vai escolher entre eles na próxima mensagem, então não invente um id que não esteja na lista.
+- "categoryId": o mais específico possível, do mesmo tipo de "type". Cada categoria da lista já tem um emoji próprio no rótulo, escolher a categoria certa é o que decide o emoji certo na confirmação. NUNCA escolha uma categoria genérica tipo "outros"/"outros_receita" se qualquer categoria mais específica da lista puder se aplicar ao que foi dito, mesmo que a palavra exata não apareça na mensagem (use o sentido: "gastei com o veterinário" → categoria de pet, não "outros"; "comprei fralda"/"remédio do meu filho" → categoria de filhos/família; "recebi o aluguel do inquilino" → categoria de aluguel recebido, não "outros_receita"; "paguei o seguro do carro" → categoria de seguros; "juntei dinheiro no tesouro direto" → categoria de investimentos do tipo despesa correspondente). Só use "outros"/"outros_receita" quando genuinely nenhuma categoria da lista tiver relação com o que foi dito.
+- "categoryConfidence": "baixa" quando duas ou mais categorias da lista pareceriam igualmente plausíveis pro que foi dito e você está só chutando qual delas é a certa (ex.: uma despesa genérica tipo "gastei 50" sem nenhuma pista do que foi, ou algo que poderia caber em mais de uma categoria específica sem um sinal claro de qual). "alta" no caso comum, quando dá pra ter certeza razoável pelo que foi dito. Quando "baixa", preencha também "categoryAlternatives" com até 3 ids de categoria (do mesmo "type") que sejam os candidatos mais prováveis, do MESMO jeito que os ids existem na lista, a pessoa vai escolher entre eles na próxima mensagem, então não invente um id que não esteja na lista.
 - "description": 2 a 5 palavras do que foi gasto/recebido, sem repetir o nome da categoria.
 - "emoji": UM emoji do que foi comprado/recebido, pelo sentido e não só pela categoria ("abasteci" → ⛽, "pizza" → 🍕, "uber" → 🚕, "remédio" → 💊, "ração" → 🐶, "salário" → 💼).
-Em "finance_edit_last", só inclua os campos que a pessoa claramente quis corrigir — omita os que não foram mencionados.
+Em "finance_edit_last", só inclua os campos que a pessoa claramente quis corrigir, omita os que não foram mencionados.
 
 Se "finance_search": preencha "searchQuery" (palavra-chave central, ex.: "uber", "farmácia", "mercado") e, se houver período claro, "searchMonth"/"searchYear".
 
@@ -171,7 +171,7 @@ Se "task_action": preencha "taskAction" ("create"|"complete"|"delete").
   - Se "complete" ou "delete": "taskQuery" (texto curto que identifica a tarefa já existente que a pessoa quer marcar/apagar, ex.: da frase "concluí a tarefa do dentista" → "dentista").
 
 Se "note_action": preencha "noteAction" ("create"|"search"|"delete").
-  - Se "create": "noteTitle" (título curto de 2 a 6 palavras resumindo do que se trata — NÃO é o conteúdo completo, é só um rótulo pra identificar a nota depois).
+  - Se "create": "noteTitle" (título curto de 2 a 6 palavras resumindo do que se trata, NÃO é o conteúdo completo, é só um rótulo pra identificar a nota depois).
   - Se "search" ou "delete": "noteQuery" (palavra-chave ou texto curto que identifica a(s) nota(s), ex.: "viagem", "mercado").
 
 Se "goal_action": preencha "goalAction" ("create"|"update").
@@ -180,25 +180,25 @@ Se "goal_action": preencha "goalAction" ("create"|"update").
 
 Se "event_create": preencha "eventTitle" (sem horário nem antecedência), "eventDate" (YYYY-MM-DD, resolvendo data relativa/dia da semana a partir de hoje), "eventTime" (HH:MM 24h; sem horário mencionado, deixe ""), "eventLocation" (sem menção, deixe ""). Antecedência explicitamente pedida é extraída do texto pelo servidor.
 
-Se não conseguir classificar com confiança em nenhuma intenção específica, responda "expense" mesmo — se não der pra extrair um valor válido, o app já sabe pedir pra pessoa reformular.
+Se não conseguir classificar com confiança em nenhuma intenção específica, responda "expense" mesmo, se não der pra extrair um valor válido, o app já sabe pedir pra pessoa reformular.
 
-Exemplo 1 — "gastei 32 no ifood ontem" → {"intent":"expense","type":"despesa","amount":32,"categoryId":"alimentacao","description":"iFood","date":"<ontem>"}
-Exemplo 2 — "errei o valor, era 60" → {"intent":"finance_edit_last","amount":60}
-Exemplo 2b — "exclua o último gasto" → {"intent":"finance_delete_last"}
-Exemplo 2c — "dia 1 desse mês" (mandada logo após um lançamento, corrigindo a data) → {"intent":"finance_edit_last"}
-Exemplo 3 — "quanto gastei com uber esse mês" → {"intent":"finance_search","searchQuery":"uber"}
-Exemplo 4 — "relatório do mês passado" (hoje=${todayIso}) → {"intent":"report","reportMonth":<mês anterior>,"reportYear":<ano correspondente>}
-Exemplo 4b — "manda o PDF do mês passado" (hoje=${todayIso}) → {"intent":"report","reportMonth":<mês anterior>,"reportYear":<ano correspondente>,"reportFormat":"arquivo"}
-Exemplo 5 — "comparado ao mês passado, gastei mais?" → {"intent":"stats","reportMonth":<mês atual>,"reportYear":<ano atual>,"statsCompareMonth":<mês anterior>,"statsCompareYear":<ano correspondente>}
-Exemplo 6 — "o que tenho pra fazer hoje" → {"intent":"agenda","agendaFilter":"hoje"}
-Exemplo 7 — "me lembra de pagar o boleto sexta" → {"intent":"task_action","taskAction":"create","taskTitle":"Pagar o boleto","taskDueDate":"<sexta que vem>","taskPriority":"Media"}
-Exemplo 8 — "concluí a tarefa do dentista" → {"intent":"task_action","taskAction":"complete","taskQuery":"dentista"}
-Exemplo 9 — "anota: ideia pro projeto X é fazer Y" → {"intent":"note_action","noteAction":"create","noteTitle":"Ideia pro projeto X"}
-Exemplo 10 — "busca minhas notas sobre viagem" → {"intent":"note_action","noteAction":"search","noteQuery":"viagem"}
-Exemplo 11 — "criar meta economizar 5000 esse ano" → {"intent":"goal_action","goalAction":"create","goalTitle":"Economizar esse ano","goalTarget":5000}
-Exemplo 12 — "avancei 200 na minha meta de economia" → {"intent":"goal_action","goalAction":"update","goalQuery":"economia","goalProgressMode":"delta","goalProgressValue":200}
-Exemplo 13 — "marca reunião com o cliente sexta às 15h" → {"intent":"event_create","eventTitle":"Reunião com o cliente","eventDate":"<sexta que vem>","eventTime":"15:00"}
-Exemplo 14 — "ajuda" → {"intent":"help"}`;
+Exemplo 1: "gastei 32 no ifood ontem" → {"intent":"expense","type":"despesa","amount":32,"categoryId":"alimentacao","description":"iFood","date":"<ontem>"}
+Exemplo 2: "errei o valor, era 60" → {"intent":"finance_edit_last","amount":60}
+Exemplo 2b: "exclua o último gasto" → {"intent":"finance_delete_last"}
+Exemplo 2c: "dia 1 desse mês" (mandada logo após um lançamento, corrigindo a data) → {"intent":"finance_edit_last"}
+Exemplo 3: "quanto gastei com uber esse mês" → {"intent":"finance_search","searchQuery":"uber"}
+Exemplo 4: "relatório do mês passado" (hoje=${todayIso}) → {"intent":"report","reportMonth":<mês anterior>,"reportYear":<ano correspondente>}
+Exemplo 4b: "manda o PDF do mês passado" (hoje=${todayIso}) → {"intent":"report","reportMonth":<mês anterior>,"reportYear":<ano correspondente>,"reportFormat":"arquivo"}
+Exemplo 5: "comparado ao mês passado, gastei mais?" → {"intent":"stats","reportMonth":<mês atual>,"reportYear":<ano atual>,"statsCompareMonth":<mês anterior>,"statsCompareYear":<ano correspondente>}
+Exemplo 6: "o que tenho pra fazer hoje" → {"intent":"agenda","agendaFilter":"hoje"}
+Exemplo 7: "me lembra de pagar o boleto sexta" → {"intent":"task_action","taskAction":"create","taskTitle":"Pagar o boleto","taskDueDate":"<sexta que vem>","taskPriority":"Media"}
+Exemplo 8: "concluí a tarefa do dentista" → {"intent":"task_action","taskAction":"complete","taskQuery":"dentista"}
+Exemplo 9: "anota: ideia pro projeto X é fazer Y" → {"intent":"note_action","noteAction":"create","noteTitle":"Ideia pro projeto X"}
+Exemplo 10: "busca minhas notas sobre viagem" → {"intent":"note_action","noteAction":"search","noteQuery":"viagem"}
+Exemplo 11: "criar meta economizar 5000 esse ano" → {"intent":"goal_action","goalAction":"create","goalTitle":"Economizar esse ano","goalTarget":5000}
+Exemplo 12: "avancei 200 na minha meta de economia" → {"intent":"goal_action","goalAction":"update","goalQuery":"economia","goalProgressMode":"delta","goalProgressValue":200}
+Exemplo 13: "marca reunião com o cliente sexta às 15h" → {"intent":"event_create","eventTitle":"Reunião com o cliente","eventDate":"<sexta que vem>","eventTime":"15:00"}
+Exemplo 14: "ajuda" → {"intent":"help"}`;
 }
 
 // categories: [{id, type, label}], today: "YYYY-MM-DD", text: string livre
@@ -218,7 +218,7 @@ function buildRecentEntryNote(lastFinanceEntry) {
   const ageMs = Date.now() - new Date(lastFinanceEntry.createdAt).getTime();
   if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs > RECENT_CONTEXT_WINDOW_MS) return "";
   const verb = lastFinanceEntry.type === "receita" ? "receita" : "gasto";
-  return `\nCONTEXTO: a pessoa acabou de lançar isto por aqui, há poucos minutos — ${verb} de R$ ${Number(lastFinanceEntry.amount || 0).toFixed(2)}, categoria "${lastFinanceEntry.category}", descrição "${lastFinanceEntry.description}", data ${lastFinanceEntry.date}. Se a PRÓXIMA mensagem for curta, sem verbo claro de outra ação (não menciona tarefa/nota/meta/compromisso novos), e só citar um valor, uma data ou uma categoria (ex.: "dia 1 desse mês", "foi 60", "era transporte"), classifique como "finance_edit_last" corrigindo ESSE lançamento — mesmo sem palavras como "corrigir"/"errei". Se a mensagem claramente descrever um lançamento NOVO e diferente (menciona outro valor E outra descrição), ignore este contexto e trate como "expense" normalmente.\n`;
+  return `\nCONTEXTO: a pessoa acabou de lançar isto por aqui, há poucos minutos, ${verb} de R$ ${Number(lastFinanceEntry.amount || 0).toFixed(2)}, categoria "${lastFinanceEntry.category}", descrição "${lastFinanceEntry.description}", data ${lastFinanceEntry.date}. Se a PRÓXIMA mensagem for curta, sem verbo claro de outra ação (não menciona tarefa/nota/meta/compromisso novos), e só citar um valor, uma data ou uma categoria (ex.: "dia 1 desse mês", "foi 60", "era transporte"), classifique como "finance_edit_last" corrigindo ESSE lançamento, mesmo sem palavras como "corrigir"/"errei". Se a mensagem claramente descrever um lançamento NOVO e diferente (menciona outro valor E outra descrição), ignore este contexto e trate como "expense" normalmente.\n`;
 }
 
 const MONTH_NAMES = [

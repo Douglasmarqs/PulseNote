@@ -27,8 +27,8 @@ test("Pulsinho completa resposta que termina em ':' sem a lista (WhatsApp)", asy
   });
   assert.equal(result.ok, true);
   assert.match(result.reply, /aqui tá o que você salvou:\n\n\*📋 Tarefas pendentes\*/);
-  assert.match(result.reply, /lavar casa do cachorro — hoje às 22:00/);
-  assert.match(result.reply, /\*📝 Notas\*\n• fazer compras — comprar legumes/);
+  assert.match(result.reply, /lavar casa do cachorro · hoje às 22:00/);
+  assert.match(result.reply, /\*📝 Notas\*\n• fazer compras · comprar legumes/);
   assert.doesNotMatch(result.reply, /Próximos compromissos/, "só o que foi pedido");
 });
 
@@ -42,11 +42,11 @@ test("Pulsinho mostra os resultados reais quando a 2ª chamada da consulta falha
   });
   assert.equal(calls, 2);
   assert.match(result.reply, /^Aqui está o que encontrei, Douglas:/);
-  assert.match(result.reply, /fazer compras — comprar legumes/);
+  assert.match(result.reply, /fazer compras · comprar legumes/);
 });
 
 test("resposta completa não é alterada", async () => {
-  const reply = "Você tem 1 tarefa:\n• lavar casa do cachorro — hoje";
+  const reply = "Você tem 1 tarefa:\n• lavar casa do cachorro · hoje";
   const result = await brain.converse({
     state, message: "minhas tarefas", channel: "app", now, allowSmallTalk: false,
     callModel: async () => ({ ok: true, parsed: { reply, actions: [] } }),

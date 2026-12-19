@@ -47,7 +47,7 @@ test("checklist: criar, adicionar, marcar e desmarcar pelo Pulsinho", () => {
   actions.applyActionToState(state, unchecked.action);
 
   const all = run(state, { type: "check_checklist_items", query: "mercado", all: true });
-  assert.match(all.action.summary, /marquei tudo \(4\/4\) — tudo no carrinho/);
+  assert.match(all.action.summary, /marquei tudo \(4\/4\)\. Tudo no carrinho/);
 });
 
 test("checklist: com duas listas, acha pela palavra do item; se não der, pergunta", () => {

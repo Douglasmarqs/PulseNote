@@ -46,6 +46,7 @@
 // ============================================================
 
 const { FieldValue, getFirebaseAdmin } = require("./_lib/firebaseAdmin");
+const { withoutDashes } = require("./_lib/plainDash");
 const { isNotificationEnabled } = require("./_lib/notificationPrefs");
 const { buildBudgetAlerts, mergeBudgetAlerts, categoryName } = require("./_lib/budgetPace");
 const { buildMonthlyReport, reportPlainText, shiftMonth } = require("../src/monthly-insights.js");
@@ -209,7 +210,7 @@ async function sendWhatsAppReminder(phone, bodyText) {
         template: {
           name: templateName,
           language: { code: process.env.WHATSAPP_REMINDER_TEMPLATE_LANG || "pt_BR" },
-          components: [{ type: "body", parameters: [{ type: "text", text: bodyText }] }],
+          components: [{ type: "body", parameters: [{ type: "text", text: withoutDashes(bodyText) }] }],
         },
       }),
     });

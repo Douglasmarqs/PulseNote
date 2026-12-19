@@ -89,7 +89,7 @@
 .vt-bar>span:first-child{flex:1;min-width:0}
 .vt-bar b{display:block;font-size:11px}
 .vt-bar small{display:block;font-size:9.5px;color:#8f95bd}
-.vt-cta{padding:8px 12px;border-radius:10px;background:linear-gradient(135deg,#6a5cff,#4d40f9);color:#fff;font-size:11px;font-weight:700}
+.vt-cta{padding:8px 12px;border-radius:10px;background:#5046f7;color:#fff;font-size:11px;font-weight:700}
 .vt-none{display:grid;place-items:center;gap:6px;text-align:center;margin-top:40px;color:#8f95bd;font-size:11.5px}
 .vt-none b{color:#eef0ff;font-size:13px}
 .vt-none .i{width:26px;height:26px}

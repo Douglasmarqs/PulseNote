@@ -68,7 +68,7 @@ function alertText(name, s) {
   if (s.level === "over") {
     return {
       title: `${name} passou do limite`,
-      body: `${money(s.spent)} de ${money(s.limit)} neste mês — ${money(s.spent - s.limit)} acima.`,
+      body: `${money(s.spent)} de ${money(s.limit)} neste mês, ${money(s.spent - s.limit)} acima.`,
       short: `${name} passou ${money(s.spent - s.limit)} do limite`,
       plain: `o orçamento de ${name} passou do limite: ${money(s.spent)} de ${money(s.limit)} (${money(s.spent - s.limit)} acima).`,
     };
@@ -76,7 +76,7 @@ function alertText(name, s) {
   if (s.level === "near") {
     return {
       title: `${name} quase no limite`,
-      body: `Restam ${money(s.limit - s.spent)} de ${money(s.limit)} para ${days} — cerca de ${money(s.perDay)} por dia.`,
+      body: `Restam ${money(s.limit - s.spent)} de ${money(s.limit)} para ${days}, cerca de ${money(s.perDay)} por dia.`,
       short: `${name} está quase no limite (restam ${money(s.limit - s.spent)})`,
       plain: `o orçamento de ${name} está quase no limite: restam ${money(s.limit - s.spent)} de ${money(s.limit)} para ${days}.`,
     };

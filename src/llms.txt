@@ -1,6 +1,6 @@
 # PulseNote
 
-> PulseNote é um app brasileiro de produtividade pessoal que junta tarefas, lembretes, notas, hábitos e finanças num só lugar, com o Pulsinho — um copiloto de IA que entende texto, voz e mensagens do WhatsApp. Funciona no navegador e pode ser instalado como app (PWA). Uso pessoal, em casal, em família ou na empresa.
+> PulseNote é um app brasileiro de produtividade pessoal que junta tarefas, lembretes, notas, hábitos e finanças num só lugar, com o Pulsinho, um copiloto de IA que entende texto, voz e mensagens do WhatsApp. Funciona no navegador e pode ser instalado como app (PWA). Uso pessoal, em casal, em família ou na empresa.
 
 ## Páginas públicas
 

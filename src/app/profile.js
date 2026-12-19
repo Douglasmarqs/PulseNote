@@ -6,7 +6,7 @@ import {
   bdIcon, bdInitials, calculateStreak, calculateXpStats, currentUser, escapeHtml, finMonthLabel,
   formatCurrency, getAchievementsList, getSavedTheme, getUser, hbDoneDaysIn, openSettingsSection, safeFormatDate,
   setPlannerTab, setView, state, toLocalIso, todayIso,
-} from "../app.js?v=120";
+} from "../app.js?v=121";
 
 // ============================================================
 // PERFIL (NOVO) — avatar, nível/XP, sequência, estatísticas e
@@ -310,11 +310,11 @@ function renderProfile() {
   const sub = document.querySelector("#profileAchievementSub");
   if (sub) sub.textContent = unlockedCount === achievements.length
     ? "Você desbloqueou todas as conquistas. Incrível!"
-    : `${unlockedCount} de ${achievements.length} ganhas — faltam ${achievements.length - unlockedCount}.`;
+    : `${unlockedCount} de ${achievements.length} ganhas, faltam ${achievements.length - unlockedCount}.`;
   const achBar = document.querySelector("#profileAchievementBar");
   if (achBar) achBar.style.width = `${Math.round((unlockedCount / Math.max(1, achievements.length)) * 100)}%`;
   const medals = document.querySelector("#profileMedals");
-  if (medals) medals.innerHTML = achievements.map((a) => `<span class="pfx-medal${a.unlocked ? " is-on" : ""}" title="${escapeHtml(`${a.title} — ${a.unlocked ? "ganha" : a.detail}`)}">${pfAchIcon(a.iconName)}</span>`).join("");
+  if (medals) medals.innerHTML = achievements.map((a) => `<span class="pfx-medal${a.unlocked ? " is-on" : ""}" title="${escapeHtml(`${a.title}: ${a.unlocked ? "ganha" : a.detail}`)}">${pfAchIcon(a.iconName)}</span>`).join("");
 
   const nextCard = document.querySelector("#profileNextAchievement");
   if (nextCard) {
@@ -333,7 +333,7 @@ function renderProfile() {
               <div class="pf-bar pfx-next-bar"><div style="width:${Math.round((current / target) * 100)}%"></div></div></div>
           </div>`;
         }).join("")}`
-      : `<p class="pfx-next-title">${bdIcon("crown")} Coleção completa — continue no ritmo para subir de nível.</p>`;
+      : `<p class="pfx-next-title">${bdIcon("crown")} Coleção completa. Continue no ritmo para subir de nível.</p>`;
   }
 
   const visible = achievements.filter((a) => pfAchFilter === "all" || (pfAchFilter === "unlocked" ? a.unlocked : !a.unlocked));
@@ -348,7 +348,7 @@ function renderProfile() {
           <span class="pfx-ach-state">${a.unlocked ? bdIcon("check") : `${current}/${target}`}</span>
         </div>`;
       }).join("")
-    : `<p class="pfx-empty">${pfAchFilter === "unlocked" ? "Nenhuma conquista ainda — conclua sua primeira tarefa para começar." : "Nada pendente por aqui. Você conquistou tudo!"}</p>`;
+    : `<p class="pfx-empty">${pfAchFilter === "unlocked" ? "Nenhuma conquista ainda. Conclua sua primeira tarefa para começar." : "Nada pendente por aqui. Você conquistou tudo!"}</p>`;
   document.querySelectorAll("#profileAchAll [data-pf-filter]").forEach((btn) => {
     const on = btn.dataset.pfFilter === pfAchFilter;
     btn.classList.toggle("is-active", on);

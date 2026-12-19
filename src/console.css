@@ -174,7 +174,7 @@ kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 
 .btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;padding:0 14px;border-radius:11px;font-weight:600;font-size:13.5px;border:1px solid var(--line2);background:var(--panel2);box-shadow:var(--hi),var(--sh1);color:var(--ink);white-space:nowrap;transition:transform .18s var(--e1),background .15s,border-color .15s,box-shadow .15s;overflow:hidden}
 .btn:hover{border-color:var(--line3);background:var(--raise)}
 .btn:active{transform:scale(.97)}
-.btn.p{background:linear-gradient(135deg,#6a5cff,#4d40f9);border-color:transparent;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 20px -10px rgba(77,64,249,.75)}
+.btn.p{background:#5046f7;border-color:transparent;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 20px -10px rgba(77,64,249,.75)}
 .btn.p:hover{filter:brightness(1.06)}
 .btn.d{background:var(--bad-soft);border-color:transparent;color:var(--bad);box-shadow:none}
 .btn.d:hover{background:color-mix(in srgb,var(--bad) 18%,transparent)}
@@ -1064,7 +1064,7 @@ fieldset[disabled] .sw,fieldset[disabled] .in,fieldset[disabled] .seg button{opa
  .tabbar button.on{color:var(--brand-ink);font-weight:650}
  .tabbar .i{width:22px;height:22px;stroke-width:1.9}
  .tabbar button.on .i{transform:none;color:inherit}
- .tabbar .fab{justify-self:center;display:grid;place-items:center;width:52px;height:52px;min-height:0;margin-top:-22px;padding:0;border-radius:50%;background:linear-gradient(135deg,#6a5cff,#4d40f9);color:#fff;box-shadow:0 12px 24px -8px rgba(77,64,249,.75),0 0 0 5px color-mix(in srgb,var(--bg) 92%,transparent);transition:transform .2s var(--e1)}
+ .tabbar .fab{justify-self:center;display:grid;place-items:center;width:52px;height:52px;min-height:0;margin-top:-22px;padding:0;border-radius:50%;background:#5046f7;color:#fff;box-shadow:0 12px 24px -8px rgba(77,64,249,.75),0 0 0 5px color-mix(in srgb,var(--bg) 92%,transparent);transition:transform .2s var(--e1)}
  .tabbar .fab:active{transform:scale(.94)}
  .tabbar .fab .i{width:22px;height:22px;stroke-width:2.2}
  .tabs{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-right:24px}

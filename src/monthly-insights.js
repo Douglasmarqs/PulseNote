@@ -106,7 +106,7 @@
         add("catUp", 40 + Math.min(40, (up.diff / total) * 100) + Math.min(15, pct / 10), {
           id: `catUp:${up.cat}`, focus: up.cat, tone: "warn", icon: "trend-up",
           title: `${nameOf(up.cat)} subiu ${pct}%`,
-          text: `Foram ${moneyShort(up.value)}, contra a média de ${moneyShort(up.avg)} — ${moneyShort(up.diff)} a mais.`,
+          text: `Foram ${moneyShort(up.value)}, contra a média de ${moneyShort(up.avg)}, ${moneyShort(up.diff)} a mais.`,
           short: `${nameOf(up.cat)} subiu ${pct}% (${moneyShort(up.diff)} acima da média)`,
           compare: { label: monthName(monthKey).slice(0, 3), value: round2(up.value), baseLabel: "média", base: round2(up.avg) },
         });
@@ -200,7 +200,7 @@
       add("small", 26 + Math.min(30, (smallSum / total) * 120), {
         id: "small", tone: "info", icon: "sparkle",
         title: `Gastos pequenos somaram ${moneyShort(smallSum)}`,
-        text: `Foram ${small.length} compras de até ${moneyShort(SMALL_LIMIT)} — cerca de ${moneyShort(smallSum / daysIn(monthKey))} por dia, quase sem perceber.`,
+        text: `Foram ${small.length} compras de até ${moneyShort(SMALL_LIMIT)}, cerca de ${moneyShort(smallSum / daysIn(monthKey))} por dia, quase sem perceber.`,
         short: `${small.length} gastos pequenos somaram ${moneyShort(smallSum)}`,
       });
     }

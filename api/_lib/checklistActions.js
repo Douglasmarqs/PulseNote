@@ -248,7 +248,7 @@ function normalizeChecklistAction(type, raw, ctx) {
       action: {
         type, risk: "auto", targetId: note.id, targetTitle: noteTitle,
         patch: { checklist: next }, previous: { checklist: previous },
-        summary: `${wantDone ? "✅" : "↩️"} “${noteTitle}”: ${verb} ${all ? "tudo" : listLabels(changed)} (${progress(next)})${missingText}${finished ? (shop ? " — tudo no carrinho! 🛒" : " — lista completa! 🎉") : ""}`,
+        summary: `${wantDone ? "✅" : "↩️"} “${noteTitle}”: ${verb} ${all ? "tudo" : listLabels(changed)} (${progress(next)})${missingText}${finished ? (shop ? ". Tudo no carrinho! 🛒" : ". Lista completa! 🎉") : ""}`,
       },
     };
   }

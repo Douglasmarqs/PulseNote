@@ -141,7 +141,7 @@ function buildHabitsWeek(state, todayIso, local) {
   if (full.length) parts.push(`${joinNames(full.slice(0, 3))}${full.length > 3 ? ` e mais ${full.length - 3}` : ""} ${full.length === 1 ? "fechou" : "fecharam"} a semana`);
   else if (best && best.done) parts.push(`o melhor foi ${best.habit.name} (${best.done} de ${best.planned})`);
   if (saved >= 20) parts.push(`uns ${money(saved)} a menos com restaurante/delivery`);
-  const cheer = pct >= 80 ? "Semana incrível! 🔥" : pct >= 50 ? "Boa semana! 💪" : "Segunda começa outra — um passo de cada vez. 🌱";
+  const cheer = pct >= 80 ? "Semana incrível! 🔥" : pct >= 50 ? "Boa semana! 💪" : "Segunda começa outra. Um passo de cada vez. 🌱";
   return {
     key: "habitsWeek",
     occurrence: weekStart,

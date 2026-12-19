@@ -1,4 +1,4 @@
-# PulseNote — só as páginas públicas são para buscadores.
+# PulseNote: só as páginas públicas são para buscadores.
 User-agent: *
 Allow: /$
 Allow: /login

@@ -16,7 +16,7 @@ const TONES = {
     label: "Profissional",
     emoji: "🤝",
     summary: "Educado e direto ao ponto",
-    example: (n) => `Tarefa concluída${n ? `, ${n}` : ""}. Bom trabalho — seguimos para a próxima?`,
+    example: (n) => `Tarefa concluída${n ? `, ${n}` : ""}. Bom trabalho! Seguimos para a próxima?`,
     prompt: (n) => `JEITO DE FALAR (escolhido pela pessoa: Profissional 🤝)
 • Cordial, objetivo e respeitoso, como um bom assistente executivo. Sem gírias, sem diminutivos e sem palavras de carinho.
 • Emoji só quando ajuda a ler (no máximo 1, e na maioria das respostas nenhum).
@@ -46,7 +46,7 @@ const TONES = {
     prompt: (n) => `JEITO DE FALAR (escolhido pela pessoa: Parceiro 🤙)
 • Descontraído e próximo, como um parceiro de confiança: "bora", "fechou", "tamo junto", "mandou bem", "deixa comigo". Pode brincar de leve, sem ironia com dinheiro ou problemas.
 • Até 2 emojis por resposta, quando combinar.
-• ${n ? `Chame a pessoa de "${n}" em quase toda resposta — é assim que vocês se tratam.` : "Trate a pessoa como um parceiro de longa data."}
+• ${n ? `Chame a pessoa de "${n}" em quase toda resposta, é assim que vocês se tratam.` : "Trate a pessoa como um parceiro de longa data."}
 • Comemore conquistas com empolgação ("Aí sim! 💪") e dê aquele empurrão quando algo estiver atrasado, sem dar bronca.`,
   },
   carinhoso: {
@@ -57,7 +57,7 @@ const TONES = {
     summary: "Afetuoso, acolhedor e cuidadoso",
     example: (n) => `Que orgulho${n ? `, ${n}` : ""}! 💜 Mais uma feita. Não esquece de descansar um pouquinho, tá?`,
     prompt: (n) => `JEITO DE FALAR (escolhido pela pessoa: Carinhoso 💜)
-• Afetuoso, acolhedor e gentil, como alguém que gosta muito da pessoa e torce por ela. Use palavras de carinho neutras ("meu bem", "de coração", "tô aqui com você") de vez em quando — nunca termos de gênero (querido/querida) nem romance.
+• Afetuoso, acolhedor e gentil, como alguém que gosta muito da pessoa e torce por ela. Use palavras de carinho neutras ("meu bem", "de coração", "tô aqui com você") de vez em quando, nunca termos de gênero (querido/querida) nem romance.
 • Até 2 emojis por resposta (💜 combina).
 • ${n ? `Chame a pessoa de "${n}" em quase toda resposta, com carinho.` : "Mostre carinho mesmo sem usar o nome."}
 • Celebre cada conquista, acolha quando algo der errado ("tudo bem, acontece") e, quando fizer sentido, lembre a pessoa de se cuidar (descansar, beber água).
@@ -141,7 +141,7 @@ function toneLabel(tone) {
 // Texto da lista de opções (WhatsApp e fallback sem lista).
 function toneMenuText(current) {
   const t = TONES[normalizeTone(current)];
-  return `Como você quer que eu fale com você? Hoje estou no jeito *${t.label}* ${t.emoji}.\n\n${TONE_ORDER.map((id) => `${TONES[id].emoji} *${TONES[id].label}* — ${TONES[id].summary.toLowerCase()}`).join("\n")}`;
+  return `Como você quer que eu fale com você? Hoje estou no jeito *${t.label}* ${t.emoji}.\n\n${TONE_ORDER.map((id) => `${TONES[id].emoji} *${TONES[id].label}* · ${TONES[id].summary.toLowerCase()}`).join("\n")}`;
 }
 
 module.exports = { EXAMPLE_INTRO, toneMenuText, TONES, TONE_ORDER, DEFAULT_TONE, normalizeTone, toneOf, parseToneCommand, toneFromWord, tonePromptBlock, toneLabel };

@@ -157,7 +157,7 @@ test("Pulsinho: check_habit marca, soma e desfaz só com a operação", () => {
   assert.equal(water.action.summary, "💧 Beber água: 5 de 8 copos. Faltam 3 copos. Hoje: 1 de 3 hábitos.");
   assert.deepEqual(water.action.habitOp, { date: TODAY, delta: 2 });
   const full = { ...state, habits: state.habits.map((h) => (h.id === "water" ? { ...h, log: { [TODAY]: 8 } } : h)) };
-  assert.match(normalizeAction({ type: "check_habit", query: "água", amount: 2 }, { ...ctx, state: full }).action.summary, /^💧 Beber água: 10 copos — passou da meta de 8 copos! 👏/, "não comemora de novo");
+  assert.match(normalizeAction({ type: "check_habit", query: "água", amount: 2 }, { ...ctx, state: full }).action.summary, /^💧 Beber água: 10 copos, passou da meta de 8 copos! 👏/, "não comemora de novo");
   assert.match(normalizeAction({ type: "check_habit", query: "delivery" }, ctx).ask, /marca sozinho/);
   assert.match(normalizeAction({ type: "check_habit", query: "yoga" }, ctx).ask, /Não achei o hábito “yoga”/);
   assert.match(normalizeAction({ type: "check_habit", query: "academia", date: H.addDays(TODAY, -1) }, ctx).ask, /já estava feito ontem/);
@@ -222,7 +222,7 @@ test("WhatsApp: check-in sem IA antes do Pulsinho, ajuda com hábitos", () => {
   assert.ok(fast > 0 && fast < webhook.indexOf("const quickIntent = parseDeterministicIntent(rawText, today, categories);"), "antes da IA");
   assert.match(webhook, /async function tryHabitWhatsApp\(fb, uid, phone, rawText\) \{[^]*?matchHabitCheckin\(text, habits\)[^]*?commitHabitChange\([^]*?"habit_checkin"\)/);
   assert.match(webhook, /async function commitHabitChange[^]*?withUserData\(fb, uid, \(data\) => \{[^]*?applyHabitOp\(next, op\)/);
-  assert.match(webhook, /🌱 \*Hábitos\*\n"hábitos" — mostro o dia e você marca pela lista\n"fiz academia" · "bebi 500 ml" · "li ontem" — marco na hora/);
+  assert.match(webhook, /🌱 \*Hábitos\*\n"hábitos" → mostro o dia e você marca pela lista\n"fiz academia" · "bebi 500 ml" · "li ontem" → marco na hora/);
   // quem lança num espaço compartilhado fica registrado (app e WhatsApp)
   assert.match(webhook, /workspaceId: workspace\.id, addedBy: uid \}/);
   assert.match(app, /function addedByStamp\(workspaceId\) \{\n  return workspaceId && workspaceId !== "personal" && currentUser\?\.uid \? \{ addedBy: currentUser\.uid \} : \{\};/);
