@@ -906,6 +906,65 @@
       // acompanha (o "scroll" de uma rolagem por código pode não vir).
       new MutationObserver(() => requestAnimationFrame(syncMini)).observe(ndWrap, { attributes: true, attributeFilter: ["hidden"] });
 
+      // ── Deslizar da borda para voltar (celular) ─────────────────
+      // Como no iPhone: arrastar a partir da borda esquerda puxa a nota para
+      // a direita revelando a lista; soltar depois de ~1/3 da largura (ou
+      // num gesto rápido) fecha, antes disso ela volta para o lugar. O
+      // gesto pode ser interrompido e invertido no meio. Não vale escrevendo.
+      const ndSheet = ndDetail;
+      let edge = null;
+      ndWrap.addEventListener("touchstart", (event) => {
+        if (!phone.matches || ndWrap.hidden || ndDetail.classList.contains("is-writing") || event.touches.length !== 1) return;
+        const t = event.touches[0];
+        if (t.clientX > 24) return;
+        edge = { x: t.clientX, y: t.clientY, dx: 0, t: performance.now(), v: 0, active: false };
+      }, { passive: true });
+      ndWrap.addEventListener("touchmove", (event) => {
+        if (!edge) return;
+        const t = event.touches[0];
+        const dx = t.clientX - edge.x;
+        const dy = t.clientY - edge.y;
+        if (!edge.active) {
+          if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { edge = null; return; }
+          if (dx < 8) return;
+          edge.active = true;
+          ndWrap.classList.add("pn-edge-swipe");
+        }
+        event.preventDefault();
+        const now = performance.now();
+        const x = Math.max(0, dx);
+        edge.v = (x - edge.dx) / Math.max(1, now - edge.t);
+        edge.dx = x;
+        edge.t = now;
+        ndSheet.style.transform = `translateX(${x}px)`;
+        ndWrap.style.setProperty("--pn-edge", String(Math.min(1, x / innerWidth)));
+      }, { passive: false });
+      const endEdge = () => {
+        if (!edge) return;
+        const { dx, v, active } = edge;
+        edge = null;
+        if (!active) return;
+        const width = ndSheet.getBoundingClientRect().width || innerWidth;
+        const close = dx > width * 0.33 || v > 0.55;
+        const from = `translateX(${dx}px)`;
+        ndSheet.style.transform = "";
+        const reset = () => { ndWrap.classList.remove("pn-edge-swipe"); ndWrap.style.removeProperty("--pn-edge"); };
+        if (!close) {
+          ndSheet.animate([{ transform: from }, { transform: "none" }], { duration: 260, easing: "cubic-bezier(.2, .9, .3, 1.1)" }).finished.finally(reset);
+          return;
+        }
+        const out = ndSheet.animate([{ transform: from }, { transform: `translateX(${width}px)` }], { duration: Math.max(140, 260 - v * 120), easing: "cubic-bezier(.2, .8, .3, 1)", fill: "forwards" });
+        const finish = () => {
+          ndWrap.dataset.swipedOut = "1";
+          doc.getElementById("closeNoteDetail")?.click();
+          delete ndWrap.dataset.swipedOut;
+          requestAnimationFrame(() => { out.cancel(); reset(); });
+        };
+        out.finished.then(finish, finish);
+      };
+      ndWrap.addEventListener("touchend", endEdge, { passive: true });
+      ndWrap.addEventListener("touchcancel", endEdge, { passive: true });
+
       const keepWriting = () => {
         const a = doc.activeElement;
         return a === ndBody || ndBody.contains(a) || Boolean(a?.closest?.("#noteDetailToolbar, #ndLinkForm"));

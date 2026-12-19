@@ -11035,13 +11035,16 @@ function onTaskSheetClick(event) {
     const series = plannerSeriesOf(task);
     if (!series) return;
     const ids = new Set(series.members.map((item) => item.id));
-    confirmDelete(`os ${ids.size} lembretes de`, task.title, "Some todos os dias, os feitos e os que faltam. Dá para desfazer logo em seguida.").then((ok) => {
+    confirmDelete(`os ${ids.size} lembretes de`, task.title, "Some todos os dias, os feitos e os que faltam. Dá para desfazer logo em seguida.").then(async (ok) => {
       if (!ok) return;
       const removed = state.tasks.map((item, index) => ({ item, index })).filter(({ item }) => ids.has(item.id));
-      state.tasks = state.tasks.filter((item) => !ids.has(item.id));
       closeTaskSheet(true);
-      saveState();
-      renderAll();
+      const rowSelector = [...ids].map((id) => `[data-task-id="${CSS.escape(id)}"]`).join(", ");
+      await pnRemoveSmooth(rowSelector, () => {
+        state.tasks = state.tasks.filter((item) => !ids.has(item.id));
+        saveState();
+        renderAll();
+      });
       showToast(`${ids.size} lembretes excluídos.`, {
         actionLabel: "Desfazer",
         onAction: () => { removed.forEach(({ item, index }) => state.tasks.splice(Math.min(index, state.tasks.length), 0, item)); saveState(); renderAll(); },
@@ -11050,7 +11053,8 @@ function onTaskSheetClick(event) {
     return;
   }
   if (hit("[data-ts-delete]")) {
-    deleteTask(task.id).then((deleted) => { if (deleted) closeTaskSheet(true); });
+    // A folha fecha logo após confirmar: a linha recolhe à vista.
+    deleteTask(task.id, { onConfirmed: () => closeTaskSheet(true) });
   }
 }
 
@@ -12392,6 +12396,13 @@ function toggleFavorite(id) {
   state.notes = state.notes.map((note) => (note.id === id ? { ...note, favorite: !note.favorite } : note));
   renderNotes();
   queueNotePersist();
+  // A estrela nova (o cartão foi redesenhado) dá um pulso ao favoritar.
+  const star = document.querySelector(`#notesList [data-note-id="${CSS.escape(id)}"] .bn-star`);
+  if (star && !prefersReducedMotion()) {
+    star.classList.remove("pn-pop", "pn-unpop");
+    void star.offsetWidth;
+    star.classList.add(star.classList.contains("is-on") ? "pn-pop" : "pn-unpop");
+  }
 }
 
 // Vira uma nota em tarefa — some não tinha nenhum retorno visível na
@@ -12418,11 +12429,13 @@ function convertNoteToTask(id) {
   setView("planner");
 }
 
-function deleteNoteForGood(id) {
+async function deleteNoteForGood(id) {
   if (!state.notes.some((note) => note.id === id)) return;
-  state.notes = state.notes.filter((note) => note.id !== id);
-  saveState();
-  renderAll();
+  await pnRemoveSmooth(`#notesList [data-note-id="${CSS.escape(id)}"]`, () => {
+    state.notes = state.notes.filter((note) => note.id !== id);
+    saveState();
+    renderAll();
+  });
   showToast("Nota excluída.");
 }
 
@@ -13543,7 +13556,8 @@ function scheduleNotesListRefresh() {
 function closeNoteDetailUI() {
   const modal = document.querySelector("#noteDetailModal");
   const sheet = modal?.querySelector(".bn-detail");
-  const animateOut = modal && !modal.hidden && !notesPanelMode() && !prefersReducedMotion() && sheet?.animate;
+  // Fechada pelo gesto de deslizar da borda: já saiu da tela, sem 2ª animação.
+  const animateOut = modal && !modal.hidden && !modal.dataset.swipedOut && !notesPanelMode() && !prefersReducedMotion() && sheet?.animate;
   if (animateOut) {
     modal.classList.add("is-leaving");
     const anim = sheet.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(24px)" }], { duration: 200, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" });
@@ -14480,12 +14494,15 @@ function submitSubtaskForm(id, event) {
 
 // Exclusões pedem confirmação dentro da própria função: qualquer botão
 // que chame (lista, folha, menu) passa pela janela. Devolvem true/false.
-async function deleteTask(id) {
+async function deleteTask(id, { onConfirmed } = {}) {
   const task = state.tasks.find((item) => item.id === id);
   if (!task || !(await confirmDelete("a tarefa", task.title))) return false;
-  state.tasks = state.tasks.filter((item) => item.id !== id);
-  saveState();
-  renderAll();
+  onConfirmed?.();
+  await pnRemoveSmooth(`[data-task-id="${CSS.escape(id)}"]`, () => {
+    state.tasks = state.tasks.filter((item) => item.id !== id);
+    saveState();
+    renderAll();
+  });
   showToast("Tarefa excluída.");
   return true;
 }
@@ -14813,6 +14830,77 @@ function flagFields(pairs) {
   const missing = resolved.find(([field, message]) => message && !field);
   if (missing) showToast(missing[1]); // campo não está na tela: avisa mesmo assim
   return pnFlagFields(resolved) || Boolean(missing);
+}
+
+// ── Excluir que recolhe ─────────────────────────────────────────────
+// O item excluído encolhe e esmaece no lugar; depois os vizinhos deslizam
+// até o espaço vazio (FLIP) em vez de pularem. Vale para listas (tarefas,
+// lançamentos) e grades (notas). Sem movimento reduzido: só exclui.
+const PN_REMOVE_KEYS = ["taskId", "finId", "noteId"];
+function pnItemKey(el) {
+  for (const key of PN_REMOVE_KEYS) if (el.dataset?.[key]) return `${key}:${el.dataset[key]}${el.dataset.flip ? `:${el.dataset.flip}` : ""}`;
+  return "";
+}
+async function pnRemoveSmooth(selector, mutate) {
+  const visible = (el) => el.isConnected && el.getClientRects().length > 0;
+  const KEYED = "[data-task-id], [data-fin-id], [data-note-id]";
+  const targets = [...document.querySelectorAll(selector)].filter(visible);
+  if (!targets.length || prefersReducedMotion() || typeof targets[0].animate !== "function") { mutate(); return; }
+  const fade = (el) => el.animate(
+    [{ opacity: 1, transform: "none", filter: "blur(0px)" }, { opacity: 0, transform: "scale(.94)", filter: "blur(2px)" }],
+    { duration: 170, easing: "cubic-bezier(.4, 0, 1, 1)", fill: "forwards" }
+  ).finished.catch(() => {});
+  const isGrid = (el) => {
+    const cs = el.parentElement ? getComputedStyle(el.parentElement) : null;
+    return Boolean(cs && cs.display.includes("grid") && cs.gridTemplateColumns.trim().split(/\s+/).length > 1);
+  };
+  document.body.classList.add("pn-quiet-render");
+  const quietOff = () => setTimeout(() => document.body.classList.remove("pn-quiet-render"), 340);
+  // Grade (notas): o cartão some e os outros deslizam até a vaga (FLIP).
+  if (targets.every(isGrid)) {
+    const hosts = [...new Set(targets.map((el) => el.parentElement?.closest("[id]")?.id).filter(Boolean))];
+    const items = () => hosts.flatMap((id) => [...(document.getElementById(id)?.querySelectorAll(KEYED) || [])]).filter(visible);
+    await Promise.all(targets.map(fade));
+    const before = new Map(items().filter((el) => !targets.includes(el)).map((el) => [pnItemKey(el), el.getBoundingClientRect()]));
+    mutate();
+    items().forEach((el) => {
+      const old = before.get(pnItemKey(el));
+      if (!old) return;
+      const now = el.getBoundingClientRect();
+      const dx = old.left - now.left;
+      const dy = old.top - now.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(.2, .8, .2, 1)" });
+    });
+    quietOff();
+    return;
+  }
+  // Lista: a linha esmaece e depois RECOLHE a própria altura — tudo o que
+  // vem abaixo (linhas e cabeçalhos de grupo) sobe junto, sem sobrepor.
+  // Se ela era a única do grupo, o grupo inteiro recolhe.
+  const blocks = [...new Set(targets.map((el) => {
+    let block = el;
+    for (let up = el.parentElement; up && up !== document.body && !up.id; up = up.parentElement) {
+      const keyed = [...up.querySelectorAll(KEYED)].filter(visible);
+      if (keyed.some((item) => !targets.some((t) => t === item || t.contains(item) || item.contains(t)))) break;
+      block = up;
+    }
+    return block;
+  }))];
+  await Promise.all(targets.map(fade));
+  await Promise.all(blocks.map((el) => {
+    const cs = getComputedStyle(el);
+    // Espaço da lista (gap) entre ela e a próxima: some junto, sem pulo no fim.
+    const pcs = el.parentElement ? getComputedStyle(el.parentElement) : null;
+    const gap = pcs && /flex|grid/.test(pcs.display) && el.previousElementSibling ? parseFloat(pcs.rowGap) || 0 : 0;
+    el.style.overflow = "hidden";
+    return el.animate([
+      { height: `${el.getBoundingClientRect().height}px`, marginTop: cs.marginTop, marginBottom: cs.marginBottom, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, opacity: Number(cs.opacity) || 1 },
+      { height: "0px", marginTop: `${-gap}px`, marginBottom: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 },
+    ], { duration: 220, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" }).finished.catch(() => {});
+  }));
+  mutate();
+  quietOff();
 }
 
 function confirmDelete(what, name = "", message = "Essa ação não pode ser desfeita.") {
@@ -15774,9 +15862,11 @@ async function deleteFinance(id) {
   const entry = state.finances.find((f) => f.id === id);
   if (!entry || !requireFinanceWorkspaceEdit(entry.workspaceId || "personal")) return false;
   if (!(await confirmDelete("o lançamento", entry.description || finCatName(entry.category), `${formatCurrency(entry.amount)} · ${formatDate(entry.date)}. Essa ação não pode ser desfeita.`))) return false;
-  state.finances = state.finances.filter((f) => f.id !== id);
-  saveState();
-  renderFinances();
+  await pnRemoveSmooth(`[data-fin-id="${CSS.escape(id)}"]`, () => {
+    state.finances = state.finances.filter((f) => f.id !== id);
+    saveState();
+    renderFinances();
+  });
   showToast("Registro removido.");
 }
 
