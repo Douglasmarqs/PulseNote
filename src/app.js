@@ -13430,7 +13430,7 @@ function openNoteDetail(id) {
   const sheet = modal.querySelector(".bn-detail");
   if (!prefersReducedMotion() && sheet?.animate) {
     if (notesPanelMode()) {
-      if ((switching || wasHidden) && !notesEnteringView) sheet.querySelectorAll(".bn-nd-hero, .bn-detail-scroll").forEach((part) => part.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.9,.3,1)" }));
+      if ((switching || wasHidden) && !notesEnteringView) sheet.querySelectorAll(":scope > .bn-nd-hero, .bn-detail-scroll").forEach((part) => part.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.9,.3,1)" }));
     } else if (wasHidden) {
       sheet.animate([{ opacity: 0, transform: "translateY(28px)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: "cubic-bezier(.2,.9,.25,1)" });
     }

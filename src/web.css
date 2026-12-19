@@ -1285,3 +1285,43 @@ html.pn-plans-open, html.pn-plans-open body { overflow: hidden; }
 .bf-rs-retry { flex: none; min-height: 32px; padding: 0 10px; border-radius: 9px; border: 1px solid currentColor; background: none; color: var(--bd-red); font: inherit; font-weight: 650; cursor: pointer; }
 .bf-media.is-done { border-color: var(--bd-green); color: var(--bd-green); }
 .bf-media.is-error { border-color: var(--bd-red); }
+
+/* ==========================================================================
+   NOTA ABERTA NO CELULAR — TOPO COMO NO NOTAS DO IPHONE
+   Título, linha de detalhes e abas rolam junto com o texto (web-motion.js
+   os coloca dentro de .bn-detail-scroll: .pn-nd-flow). O topo fica só com
+   uma barra fina; quando o título grande passa por baixo dela, um título
+   pequeno aparece ao lado do voltar e surge um fio separando o topo do texto.
+   Vale para texto normal e para listas (numeradas ou com marcadores).
+   ========================================================================== */
+.bn-nd-mini { display: none; }
+@media (max-width: 760px) {
+  .bn-detail.pn-nd-flow .bn-detail-head {
+    position: relative; z-index: 5; padding-bottom: 6px !important;
+    transition: box-shadow .2s ease, background-color .2s ease;
+  }
+  .bn-detail.pn-nd-flow.pn-nd-scrolled .bn-detail-head {
+    background: color-mix(in srgb, var(--bd-card) 92%, transparent);
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--bd-text) 10%, transparent);
+  }
+  .bn-detail.pn-nd-flow .bn-nd-mini {
+    display: block; flex: 1 1 auto; min-width: 0; margin: 0 4px 0 6px;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    color: var(--bd-text); font: 700 15.5px/1.2 var(--bd-display, "Space Grotesk", var(--bd-font)); letter-spacing: -.01em;
+    opacity: 0; transform: translateY(6px);
+    transition: opacity .18s ease, transform .22s cubic-bezier(.22, 1, .36, 1);
+    pointer-events: none;
+  }
+  .bn-detail.pn-nd-flow.pn-nd-titled .bn-nd-mini { opacity: 1; transform: none; }
+  /* O status ("Salvo") encosta no ⋯ mesmo com o título pequeno ocupando o meio. */
+  .bn-detail.pn-nd-flow .bn-nd-status { flex: none; }
+  /* Botões redondos não encolhem quando o título pequeno disputa espaço (320px). */
+  .bn-detail.pn-nd-flow .bn-detail-head .bd-icon-btn { flex: none; }
+  /* Dentro da área que rola: sem o recuo lateral próprio (a área já tem). */
+  .bn-detail.pn-nd-flow .bn-detail-scroll > .bn-nd-hero { padding: 2px 0 0 !important; }
+  .bn-detail.pn-nd-flow .bn-detail-scroll > .bn-nd-tabs { margin: 6px 0 0 !important; }
+  .bn-detail-wrap.pn-kb-open .bn-detail.pn-nd-flow.is-writing:not([data-tab="check"]) .bn-detail-scroll > .bn-nd-hero { padding-bottom: 0 !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bn-detail.pn-nd-flow .bn-nd-mini, .bn-detail.pn-nd-flow .bn-detail-head { transition: none; }
+}

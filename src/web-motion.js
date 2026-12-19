@@ -848,6 +848,64 @@
       const ios26 = isIOS && (safariMajor >= 26 || Boolean(window.CSS?.supports?.("anchor-name: --pn")));
       ndDetail.classList.toggle("pn-ios-floatbar", ios26);
       const phone = window.matchMedia("(max-width: 760px)");
+      const ndScroll = ndDetail.querySelector(".bn-detail-scroll");
+
+      // ── Topo como no Notas do iPhone (celular) ──────────────────
+      // Antes o título, a linha de detalhes e as abas ficavam presos no alto
+      // e só o texto rolava: com o teclado aberto sobrava pouca altura e,
+      // conforme a escrita descia, a "barra de cima" (voltar + título) tomava
+      // a tela. Agora, no celular, título, detalhes e abas moram DENTRO da
+      // área que rola: sobem junto com o texto (normal ou lista numerada) e
+      // o topo fica só com uma barra fina (← · título pequeno · Salvo · ⋯).
+      // O título pequeno aparece quando o grande passa por baixo da barra.
+      // No computador nada muda (título e abas acima da barra de formatação).
+      const ndHead = ndDetail.querySelector(".bn-detail-head");
+      const ndHero = ndDetail.querySelector(".bn-nd-hero");
+      const ndTabsEl = doc.getElementById("ndTabs");
+      const ndTitle = doc.getElementById("ndTitle");
+      const ndToolbarEl = doc.getElementById("noteDetailToolbar");
+      let ndMini = ndHead?.querySelector(".bn-nd-mini");
+      if (ndHead && !ndMini) {
+        ndMini = doc.createElement("span");
+        ndMini.className = "bn-nd-mini";
+        ndMini.setAttribute("aria-hidden", "true");
+        ndHead.querySelector(".bn-detail-back")?.after(ndMini);
+      }
+      const syncMini = () => {
+        if (!ndScroll || !ndHero || !ndMini) return;
+        const inside = ndHero.parentElement === ndScroll;
+        const scrolled = inside && ndScroll.scrollTop > 2;
+        let titled = false;
+        if (scrolled) {
+          const titleBox = (ndTitle || ndHero).getBoundingClientRect();
+          titled = titleBox.bottom < ndScroll.getBoundingClientRect().top + 6;
+        }
+        if (titled) ndMini.textContent = (ndTitle?.value || "").trim() || "Nota";
+        ndDetail.classList.toggle("pn-nd-scrolled", scrolled);
+        ndDetail.classList.toggle("pn-nd-titled", titled);
+      };
+      const placeHero = () => {
+        if (!ndScroll || !ndHero || !ndTabsEl) return;
+        // Mover um campo com foco tira o teclado: espera a pessoa sair dele.
+        if (ndHero.contains(doc.activeElement) || ndTabsEl.contains(doc.activeElement)) return;
+        if (phone.matches) {
+          if (ndHero.parentElement !== ndScroll) ndScroll.prepend(ndHero, ndTabsEl);
+        } else if (ndHero.parentElement === ndScroll && ndToolbarEl) {
+          ndDetail.insertBefore(ndHero, ndToolbarEl);
+          ndDetail.insertBefore(ndTabsEl, ndToolbarEl);
+        }
+        ndDetail.classList.toggle("pn-nd-flow", ndHero.parentElement === ndScroll);
+        syncMini();
+      };
+      placeHero();
+      phone.addEventListener?.("change", placeHero);
+      ndWrap.addEventListener("focusout", () => setTimeout(placeHero, 0));
+      ndScroll?.addEventListener("scroll", syncMini, { passive: true });
+      ndTitle?.addEventListener("input", syncMini);
+      // Nota trocada/aberta de novo: a posição de leitura volta e o topo
+      // acompanha (o "scroll" de uma rolagem por código pode não vir).
+      new MutationObserver(() => requestAnimationFrame(syncMini)).observe(ndWrap, { attributes: true, attributeFilter: ["hidden"] });
+
       const keepWriting = () => {
         const a = doc.activeElement;
         return a === ndBody || ndBody.contains(a) || Boolean(a?.closest?.("#noteDetailToolbar, #ndLinkForm"));
@@ -940,7 +998,6 @@
       // a cada letra, Enter, seta ou toque, o texto rola o necessário para
       // a linha do cursor ficar com folga (~1 linha e meia) acima da pílula
       // — ou acima do fim da tela, sem pílula. Também vale no computador.
-      const ndScroll = ndDetail.querySelector(".bn-detail-scroll");
       const caretRect = () => {
         const sel = window.getSelection?.();
         if (!sel || !sel.rangeCount) return null;
@@ -969,7 +1026,9 @@
         const bar = doc.getElementById("noteDetailToolbar");
         const barRect = bar && getComputedStyle(bar).position === "absolute" && getComputedStyle(bar).visibility !== "hidden" ? bar.getBoundingClientRect() : null;
         const floor = Math.min(box.bottom, barRect && barRect.height ? barRect.top : box.bottom) - line * 0.6;
-        const ceiling = box.top + 8;
+        // Teto: abaixo do degradê do alto da área de texto (14px), para a
+        // linha do cursor nunca ficar meio apagada sob a barra do topo.
+        const ceiling = box.top + 20;
         if (caret.bottom > floor) ndScroll.scrollTop += Math.ceil(caret.bottom - floor);
         else if (caret.top < ceiling) ndScroll.scrollTop -= Math.ceil(ceiling - caret.top);
       };
