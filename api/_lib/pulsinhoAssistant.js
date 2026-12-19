@@ -253,7 +253,12 @@ function quickCommandActions(text, { state, now, workspaceId }) {
     raw = { type: "add_transaction", transactionType: e.type, amount: e.amount, description: e.description, categoryId: e.categoryId, date: e.date };
   } else if (intent.intent === "task_action" && intent.task?.action === "create") {
     const t = intent.task;
-    raw = { type: "add_task", title: t.title, date: t.dueDate, time: t.dueTime, reminderMinutes: t.reminder, priority: t.priority };
+    raw = {
+      type: "add_task", title: t.title, date: t.dueDate, time: t.dueTime, reminderMinutes: t.reminder, priority: t.priority,
+      ...(t.repeat ? { repeat: t.repeat, repeatCount: t.repeatCount || undefined, repeatUntil: t.repeatUntil || undefined } : {}),
+    };
+  } else if (intent.intent === "task_action" && intent.task?.action === "priority") {
+    raw = { type: "edit_task", query: intent.task.query, priority: intent.task.priority };
   } else if (intent.intent === "note_action" && intent.note?.action === "create") {
     raw = { type: "add_note", content: text.replace(NOTE_PREFIX, "").trim(), title: intent.note.title };
   } else if (intent.intent === "event_create" && intent.event) {

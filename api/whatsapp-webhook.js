@@ -84,8 +84,8 @@ const { META_GRAPH_VERSION } = require("./_lib/metaGraph");
 const { geminiAllowedForPersonalText } = require("./_lib/geminiFetch");
 const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, learnedCategoryId } = require("./_lib/financeCategories");
 const { converse, detectSmallTalk, buildSmallTalkReply, greetingLine, firstName, brazilNow } = require("./_lib/pulsinhoBrain");
-const { applyActionToState, serializeAction } = require("./_lib/pulsinhoActions");
-const { mentionsPriority, parsePriorityReply, twinWithOtherPriority, priorityLabel } = require("./_lib/taskPriority");
+const { applyActionToState, serializeAction, normalizeAction } = require("./_lib/pulsinhoActions");
+const { mentionsPriority, parsePriorityReply, twinWithOtherPriority, taskSeriesMembers, priorityLabel } = require("./_lib/taskPriority");
 const { cleanNickname, parseNicknameCommand, parseNicknameReply, callName, nicknameAlts } = require("./_lib/nickname");
 const { TONES, TONE_ORDER, EXAMPLE_INTRO, toneOf, parseToneCommand, toneMenuText } = require("./_lib/pulsinhoTone");
 const messageContext = new AsyncLocalStorage();
@@ -689,14 +689,16 @@ async function setTaskPriorityFromWhatsApp(fb, uid, phone, taskId, priority) {
     const tasks = Array.isArray(state.tasks) ? state.tasks : [];
     const index = tasks.findIndex((task) => task?.id === taskId);
     if (index < 0) return { missing: true };
-    tasks[index] = { ...tasks[index], priority };
-    return { task: tasks[index], twin: twinWithOtherPriority(tasks, tasks[index]) };
+    // Lembrete que se repete: a prioridade vale para todos os dias da série.
+    const ids = new Set(taskSeriesMembers(tasks, tasks[index]).map((task) => task.id));
+    tasks.forEach((task, at) => { if (ids.has(task?.id)) tasks[at] = { ...task, priority }; });
+    return { task: tasks[index], count: ids.size, twin: twinWithOtherPriority(tasks, tasks[index]) };
   }, `set_task_priority_${priority}`);
   if (!result || result.missing) {
     await sendWhatsAppMessage(phone, "Não encontrei mais essa tarefa — talvez tenha sido apagada no app.");
     return;
   }
-  const lead = `✅ Prioridade *${priorityLabel(priority)}* em “${result.task.title}”.`;
+  const lead = `✅ Prioridade *${priorityLabel(priority)}* em “${result.task.title}”${result.count > 1 ? ` (os ${result.count} lembretes)` : ""}.`;
   if (result.twin) await askTaskTwinOnWhatsApp(fb, uid, phone, result.task, result.twin, lead);
   else await sendWhatsAppMessage(phone, lead);
 }
@@ -1589,6 +1591,21 @@ async function createTaskFromWhatsApp(fb, uid, { title, dueDate, dueTime, remind
   }, "create_task");
 }
 
+// Ação de tarefa validada pelo mesmo normalizador da IA, sobre o estado
+// atual: lembrete que se repete (série) e "muda a prioridade de X".
+async function applyTaskActionFromWhatsApp(fb, uid, raw, { categories, rawMessage }) {
+  const now = brazilNow();
+  return withUserData(fb, uid, (state) => {
+    const normalized = normalizeAction(raw, {
+      state, categories, today: now.today, nowTime: now.time, channel: "whatsapp", workspaceId: "personal", rawMessage,
+    });
+    if (!normalized.ok) return { ask: normalized.ask || "" };
+    const outcome = applyActionToState(state, normalized.action);
+    if (!outcome.ok) return { ask: "Essa tarefa já não existe mais." };
+    return { action: normalized.action, record: outcome.record || null };
+  }, `task_${raw.type}`);
+}
+
 async function completeTaskByQuery(fb, uid, query, todayIso) {
   return withUserData(fb, uid, (state) => {
     const tasks = Array.isArray(state.tasks) ? state.tasks : [];
@@ -2077,8 +2094,10 @@ async function handleBrainMessage({ fb, uid, phone, rawText, history, categories
   if (quotaNotice) parts.push(quotaNotice);
   const text = parts.filter(Boolean).join("\n\n");
 
-  // Uma tarefa criada agora: pergunta a prioridade (ou a repetida).
-  const createdTask = !confirms.length && applied.length === 1 && applied[0].type === "add_task" ? applied[0].record : null;
+  // Uma tarefa (ou série de lembretes) criada agora: pergunta a prioridade
+  // (ou a repetida) — mesmo que a mensagem tenha trazido outras ações.
+  const createdTasks = applied.filter((item) => item.type === "add_task");
+  const createdTask = !confirms.length && createdTasks.length === 1 ? createdTasks[0].record : null;
   if (createdTask) {
     const asked = await followUpCreatedTask(fb, uid, phone, createdTask, rawText, text);
     if (asked) {
@@ -2998,7 +3017,21 @@ module.exports = async (req, res) => {
 
       if (result.ok && result.intent === "task_action") {
         const { action } = result.task;
-        if (action === "create") {
+        if (action === "create" && result.task.repeat) {
+          const t = result.task;
+          const out = await applyTaskActionFromWhatsApp(fb, uid, {
+            type: "add_task", title: t.title, date: t.dueDate, time: t.dueTime, reminderMinutes: t.reminder, priority: t.priority,
+            repeat: t.repeat, repeatCount: t.repeatCount || undefined, repeatUntil: t.repeatUntil || undefined,
+          }, { categories, rawMessage: rawText });
+          if (!out?.action) await sendWhatsAppMessage(fromPhone, out?.ask || "Não consegui criar esse lembrete agora. Tente de novo.");
+          else {
+            const created = `✅ ${out.action.summary}`;
+            if (!(await followUpCreatedTask(fb, uid, fromPhone, out.record, rawText, created))) await sendWhatsAppMessage(fromPhone, created);
+          }
+        } else if (action === "priority") {
+          const out = await applyTaskActionFromWhatsApp(fb, uid, { type: "edit_task", query: result.task.query, priority: result.task.priority }, { categories, rawMessage: rawText });
+          await sendWhatsAppMessage(fromPhone, out?.action ? `✅ ${out.action.summary}` : (out?.ask || `Não achei nenhuma tarefa parecida com "${result.task.query}" 🤔`));
+        } else if (action === "create") {
           const task = await createTaskFromWhatsApp(fb, uid, result.task, today, rawText);
           const created = `✅ 📋 Tarefa criada: "${task.title}"${task.dueDate ? ` — vence em ${formatDateBr(task.dueDate)}` : ""}${task.dueTime ? ` às ${task.dueTime} (lembrete ${task.reminder === 0 ? "na hora" : `${task.reminder} min antes`})` : ""}${task.priority === "Alta" ? " 🔴 prioridade alta" : ""}.${!task.dueDate ? " Defina a data no Planner para receber um lembrete." : !task.dueTime ? " Defina um horário no Planner para receber um aviso com antecedência." : ""}`;
           if (!(await followUpCreatedTask(fb, uid, fromPhone, task, rawText, created))) await sendWhatsAppMessage(fromPhone, created);

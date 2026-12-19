@@ -5010,6 +5010,12 @@ function pulsinhoLoadingStages() {
 const PULSINHO_TIMEOUT_MS = 35000;
 async function askPulsinhoFromDashboard(question) {
   if (pulsinhoBusy) return;
+  // Resposta curta à pergunta "Qual a prioridade?" é resolvida aqui.
+  if (answerPendingPriorityAsk(question)) {
+    const input = document.querySelector("#pulseCommandInput");
+    if (input) input.value = "";
+    return;
+  }
   pulsinhoBusy = true;
   pulsinhoLastFailed = "";
   const input = document.querySelector("#pulseCommandInput");
@@ -5071,7 +5077,7 @@ function retryPulsinhoQuestion() {
 
 const PULSINHO_COLLECTIONS = {
   add_transaction: "finances", add_task: "tasks", add_event: "events", add_note: "notes",
-  complete_task: "tasks", edit_transaction: "finances",
+  complete_task: "tasks", edit_task: "tasks", edit_transaction: "finances",
   delete_transaction: "finances", delete_task: "tasks", delete_note: "notes", delete_event: "events",
   add_checklist: "notes", append_checklist_items: "notes", check_checklist_items: "notes", remove_checklist_items: "notes",
   add_habit: "habits", check_habit: "habits", edit_habit: "habits",
@@ -5087,11 +5093,41 @@ function applyPulsinhoAction(action) {
   const list = state[key];
   if (action.type.startsWith("add_")) {
     if (!action.record?.id || list.some((item) => item.id === action.record.id)) return null;
+    // Lembrete que se repete por um período: a série entra inteira (um
+    // por dia, cada um com o seu aviso) e "Desfazer" tira todos.
+    if (action.type === "add_task" && Array.isArray(action.series) && action.series.length > 1) {
+      const records = action.series.filter((item) => item?.id && !list.some((t) => t.id === item.id)).map((item) => ({ ...item }));
+      if (!records.length) return null;
+      list.unshift(...records);
+      const ids = new Set(records.map((item) => item.id));
+      return { summary: action.summary, undo: () => { state[key] = state[key].filter((item) => !ids.has(item.id)); } };
+    }
     const record = { ...action.record };
     if (action.type === "add_transaction") record.workspaceId = activeWorkspaceId;
     if (action.type === "add_event") list.push(record);
     else list.unshift(record);
     return { summary: action.summary, undo: () => { state[key] = state[key].filter((item) => item.id !== record.id); } };
+  }
+  // Edição em grupo (todos os dias de uma série / mesmo nome): cada
+  // tarefa recebe o seu ajuste e "Desfazer" devolve o que cada uma tinha.
+  if (action.patches && typeof action.patches === "object") {
+    const before = [];
+    for (const [id, patch] of Object.entries(action.patches)) {
+      const at = list.findIndex((item) => item.id === id);
+      if (at < 0 || !patch || typeof patch !== "object") continue;
+      before.push({ ...list[at] });
+      list[at] = { ...list[at], ...patch };
+    }
+    if (!before.length) return null;
+    return {
+      summary: action.summary,
+      undo: () => {
+        for (const old of before) {
+          const position = state[key].findIndex((item) => item.id === old.id);
+          if (position >= 0) state[key][position] = old;
+        }
+      },
+    };
   }
   const index = list.findIndex((item) => item.id === action.targetId);
   if (index < 0) return null;
@@ -5150,8 +5186,36 @@ function pnTaskTitleKey(title) {
 function pnTaskTwin(task) {
   const key = pnTaskTitleKey(task?.title);
   if (!key) return null;
+  // Os outros dias da mesma série não são "repetidas".
   return (state.tasks || []).find((item) => item.id !== task.id && item.status !== "Concluida" && item.status !== "Cancelada"
+    && !(task.seriesId && item.seriesId === task.seriesId)
     && pnTaskTitleKey(item.title) === key && (item.priority || "Media") !== (task.priority || "Media")) || null;
+}
+// A tarefa e os outros dias (abertos) da mesma série.
+function pnSeriesMembers(task) {
+  if (!task?.seriesId) return task ? [task] : [];
+  return (state.tasks || []).filter((item) => item.id === task.id
+    || (item.seriesId === task.seriesId && item.status !== "Concluida" && item.status !== "Cancelada"));
+}
+// "alta", "urgente"… digitado logo depois da pergunta: responde a ela
+// aqui mesmo (sem IA e sem criar outra tarefa).
+function pnPriorityReply(text) {
+  const t = String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!t || t.split(" ").length > 3) return "";
+  if (/\burgente\b|\burgentissim/.test(t)) return "Urgente";
+  if (/\balta\b|\bimportante\b/.test(t)) return "Alta";
+  if (/\bmedia\b|\bnormal\b|\bmeio termo\b/.test(t)) return "Media";
+  if (/\bbaixa\b|\bsem pressa\b|\bquando der\b/.test(t)) return "Baixa";
+  return "";
+}
+function answerPendingPriorityAsk(text) {
+  const last = pulsinhoConversation[pulsinhoConversation.length - 1];
+  if (last?.role !== "assistant" || last.taskAsk?.step !== "priority") return false;
+  const priority = pnPriorityReply(text);
+  if (!priority) return false;
+  pulsinhoConversation.push({ role: "user", content: String(text).trim() });
+  setPulsinhoTaskPriority(last.taskAsk.taskId, priority);
+  return true;
 }
 function pulsinhoTaskAskFor(actions) {
   for (const action of actions) {
@@ -5171,7 +5235,7 @@ function pulsinhoTaskAskHtml(ask) {
   const id = escapeHtml(task.id);
   if (ask.step === "priority") {
     return `<div class="bd-task-ask" role="group" aria-label="Prioridade de “${escapeHtml(task.title)}”">
-      <span class="bd-task-ask-q">Qual a prioridade?</span>
+      <span class="bd-task-ask-q">Qual a prioridade?${task.seriesId && Number(task.seriesTotal) > 1 ? ` <small>Vale para os ${Number(task.seriesTotal)} lembretes.</small>` : ""}</span>
       <div class="bd-task-ask-opts">${PN_PRIORITIES.map(([key, label]) => `<button type="button" class="bd-prio-chip is-${key.toLowerCase()}${(task.priority || "Media") === key ? " is-current" : ""}" data-pulsinho-prio="${key}" data-task="${id}" aria-pressed="${(task.priority || "Media") === key}"><i aria-hidden="true"></i>${label}</button>`).join("")}</div>
     </div>`;
   }
@@ -5195,11 +5259,13 @@ function setPulsinhoTaskPriority(taskId, priority) {
   const message = pulsinhoAskMessage(taskId);
   const task = (state.tasks || []).find((item) => item.id === taskId);
   if (!message || !task || !PN_PRIORITIES.some(([key]) => key === priority)) return;
-  task.priority = priority;
+  // Lembrete que se repete: vale para todos os dias da série.
+  const members = pnSeriesMembers(task);
+  for (const item of members) item.priority = priority;
   const twin = pnTaskTwin(task);
   message.taskAsk = twin
     ? { taskId, step: "twin", twinId: twin.id }
-    : { taskId, step: "done", done: `Prioridade ${pnPriorityLabel(priority)} em “${task.title}”.` };
+    : { taskId, step: "done", done: `Prioridade ${pnPriorityLabel(priority)} em “${task.title}”${members.length > 1 ? ` (os ${members.length} lembretes)` : ""}.` };
   saveState();
   renderAll();
   renderPulsinhoConversation();

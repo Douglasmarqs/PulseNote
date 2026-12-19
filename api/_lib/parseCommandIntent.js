@@ -51,6 +51,7 @@
 const { fetchGeminiJson, GEMINI_MODEL } = require("./geminiFetch");
 const { normalizeMoneyWords } = require("./moneyWords");
 const { cleanFinanceEmoji } = require("./financeEmoji");
+const { parseTaskRepeat, foldSameLength } = require("./taskRepeat");
 const {
   localExpenseFallback,
   extractAmountFromText,
@@ -105,7 +106,7 @@ function stripScheduleFromTitle(title) {
     .replace(/(?<![\p{L}\p{N}])(?:às|as|pelas|para as|para às)\s*\d{1,2}(?::[0-5]\d|h(?:[0-5]\d)?)?\b/giu, " ")
     .replace(/\b\d{1,2}h(?:[0-5]\d)?\b/giu, " "))
     .replace(/^[\s,;:–—-]+|[\s,;:–—-]+$/g, "")
-    .replace(/\b(?:às|as|para|de|em|com)\s*$/i, "")
+    .replace(/(?<![\p{L}\p{N}])(?:às|as|para|de|em|com|até|ate)\s*$/iu, "")
     .trim();
 }
 
@@ -296,6 +297,25 @@ function looksCompound(text) {
   return cues >= 2 || (amounts >= 2 && joined && /\b(gastei|paguei|comprei|recebi|ganhei|e\s+\d)/.test(norm));
 }
 
+const PRIORITY_WORD = { baixa: "Baixa", media: "Media", normal: "Media", alta: "Alta", importante: "Alta", urgente: "Urgente" };
+const PRIORITY_CHANGE_RES = [
+  /^\s*(?:muda|mude|mudar|troca|troque|trocar|altera|altere|alterar|coloca|coloque|poe|ponha|deixa|deixe|bota|bote|passa|passe)\s+(?:a\s+)?prioridade\s+(?:(?:da tarefa|do lembrete|dos lembretes|das tarefas)\s+(?:d[aeo]s?\s+)?|d[aeo]s?\s+)?(.+?)\s+(?:para|pra|como|em)\s+(?:prioridade\s+)?(baixa|media|normal|alta|importante|urgente)\s*[.!]*\s*$/,
+  /^\s*(?:muda|mude|troca|troque|altera|altere|coloca|coloque|poe|ponha|deixa|deixe|bota|bote|marca|marque|passa|passe)\s+(?:a\s+tarefa\s+|o\s+lembrete\s+|os\s+lembretes\s+(?:d[aeo]s?\s+)?|as\s+tarefas\s+(?:d[aeo]s?\s+)?)?(.+?)\s+(?:para|pra|como|com|em)\s+(?:prioridade\s+)?(baixa|media|normal|alta|urgente)(?:\s+prioridade)?\s*[.!]*\s*$/,
+];
+function parsePriorityChange(text) {
+  const folded = foldSameLength(text);
+  for (const re of PRIORITY_CHANGE_RES) {
+    const m = new RegExp(re.source, "d").exec(folded);
+    if (!m) continue;
+    const [from, to] = m.indices[1];
+    const query = compactTitle(String(text).slice(from, to)
+      .replace(/^(?:o|a|os|as)\s+/i, "")
+      .replace(/^(?:lembretes?|tarefas?)\s+(?:d[aeo]s?\s+)?/i, ""), 80);
+    if (query && !/^(?:isso|ela|ele|elas|eles|essa|esse|tudo)$/i.test(query)) return { query, priority: PRIORITY_WORD[m[2]] };
+  }
+  return null;
+}
+
 function parseDeterministicIntent(text, todayIso, categories = [], { deferCompound = false } = {}) {
   if (deferCompound && looksCompound(text)) return null;
   const command = normalizeQuickCommand(text);
@@ -355,9 +375,11 @@ function parseDeterministicIntent(text, todayIso, categories = [], { deferCompou
     if (!/\b(?:marca\w*|agend\w*|cria\w*|conclu\w*|terminei|finalizei|apaga\w*|exclui\w*|deleta\w*|remove\w*)\b/.test(command)) return { ok: true, intent: "agenda", agenda: { filter: "todas" } };
   }
 
-  const rawTaskTitle = stripKnownTriggers(text, TASK_CREATE_TRIGGERS);
   if (TASK_CREATE_TRIGGERS.some((pattern) => pattern.test(text))) {
-    const title = compactTitle(stripScheduleFromTitle(rawTaskTitle));
+    // "todo dia às 8h por 7 dias" sai do título e vira repetição.
+    const repeat = parseTaskRepeat(text, todayIso, { startFrom: (clean) => detectDate(clean, todayIso, "future") });
+    const taskText = repeat ? repeat.text : text;
+    const title = compactTitle(stripScheduleFromTitle(stripKnownTriggers(taskText, TASK_CREATE_TRIGGERS)));
     if (title) {
       return {
         ok: true,
@@ -365,14 +387,20 @@ function parseDeterministicIntent(text, todayIso, categories = [], { deferCompou
         task: {
           action: "create",
           title,
-          dueDate: detectDate(text, todayIso, "future") || "",
+          dueDate: repeat ? repeat.start : (detectDate(text, todayIso, "future") || ""),
           dueTime: extractScheduledTime(text) || "",
           reminder: extractReminderMinutes(text) ?? 15,
-          priority: /\b(urgente|importante|prioridade alta)\b/.test(command) ? "Alta" : "Media",
+          priority: /\burgente\b/.test(command) ? "Urgente" : /\b(importante|prioridade alta|alta prioridade)\b/.test(command) ? "Alta" : /\b(sem pressa|baixa prioridade|prioridade baixa)\b/.test(command) ? "Baixa" : "Media",
+          ...(repeat ? { repeat: repeat.repeat, repeatCount: repeat.repeatCount || 0, repeatUntil: repeat.repeatUntil || "" } : {}),
         },
       };
     }
   }
+
+  // "muda a prioridade do remédio para alta", "deixa a academia como
+  // urgente": muda a tarefa que já existe (nunca cria outra).
+  const priorityChange = parsePriorityChange(text);
+  if (priorityChange) return { ok: true, intent: "task_action", task: { action: "priority", ...priorityChange } };
 
   if (/^\s*(conclu[íi]|terminei|finalizei|marca(?:r)? .*?(?:como )?(?:feita|conclu[íi]da))/i.test(text)) {
     const query = compactTitle(stripKnownTriggers(text, TASK_COMPLETE_DELETE_TRIGGERS), 80);
