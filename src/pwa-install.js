@@ -142,7 +142,7 @@
   };
   // Relativo de propósito: funciona em /app, /login (reescritos para /src/…)
   // e servindo /src direto (local).
-  const APP_ICON = "icons/icon-192.png?v=20261119";
+  const APP_ICON = "icons/icon-192.png?v=20261220";
 
   function ensureStyles() {
     if (document.getElementById("pwaInstallStyles")) return;

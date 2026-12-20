@@ -194,7 +194,7 @@ function generatedAt() {
 function drawMascot(c, x, y, s) {
   const u = s / 64;
   const P = (px, py) => [x + px * u, y + (64 - py) * u];
-  c.roundRect(x, y, s, s, 15 * u, "#1d1d40");
+  c.roundRect(x, y, s, s, 15 * u, "#0c0d1f");
   const [bx, by] = P(32.3, 32.3);
   c.ellipse(bx, by, 21.3 * u, 21.3 * u, "#3a4fdc");
   const [hx, hy] = P(25, 20);
