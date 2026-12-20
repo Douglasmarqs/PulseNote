@@ -199,3 +199,6 @@ a.kpi:active{transform:scale(.985)}
 /* botão principal ímã (computador) */
 .btn.mag{transition:transform .18s var(--e1),translate .5s cubic-bezier(.34,1.56,.64,1),background .15s,border-color .15s,box-shadow .15s}
 .btn.mag.magl{transition:transform .18s var(--e1),translate .12s ease-out,background .15s,border-color .15s,box-shadow .15s}
+
+/* Lembretes: motivo da falha em texto simples, em linha própria */
+.task small.why{display:block;margin-top:3px;color:var(--bad);line-height:1.4;white-space:normal}

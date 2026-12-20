@@ -78,5 +78,5 @@ test("painel: ficha fecha com arremesso, exportar vira barra, bot√£o principal √
   assert.match(org, /\.btn\.pbar::after\{/);
   assert.match(org, /\.btn\.mag\{transition:/);
   assert.match(consoleHtml, /console\/actions\.js\?v=7/);
-  assert.match(consoleHtml, /console-org\.css\?v=5/);
+  assert.match(consoleHtml, /console-org\.css\?v=6/);
 });
