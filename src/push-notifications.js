@@ -17,9 +17,9 @@
 // scripts comuns) porque precisa importar o SDK do Firebase e reaproveitar
 // o `app`/`db`/`auth` já inicializados em firebase-init.js.
 
-import { getMessaging, getToken, onMessage, isSupported }
+import { getMessaging, getToken, deleteToken, onMessage, isSupported }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
-import { doc, setDoc, updateDoc, arrayUnion, arrayRemove }
+import { doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { app, db, auth } from "./firebase-init.js";
 import { firebaseConfig } from "./firebase-config.js";
@@ -95,7 +95,7 @@ async function saveTokenToFirestore(token) {
 // Chamado pelo notifications.js logo depois que a pessoa concede a
 // permissão de notificação do navegador. Retorna um resultado explícito
 // para a interface nunca confundir permissão local com token FCM salvo.
-async function enablePushNotifications() {
+async function enablePushNotifications({ heal = false } = {}) {
   try {
     if (!VAPID_KEY) {
       console.warn("Push em segundo plano indisponível: configure firebaseConfig.messagingVapidKey.");
@@ -111,11 +111,31 @@ async function enablePushNotifications() {
       serviceWorkerRegistration: registration,
     });
     if (!token) return registrationResult(false, "token-empty");
+    if (heal) token = await refreshIfDropped(messaging, registration, token);
     await saveTokenToFirestore(token);
     return registrationResult(true, "registered");
   } catch (err) {
     console.warn("Não foi possível ativar notificações push:", err);
     return registrationResult(false, safeErrorCode(err));
+  }
+}
+
+// O servidor tira um token da lista quando o FCM avisa que ele morreu
+// (app removido, dados apagados, permissão revogada). Mas o SDK guarda o
+// token no aparelho e devolveria o mesmo token morto. Se o token atual não
+// está mais na lista salva, pede um novo de verdade (uma vez por abertura).
+async function refreshIfDropped(messaging, registration, token) {
+  try {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return token;
+    const snapshot = await getDoc(doc(db, "userData", uid));
+    const saved = snapshot.data()?.data?.fcmTokens;
+    if (!Array.isArray(saved) || saved.includes(token)) return token;
+    await deleteToken(messaging).catch(() => {});
+    const fresh = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: registration });
+    return fresh || token;
+  } catch {
+    return token;
   }
 }
 
@@ -152,7 +172,7 @@ auth.onAuthStateChanged((user) => {
   const alreadyEnabled = "Notification" in window
     && Notification.permission === "granted"
     && localStorage.getItem("pn_notifications_enabled") === "1";
-  if (alreadyEnabled) enablePushNotifications();
+  if (alreadyEnabled) enablePushNotifications({ heal: true });
 });
 
 window.PulseNotePush = {

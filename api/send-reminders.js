@@ -228,7 +228,7 @@ async function sendWhatsAppReminder(phone, bodyText) {
 
 // O envio de push (FCM) mora em _lib/pushSend.js, compartilhado com o
 // "Enviar teste" do sininho no app.
-const { sendPush } = require("./_lib/pushSend");
+const { sendPush, pushFailureError } = require("./_lib/pushSend");
 
 // ── Checagens — mesma lógica de src/notifications.js, só que lendo o
 //    state direto do Firestore (Admin SDK) em vez de window.PulseNoteState.
@@ -601,13 +601,17 @@ module.exports = async (req, res) => {
         && state.appReminderOptIn !== false && tokens.length > 0;
       const senders = {
         push: (n) => async () => {
-          let successes = 0;
+          let successes = 0, failed = 0, invalid = 0;
+          const errorCodes = [];
           for (let i = 0; i < tokens.length; i += 500) {
             const result = await sendPush(fb, tokens.slice(i, i + 500), n);
             invalidTokens.push(...result.invalidTokens);
-            successes += result.accepted;
+            successes += result.accepted || 0;
+            failed += result.failed || 0;
+            invalid += result.invalidTokens.length;
+            errorCodes.push(...(result.errorCodes || []));
           }
-          if (!successes) throw new Error("push_no_tokens_accepted");
+          if (!successes) throw pushFailureError({ failed, invalid, errorCodes });
         },
         whatsapp: (n) => () => sendWhatsAppReminder(verifiedWhatsAppPhone, n.plain),
       };
@@ -668,7 +672,14 @@ module.exports = async (req, res) => {
         for (const channel of channelsFor) {
           try {
             const send = channel === "push"
-              ? async () => { const result = await sendPush(fb, tokens.slice(0, 500), item.notification); if (!result.accepted) throw new Error("push_no_tokens_accepted"); }
+              ? async () => {
+                const result = await sendPush(fb, tokens.slice(0, 500), item.notification);
+                // Mesma limpeza do laço principal: token morto sai do Firestore.
+                if (result.invalidTokens?.length && userSnap?.ref) {
+                  await userSnap.ref.update({ "data.fcmTokens": FieldValue.arrayRemove(...result.invalidTokens) }).catch(() => {});
+                }
+                if (!result.accepted) throw pushFailureError({ failed: result.failed, invalid: result.invalidTokens.length, errorCodes: result.errorCodes });
+              }
               : () => sendWhatsAppReminder(phone, item.notification.plain);
             if (await deliverChannel(db, item.uid, item.notification, channel, now, send)) { accepted[channel]++; delivered = true; }
           } catch (err) {

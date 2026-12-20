@@ -9,8 +9,23 @@
 // revogada faz tempo etc.) pra gente limpar do Firestore.
 const { formatHabitAmount } = require("./habits");
 
+// Códigos do FCM que significam "este aparelho não recebe mais por este
+// token": app removido, dados do site apagados, permissão revogada ou
+// token trocado pelo sistema. Esses tokens saem do Firestore.
+function isDeadTokenCode(code) {
+  return /registration-token-not-registered|invalid-registration-token|invalid-argument/.test(String(code || ""));
+}
+
+// Erro de entrega quando nenhum aparelho aceitou o push. "push_device_gone"
+// quando todos os tokens morreram (e foram limpos); senão, o código do FCM.
+function pushFailureError({ failed = 0, invalid = 0, errorCodes = [] } = {}) {
+  if (failed > 0 && invalid >= failed) return new Error("push_device_gone");
+  const code = String(errorCodes.find((c) => !isDeadTokenCode(c)) || errorCodes[0] || "unknown").replace(/[^a-z0-9-]/gi, "").slice(0, 48) || "unknown";
+  return new Error(`push_rejected_${code}`);
+}
+
 async function sendPush(fb, tokens, notification) {
-  if (!tokens || tokens.length === 0) return { invalidTokens: [] };
+  if (!tokens || tokens.length === 0) return { invalidTokens: [], accepted: 0, failed: 0, errorCodes: [] };
   const response = await fb.messaging().sendEachForMulticast({
     tokens,
     webpush: { headers: { Urgency: "high", TTL: "3600" } },
@@ -33,15 +48,17 @@ async function sendPush(fb, tokens, notification) {
     },
   });
   const invalidTokens = [];
+  const errorCodes = new Set();
   response.responses.forEach((r, i) => {
     if (!r.success) {
-      const code = r.error?.code || "";
-      if (code.includes("registration-token-not-registered") || code.includes("invalid-argument")) {
-        invalidTokens.push(tokens[i]);
-      }
+      const code = String(r.error?.code || "");
+      // Só o código curto do FCM (ex.: "registration-token-not-registered"),
+      // nunca o token nem a mensagem completa.
+      errorCodes.add(code.replace(/^messaging\//, "").replace(/[^a-z0-9-]/gi, "").slice(0, 48) || "unknown");
+      if (isDeadTokenCode(code)) invalidTokens.push(tokens[i]);
     }
   });
-  return { invalidTokens, accepted: response.successCount, failed: response.failureCount };
+  return { invalidTokens, accepted: response.successCount, failed: response.failureCount, errorCodes: [...errorCodes].slice(0, 5) };
 }
 
 const TEST_COOLDOWN_MS = 60 * 1000;
@@ -80,4 +97,4 @@ async function sendTestPush(fb, uid, { now = Date.now() } = {}) {
   return { ok: true, devices: tokens.length, accepted: result.accepted || 0, failed: result.failed || 0, removed: result.invalidTokens?.length || 0 };
 }
 
-module.exports = { sendPush, sendTestPush, TEST_COOLDOWN_MS };
+module.exports = { sendPush, sendTestPush, pushFailureError, isDeadTokenCode, TEST_COOLDOWN_MS };
