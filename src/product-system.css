@@ -35,9 +35,9 @@
   --text2: #505563;
   --muted: #777e90;
   --line: #e1e4eb;
-  --accent: #5d5af7;
+  --accent: var(--pn-acc);
   --accent2: #3f72ef;
-  --accent-soft: #ececff;
+  --accent-soft: var(--pa-t12);
 }
 
 html, body { font-family: var(--font-product); }
@@ -240,8 +240,8 @@ button { touch-action: manipulation; }
   --glass-saturation: 1.16;
 }
 
-:root[data-theme="aurora"],
-:root[data-theme="eclipse"] {
+:root[data-theme="brisa"],
+:root[data-theme="orbita"] {
   --bg: var(--pulse-abyss);
   --bg2: var(--pulse-night);
   --surface: var(--pulse-surface);
@@ -251,7 +251,7 @@ button { touch-action: manipulation; }
   --muted: var(--pulse-gray);
   --line: #252c48;
   --accent: var(--pulse-primary);
-  --accent2: #6c72ff;
+  --accent2: var(--pa-t80);
   --accent-soft: #162a62;
   --product-card: color-mix(in srgb, var(--surface) 94%, transparent);
   --product-card-soft: color-mix(in srgb, var(--surface2) 91%, transparent);
@@ -274,7 +274,7 @@ button { touch-action: manipulation; }
     --muted: var(--pulse-gray);
     --line: #252c48;
     --accent: var(--pulse-primary);
-    --accent2: #6c72ff;
+    --accent2: var(--pa-t80);
     --accent-soft: #162a62;
     --product-card: color-mix(in srgb, var(--surface) 94%, transparent);
     --product-card-soft: color-mix(in srgb, var(--surface2) 91%, transparent);

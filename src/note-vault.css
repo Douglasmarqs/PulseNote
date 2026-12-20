@@ -41,7 +41,7 @@
 .pn-vault-card { position: relative; display: grid; gap: 0; width: min(100%, 380px); max-height: calc(100dvh - 40px); overflow: auto; padding: 24px 20px 18px; border-radius: 22px; border: 1px solid var(--bd-line); background: var(--bd-card); color: var(--bd-text); box-shadow: var(--bd-shadow-pop); text-align: center; animation: pnVaultUp .26s cubic-bezier(.2, .9, .3, 1); }
 .pn-vault.is-leaving .pn-vault-card { animation: pnVaultDown .2s ease-in forwards; }
 .pn-vault-lock { justify-self: center; width: 58px; height: 58px; padding: 10px; border-radius: 18px; color: var(--bd-primary); background: var(--bd-primary-soft); --pn-vault-hole: var(--bd-card); }
-.pn-vault-lock.is-new { color: #fff; background: linear-gradient(140deg, var(--bd-primary), var(--bd-violet, #7b61ff)); --pn-vault-hole: color-mix(in srgb, var(--bd-primary) 70%, #000); }
+.pn-vault-lock.is-new { color: #fff; background: linear-gradient(140deg, var(--bd-primary), var(--bd-violet, var(--pa-t80))); --pn-vault-hole: color-mix(in srgb, var(--bd-primary) 70%, #000); }
 .pn-vault-lock.is-danger { color: var(--bd-red); background: var(--bd-red-soft); }
 .pn-vault-lock.is-open { color: var(--bd-green); background: color-mix(in srgb, var(--bd-green) 16%, transparent); transition: color .3s, background .3s; }
 .pn-vault h2 { margin: 14px 0 0; font-size: 18px; font-weight: 760; line-height: 1.3; }

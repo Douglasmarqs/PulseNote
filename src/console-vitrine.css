@@ -76,7 +76,7 @@
 .vt-pick strong{margin-top:auto;font-size:13px;font-weight:800;letter-spacing:-.02em}
 .vt-pick strong i{font-style:normal;font-size:9px;font-weight:500;color:#8f95bd}
 .vt-pick em{position:absolute;top:-8px;left:7px;font-style:normal;font-size:7.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:2px 6px;border-radius:99px;background:#22d3ee;color:#06202a;white-space:nowrap;max-width:calc(100% - 14px);overflow:hidden;text-overflow:ellipsis}
-.vt-pick.on{border-color:transparent;background:linear-gradient(160deg,var(--pc),color-mix(in srgb,var(--pc) 65%,#140f4a));box-shadow:0 12px 24px -12px var(--pc)}
+.vt-pick.on{border-color:transparent;background:linear-gradient(160deg,var(--pc),color-mix(in srgb,var(--pc) 65%,var(--pa-s25)));box-shadow:0 12px 24px -12px var(--pc)}
 .vt-pick.on small,.vt-pick.on strong i{color:rgba(255,255,255,.82)}
 .vt-rows{margin-top:12px;border-radius:13px;border:1px solid #232845;background:#11152b}
 .vt-rows>div{display:flex;align-items:center;gap:7px;padding:8px 10px;font-size:10.5px;color:#c9cdeb;border-bottom:1px solid #1e2340}
@@ -89,7 +89,7 @@
 .vt-bar>span:first-child{flex:1;min-width:0}
 .vt-bar b{display:block;font-size:11px}
 .vt-bar small{display:block;font-size:9.5px;color:#8f95bd}
-.vt-cta{padding:8px 12px;border-radius:10px;background:#5046f7;color:#fff;font-size:11px;font-weight:700}
+.vt-cta{padding:8px 12px;border-radius:10px;background:var(--pn-acc);color:#fff;font-size:11px;font-weight:700}
 .vt-none{display:grid;place-items:center;gap:6px;text-align:center;margin-top:40px;color:#8f95bd;font-size:11.5px}
 .vt-none b{color:#eef0ff;font-size:13px}
 .vt-none .i{width:26px;height:26px}

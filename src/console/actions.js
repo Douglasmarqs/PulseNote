@@ -35,7 +35,7 @@ ACTS.report=()=>{const H=new Map((D.dash?.mrrHistory||[]).map(x=>[x.day,x])),A=n
  const days=[...new Set([...H.keys(),...A.keys(),...I.keys()])].filter(Boolean).sort();if(!days.length){toast("Ainda não há números diários para baixar","","info");return}
  csvDownload(`relatorio-${spToday()}.csv`,[["Dia","Receita recorrente (R$)","Assinaturas ativas","Contas na base","Conversas com o Pulsinho"],...days.map(d=>[d,H.has(d)?(H.get(d).mrrCents/100).toFixed(2).replace(".",","):"",H.get(d)?.activeSubscriptions??"",A.get(d)?.total??"",I.get(d)?.ai??""])]);toast(`Relatório com ${plural(days.length,"dia","dias")} baixado`,"","download")};
 ACTS.reload=()=>$("#reload")?.click();
-ACTS.me=()=>popAt($("#meBtn"),`<div class="mepop"><div class="me">${$("#railMe").innerHTML}</div><div class="mews"><span class="sdot ${PREVIEW?"wa":"ok"}"></span><b>${esc($("#wsName").textContent)}</b><span class="muted">${esc($("#wsSub").textContent)}</span></div><div class="usage">${$("#railUse").innerHTML}</div><div class="mebtns"><button class="btn sm" type="button" data-act="ttheme">${ic(curTheme()==="light"?"moon":"sun")}${curTheme()==="light"?"Tema escuro":"Tema claro"}</button><button class="btn sm" type="button" data-act="reload">${ic("repeat")}Atualizar dados</button></div><a class="opt2" href="/app"><span class="row">${ic("external")}Abrir meu PulseNote</span></a></div>`);
+ACTS.me=()=>popAt($("#meBtn"),`<div class="mepop"><div class="me">${$("#railMe").innerHTML}</div><div class="mews"><span class="sdot ${PREVIEW?"wa":"ok"}"></span><b>${esc($("#wsName").textContent)}</b><span class="muted">${esc($("#wsSub").textContent)}</span></div><div class="usage">${$("#railUse").innerHTML}</div><div class="mebtns"><button class="btn sm" type="button" data-act="ttheme">${ic(curTheme()==="light"?"moon":"sun")}${curTheme()==="light"?"Tema "+THEME_NAME[darkPick()]:"Tema claro"}</button><button class="btn sm" type="button" data-act="reload">${ic("repeat")}Atualizar dados</button></div><a class="opt2" href="/app"><span class="row">${ic("external")}Abrir meu PulseNote</span></a></div>`);
 ACTS.pal=()=>palOpen();
 ACTS.ttheme=()=>{closeAll();setTimeout(()=>toggleTheme(),120)};
 
@@ -88,7 +88,7 @@ document.addEventListener("click",e=>{const t=e.target;
  const ma=t.closest("[data-mallow]");if(ma){if(!MDRAFT)return;MDRAFT.allowAdmins=!MDRAFT.allowAdmins;ma.setAttribute("aria-checked",MDRAFT.allowAdmins);if(D.config?.maintenance?.enabled)toast("Toque em Atualizar mensagem para aplicar","","info");return}
  const pa=t.closest("[data-palert]");if(pa){const k=pa.dataset.palert;PREFS.alerts[k]=PREFS.alerts[k]?0:1;pa.setAttribute("aria-checked",!!PREFS.alerts[k]);savePrefs();flashSaved();drawBellDot();return}
  const pf2=t.closest("[data-pref]");if(pf2){const k=pf2.dataset.pref,v=pf2.dataset.v;
-  if(k==="theme"){if(v==="auto"){delete document.documentElement.dataset.theme;try{localStorage.removeItem("pn-console-theme")}catch(x){}$("#theme").innerHTML=ic(curTheme()==="light"?"moon":"sun")}else applyTheme(v)}
+  if(k==="theme"){if(v==="auto"){delete document.documentElement.dataset.theme;try{localStorage.removeItem("pn-console-theme")}catch(x){}$("#theme").innerHTML=ic(curTheme()==="light"?"moon":"sun");themeBar(curTheme())}else applyTheme(v)}
   if(k==="density"){PREFS.density=v;S.dense=v==="compact"}
   if(k==="motion"){PREFS.motion=v;document.documentElement.classList.toggle("reduce",v==="reduced")}
   if(k==="live"){PREFS.live=v;liveStart();if(S.route==="aovivo")refresh()}

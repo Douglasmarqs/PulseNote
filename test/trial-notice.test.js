@@ -91,6 +91,6 @@ test("teste grátis: ligado no app, no CSS e no cache", () => {
   const css = src("plan-checkout.css");
   for (const cls of [".tn {", ".tn.is-soon", ".tn-bar", ".tn-end {", ".tn-end-card", ".tn-end-act", ".tn-lrow", "html.tn-open"]) assert.ok(css.includes(cls), cls);
   assert.match(css, /\.bd-dash-main:has\(> \.tn\) \{ grid-template-areas: "ws ws" "tn tn" "kpis kpis"/);
-  assert.match(src("index.html"), /plan-checkout\.css\?v=4/);
+  assert.match(src("index.html"), /plan-checkout\.css\?v=5/);
   assert.match(src("sw.js"), /"\/src\/trial-notice\.js",/);
 });

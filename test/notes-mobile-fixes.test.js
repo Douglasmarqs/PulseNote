@@ -32,7 +32,7 @@ test("Nota no celular: moldura segue a área visível; pílula no fim dela; sem 
   assert.match(css, /\.bn-detail\.is-writing #noteDetailToolbar \{\s*position: absolute !important; top: auto !important;/);
   assert.match(css, /bottom: 10px !important;/);
   assert.match(css, /\.bn-detail-wrap\.pn-kb-open \.bn-detail-foot/);
-  assert.doesNotMatch(css, /--pn-vv-top, 0px\) \+ env|pn-kb-moving|--pn-acc/);
+  assert.doesNotMatch(css, /--pn-vv-top, 0px\) \+ env|pn-kb-moving|--pn-acc\s*:/);
   assert.match(motion, /ndWrap\.style\.setProperty\("--pn-vvh"/);
   assert.match(motion, /ndWrap\.classList\.add\("pn-vv-follow"\)/);
   assert.match(motion, /ndWrap\.addEventListener\("focusin"/);

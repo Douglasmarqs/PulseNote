@@ -418,7 +418,7 @@
     });
 
     // ── Tarefa concluída: faíscas na caixinha ───────────────────
-    function pnSpark(rect, { count = 10, colors = ["#25d388", "#7c6bff", "#22d3ee", "#ffc83d"] } = {}) {
+    function pnSpark(rect, { count = 10, colors = ["#25d388", "var(--pn-acc)", "var(--pn-acc-2)", "#ffc83d"] } = {}) {
       if (calm() || !rect) return;
       const burst = doc.createElement("div");
       burst.className = "pn-burst";
@@ -798,7 +798,7 @@
       ring.style.width = `${r.width}px`;
       ring.style.height = `${r.height}px`;
       burst.append(ring);
-      const colors = ["#7c6bff", "#22d3ee", "#25d388", "#ffc83d", "#ff6b9a"];
+      const colors = ["var(--pn-acc)", "var(--pn-acc-2)", "#25d388", "#ffc83d", "#ff6b9a"];
       const count = 14;
       for (let i = 0; i < count; i += 1) {
         const dot = doc.createElement("i");

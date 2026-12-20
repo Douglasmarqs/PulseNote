@@ -102,23 +102,23 @@
      borda em degradê (as cores do próprio Pulsinho), brilho suave e um
      rabinho curvo que sai da borda até a boca dele. */
   .bd-chat-teaser, .bd-chat-skin {
-    --pb-a: #f1eeff; --pb-b: #f6f4ff; --pb-c: #fbf4ff;
-    --pb-edge: #8f80ff; --pb-edge-mid: rgba(143, 128, 255, .34); --pb-edge-end: rgba(192, 125, 255, .62);
-    --pb-text: #262150; --pb-hl: #4f43e6; --pb-mark: rgba(106, 92, 255, .55);
-    --pb-glow: rgba(83, 72, 253, .16); --pb-shine: rgba(255, 255, 255, .9); --pb-ecg: rgba(106, 92, 255, .22);
+    --pb-a: var(--pa-t6); --pb-b: #f6f4ff; --pb-c: #fbf4ff;
+    --pb-edge: var(--pa-t70); --pb-edge-mid: color-mix(in srgb,var(--pa-t70) 34%,#0000); --pb-edge-end: color-mix(in srgb,var(--pn-acc-2) 62%,#0000);
+    --pb-text: #262150; --pb-hl: var(--pn-acc); --pb-mark: color-mix(in srgb,var(--pa-t90) 55%,#0000);
+    --pb-glow: color-mix(in srgb,var(--pn-acc) 16%,#0000); --pb-shine: rgba(255, 255, 255, .9); --pb-ecg: color-mix(in srgb,var(--pa-t90) 22%,#0000);
   }
-  :root[data-theme="dark"] :is(.bd-chat-teaser, .bd-chat-skin), :root[data-theme="aurora"] :is(.bd-chat-teaser, .bd-chat-skin), :root[data-theme="eclipse"] :is(.bd-chat-teaser, .bd-chat-skin) {
-    --pb-a: color-mix(in srgb, #6a5cff 30%, var(--bd-card)); --pb-b: color-mix(in srgb, #5348fd 17%, var(--bd-card)); --pb-c: color-mix(in srgb, #c07dff 17%, var(--bd-card));
-    --pb-edge: #9488ff; --pb-edge-mid: rgba(148, 136, 255, .22); --pb-edge-end: rgba(192, 125, 255, .55);
-    --pb-text: #e9e6ff; --pb-hl: #cdc4ff; --pb-mark: rgba(176, 160, 255, .6);
-    --pb-glow: rgba(77, 64, 249, .42); --pb-shine: rgba(255, 255, 255, .12); --pb-ecg: rgba(169, 158, 255, .26); --pb-sheen: rgba(190, 180, 255, .1);
+  :root[data-theme="dark"] :is(.bd-chat-teaser, .bd-chat-skin), :root[data-theme="brisa"] :is(.bd-chat-teaser, .bd-chat-skin), :root[data-theme="orbita"] :is(.bd-chat-teaser, .bd-chat-skin) {
+    --pb-a: color-mix(in srgb, var(--pa-t90) 30%, var(--bd-card)); --pb-b: color-mix(in srgb, var(--pn-acc) 17%, var(--bd-card)); --pb-c: color-mix(in srgb, var(--pn-acc-2) 17%, var(--bd-card));
+    --pb-edge: var(--pa-t60); --pb-edge-mid: color-mix(in srgb,var(--pa-t60) 22%,#0000); --pb-edge-end: color-mix(in srgb,var(--pn-acc-2) 55%,#0000);
+    --pb-text: var(--pa-t12); --pb-hl: var(--pa-t30); --pb-mark: color-mix(in srgb,var(--pa-t50) 60%,#0000);
+    --pb-glow: color-mix(in srgb,var(--pn-acc) 42%,#0000); --pb-shine: rgba(255, 255, 255, .12); --pb-ecg: color-mix(in srgb,var(--pa-t50) 26%,#0000); --pb-sheen: color-mix(in srgb,var(--pa-t40) 10%,#0000);
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) :is(.bd-chat-teaser, .bd-chat-skin) {
-      --pb-a: color-mix(in srgb, #6a5cff 30%, var(--bd-card)); --pb-b: color-mix(in srgb, #5348fd 17%, var(--bd-card)); --pb-c: color-mix(in srgb, #c07dff 17%, var(--bd-card));
-      --pb-edge: #9488ff; --pb-edge-mid: rgba(148, 136, 255, .22); --pb-edge-end: rgba(192, 125, 255, .55);
-      --pb-text: #e9e6ff; --pb-hl: #cdc4ff; --pb-mark: rgba(176, 160, 255, .6);
-      --pb-glow: rgba(77, 64, 249, .42); --pb-shine: rgba(255, 255, 255, .12); --pb-ecg: rgba(169, 158, 255, .26); --pb-sheen: rgba(190, 180, 255, .1);
+      --pb-a: color-mix(in srgb, var(--pa-t90) 30%, var(--bd-card)); --pb-b: color-mix(in srgb, var(--pn-acc) 17%, var(--bd-card)); --pb-c: color-mix(in srgb, var(--pn-acc-2) 17%, var(--bd-card));
+      --pb-edge: var(--pa-t60); --pb-edge-mid: color-mix(in srgb,var(--pa-t60) 22%,#0000); --pb-edge-end: color-mix(in srgb,var(--pn-acc-2) 55%,#0000);
+      --pb-text: var(--pa-t12); --pb-hl: var(--pa-t30); --pb-mark: color-mix(in srgb,var(--pa-t50) 60%,#0000);
+      --pb-glow: color-mix(in srgb,var(--pn-acc) 42%,#0000); --pb-shine: rgba(255, 255, 255, .12); --pb-ecg: color-mix(in srgb,var(--pa-t50) 26%,#0000); --pb-sheen: color-mix(in srgb,var(--pa-t40) 10%,#0000);
     }
   }
   .bd-teaser-body { display: grid; gap: 7px; min-width: 0; }
@@ -164,15 +164,15 @@
     height: 22px; color: var(--tc); background: color-mix(in srgb, var(--tc) 14%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 30%, transparent);
   }
-  .bd-teaser-topic.tone-violet { --tc: #5a3fd8; } .bd-teaser-topic.tone-blue { --tc: #1d5fd1; } .bd-teaser-topic.tone-green { --tc: #0f7a4c; }
+  .bd-teaser-topic.tone-violet { --tc: var(--pa-s85); } .bd-teaser-topic.tone-blue { --tc: #1d5fd1; } .bd-teaser-topic.tone-green { --tc: #0f7a4c; }
   .bd-teaser-topic.tone-amber { --tc: #9a5600; } .bd-teaser-topic.tone-red { --tc: #c42530; }
-    :root[data-theme="dark"] .bd-teaser-topic.tone-violet, :root[data-theme="aurora"] .bd-teaser-topic.tone-violet, :root[data-theme="eclipse"] .bd-teaser-topic.tone-violet { --tc: #c4b9ff; }
-  :root[data-theme="dark"] .bd-teaser-topic.tone-blue, :root[data-theme="aurora"] .bd-teaser-topic.tone-blue, :root[data-theme="eclipse"] .bd-teaser-topic.tone-blue { --tc: #8cbcff; }
-  :root[data-theme="dark"] .bd-teaser-topic.tone-green, :root[data-theme="aurora"] .bd-teaser-topic.tone-green, :root[data-theme="eclipse"] .bd-teaser-topic.tone-green { --tc: #5fe0a2; }
-  :root[data-theme="dark"] .bd-teaser-topic.tone-amber, :root[data-theme="aurora"] .bd-teaser-topic.tone-amber, :root[data-theme="eclipse"] .bd-teaser-topic.tone-amber { --tc: #ffc86b; }
-  :root[data-theme="dark"] .bd-teaser-topic.tone-red, :root[data-theme="aurora"] .bd-teaser-topic.tone-red, :root[data-theme="eclipse"] .bd-teaser-topic.tone-red { --tc: #ff9499; }
+    :root[data-theme="dark"] .bd-teaser-topic.tone-violet, :root[data-theme="brisa"] .bd-teaser-topic.tone-violet, :root[data-theme="orbita"] .bd-teaser-topic.tone-violet { --tc: var(--pa-t40); }
+  :root[data-theme="dark"] .bd-teaser-topic.tone-blue, :root[data-theme="brisa"] .bd-teaser-topic.tone-blue, :root[data-theme="orbita"] .bd-teaser-topic.tone-blue { --tc: #8cbcff; }
+  :root[data-theme="dark"] .bd-teaser-topic.tone-green, :root[data-theme="brisa"] .bd-teaser-topic.tone-green, :root[data-theme="orbita"] .bd-teaser-topic.tone-green { --tc: #5fe0a2; }
+  :root[data-theme="dark"] .bd-teaser-topic.tone-amber, :root[data-theme="brisa"] .bd-teaser-topic.tone-amber, :root[data-theme="orbita"] .bd-teaser-topic.tone-amber { --tc: #ffc86b; }
+  :root[data-theme="dark"] .bd-teaser-topic.tone-red, :root[data-theme="brisa"] .bd-teaser-topic.tone-red, :root[data-theme="orbita"] .bd-teaser-topic.tone-red { --tc: #ff9499; }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) .bd-teaser-topic.tone-violet { --tc: #c4b9ff; }
+    :root:not([data-theme="light"]) .bd-teaser-topic.tone-violet { --tc: var(--pa-t40); }
     :root:not([data-theme="light"]) .bd-teaser-topic.tone-blue { --tc: #8cbcff; }
     :root:not([data-theme="light"]) .bd-teaser-topic.tone-green { --tc: #5fe0a2; }
     :root:not([data-theme="light"]) .bd-teaser-topic.tone-amber { --tc: #ffc86b; }
@@ -205,7 +205,7 @@
      e um traço fino por baixo que se desenha depois que as palavras chegam. */
   .bd-teaser-hl {
     font-weight: 620; color: var(--pb-hl);
-    background-image: linear-gradient(90deg, var(--pb-mark), color-mix(in srgb, #c07dff 70%, transparent));
+    background-image: linear-gradient(90deg, var(--pb-mark), color-mix(in srgb, var(--pn-acc-2) 70%, transparent));
     background-repeat: no-repeat; background-position: 0 100%; background-size: 100% 1.5px;
     -webkit-box-decoration-break: clone; box-decoration-break: clone;
   }
@@ -264,10 +264,10 @@
     color: var(--bd-primary-ink); transition: transform .12s ease, background .15s ease;
   }
   .bd-teaser-chip svg.i { width: 14px; height: 14px; flex: none; }
-  .bd-teaser-chip.is-primary { border-color: transparent; background: #5046f7; color: #fff; box-shadow: 0 10px 20px -12px rgba(77, 64, 249, .9); }
+  .bd-teaser-chip.is-primary { border-color: transparent; background: var(--pn-acc); color: #fff; box-shadow: 0 10px 20px -12px color-mix(in srgb,var(--pn-acc) 90%,#0000); }
   .bd-teaser-chip.is-quiet { border-color: transparent; background: transparent; color: var(--bd-text-2); padding: 0 10px; }
   .bd-teaser-chip:active { transform: scale(.95); background: color-mix(in srgb, var(--bd-primary) 16%, var(--bd-card)); }
-  .bd-teaser-chip.is-primary:active { background: linear-gradient(135deg, #5d4ff5, #4336e8); }
+  .bd-teaser-chip.is-primary:active { background: linear-gradient(135deg, var(--pn-acc), var(--pa-s85)); }
   .bd-teaser-chip:focus-visible { outline: 0; box-shadow: var(--bd-focus); }
 
   /* Lugar do balão enquanto a conversa está aberta: some com suavidade. */
@@ -547,9 +547,9 @@
   .bd-donut-seg-g, .bd-donut-seg, .bd-donut-center { transition: none; }
 }
 .bd-donut-center small { max-width: 96px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; text-align: center; }
-:root[data-theme="aurora"] .bd-ts, :root[data-theme="eclipse"] .bd-ts { background: color-mix(in srgb, var(--tc) 18%, var(--bd-card)) !important; border-color: color-mix(in srgb, var(--tc) 38%, transparent) !important; }
-:root[data-theme="aurora"] .bd-ts b, :root[data-theme="eclipse"] .bd-ts b { color: color-mix(in srgb, var(--tc) 55%, #fff); }
-:root[data-theme="aurora"] .bd-ts small, :root[data-theme="eclipse"] .bd-ts small { color: color-mix(in srgb, var(--tc) 40%, var(--bd-text-2)); }
+:root[data-theme="brisa"] .bd-ts, :root[data-theme="orbita"] .bd-ts { background: color-mix(in srgb, var(--tc) 18%, var(--bd-card)) !important; border-color: color-mix(in srgb, var(--tc) 38%, transparent) !important; }
+:root[data-theme="brisa"] .bd-ts b, :root[data-theme="orbita"] .bd-ts b { color: color-mix(in srgb, var(--tc) 55%, #fff); }
+:root[data-theme="brisa"] .bd-ts small, :root[data-theme="orbita"] .bd-ts small { color: color-mix(in srgb, var(--tc) 40%, var(--bd-text-2)); }
 
 /* Nota aberta: texto e checklist um embaixo do outro, sempre.
    Com "display: grid" a linha do texto era medida antes de quebrar as

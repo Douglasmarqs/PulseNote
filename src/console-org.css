@@ -85,7 +85,7 @@ a.kpi:hover .kar{opacity:.9;transform:translateX(2px)}
  .top .cmdk span,.top .cmdk kbd{display:none}
  /* barra de baixo presa na borda: nada aparece por baixo dela */
  .tabbar{grid-template-columns:repeat(5,minmax(0,1fr));left:0;right:0;bottom:0;height:auto;padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + var(--sab)) max(8px,env(safe-area-inset-left,0px));border:0;border-top:1px solid var(--line2);border-radius:0;background:color-mix(in srgb,var(--panel) 92%,transparent);box-shadow:0 -14px 30px -20px rgba(0,0,0,.7)}
- :root[data-theme=light] .tabbar{box-shadow:0 -10px 26px -20px rgba(40,30,110,.35)}
+ :root[data-theme=light] .tabbar{box-shadow:0 -10px 26px -20px color-mix(in srgb,var(--pa-s40) 35%,#0000)}
  .tabbar .blob{top:6px;height:52px;border-radius:14px}
  .tabbar button{min-width:0;min-height:52px;gap:4px;padding:0 2px;font-size:11px;font-weight:600}
  .tabbar button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

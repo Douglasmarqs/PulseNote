@@ -27,7 +27,8 @@ function extractFunction(name) {
 }
 
 test("tema automático vira um tema real (sem misturar claro com escuro)", () => {
-  assert.match(html, /setAttribute\("data-theme", \(t === "light" \|\| t === "aurora" \|\| t === "eclipse"\) \? t : \(isDark \? "aurora" : "light"\)\)/);
+  assert.match(html, /var resolved = \(t === "light" \|\| t === "orbita" \|\| t === "brisa"\) \? t : \(isDark \? "orbita" : "light"\);/);
+  assert.match(html, /document\.documentElement\.setAttribute\("data-theme", resolved\)/);
   assert.match(app, /function resolveThemeChoice\(choice\)/);
   assert.match(app, /if \(getSavedTheme\(\) === "system"\) applyTheme\("system"\)/);
   // Os tokens escuros não valem mais para "qualquer tema que não seja claro".
