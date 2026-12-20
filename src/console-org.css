@@ -158,8 +158,26 @@ a.kpi:hover .kar{opacity:.9;transform:translateX(2px)}
 @keyframes vt-in-l{from{opacity:0;transform:translateX(-28px)}}
 @keyframes vt-out-l{to{opacity:0;transform:translateX(-18px)}}
 @keyframes vt-out-r{to{opacity:0;transform:translateX(18px)}}
+/* A caixa da página não "viaja" entre a posição antiga e a nova (era isso que fazia a
+   tela nova entrar deslocada quando a anterior estava rolada). A página que sai fica onde
+   estava (--vt-dy) e as duas são recortadas entre a barra de cima e a de baixo. */
+::view-transition-group(main){animation:none}
+::view-transition-image-pair(main){clip-path:inset(var(--vt-ct,0px) -48px var(--vt-cb,0px) -48px)}
+::view-transition-old(main){translate:0 var(--vt-dy,0px)}
+/* Troca de tema: a tela inteira vira uma foto só e o círculo revela o tema novo por cima do antigo
+   (antes o antigo sumia na hora e o círculo não aparecia). */
+:root.vt-theme .main{view-transition-name:none}
+:root.vt-theme::view-transition-old(root){display:block;animation:none}
+:root.vt-theme::view-transition-new(root){animation:none}
 /* cartões entram juntos e rápido: no máximo 6 degraus de atraso */
 .rise{animation-duration:.5s;animation-delay:calc(min(var(--d,0),6) * 40ms)}
+/* Troca de página com transição: o deslize já anima, os blocos não sobem de novo por cima. */
+.main.navd :is(.rise,.fade,.pop){animation:none}
+/* Redesenho da mesma página (filtro, aba, salvar): nada de animação de entrada outra vez. */
+.main.calm :is(.rise,.fade,.pop,.bar>i,.chart .draw,.col2,.heat .c,.up i,.spark .dt,.cal i,.aging i,.split i,.mbs i,.wk i,.fun .tr2 i){animation:none}
+.main.calm.sbk .savebar{animation:none}
+.main.calm .tl::before{animation:none}
+.main.calm .ring .rg{transition:none}
 /* toque com resposta */
 .tabbar button:active .i,#ckAreas button:active .i,.cksub button:active .i{transform:scale(.88)}
 a.kpi:active{transform:scale(.985)}
