@@ -35,16 +35,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=122";
+} from "./app/profile.js?v=123";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=122";
+} from "./app/xlsx-export.js?v=123";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=122";
-import { normalizeMoneyWords } from "./app/money-words.js?v=122";
+} from "./app/recurring.js?v=123";
+import { normalizeMoneyWords } from "./app/money-words.js?v=123";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -485,7 +485,11 @@ async function promptUnlockVault({ noteTitle = "" } = {}) {
     bio: bioOn ? { label: vaultBioLabel(), auto: true, onUse: openVaultWithBio } : null,
     onPassword: ({ password }) => openVaultWithPassword(password),
   });
-  if (ok) afterVaultNotesChanged();
+  if (ok) {
+    afterVaultNotesChanged();
+    // O texto das notas aparece se decifrando (motion-elastic.js).
+    if (vaultOpened) document.dispatchEvent(new CustomEvent("pn:vault-open"));
+  }
   return Boolean(ok && vaultOpened);
 }
 
@@ -3032,7 +3036,7 @@ function bindSettingsView() {
         const parsed = JSON.parse(reader.result);
         const incoming = parsed?.data && parsed?.pulsenoteBackup ? parsed.data : parsed;
         if (!incoming || typeof incoming !== "object") throw new Error("formato inválido");
-        if (!(await confirmAction({ title: "Substituir seus dados pelo backup?", message: "Tudo o que está no app agora será trocado pelo conteúdo do arquivo. Essa ação não pode ser desfeita.", confirmLabel: "Substituir" }))) return;
+        if (!(await confirmAction({ title: "Substituir seus dados pelo backup?", message: "Tudo o que está no app agora será trocado pelo conteúdo do arquivo. Essa ação não pode ser desfeita.", confirmLabel: "Substituir" , hold: true }))) return;
         state = normalizeState(incoming);
         saveState();
         renderAll();
@@ -3066,7 +3070,7 @@ function bindSettingsView() {
       showSettingsMsg("Entre novamente na sua conta antes de excluí-la.", "error");
       return;
     }
-    if (!(await confirmAction({ title: "Excluir sua conta?", message: "Todos os seus dados (notas, tarefas, agenda, metas e finanças) serão apagados para sempre. Essa ação não pode ser desfeita.", confirmLabel: "Excluir conta" }))) return;
+    if (!(await confirmAction({ title: "Excluir sua conta?", message: "Todos os seus dados (notas, tarefas, agenda, metas e finanças) serão apagados para sempre. Essa ação não pode ser desfeita.", confirmLabel: "Excluir conta", hold: true }))) return;
 
     accountDeletionRequested = true;
     let whatsappUnlinked = false;
@@ -12408,6 +12412,7 @@ function toggleFavorite(id) {
     star.classList.remove("pn-pop", "pn-unpop");
     void star.offsetWidth;
     star.classList.add(star.classList.contains("is-on") ? "pn-pop" : "pn-unpop");
+    window.pnLiquidFill?.(star); // enche de baixo para cima (motion-elastic.js)
   }
 }
 
@@ -14913,7 +14918,10 @@ function confirmDelete(what, name = "", message = "Essa ação não pode ser des
   const label = String(name || "").trim();
   return confirmAction({ title: `Excluir ${what}${label ? ` “${label.length > 60 ? `${label.slice(0, 57)}…` : label}”` : ""}?`, message, confirmLabel: "Excluir" });
 }
-function confirmAction({ title, message = "", confirmLabel = "Excluir", cancelLabel = "Cancelar", danger = true } = {}) {
+// hold: true pede para segurar o botão (ações que não têm volta, como
+// excluir a conta). Funciona com toque, mouse e teclado (Enter/Espaço).
+const CONFIRM_HOLD_MS = 1200;
+function confirmAction({ title, message = "", confirmLabel = "Excluir", cancelLabel = "Cancelar", danger = true, hold = false } = {}) {
   confirmActionOpen?.(false);
   return new Promise((resolve) => {
     const opener = document.activeElement;
@@ -14926,8 +14934,8 @@ function confirmAction({ title, message = "", confirmLabel = "Excluir", cancelLa
       ${message ? `<p id="pnConfirmText">${escapeHtml(message)}</p>` : ""}
       <div class="pn-confirm-actions">
         <button type="button" class="pn-confirm-btn" data-answer="0">${escapeHtml(cancelLabel)}</button>
-        <button type="button" class="pn-confirm-btn is-ok${danger ? " is-danger" : ""}" data-answer="1">${escapeHtml(confirmLabel)}</button>
-      </div></div>`;
+        <button type="button" class="pn-confirm-btn is-ok${danger ? " is-danger" : ""}${hold ? " is-hold" : ""}" data-answer="1"${hold ? ` aria-describedby="pnConfirmHold"` : ""}><span class="pn-hold-fill" aria-hidden="true"></span><span class="pn-hold-label">${escapeHtml(hold ? `Segure para ${confirmLabel.split(" ")[0].toLowerCase()}` : confirmLabel)}</span></button>
+      </div>${hold ? `<p class="pn-confirm-hold" id="pnConfirmHold">Mantenha pressionado até a barra encher.</p>` : ""}</div>`;
     const done = (answer) => {
       if (confirmActionOpen !== done) return;
       confirmActionOpen = null;
@@ -14949,8 +14957,38 @@ function confirmAction({ title, message = "", confirmLabel = "Excluir", cancelLa
     wrap.addEventListener("click", (event) => {
       if (event.target === wrap) return done(false);
       const button = event.target.closest("[data-answer]");
-      if (button) done(button.dataset.answer === "1");
+      if (!button) return;
+      if (hold && button.dataset.answer === "1") return; // só segurando
+      done(button.dataset.answer === "1");
     });
+    if (hold) {
+      const okBtn = wrap.querySelector('[data-answer="1"]');
+      let holdAnim = null;
+      let holdTimer = 0;
+      const stopHold = () => {
+        clearTimeout(holdTimer);
+        holdTimer = 0;
+        okBtn.classList.remove("is-holding");
+        if (holdAnim) { holdAnim.reverse(); holdAnim = null; }
+      };
+      const startHold = () => {
+        if (holdTimer) return;
+        okBtn.classList.add("is-holding");
+        const fill = okBtn.querySelector(".pn-hold-fill");
+        holdAnim = fill?.animate?.([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: CONFIRM_HOLD_MS, easing: "linear", fill: "forwards" }) || null;
+        holdTimer = setTimeout(() => {
+          holdTimer = 0;
+          okBtn.classList.add("is-held");
+          try { navigator.vibrate?.(12); } catch { /* sem vibração */ }
+          done(true);
+        }, CONFIRM_HOLD_MS);
+      };
+      okBtn.addEventListener("pointerdown", (event) => { if (event.button === 0) { okBtn.setPointerCapture?.(event.pointerId); startHold(); } });
+      ["pointerup", "pointercancel", "lostpointercapture"].forEach((type) => okBtn.addEventListener(type, () => { if (!okBtn.classList.contains("is-held")) stopHold(); }));
+      okBtn.addEventListener("contextmenu", (event) => event.preventDefault());
+      okBtn.addEventListener("keydown", (event) => { if ((event.key === "Enter" || event.key === " ") && !event.repeat) { event.preventDefault(); startHold(); } });
+      okBtn.addEventListener("keyup", (event) => { if (event.key === "Enter" || event.key === " ") stopHold(); });
+    }
     document.addEventListener("keydown", onKey, true);
     document.body.appendChild(wrap);
     wrap.querySelector('[data-answer="0"]').focus({ preventScroll: true });
@@ -14960,6 +14998,8 @@ function confirmAction({ title, message = "", confirmLabel = "Excluir", cancelLa
 function showToast(message, options = {}) {
   const textEl = document.getElementById("toastText") || elements.toast;
   const tone = toastTone(message, options.tone);
+  // Outro aviso na tela: o anterior recua para trás (pilha), motion-elastic.js.
+  if (elements.toast?.classList.contains("show")) window.pnToastGhost?.(elements.toast);
   textEl.textContent = toastCleanText(message) || String(message ?? "");
   const toastEl = elements.toast;
   const wasOpen = toastEl.classList.contains("show");
@@ -15243,8 +15283,8 @@ function bindFinanceMonthControls() {
       title: "Exportar relatório",
       sub: `${finMonthLabel(monthKey)} · escolha o formato`,
       actions: [
-        { label: "Relatório em PDF (resumo, gráficos e extrato)", icon: "note", run: () => exportMonthReport(monthKey) },
-        { label: "Planilha Excel (.xlsx)", icon: "bars", run: () => downloadXlsxReport(monthKey) },
+        { label: "Relatório em PDF (resumo, gráficos e extrato)", icon: "note", progress: true, run: () => exportMonthReport(monthKey) },
+        { label: "Planilha Excel (.xlsx)", icon: "bars", progress: true, run: () => downloadXlsxReport(monthKey) },
       ],
     });
   });
@@ -18098,9 +18138,17 @@ function finActionSheet({ title, sub = "", actions = [] }) {
   sheet.addEventListener("click", (event) => {
     if (event.target === sheet || event.target.closest("[data-close]")) return close();
     const button = event.target.closest("[data-index]");
-    if (!button) return;
+    if (!button || button.disabled) return;
+    const action = actions[Number(button.dataset.index)];
+    // progress: a opção vira barra de progresso e a janela fecha no "Pronto"
+    // (motion-elastic.js). O trabalho roda já, dentro do toque.
+    if (action?.progress && window.pnProgressButton) {
+      sheet.querySelectorAll("[data-index]").forEach((other) => { other.disabled = true; });
+      window.pnProgressButton(button, () => action.run?.(), { onDone: close });
+      return;
+    }
     close();
-    actions[Number(button.dataset.index)]?.run?.();
+    action?.run?.();
   });
   requestAnimationFrame(() => sheet.querySelector("[data-index]")?.focus());
 }

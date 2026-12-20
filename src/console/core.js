@@ -35,6 +35,10 @@ function counts(root=document){$$("[data-count]",root).forEach(el=>{const to=+el
 function slideInd(wrap,ind,btn,axis="y"){if(!wrap||!ind||!btn){if(ind)ind.style.opacity=0;return}const w=wrap.getBoundingClientRect(),b=btn.getBoundingClientRect();ind.style.opacity=1;if(axis==="y"){ind.style.transform=`translateY(${b.top-w.top+wrap.scrollTop}px)`;ind.style.height=b.height+"px"}else{ind.style.transform=`translateX(${b.left-w.left+wrap.scrollLeft}px)`;ind.style.width=b.width+"px"}}
 function thumbs(root=document){$$(".seg",root).forEach(s=>{let t=$(".thm",s);if(!t){t=document.createElement("span");t.className="thm";s.prepend(t)}const on=$("button.on",s);if(!on){t.style.opacity=0;return}t.style.opacity=1;t.style.width=on.offsetWidth+"px";t.style.transform=`translateX(${on.offsetLeft}px)`});
  $$(".tabs",root).forEach(s=>{let u=$(".ul",s);if(!u){u=document.createElement("span");u.className="ul";s.append(u)}const on=$("button.on",s);if(on){u.style.width=on.offsetWidth+"px";u.style.transform=`translateX(${on.offsetLeft}px)`}})}
+/* Antes de redesenhar a mesma página, guarda onde estavam os marcadores das abas (.thm/.ul); depois eles partem dali e deslizam até a aba nova. */
+function thumbSnap(root){return $$(".seg,.tabs",root).map(s=>{const t=$(":scope>.thm,:scope>.ul",s);return t?{tr:t.style.transform,w:t.style.width,o:t.style.opacity}:null})}
+function thumbsFrom(root,snap){$$(".seg,.tabs",root).forEach((s,i)=>{const o=snap[i];if(!o)return;const seg=s.classList.contains("seg"),cls=seg?"thm":"ul";let t=$(`:scope>.${cls}`,s);if(!t){t=document.createElement("span");t.className=cls;seg?s.prepend(t):s.append(t)}
+ t.style.transition="none";t.style.transform=o.tr;t.style.width=o.w;t.style.opacity=o.o;t.getBoundingClientRect();t.style.transition=""});thumbs(root)}
 function segPick(btn){const s=btn.parentElement;$$("button",s).forEach(b=>b.classList.toggle("on",b===btn));thumbs(s.parentElement)}
 function flipFirst(sel){const m=new Map();$$(sel).forEach(el=>m.set(el.dataset.k,el.getBoundingClientRect().top));return m}
 function flipLast(sel,first){if(RM)return;$$(sel).forEach(el=>{const t=first.get(el.dataset.k);if(t==null){el.animate([{opacity:0,transform:"translateY(8px)"},{opacity:1,transform:"none"}],{duration:380,easing:"cubic-bezier(.2,.8,.2,1)"});return}const d=t-el.getBoundingClientRect().top;if(Math.abs(d)>1)el.animate([{transform:`translateY(${d}px)`},{transform:"none"}],{duration:520,easing:"cubic-bezier(.2,.8,.2,1)"})})}
@@ -180,3 +184,9 @@ function toggleTheme(e){const next=curTheme()==="light"?darkPick():"light";const
  document.documentElement.classList.add("vt-theme");const t=document.startViewTransition(()=>{applyTheme(next)});t.ready.then(()=>document.documentElement.animate({clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${R}px at ${x}px ${y}px)`]},{duration:650,easing:"cubic-bezier(.2,.8,.2,1)",pseudoElement:"::view-transition-new(root)"})).catch(()=>{});t.finished.finally(()=>{document.documentElement.classList.remove("vt-theme");done()})}
 $("#theme").onclick=toggleTheme;
 $("#collapse").onclick=()=>{$("#shell").classList.toggle("mini");setTimeout(placeNav,460)};
+/* Ao fechar a paleta, uma janela ou a ficha, o foco volta para onde estava (antes ficava preso num campo escondido). */
+(()=>{const back=new Map();for(const id of["pal","modal","drawer"]){const el=$("#"+id);if(!el)continue;
+ new MutationObserver(()=>{const on=el.classList.contains("on"),a=document.activeElement;
+  if(on){if(!back.has(id))back.set(id,a&&a!==document.body&&!el.contains(a)?a:null);return}
+  if(!back.has(id))return;const prev=back.get(id);back.delete(id);if(a&&a!==document.body&&!el.contains(a))return;
+  if(prev&&prev.isConnected&&prev.getClientRects().length)prev.focus({preventScroll:true});else if(a&&el.contains(a))a.blur()}).observe(el,{attributes:true,attributeFilter:["class"]})}})();

@@ -210,7 +210,7 @@ test("visual do painel segue o app: fonte Inter, sem fonte monoespaçada nos nú
 });
 
 test("celular: barra de baixo com as cinco áreas, busca no topo e tema/atualizar no menu da conta", () => {
-  assert.match(scripts.pages, /\$\("#tabbar"\)\.innerHTML=`<span class="blob"><\/span>`\+AREAS\.map\(/);
+  assert.match(scripts.pages, /fillKeep\(\$\("#tabbar"\),\["blob"\],AREAS\.map\(/);
   assert.doesNotMatch(scripts.pages, /data-act="sheet"/);
   assert.match(scripts.actions, /ACTS\.pal=/);
   assert.match(scripts.actions, /ACTS\.me=[^\n]*data-act="ttheme"[^\n]*data-act="reload"/);

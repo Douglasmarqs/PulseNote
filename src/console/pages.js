@@ -38,17 +38,20 @@ const AREAS=[["Início","home"],["Pessoas","users"],["Planos","layers"],["Cobran
 const areaLast={};
 const curPage=()=>PAGES.find(x=>x.id===S.route)||PAGES[0];
 const areaAlert=g=>PAGES.some(p=>p.g===g&&p.id!==S.route&&p.b&&(p.bc==="b"||p.bc==="w")&&p.b());
-function drawNav(){let g="",h=`<span class="ind"></span><span class="hov"></span>`;for(const p of PAGES){if(p.g!==g){g=p.g;h+=`<div class="navg">${g}</div>`}const b=p.b?p.b():0;h+=`<button type="button" data-go="${p.id}" class="${S.route===p.id?"on":""}" title="${p.n}">${ic(p.ic)}<span>${p.n}</span>${b?`<span class="nb ${p.bc||""}">${b}</span>`:""}</button>`}
- $("#nav").innerHTML=h;placeNav();
+/* Troca os botões de uma barra sem recriar os marcadores (.ind/.hov/.blob): assim eles deslizam da aba anterior até a nova em vez de voltar para a esquerda. */
+function fillKeep(box,keep,html){if(!box)return;const k=keep.map(c=>{let el=box.querySelector(`:scope>.${c}`);if(!el){el=document.createElement("span");el.className=c;box.prepend(el)}return el});
+ [...box.children].forEach(c=>{if(!k.includes(c))c.remove()});box.insertAdjacentHTML("beforeend",html)}
+function drawNav(){let g="",h="";for(const p of PAGES){if(p.g!==g){g=p.g;h+=`<div class="navg">${g}</div>`}const b=p.b?p.b():0;h+=`<button type="button" data-go="${p.id}" class="${S.route===p.id?"on":""}" title="${p.n}">${ic(p.ic)}<span>${p.n}</span>${b?`<span class="nb ${p.bc||""}">${b}</span>`:""}</button>`}
+ fillKeep($("#nav"),["ind","hov"],h);placeNav();
  const cg=curPage().g;
- $("#tabbar").innerHTML=`<span class="blob"></span>`+AREAS.map(([a,i])=>`<button type="button" data-area="${a}" class="${cg===a?"on":""}"${cg===a?' aria-current="page"':""}>${ic(i)}<span>${a}</span>${cg!==a&&areaAlert(a)?'<i class="tdot"></i>':""}</button>`).join("");
+ fillKeep($("#tabbar"),["blob"],AREAS.map(([a,i])=>`<button type="button" data-area="${a}" class="${cg===a?"on":""}"${cg===a?' aria-current="page"':""}>${ic(i)}<span>${a}</span>${cg!==a&&areaAlert(a)?'<i class="tdot"></i>':""}</button>`).join(""));
  requestAnimationFrame(()=>{const bb=$("#tabbar button.on");slideInd($("#tabbar"),$("#tabbar .blob"),bb,"x")});drawBellDot();drawAreas()}
 /* As áreas ficam no topo (pílula deslizante) e as páginas da área numa faixa logo abaixo. */
 function drawAreas(){const cur=curPage();areaLast[cur.g]=cur.id;const box=$("#ckAreas");if(!box)return;
  box.innerHTML=AREAS.map(([g,i])=>`<button type="button" data-area="${g}" class="${cur.g===g?"on":""}"${cur.g===g?' aria-current="true"':""}>${ic(i)}<span>${g}</span>${cur.g!==g&&areaAlert(g)?'<i class="adot"></i>':""}</button>`).join("");
- const list=PAGES.filter(p=>p.g===cur.g),sub=$("#ckSub");sub.hidden=list.length<2;
- sub.innerHTML=`<div class="subin">`+list.map(p=>{const b=p.b?p.b():0;return`<button type="button" data-go="${p.id}" class="${p.id===S.route?"on":""}"${p.id===S.route?' aria-current="page"':""}>${ic(p.ic)}<span>${p.n}</span>${b?`<span class="nb ${p.bc||""}">${b}</span>`:""}</button>`}).join("")+`</div>`;
- requestAnimationFrame(()=>{slideInd($("#ckAreasWrap"),$("#ckPill"),box.querySelector("button.on"),"x");const s=$("#ckSub button.on");if(s&&s.offsetLeft+s.offsetWidth>sub.clientWidth)sub.scrollLeft=s.offsetLeft-24})}
+ const list=PAGES.filter(p=>p.g===cur.g),sub=$("#ckSub"),sameG=sub.dataset.g===cur.g,sl=sub.scrollLeft;sub.hidden=list.length<2;sub.dataset.g=cur.g;
+ sub.innerHTML=`<div class="subin">`+list.map(p=>{const b=p.b?p.b():0;return`<button type="button" data-go="${p.id}" class="${p.id===S.route?"on":""}"${p.id===S.route?' aria-current="page"':""}>${ic(p.ic)}<span>${p.n}</span>${b?`<span class="nb ${p.bc||""}">${b}</span>`:""}</button>`}).join("")+`</div>`;if(sameG)sub.scrollLeft=sl;
+ requestAnimationFrame(()=>{slideInd($("#ckAreasWrap"),$("#ckPill"),box.querySelector("button.on"),"x");const s=$("#ckSub button.on");if(!s)return;const l=sub.scrollLeft,r=l+sub.clientWidth;if(s.offsetLeft<l||s.offsetLeft+s.offsetWidth>r)sub.scrollTo({left:Math.max(0,s.offsetLeft-24),behavior:sameG&&!RM?"smooth":"auto"})})}
 function placeNav(){const on=$("#nav button.on");slideInd($("#nav"),$("#nav .ind"),on,"y")}
 $("#nav").addEventListener("pointerover",e=>{const b=e.target.closest("button");const hv=$("#nav .hov");if(!b||!hv){if(hv)hv.style.opacity=0;return}slideInd($("#nav"),hv,b,"y")});
 $("#nav").addEventListener("pointerleave",()=>{const hv=$("#nav .hov");if(hv)hv.style.opacity=0});
@@ -72,12 +75,24 @@ const devLabel=(d,c)=>c==="whatsapp"?"WhatsApp":DEV_N[d]||"—",devIcon=(d,c)=>c
 
 /* ============================ ROTEADOR ============================ */
 let booted=false;
-function render(id){if(!V[id])id="central";S.route=id;const p=PAGES.find(x=>x.id===id);$("#crumb").innerHTML=`<span class="cg">${p.g}</span>${ic("chev-right")}<b>${p.n}</b>`;
+function render(id){if(!V[id])id="central";const same=booted&&id===S.route,main=$("#main"),snap=same?thumbSnap(main):null;S.route=id;
+ // Redesenho da mesma página (filtro, aba, salvar) não repete as animações de entrada; numa troca com transição, quem anima é o deslize.
+ main.classList.toggle("calm",same);main.classList.toggle("sbk",same&&!!$(".savebar",main));main.classList.toggle("navd",!same&&booted&&!!document.startViewTransition&&!RM);const p=PAGES.find(x=>x.id===id);$("#crumb").innerHTML=`<span class="cg">${p.g}</span>${ic("chev-right")}<b>${p.n}</b>`;
  try{$("#main").innerHTML=V[id]();V[id].after?.()}catch(err){console.error(err);$("#main").innerHTML=ph(p.n,"Não foi possível mostrar esta página")+`<div class="empty">${ic("alert")}Algo deu errado ao desenhar esta tela.<button class="btn sm" type="button" data-act="reload">Tentar de novo</button></div>`}
- drawNav();drawBulk();thumbs($("#main"));counts($("#main"));rings($("#main"));booted=true;document.title=`${p.n} · PulseNote`}
+ if(same)$$("[data-count]",main).forEach(el=>{el.textContent=FMT[el.dataset.fmt||"int"](+el.dataset.count);el.removeAttribute("data-count")});
+ drawNav();drawBulk();snap?thumbsFrom(main,snap):thumbs(main);counts(main);rings(main);booted=true;document.title=`${p.n} · PulseNote`}
 function go(id,push=true){if(id===S.route&&booted){closeAll();return}closeAll();
  // Direção da troca: páginas mais à frente no menu entram pela direita, as anteriores pela esquerda.
- const a=PAGES.findIndex(x=>x.id===S.route),b=PAGES.findIndex(x=>x.id===id);document.documentElement.dataset.nav=b<a?"back":"fwd";vt(()=>{render(id);window.scrollTo({top:0})});if(push)try{history.replaceState(null,"","#"+id)}catch(e){}}
+ const a=PAGES.findIndex(x=>x.id===S.route),b=PAGES.findIndex(x=>x.id===id);document.documentElement.dataset.nav=b<a?"back":"fwd";
+ preNav(id);const top0=$("#main").getBoundingClientRect().top;vt(()=>{render(id);window.scrollTo({top:0});vtClip(top0)});if(push)try{history.replaceState(null,"","#"+id)}catch(e){}}
+/* Marca a área nova na hora do toque: a pílula de cima e a bolinha de baixo já saem andando enquanto a página troca. */
+function preNav(id){const g=PAGES.find(x=>x.id===id)?.g;if(!g)return;
+ for(const[wrap,box,ind]of[["#tabbar","#tabbar","#tabbar .blob"],["#ckAreasWrap","#ckAreas","#ckPill"]]){const b=$(`${box} [data-area="${g}"]`);if(!b)continue;$$(`${box} [data-area]`).forEach(x=>x.classList.toggle("on",x===b));slideInd($(wrap),$(ind),b,"x")}
+ $$("#ckSub [data-go]").forEach(x=>x.classList.toggle("on",x.dataset.go===id))}
+/* Na transição: a página que sai fica onde estava (mesmo rolada) e nenhuma das duas desenha por cima da barra de cima ou da de baixo. */
+function vtClip(top0){const r=$("#main").getBoundingClientRect(),st=document.documentElement.style,tb=$("#top")?.getBoundingClientRect(),bar=$("#tabbar");
+ const barTop=bar&&getComputedStyle(bar).display!=="none"?bar.getBoundingClientRect().top:innerHeight;
+ st.setProperty("--vt-dy",Math.round(top0-r.top)+"px");st.setProperty("--vt-ct",Math.max(0,Math.round((tb?tb.bottom:0)-r.top))+"px");st.setProperty("--vt-cb",Math.max(0,Math.round(r.bottom-Math.min(innerHeight,barTop)))+"px")}
 function refresh(){const y=scrollY;render(S.route);window.scrollTo({top:y});if(S.drawer)drawDrawer();if(S.member)drawMember()}
 window.addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(booted&&id&&id!==S.route)go(id,false)});
 addEventListener("scroll",()=>$("#top").classList.toggle("sc",scrollY>4),{passive:true});

@@ -1,0 +1,119 @@
+/* Camada elástica do app (par de src/motion-elastic.js).
+   Mesma mola do painel: cubic-bezier(.34, 1.56, .64, 1). */
+:root { --pn-spring: cubic-bezier(.34, 1.56, .64, 1); }
+
+/* ── Seletores com marcador deslizante ─────────────────────────── */
+.pn-thumbed { position: relative; isolation: isolate; }
+.pn-thumbed > :not(.pn-thumb):not(.pn-seg-pill) { position: relative; z-index: 1; }
+.pn-thumbed > :not(.pn-thumb).active,
+.pn-thumbed > :not(.pn-thumb).is-active,
+.pn-thumbed > :not(.pn-thumb)[aria-checked="true"],
+.pn-thumbed > :not(.pn-thumb)[aria-selected="true"] { background: transparent !important; box-shadow: none !important; }
+.pn-measure > * { transition: none !important; }
+.pn-thumb {
+  position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; opacity: 0;
+  transform-origin: center;
+  transition: transform .5s var(--pn-spring), width .5s var(--pn-spring), height .3s ease,
+    background-color .25s ease, box-shadow .25s ease, opacity .18s ease;
+  will-change: transform;
+}
+.pn-thumb.is-instant { transition: opacity .18s ease; }
+/* os botões trocam de cor junto com o marcador */
+.pn-thumbed > button { transition: color .22s ease; }
+
+/* ── Barra de baixo e abas que já deslizavam: mesma mola ─────── */
+@media (max-width: 760px) {
+  .bd-tabbar .bd-tab-ink:not(.is-instant) { transition: transform .52s var(--pn-spring), opacity .2s ease; }
+}
+#plannerView .bp-tabs .bp-tab-ink { transition: transform .48s var(--pn-spring); }
+.pn-seg-pill:not(.snap) { transition: transform .5s var(--pn-spring), width .5s var(--pn-spring), height .3s ease; }
+.bf-tab-pill { transition: transform .48s var(--pn-spring), width .48s var(--pn-spring); }
+
+/* ── Atalhos do botão + (segurar) ─────────────────────────────── */
+.bd-tab-fab { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.bd-tab-fab svg { transition: transform .42s var(--pn-spring); }
+.bd-tab-fab.is-menu-open svg { transform: rotate(45deg); }
+.pn-fab-layer { position: fixed; inset: 0; z-index: 1900; }
+.pn-fab-scrim {
+  position: absolute; inset: 0; background: rgba(6, 8, 20, .46);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  animation: pnFabFade .2s ease-out both;
+}
+.pn-fab-menu {
+  position: absolute; left: var(--fab-x, 50%); bottom: var(--fab-b, 96px);
+  display: grid; gap: 6px; width: min(240px, calc(100vw - 32px)); padding: 8px;
+  border: 1px solid var(--bd-line); border-radius: 20px; background: var(--bd-card);
+  box-shadow: var(--bd-shadow-pop, 0 24px 48px -16px rgba(0,0,0,.5));
+  transform: translateX(-50%); transform-origin: 50% 100%;
+  animation: pnFabGrow .42s var(--pn-spring) both;
+}
+.pn-fab-item {
+  display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px;
+  border: 0; border-radius: 14px; background: transparent; color: var(--bd-text);
+  font: inherit; font-size: 15px; font-weight: 650; text-align: left; cursor: pointer;
+  animation: pnFabItem .36s var(--pn-spring) both; animation-delay: calc(40ms + var(--i, 0) * 32ms);
+}
+.pn-fab-item:hover, .pn-fab-item:focus-visible { background: var(--bd-card-2); outline: none; }
+.pn-fab-item:focus-visible { box-shadow: 0 0 0 2px var(--pn-acc, var(--bd-primary)); }
+.pn-fab-ico {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px;
+  background: var(--bd-primary-soft); color: var(--bd-primary);
+}
+.pn-fab-ico .i { width: 18px; height: 18px; }
+.pn-fab-layer.is-leaving .pn-fab-scrim { animation: pnFabFade .18s ease-in reverse both; }
+.pn-fab-layer.is-leaving .pn-fab-menu { animation: pnFabShrink .18s ease-in both; }
+@keyframes pnFabFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pnFabGrow { from { opacity: 0; transform: translateX(-50%) translateY(14px) scale(.3); } to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); } }
+@keyframes pnFabShrink { to { opacity: 0; transform: translateX(-50%) translateY(10px) scale(.6); } }
+@keyframes pnFabItem { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+
+/* ── Pilha de avisos ──────────────────────────────────────────── */
+.pn-toast-ghost {
+  position: fixed !important; right: auto !important; bottom: auto !important; margin: 0 !important;
+  transform: none !important; transition: none !important; animation: none !important;
+  pointer-events: none; transform-origin: 50% 0;
+}
+.pn-toast-ghost * { animation: none !important; transition: none !important; }
+
+/* ── Botão ímã (computador) ───────────────────────────────────── */
+.pn-mag { transition-property: translate, background-color, color, box-shadow, border-color, opacity; transition-duration: .5s, .2s, .2s, .2s, .2s, .2s; transition-timing-function: var(--pn-spring), ease, ease, ease, ease, ease; }
+.pn-mag.pn-mag-live { transition-duration: .12s, .2s, .2s, .2s, .2s, .2s; transition-timing-function: ease-out, ease, ease, ease, ease, ease; }
+
+/* ── Estrela que enche como líquido ───────────────────────────── */
+.pn-liquid-on { stop-color: #6d7dff; }
+.pn-liquid-off { stop-color: transparent; stop-opacity: 0; }
+
+/* ── Segurar para confirmar ───────────────────────────────────── */
+.pn-confirm-btn { position: relative; overflow: hidden; isolation: isolate; }
+.pn-confirm-btn .pn-hold-fill { display: none; }
+.pn-confirm-btn.is-hold .pn-hold-fill {
+  display: block; position: absolute; inset: 0; z-index: -1; transform: scaleX(0); transform-origin: 0 50%;
+  background: rgba(0, 0, 0, .24);
+}
+.pn-confirm-btn.is-hold { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.pn-confirm-btn.is-hold.is-holding { scale: .97; transition: scale .2s var(--pn-spring); }
+.pn-confirm-btn.is-hold.is-held { animation: pnHeldPulse .32s var(--pn-spring); }
+.pn-confirm-hold { margin: 10px 0 0 !important; font-size: 12.5px !important; color: var(--bd-text-3, var(--bd-text-2)) !important; }
+@keyframes pnHeldPulse { 50% { scale: 1.05; } }
+
+/* ── Botão que vira barra de progresso ────────────────────────── */
+.pn-progressable { position: relative; overflow: hidden; isolation: isolate; }
+.pn-progressable::after {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: color-mix(in srgb, var(--pn-acc, var(--bd-primary)) 26%, transparent);
+  transform: scaleX(var(--pn-p, 0)); transform-origin: 0 50%; opacity: 0;
+  transition: transform .45s cubic-bezier(.2, .8, .3, 1), opacity .2s ease, background-color .2s ease;
+}
+.pn-progressable.is-progress::after { opacity: 1; }
+.pn-progressable.is-progress { pointer-events: none; }
+.pn-progressable.is-progress:disabled { opacity: 1; }
+.pn-progressable.is-done { color: var(--bd-green, #16a34a); }
+.pn-progressable.is-done::after { background: color-mix(in srgb, var(--bd-green, #16a34a) 18%, transparent); }
+
+/* ── Movimento reduzido ───────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .pn-thumb, .pn-seg-pill:not(.snap), .bd-tabbar .bd-tab-ink:not(.is-instant), #plannerView .bp-tabs .bp-tab-ink, .bf-tab-pill { transition: opacity .15s ease !important; }
+  .pn-fab-menu, .pn-fab-item, .pn-fab-scrim, .pn-fab-layer.is-leaving .pn-fab-menu, .pn-fab-layer.is-leaving .pn-fab-scrim { animation: none !important; }
+  .bd-tab-fab svg, .pn-mag, .pn-confirm-btn.is-hold.is-holding { transition: none !important; }
+  .pn-confirm-btn.is-hold.is-held { animation: none; }
+}
