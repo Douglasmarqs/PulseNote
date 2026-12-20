@@ -191,3 +191,11 @@ a.kpi:active{transform:scale(.985)}
 @media (prefers-reduced-motion:reduce){
  :root[data-nav]::view-transition-old(main),:root[data-nav]::view-transition-new(main){animation:none}
 }
+/* exportar CSV: o botão vira barra de progresso */
+.btn.pbar{position:relative;overflow:hidden;isolation:isolate;pointer-events:none}
+.btn.pbar::after{content:"";position:absolute;inset:0;z-index:-1;background:var(--brand-soft);transform:scaleX(var(--pb,0));transform-origin:0 50%;transition:transform .45s cubic-bezier(.2,.8,.3,1),background-color .2s}
+.btn.pbar.pdone{color:var(--good)}
+.btn.pbar.pdone::after{background:var(--good-soft)}
+/* botão principal ímã (computador) */
+.btn.mag{transition:transform .18s var(--e1),translate .5s cubic-bezier(.34,1.56,.64,1),background .15s,border-color .15s,box-shadow .15s}
+.btn.mag.magl{transition:transform .18s var(--e1),translate .12s ease-out,background .15s,border-color .15s,box-shadow .15s}

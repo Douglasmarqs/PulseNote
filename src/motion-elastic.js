@@ -8,6 +8,8 @@
 //  · carrossel do Início com profundidade (celular)
 //  · estrela que enche como líquido, texto que se decifra ao destrancar
 //  · botão que vira barra de progresso (exportar)
+//  · janelas de baixo que fecham ao arrastar ou arremessar (celular)
+//  · deslizar entre abas em Finanças e no Planner (celular)
 // Respeita "Movimento reduzido" (web-motion.js ajusta matchMedia).
 (() => {
   "use strict";
@@ -306,7 +308,7 @@
     const dy = (event.clientY - (r.top + r.height / 2)) / (r.height / 2);
     el.style.translate = `${(dx * 4).toFixed(1)}px ${(dy * 3).toFixed(1)}px`;
   }, { passive: true });
-  doc.addEventListener("pointerleave", () => { if (magEl) { magEl.style.translate = ""; magEl.classList.remove("pn-mag-live"); magEl = null; } }, true);
+  doc.addEventListener("pointerleave", (event) => { if (magEl && (event.target === magEl || event.target === root)) { magEl.style.translate = ""; magEl.classList.remove("pn-mag-live"); magEl = null; } }, true);
 
   // ── 6. Carrossel com profundidade (celular) ──────────────────────
   // O cartão que entra ou sai pela borda fica um pouco menor e mais claro.
@@ -424,6 +426,164 @@
     else requestAnimationFrame(finish);
     return out;
   };
+
+  // ── 10. Janelas de baixo: arrastar e arremessar para fechar ──────
+  // No celular as janelas sobem como folha e mostram a alça, mas só
+  // fechavam no X. Agora puxar pelo topo acompanha o dedo; soltar depois
+  // de ~30% da altura, ou com um "arremesso" rápido, fecha pelo próprio X
+  // (o app limpa tudo como sempre). Para cima estica só um pouco.
+  const SHEETS = [
+    { card: ".modal-backdrop:not([hidden]) > .modal-card", grip: ".modal-header", close: ".modal-header .icon-button, .modal-header [aria-label='Fechar']" },
+    { card: "#bdNotif:not([hidden]) .bd-notif-panel", grip: ".bd-notif-head, .bd-notif-grab", close: ".bd-notif-head [data-notif-close]" },
+  ];
+  const narrow = () => {
+    try { return window.matchMedia("(max-width: 760px)").matches; } catch { return false; }
+  };
+  let fling = null;
+  doc.addEventListener("pointerdown", (e) => {
+    if (fling || !e.isPrimary || e.button > 0 || !narrow()) return;
+    if (e.target.closest?.("button, a, input, select, textarea, label, [contenteditable='true']")) return;
+    for (const s of SHEETS) {
+      const card = e.target.closest?.(s.card);
+      if (!card) continue;
+      const nearTop = e.clientY - card.getBoundingClientRect().top < 28;
+      if ((!e.target.closest(s.grip) && !nearTop) || card.scrollTop > 0) return;
+      const closeBtn = card.querySelector(s.close);
+      if (!closeBtn) return;
+      fling = { card, closeBtn, id: e.pointerId, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, dy: 0, on: false };
+      return;
+    }
+  }, true);
+  doc.addEventListener("pointermove", (e) => {
+    if (!fling || e.pointerId !== fling.id) return;
+    const f = fling;
+    const raw = e.clientY - f.y0;
+    if (!f.on) {
+      if (Math.abs(raw) < 6) return;
+      if (raw < 0) { fling = null; return; }
+      f.on = true;
+      try { f.card.setPointerCapture?.(e.pointerId); } catch { /* segue sem captura */ }
+      f.card.style.transition = "none";
+      f.card.style.animation = "none";
+      f.card.classList.add("pn-flinging");
+    }
+    const dt = Math.max(1, e.timeStamp - f.t);
+    f.v = 0.8 * ((e.clientY - f.y) / dt) + 0.2 * f.v;
+    f.y = e.clientY;
+    f.t = e.timeStamp;
+    f.dy = raw >= 0 ? raw : -Math.min(14, Math.sqrt(-raw) * 2);
+    f.card.style.transform = `translateY(${f.dy.toFixed(1)}px)`;
+  });
+  const flingEnd = (e) => {
+    if (!fling || e.pointerId !== fling.id) return;
+    const f = fling;
+    fling = null;
+    if (!f.on) return;
+    const h = f.card.offsetHeight || innerHeight;
+    const close = e.type !== "pointercancel" && (f.dy > Math.min(140, h * 0.3) || (f.v > 0.55 && f.dy > 20));
+    const from = `translateY(${f.dy.toFixed(1)}px)`;
+    const clear = () => {
+      f.card.style.transform = "";
+      f.card.style.transition = "";
+      f.card.style.animation = "";
+      f.card.classList.remove("pn-flinging");
+    };
+    f.card.style.transform = "";
+    if (!close) {
+      if (canAnimate && !reduced()) f.card.animate([{ transform: from }, { transform: "none" }], { duration: 420, easing: SPRING }).finished.catch(() => {}).finally(clear);
+      else clear();
+      return;
+    }
+    // Quanto mais rápido o arremesso, mais curta a saída.
+    const dur = Math.round(Math.max(140, Math.min(280, (h - f.dy) / Math.max(f.v, 1.3))));
+    const anim = canAnimate ? f.card.animate([{ transform: from }, { transform: `translateY(${h + 24}px)` }], { duration: dur, easing: "cubic-bezier(.2, .7, .3, 1)", fill: "forwards" }) : null;
+    const done = () => {
+      f.closeBtn.click();
+      requestAnimationFrame(() => { anim?.cancel(); clear(); });
+    };
+    if (anim) anim.finished.then(done, done);
+    else done();
+  };
+  doc.addEventListener("pointerup", flingEnd);
+  doc.addEventListener("pointercancel", flingEnd);
+
+  // ── 11. Deslizar entre abas (celular) ───────────────────────────
+  // Em Finanças e no Planner, passar o dedo para o lado no conteúdo troca
+  // para a aba vizinha (a pílula das abas acompanha). Nada muda quando o
+  // toque começa num campo, numa faixa que rola para o lado (carrossel,
+  // semana, dias) ou na beirada da tela (voltar do navegador).
+  const TABSETS = [
+    { panel: "#financesView .fin-tab-panel", tabs: "#financesView .fin-tabs > [data-fin-tab]" },
+    { panel: "#plannerView .planner-subview", tabs: "#plannerView .planner-tabs > [data-planner-tab]" },
+  ];
+  const scrollsX = (el, stop) => {
+    for (let n = el; n && n !== stop; n = n.parentElement) {
+      if (n.scrollWidth > n.clientWidth + 2) {
+        const ox = getComputedStyle(n).overflowX;
+        if (ox === "auto" || ox === "scroll") return true;
+      }
+    }
+    return false;
+  };
+  let tabSwipe = null;
+  doc.addEventListener("touchstart", (e) => {
+    tabSwipe = null;
+    if (e.touches.length !== 1 || !narrow()) return;
+    const p = e.touches[0];
+    if (p.clientX < 24 || p.clientX > innerWidth - 24) return;
+    const t = e.target;
+    if (t.closest?.("input, textarea, select, [contenteditable='true'], [draggable='true'], [role='dialog'], .modal-backdrop, .pd-strip, .hb-check")) return;
+    for (const s of TABSETS) {
+      const panel = t.closest?.(s.panel);
+      if (!panel) continue;
+      if (scrollsX(t, panel.parentElement)) return;
+      tabSwipe = { s, panel, x: p.clientX, y: p.clientY, t: e.timeStamp, dx: 0, lock: 0 };
+      return;
+    }
+  }, { passive: true });
+  doc.addEventListener("touchmove", (e) => {
+    const sw = tabSwipe;
+    if (!sw) return;
+    const p = e.touches[0];
+    const dx = p.clientX - sw.x;
+    const dy = p.clientY - sw.y;
+    if (!sw.lock) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      sw.lock = Math.abs(dx) > Math.abs(dy) * 1.6 ? 1 : -1;
+      if (sw.lock < 0) { tabSwipe = null; return; }
+    }
+    sw.dx = dx;
+    if (reduced()) return;
+    // O conteúdo segue o dedo com resistência: sinal de que vai trocar.
+    sw.panel.style.transition = "none";
+    sw.panel.style.transform = `translateX(${(dx * 0.22).toFixed(1)}px)`;
+  }, { passive: true });
+  const tabSwipeEnd = (e) => {
+    const sw = tabSwipe;
+    tabSwipe = null;
+    if (!sw || sw.lock !== 1) return;
+    const { s, panel, dx } = sw;
+    const from = `translateX(${(dx * 0.22).toFixed(1)}px)`;
+    panel.style.transform = "";
+    panel.style.transition = "";
+    const tabs = [...doc.querySelectorAll(s.tabs)].filter((b) => !b.hidden && b.offsetParent !== null);
+    const cur = tabs.findIndex((b) => b.classList.contains("active"));
+    const v = Math.abs(dx) / Math.max(1, e.timeStamp - sw.t);
+    const go = e.type === "touchend" && (Math.abs(dx) > 70 || (v > 0.5 && Math.abs(dx) > 30));
+    const next = cur + (dx < 0 ? 1 : -1);
+    const back = () => { if (canAnimate && !reduced() && dx) panel.animate([{ transform: from }, { transform: "none" }], { duration: 380, easing: SPRING }); };
+    if (!go || cur < 0 || next < 0 || next >= tabs.length) { back(); return; }
+    tabs[next].click();
+    try { navigator.vibrate?.(6); } catch { /* sem vibração */ }
+    if (!canAnimate || reduced()) return;
+    // A aba nova chega pelo lado de onde o dedo veio.
+    requestAnimationFrame(() => {
+      const shown = [...doc.querySelectorAll(s.panel)].find((el) => el !== panel && el.offsetParent !== null);
+      shown?.animate([{ transform: `translateX(${dx < 0 ? 28 : -28}px)`, opacity: 0.4 }, { transform: "none", opacity: 1 }], { duration: 320, easing: "cubic-bezier(.22, 1, .36, 1)" });
+    });
+  };
+  doc.addEventListener("touchend", tabSwipeEnd, { passive: true });
+  doc.addEventListener("touchcancel", tabSwipeEnd, { passive: true });
 
   // ── Inicialização ────────────────────────────────────────────────
   let scanRaf = 0;
