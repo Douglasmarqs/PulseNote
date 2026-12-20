@@ -115,5 +115,34 @@
   .pn-thumb, .pn-seg-pill:not(.snap), .bd-tabbar .bd-tab-ink:not(.is-instant), #plannerView .bp-tabs .bp-tab-ink, .bf-tab-pill { transition: opacity .15s ease !important; }
   .pn-fab-menu, .pn-fab-item, .pn-fab-scrim, .pn-fab-layer.is-leaving .pn-fab-menu, .pn-fab-layer.is-leaving .pn-fab-scrim { animation: none !important; }
   .bd-tab-fab svg, .pn-mag, .pn-confirm-btn.is-hold.is-holding { transition: none !important; }
-  .pn-confirm-btn.is-hold.is-held { animation: none; }
+  .pn-confirm-btn.is-hold.is-held, .pn-skel { animation: none; }
 }
+
+/* ── Janelas de baixo: alça e arrastar para fechar (celular) ─── */
+@media (max-width: 760px) {
+  .modal-backdrop .modal-card { position: relative; }
+  .modal-backdrop .modal-card::before {
+    content: ""; position: absolute; top: 7px; left: 50%; z-index: 2; width: 38px; height: 4px; margin-left: -19px;
+    border-radius: 99px; background: var(--bd-line-strong, rgba(120, 130, 150, .4)); pointer-events: none;
+  }
+  .modal-backdrop .modal-header, .bd-notif-head, .bd-notif-grab { touch-action: none; }
+  .pn-flinging { will-change: transform; }
+}
+
+/* ── Tela esqueleto: planos enquanto carregam ──────────────────── */
+.pn-skel-grid { display: grid; }
+.pn-skel-card { display: grid; gap: 10px; align-content: start; min-height: 196px; padding: 18px; border: 1px solid var(--bd-line, rgba(120, 130, 150, .2)); border-radius: 20px; background: var(--bd-card, transparent); }
+.pn-skel { display: block; width: var(--w, 100%); height: 11px; border-radius: 99px; background: linear-gradient(90deg, var(--bd-line, rgba(120, 130, 150, .16)) 0%, color-mix(in srgb, var(--bd-line, rgba(120, 130, 150, .16)) 35%, transparent) 50%, var(--bd-line, rgba(120, 130, 150, .16)) 100%) 0 0 / 220% 100%; animation: pnSkel 1.3s ease-in-out infinite; }
+.pn-skel.is-big { height: 24px; border-radius: 10px; }
+.pn-skel.is-btn { height: 40px; margin-top: 8px; border-radius: 12px; }
+@keyframes pnSkel { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+
+/* ── Efeito chiclete ao chegar no começo/fim da página ─────────────
+   O app travava o "estica e volta" nativo do iPhone/Android com
+   overscroll-behavior: none (experience.css, product-system.css e o
+   puxar-para-atualizar em boards.css). O painel nunca travou. Aqui o eixo
+   vertical volta ao normal; o horizontal continua travado (sem arrastar a
+   página para o lado). O puxar-para-atualizar convive: ele só lê o dedo
+   (clientY) e aceita scrollY negativo durante o estique. */
+html, body,
+html.pn-ptr-enabled, html.pn-ptr-enabled body { overscroll-behavior-y: auto; overscroll-behavior-x: none; }

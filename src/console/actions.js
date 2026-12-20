@@ -129,9 +129,10 @@ document.addEventListener("pointermove",e=>{if(!rowG)return;const dx=e.clientX-r
  if(rowG.lock==="x"){rowG.dx=Math.min(0,Math.max(-200,rowG.base+dx));rowG.tr.style.transition="none";rowG.tr.style.transform=`translateX(${rowG.dx}px)`}},{passive:true});
 document.addEventListener("pointerup",()=>{if(!rowG)return;clearTimeout(rowG.lp);if(rowG.lock==="x"){SW.moved=true;setTimeout(()=>SW.moved=false,50);const w=rowG.tr.parentElement.querySelector(".sa")?.offsetWidth||168;const open=rowG.dx<-70;rowG.tr.style.transition="";rowG.tr.style.transform=open?`translateX(-${w}px)`:"";rowG.tr.dataset.ox=open?-w:0}rowG=null});
 // arrastar para fechar (ficha da pessoa)
-function dragClose(el,handleSel,axisFn){let d=null;el.addEventListener("pointerdown",e=>{if(!e.target.closest(handleSel)||e.target.closest("button:not(.grab),input,select,a"))return;d={y:e.clientY,x:e.clientX,v:0};el.classList.add("drag");el.setPointerCapture(e.pointerId)});
- el.addEventListener("pointermove",e=>{if(!d)return;const m=axisFn()==="y"?Math.max(0,e.clientY-d.y):Math.max(0,e.clientX-d.x);d.v=m;el.style.setProperty(axisFn()==="y"?"--dy":"--dx",m+"px")});
- const end=()=>{if(!d)return;el.classList.remove("drag");const far=d.v>120;el.style.removeProperty("--dy");el.style.removeProperty("--dx");d=null;if(far)closeAll()};el.addEventListener("pointerup",end);el.addEventListener("pointercancel",end)}
+// Fecha ao passar de 120px ou com um "arremesso" rápido (velocidade do dedo).
+function dragClose(el,handleSel,axisFn){let d=null;el.addEventListener("pointerdown",e=>{if(!e.target.closest(handleSel)||e.target.closest("button:not(.grab),input,select,a"))return;d={y:e.clientY,x:e.clientX,m:0,t:e.timeStamp,sp:0};el.classList.add("drag");try{el.setPointerCapture(e.pointerId)}catch{}});
+ el.addEventListener("pointermove",e=>{if(!d)return;const ax=axisFn()==="y",m=ax?Math.max(0,e.clientY-d.y):Math.max(0,e.clientX-d.x),dt=Math.max(1,e.timeStamp-d.t);d.sp=.8*((m-d.m)/dt)+.2*d.sp;d.m=m;d.t=e.timeStamp;el.style.setProperty(ax?"--dy":"--dx",m+"px")});
+ const end=e=>{if(!d)return;el.classList.remove("drag");const far=e.type!=="pointercancel"&&(d.m>120||(d.sp>.55&&d.m>24));el.style.removeProperty("--dy");el.style.removeProperty("--dx");d=null;if(far)closeAll()};el.addEventListener("pointerup",end);el.addEventListener("pointercancel",end)}
 dragClose($("#drawer"),".grab,.dh",()=>innerWidth<1024?"y":"x");
 // quadro de acompanhamento: arrastar cartões para pausar/retomar
 let KD=null;
@@ -150,3 +151,12 @@ document.addEventListener("pointermove",e=>{if(!PD)return;const dy=e.clientY-PD.
  const i=PLANS.findIndex(p=>p.id===PD.id);let j=0;items.forEach(x=>{const r=x.getBoundingClientRect();if(mid>r.top+r.height/2)j++});if(j!==i){const first=flipFirst("#plist .pi");const[m]=PLANS.splice(i,1);PLANS.splice(j,0,m);const before=PD.el.getBoundingClientRect().top;
   const list=$("#plist");PLANS.map(p=>$(`#plist [data-k="${CSS.escape(p.id)}"]`)).forEach(n=>n&&list.append(n));const after=PD.el.getBoundingClientRect().top;PD.y+=after-before;PD.el.style.transform=`translateY(${e.clientY-PD.y}px) scale(1.02)`;flipLast("#plist .pi:not(.lift)",first);PD.moved=true}});
 document.addEventListener("pointerup",()=>{if(!PD)return;const el=PD.el,moved=PD.moved;PD=null;el.classList.remove("lift");el.style.transform="";if(moved){SW.moved=true;setTimeout(()=>SW.moved=false,50);savePlanOrder()}});
+// exportar CSV: o botão vira uma barra que enche e mostra "Baixado"
+document.addEventListener("click",e=>{const b=e.target.closest('[data-act="export"],[data-act="audit-csv"],[data-act="charges-csv"]');if(!b||b.classList.contains("pbar")||RM)return;
+ const tn=[...b.childNodes].reverse().find(n=>n.nodeType===3&&n.textContent.trim()),old=tn?.textContent;b.classList.add("pbar");b.style.setProperty("--pb","0");void b.offsetWidth;b.style.setProperty("--pb","1");
+ setTimeout(()=>{b.classList.add("pdone");if(tn)tn.textContent="Baixado"},460);setTimeout(()=>{b.classList.remove("pbar","pdone");b.style.removeProperty("--pb");if(tn)tn.textContent=old},1500)},true);
+// botão principal que segue o cursor de leve (computador, mouse)
+let MAG=null;const magOff=()=>{if(MAG){MAG.style.translate="";MAG.classList.remove("magl");MAG=null}};
+document.addEventListener("pointermove",e=>{if(e.pointerType!=="mouse"||RM)return;const b=e.target.closest?.(".btn.p");if(MAG&&MAG!==b)magOff();if(!b||b.disabled)return;const r=b.getBoundingClientRect();if(r.width>320)return;
+ MAG=b;b.classList.add("mag","magl");b.style.translate=`${((e.clientX-r.left-r.width/2)/(r.width/2)*4).toFixed(1)}px ${((e.clientY-r.top-r.height/2)/(r.height/2)*3).toFixed(1)}px`},{passive:true});
+document.addEventListener("pointerleave",e=>{if(e.target===MAG||e.target===document.documentElement)magOff()},true);
