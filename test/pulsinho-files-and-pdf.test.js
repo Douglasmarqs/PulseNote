@@ -30,7 +30,7 @@ test("PDF do WhatsApp: acentos em WinAnsi, valores alinhados e várias páginas"
   // Extrato agrupado por dia (faixa com dia da semana) e o logo do Pulsinho
   // desenhado (elipses preenchidas), não mais só o traço de pulso.
   assert.ok(pdf.includes("(Domingo, 01/11)"));
-  assert.match(pdf, /0\.498 0\.427 0\.965 rg/, "bolinha roxa do Pulsinho");
+  assert.match(pdf, /0\.227 0\.310 0\.863 rg/, "bolinha ultramar do Pulsinho");
   assert.match(pdf, /\/Count [2-9]/, "lançamentos continuam em outras páginas");
   assert.ok(pdf.includes("(M\xEAs fechado)"));
 });

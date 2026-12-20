@@ -114,7 +114,7 @@ test("app: menu da nota, painel trancado e cadeado da biblioteca existem", () =>
   for (const id of ["ndLockBtn", "ndVaultBtn", "ndLocked", "ndUnlockBtn", "notesVaultBtn"]) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.match(html, /note-vault\.css\?v=\d+/);
   const links = [...html.matchAll(/<link rel="stylesheet" href="\/src\/([^"?]+)/g)].map((m) => m[1]);
-  assert.equal(links.at(-1), "web.css");
+  assert.deepEqual(links.slice(-2), ["web.css", "themes.css"]);
   const css = read("src/note-vault.css");
   assert.match(css, /\.bn-detail\.is-locked > :not\(\.bn-detail-head\):not\(\.bn-nd-locked\) \{ display: none !important; \}/);
   assert.match(css, /prefers-reduced-motion/);
@@ -151,5 +151,5 @@ test("celular: margem entre cadeado e + não vale quando a grade já tem folga",
   const css = read("src/note-vault.css");
   const mobile = css.slice(css.indexOf("@media (max-width: 760px)"));
   assert.match(mobile, /\.bn-lib-head \.bn-vault-btn \+ \.bn-new-note \{ margin-left: 0; \}/);
-  assert.match(read("src/index.html"), /note-vault\.css\?v=2/);
+  assert.match(read("src/index.html"), /note-vault\.css\?v=3/);
 });

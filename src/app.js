@@ -35,16 +35,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=121";
+} from "./app/profile.js?v=122";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=121";
+} from "./app/xlsx-export.js?v=122";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=121";
-import { normalizeMoneyWords } from "./app/money-words.js?v=121";
+} from "./app/recurring.js?v=122";
+import { normalizeMoneyWords } from "./app/money-words.js?v=122";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -98,35 +98,40 @@ window.addEventListener("unhandledrejection", (event) => {
   showRuntimeErrorBanner(event.reason?.message || String(event.reason));
 });
 
-// ── Tema: Claro / Escuro / Eclipse / Automático ───────────────────
+// ── Tema: Claro / Órbita / Brisa do mar / Automático ───────────────
 // A escolha fica em localStorage (não depende de login/Firestore, então
 // funciona até na tela de login). Um script inline no <head> do HTML já
 // aplica isso antes da primeira pintura da tela, para nunca "piscar"
 // claro por engano; aqui só mantemos o valor sincronizado durante o uso
 // do app e ligamos os botões em Configurações > Aparência.
-// O identificador interno "aurora" representa o tema Escuro executivo;
-// ele é preservado para não quebrar preferências já salvas.
+// Órbita = preto #0A0A12 + ultramar #2B3FD6 + água #7FEAF0.
+// Brisa do mar = azul-meia-noite #12122E + violeta #6B3FD1 + azul-gelo #CDEBFA.
+// Escolhas antigas ("aurora" = Escuro, "eclipse") viram Órbita.
 const THEME_STORAGE_KEY = "pulsenote-theme";
+const THEME_CHOICES = ["light", "orbita", "brisa"];
+const THEME_BAR_COLORS = { light: "#f7f8fc", orbita: "#0a0a12", brisa: "#12122e" };
+
+function systemIsDark() {
+  try { return window.matchMedia("(prefers-color-scheme: dark)").matches; } catch { return false; }
+}
+
+// "Automático" vira Claro ou Órbita conforme o aparelho. Resolver para um
+// atributo real evita que folhas de estilo diferentes interpretem a
+// ausência do atributo de jeitos diferentes (tema misturado).
+function resolveThemeChoice(choice) {
+  if (THEME_CHOICES.includes(choice)) return choice;
+  return systemIsDark() ? "orbita" : "light";
+}
 
 function syncThemeColorMeta(choice) {
-  const isDark = choice === "aurora" || choice === "eclipse" || (choice !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const resolved = resolveThemeChoice(choice);
   const meta = document.getElementById("themeColorMeta");
-  if (meta) meta.setAttribute("content", choice === "eclipse" ? "#060a13" : (isDark ? "#0a1020" : "#f7f8fc"));
+  if (meta) meta.setAttribute("content", THEME_BAR_COLORS[resolved]);
   // Mantém o <meta name="color-scheme"> alinhado ao tema escolhido, para que
   // selects, calendário nativo, barra de rolagem etc. nunca fiquem brancos
   // por cima de um app configurado como escuro (ver comentário no <head>).
   const csMeta = document.getElementById("colorSchemeMeta");
-  if (csMeta) csMeta.setAttribute("content", isDark ? "dark" : "light");
-}
-
-// "Automático" vira claro ou escuro conforme o aparelho. Resolver para um
-// atributo real evita que folhas de estilo diferentes interpretem a
-// ausência do atributo de jeitos diferentes (tema misturado).
-function resolveThemeChoice(choice) {
-  if (choice === "light" || choice === "aurora" || choice === "eclipse") return choice;
-  let dark = false;
-  try { dark = window.matchMedia("(prefers-color-scheme: dark)").matches; } catch { /* sem matchMedia */ }
-  return dark ? "aurora" : "light";
+  if (csMeta) csMeta.setAttribute("content", resolved === "light" ? "light" : "dark");
 }
 
 function applyTheme(choice) {
@@ -145,9 +150,10 @@ try {
 function getSavedTheme() {
   try {
     const t = localStorage.getItem(THEME_STORAGE_KEY);
-    // Valores antigos continuam caindo em "system", sem quebrar quem já
-    // usava uma versão anterior do seletor de aparência.
-    return t === "light" || t === "aurora" || t === "eclipse" ? t : "system";
+    if (THEME_CHOICES.includes(t)) return t;
+    // Escuro/Eclipse saíram: quem usava passa para Órbita.
+    if (t === "aurora" || t === "eclipse" || t === "dark") return "orbita";
+    return "system";
   } catch { return "system"; }
 }
 
@@ -1556,7 +1562,7 @@ function renderProfileButton(user) {
   dropdown.hidden = true;
   dropdown.innerHTML = `
     <div class="user-dropdown-header" style="display:flex;align-items:center;gap:12px">
-      <div style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#6c5ce7,#af52de);
+      <div style="width:40px;height:40px;border-radius:50%;background:var(--pn-grad);
         color:#fff;font-weight:800;font-size:1rem;display:grid;place-items:center;
         flex-shrink:0;overflow:hidden">
         ${photoURL
@@ -7381,18 +7387,18 @@ function viewHeadingGlyph(view, hour) {
     if (hour >= 12 && hour < 18) {
       return `<svg class="pn-glyph pn-glyph--sun" viewBox="0 0 32 32" aria-hidden="true"><defs><radialGradient id="pgSun" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#fff4b8"/><stop offset=".55" stop-color="#ffc83d"/><stop offset="1" stop-color="#ff9640"/></radialGradient></defs><g class="pg-rays" stroke="#ffb547" stroke-width="2.3" stroke-linecap="round"><path d="M16 2.8v3.4"/><path d="M16 25.8v3.4"/><path d="M2.8 16h3.4"/><path d="M25.8 16h3.4"/><path d="M6.7 6.7l2.4 2.4"/><path d="M22.9 22.9l2.4 2.4"/><path d="M6.7 25.3l2.4-2.4"/><path d="M22.9 9.1l2.4-2.4"/></g><circle class="pg-sun" cx="16" cy="16" r="7.4" fill="url(#pgSun)"/></svg>`;
     }
-    return `<svg class="pn-glyph pn-glyph--moon" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="pgMoon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6dcff"/><stop offset="1" stop-color="#9b86ff"/></linearGradient><mask id="pgMoonCut"><rect width="32" height="32" fill="#fff"/><circle cx="21.5" cy="11" r="8.2" fill="#000"/></mask></defs><circle class="pg-moon" cx="14.5" cy="17.5" r="10" fill="url(#pgMoon)" mask="url(#pgMoonCut)"/><path class="pg-star pg-star--a" d="M24 4.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="#ffe17a"/><circle class="pg-star pg-star--b" cx="28" cy="13" r="1.3" fill="#9fe8ff"/><circle class="pg-star pg-star--c" cx="19.5" cy="11" r="1" fill="#fff"/></svg>`;
+    return `<svg class="pn-glyph pn-glyph--moon" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="pgMoon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--pa-t20)"/><stop offset="1" style="stop-color:var(--pa-t60)"/></linearGradient><mask id="pgMoonCut"><rect width="32" height="32" fill="#fff"/><circle cx="21.5" cy="11" r="8.2" fill="#000"/></mask></defs><circle class="pg-moon" cx="14.5" cy="17.5" r="10" fill="url(#pgMoon)" mask="url(#pgMoonCut)"/><path class="pg-star pg-star--a" d="M24 4.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="#ffe17a"/><circle class="pg-star pg-star--b" cx="28" cy="13" r="1.3" fill="#9fe8ff"/><circle class="pg-star pg-star--c" cx="19.5" cy="11" r="1" fill="#fff"/></svg>`;
   }
   if (view === "planner") {
     // Calendário com argolas que balançam e um ✓ sendo marcado no dia.
-    return `<svg class="pn-glyph pn-glyph--planner" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="pgCal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fe3ff"/><stop offset="1" stop-color="#4f8dff"/></linearGradient><linearGradient id="pgCalTop" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8b7bff"/><stop offset="1" stop-color="#6a5cff"/></linearGradient></defs><rect x="4" y="6.5" width="24" height="21.5" rx="5" fill="url(#pgCal)"/><path d="M4 11.5a5 5 0 015-5h14a5 5 0 015 5V13H4z" fill="url(#pgCalTop)"/><g class="pg-rings" fill="none" stroke="#e8e4ff" stroke-width="2.4" stroke-linecap="round"><path class="pg-ring pg-ring--a" d="M10.5 4v5"/><path class="pg-ring pg-ring--b" d="M21.5 4v5"/></g><g fill="#fff" opacity=".55"><circle cx="9.5" cy="17.5" r="1.3"/><circle cx="16" cy="17.5" r="1.3"/><circle cx="9.5" cy="23" r="1.3"/></g><circle class="pg-day" cx="21.5" cy="21.5" r="4.6" fill="#fff"/><path class="pg-tick" d="M19.3 21.6l1.6 1.6 3-3.2" fill="none" stroke="#2fcf8b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" pathLength="10"/></svg>`;
+    return `<svg class="pn-glyph pn-glyph--planner" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="pgCal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fe3ff"/><stop offset="1" stop-color="#4f8dff"/></linearGradient><linearGradient id="pgCalTop" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--pa-t70)"/><stop offset="1" style="stop-color:var(--pn-acc)"/></linearGradient></defs><rect x="4" y="6.5" width="24" height="21.5" rx="5" fill="url(#pgCal)"/><path d="M4 11.5a5 5 0 015-5h14a5 5 0 015 5V13H4z" fill="url(#pgCalTop)"/><g class="pg-rings" fill="none" stroke="#e8e4ff" stroke-width="2.4" stroke-linecap="round"><path class="pg-ring pg-ring--a" d="M10.5 4v5"/><path class="pg-ring pg-ring--b" d="M21.5 4v5"/></g><g fill="#fff" opacity=".55"><circle cx="9.5" cy="17.5" r="1.3"/><circle cx="16" cy="17.5" r="1.3"/><circle cx="9.5" cy="23" r="1.3"/></g><circle class="pg-day" cx="21.5" cy="21.5" r="4.6" fill="#fff"/><path class="pg-tick" d="M19.3 21.6l1.6 1.6 3-3.2" fill="none" stroke="#2fcf8b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" pathLength="10"/></svg>`;
   }
   if (view === "finances") {
     // Barras crescendo, linha de tendência subindo e uma moeda que quica.
     return `<svg class="pn-glyph pn-glyph--finance" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="pgBar" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#16a974"/><stop offset="1" stop-color="#5ff0b0"/></linearGradient><radialGradient id="pgCoin" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#fff2b0"/><stop offset=".6" stop-color="#ffc83d"/><stop offset="1" stop-color="#e09400"/></radialGradient></defs><rect class="pg-bar pg-bar--1" x="4" y="18" width="5.2" height="10" rx="1.8" fill="url(#pgBar)" opacity=".75"/><rect class="pg-bar pg-bar--2" x="11.4" y="13.5" width="5.2" height="14.5" rx="1.8" fill="url(#pgBar)" opacity=".88"/><rect class="pg-bar pg-bar--3" x="18.8" y="9" width="5.2" height="19" rx="1.8" fill="url(#pgBar)"/><path class="pg-trend" d="M4.5 14.5l7-5 5 2.5 7-6.5" fill="none" stroke="#8b7bff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" pathLength="10"/><g class="pg-coin"><circle cx="26.5" cy="6.8" r="4.3" fill="url(#pgCoin)" stroke="#c98500" stroke-width=".9"/><circle cx="26.5" cy="6.8" r="2.5" fill="none" stroke="#fff5c7" stroke-width="1" opacity=".85"/></g></svg>`;
   }
   if (view === "notes") {
-    return `<svg class="pn-glyph pn-glyph--notes" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="pgPad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9d8bff"/><stop offset="1" stop-color="#6a5cff"/></linearGradient></defs><rect x="4.5" y="4" width="18" height="23" rx="4" fill="url(#pgPad)"/><path class="pg-line pg-line--1" d="M8.5 11h10" stroke="#fff" stroke-width="2" stroke-linecap="round" pathLength="10"/><path class="pg-line pg-line--2" d="M8.5 15.5h10" stroke="#fff" stroke-width="2" stroke-linecap="round" pathLength="10" opacity=".85"/><path class="pg-line pg-line--3" d="M8.5 20h6" stroke="#fff" stroke-width="2" stroke-linecap="round" pathLength="10" opacity=".7"/><g class="pg-pencil"><path d="M19.6 25.6l1-4.1 7.6-7.6a1.9 1.9 0 0 1 2.7 2.7l-7.6 7.6z" fill="#ffc83d" stroke="#0d1424" stroke-width="1.2" stroke-linejoin="round"/><path d="M19.6 25.6l1-4.1 3.1 3.1z" fill="#ffe7c2" stroke="#0d1424" stroke-width="1.2" stroke-linejoin="round"/><path d="M27.2 14.9l2.7 2.7" stroke="#0d1424" stroke-width="1.2"/></g></svg>`;
+    return `<svg class="pn-glyph pn-glyph--notes" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="pgPad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--pa-t60)"/><stop offset="1" style="stop-color:var(--pn-acc)"/></linearGradient></defs><rect x="4.5" y="4" width="18" height="23" rx="4" fill="url(#pgPad)"/><path class="pg-line pg-line--1" d="M8.5 11h10" stroke="#fff" stroke-width="2" stroke-linecap="round" pathLength="10"/><path class="pg-line pg-line--2" d="M8.5 15.5h10" stroke="#fff" stroke-width="2" stroke-linecap="round" pathLength="10" opacity=".85"/><path class="pg-line pg-line--3" d="M8.5 20h6" stroke="#fff" stroke-width="2" stroke-linecap="round" pathLength="10" opacity=".7"/><g class="pg-pencil"><path d="M19.6 25.6l1-4.1 7.6-7.6a1.9 1.9 0 0 1 2.7 2.7l-7.6 7.6z" fill="#ffc83d" stroke="#0d1424" stroke-width="1.2" stroke-linejoin="round"/><path d="M19.6 25.6l1-4.1 3.1 3.1z" fill="#ffe7c2" stroke="#0d1424" stroke-width="1.2" stroke-linejoin="round"/><path d="M27.2 14.9l2.7 2.7" stroke="#0d1424" stroke-width="1.2"/></g></svg>`;
   }
   return "";
 }
@@ -10786,7 +10792,7 @@ function plannerCheckSparks(button, { count = 6, dist: baseDist = 20 } = {}) {
   host.setAttribute("aria-hidden", "true");
   host.style.left = `${rect.left + rect.width / 2}px`;
   host.style.top = `${rect.top + rect.height / 2}px`;
-  const palette = ["var(--bd-green)", "#7c6cff", "#22c3a6", "#ffb020", "var(--bd-green)", "#5b8cff"];
+  const palette = ["var(--bd-green)", "var(--pn-acc)", "#22c3a6", "#ffb020", "var(--bd-green)", "#5b8cff"];
   const colors = Array.from({ length: count }, (_, i) => palette[i % palette.length]);
   colors.forEach((color, index) => {
     const dot = document.createElement("i");
@@ -18475,7 +18481,7 @@ function renderFinGoals() {
     const canEdit = canEditFinanceWorkspace();
     el.innerHTML = `<div class="bb-empty bb-empty--plan${animate ? " bb-anim" : ""}">
       <div class="bb-empty-demo" aria-hidden="true">
-        <span style="--w:42%;--c:#7c6cff"></span><span style="--w:22%;--c:#22c3a6"></span><span style="--w:14%;--c:#ff8fb8"></span><span style="--w:10%;--c:#ffb020"></span><span class="is-save" style="--w:12%"></span>
+        <span style="--w:42%;--c:var(--pn-acc)"></span><span style="--w:22%;--c:#22c3a6"></span><span style="--w:14%;--c:#ff8fb8"></span><span style="--w:10%;--c:#ffb020"></span><span class="is-save" style="--w:12%"></span>
       </div>
       <strong>Seu plano de gastos em 30 segundos</strong>
       <span>Diga quanto entra e quanto quer guardar. O PulseNote divide o resto entre as categorias${finBudgetHasHistory() ? " pelo que você realmente gasta" : ""}, mostra quanto dá por dia e avisa antes de estourar.</span>

@@ -1,2 +1,3 @@
-// Aplica o tema e o movimento salvos antes do primeiro desenho (evita piscar).
-(function(){try{var t=localStorage.getItem("pn-console-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;var p=JSON.parse(localStorage.getItem("pn-console-prefs")||"{}");if(p&&p.motion==="reduced")document.documentElement.classList.add("reduce")}catch(e){}})();
+// Aplica o tema (Claro, Órbita ou Brisa do mar) e o movimento salvos antes do
+// primeiro desenho (evita piscar). O antigo "dark" vira Órbita.
+(function(){try{var t=localStorage.getItem("pn-console-theme");if(t==="dark"){t="orbita";localStorage.setItem("pn-console-theme",t)}if(t==="light"||t==="orbita"||t==="brisa")document.documentElement.dataset.theme=t;var r=t||(matchMedia("(prefers-color-scheme: light)").matches?"light":"orbita"),m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",{light:"#f5f4fa",orbita:"#0a0a12",brisa:"#12122e"}[r]||"#0a0a12");var p=JSON.parse(localStorage.getItem("pn-console-prefs")||"{}");if(p&&p.motion==="reduced")document.documentElement.classList.add("reduce")}catch(e){}})();

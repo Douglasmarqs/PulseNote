@@ -81,13 +81,13 @@ test("conversa: sugestão 'O que você sabe fazer?' e hábitos na apresentação
   assert.ok(HELP_RE.test("o que voce sabe fazer ?") || HELP_RE.test("o que voce sabe fazer"));
 });
 
-test("versões de cache (hábitos premium)", () => {
-  assert.match(html, /\/src\/app\.js\?v=121/);
+test("versões de cache (temas Órbita e Brisa do mar)", () => {
+  assert.match(html, /\/src\/app\.js\?v=122/);
   assert.match(html, /\/src\/planner-v2\.css\?v=12/);
   assert.match(html, /\/src\/push-notifications\.js\?v=36/);
-  assert.match(html, /\/src\/refine\.css\?v=16/);
-  assert.match(read("src/sw.js"), /const CACHE_NAME = "pulsenote-v141";/);
-  for (const file of ["src/app/profile.js", "src/app/recurring.js", "src/app/xlsx-export.js"]) assert.match(read(file), /app\.js\?v=121/);
+  assert.match(html, /\/src\/refine\.css\?v=17/);
+  assert.match(read("src/sw.js"), /const CACHE_NAME = "pulsenote-v143";/);
+  for (const file of ["src/app/profile.js", "src/app/recurring.js", "src/app/xlsx-export.js"]) assert.match(read(file), /app\.js\?v=122/);
 });
 
 test("balão no visual do site: vidro índigo, borda em degradê, rabinho e batimento", () => {
@@ -99,8 +99,8 @@ test("balão no visual do site: vidro índigo, borda em degradê, rabinho e bati
   assert.match(css, /\.bd-teaser-bubble \{[^}]*border: 1\.5px solid transparent;[^}]*linear-gradient\(145deg, var\(--pb-a\) 0%, var\(--pb-a\) 15%[^}]*padding-box,[^}]*var\(--pb-edge\) 15%[^}]*border-box;[^}]*filter: drop-shadow\(0 12px 20px var\(--pb-glow\)\);/);
   assert.match(css, /\.bd-teaser-tail \{ position: absolute; left: -21\.5px; top: -1\.5px;/);
   assert.match(css, /\.bd-tail-paper \{ fill: var\(--pb-a\); \}/);
-  // Tema escuro: índigo misturado à cor do cartão (manual e pelo sistema).
-  assert.match(css, /:root\[data-theme="dark"\] :is\(\.bd-chat-teaser, \.bd-chat-skin\), :root\[data-theme="aurora"\] :is\(\.bd-chat-teaser, \.bd-chat-skin\), :root\[data-theme="eclipse"\] :is\(\.bd-chat-teaser, \.bd-chat-skin\) \{\s*--pb-a: color-mix\(in srgb, #6a5cff 30%, var\(--bd-card\)\);/);
+  // Tema escuro: cor de destaque do tema misturada à cor do cartão (manual e pelo sistema).
+  assert.match(css, /:root\[data-theme="dark"\] :is\(\.bd-chat-teaser, \.bd-chat-skin\), :root\[data-theme="brisa"\] :is\(\.bd-chat-teaser, \.bd-chat-skin\), :root\[data-theme="orbita"\] :is\(\.bd-chat-teaser, \.bd-chat-skin\) \{\s*--pb-a: color-mix\(in srgb, var\(--pa-t90\) 30%, var\(--bd-card\)\);/);
   assert.match(css, /:root:not\(\[data-theme="light"\]\) :is\(\.bd-chat-teaser, \.bd-chat-skin\) \{\s*--pb-a: color-mix/);
   assert.match(css, /\.bd-teaser-topic\.tone-amber \{ --tc: #9a5600; \}/);
   assert.match(css, /:root:not\(\[data-theme="light"\]\) \.bd-teaser-topic\.tone-amber \{ --tc: #ffc86b; \}/);
@@ -129,8 +129,8 @@ test("letras do balão mais leves: destaque discreto (tom lilás e traço fino)"
   assert.match(hl, /background-position: 0 100%; background-size: 100% 1\.5px;/);
   assert.doesNotMatch(hl, /font-weight: 800|\.4em/, "nada de negrito pesado nem marca-texto grosso");
   assert.match(css, /@keyframes pnHl \{ from \{ background-size: 0% 1\.5px; \} \}/);
-  // Escuro: lilás em vez de branco puro.
-  assert.match(css, /--pb-text: #e9e6ff; --pb-hl: #cdc4ff;/);
+  // Escuro: tom claro da cor do tema em vez de branco puro.
+  assert.match(css, /--pb-text: var\(--pa-t12\); --pb-hl: var\(--pa-t30\);/);
   // A sombra do atalho principal não é cortada pela faixa rolável.
   assert.match(css, /padding: 4px 14px 14px 8px; margin: -4px 0 -14px -8px;/);
 });

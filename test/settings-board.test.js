@@ -19,7 +19,7 @@ test("Configurações mantém todos os controles antigos, cada um uma única vez
   ]) {
     assert.equal((html.match(new RegExp(`id="${id}"`, "g")) || []).length, 1, id);
   }
-  for (const choice of ["light", "aurora", "eclipse", "system"]) assert.match(html, new RegExp(`data-theme-choice="${choice}"`));
+  for (const choice of ["light", "orbita", "brisa", "system"]) assert.match(html, new RegExp(`data-theme-choice="${choice}"`));
 });
 
 test("cada seção do menu abre um painel ou um cartão existente", () => {

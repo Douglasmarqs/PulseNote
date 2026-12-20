@@ -163,10 +163,10 @@ const INK_2 = "#4a5068";
 const INK_3 = "#8b90a7";
 const LINE = "#e7e9f2";
 const SOFT = "#f6f7fb";
-const BRAND = "#5b4ff5";
+const BRAND = "#2b3fd6";
 const IN = "#059669";
 const OUT = "#e11d48";
-const PALETTE = ["#6d5efc", "#ec4899", "#38bdf8", "#f97316", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444"];
+const PALETTE = ["#2b3fd6", "#ec4899", "#38bdf8", "#f97316", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444"];
 
 function formatCurrency(value) {
   const n = Number(value || 0);
@@ -189,16 +189,16 @@ function generatedAt() {
 }
 
 // Logo oficial: o Pulsinho dentro do quadrado escuro, igual ao ícone do app
-// instalado (bolinha roxa, olhos, bochechas e o traço de pulso na boca).
+// instalado (bolinha ultramar, olhos, bochechas e o traço de pulso na boca).
 // (x, y) é o canto inferior esquerdo; s é o lado do quadrado.
 function drawMascot(c, x, y, s) {
   const u = s / 64;
   const P = (px, py) => [x + px * u, y + (64 - py) * u];
-  c.roundRect(x, y, s, s, 15 * u, "#1d1d40");
+  c.roundRect(x, y, s, s, 15 * u, "#0c0d1f");
   const [bx, by] = P(32.3, 32.3);
-  c.ellipse(bx, by, 21.3 * u, 21.3 * u, "#7f6df6");
+  c.ellipse(bx, by, 21.3 * u, 21.3 * u, "#3a4fdc");
   const [hx, hy] = P(25, 20);
-  c.ellipse(hx, hy, 6.4 * u, 3.6 * u, "#a596fb");
+  c.ellipse(hx, hy, 6.4 * u, 3.6 * u, "#8e9cf0");
   [[27, 29.5], [38, 29.5]].forEach(([ex, ey]) => { const [cx, cy] = P(ex, ey); c.ellipse(cx, cy, 2.5 * u, 2.5 * u, "#0c0d1c"); });
   [[21.5, 36], [43.5, 36]].forEach(([ex, ey]) => { const [cx, cy] = P(ex, ey); c.ellipse(cx, cy, 2.6 * u, 1.5 * u, "#c98ad8"); });
   c.polyline([[20, 38.5], [26.2, 38.5], [28.4, 34.5], [31.8, 41.7], [34.4, 36.5], [35.8, 38.5], [44, 38.5]].map(([px, py]) => P(px, py)), "#ffffff", Math.max(0.8, 2.3 * u));
@@ -206,14 +206,14 @@ function drawMascot(c, x, y, s) {
 
 // Cabeçalho escuro da primeira página.
 function drawCover(c, { kicker, title, subtitle, badge }) {
-  c.rect(0, PAGE_H - 150, PAGE_W, 150, "#1f1a52");
-  c.rect(PAGE_W - 220, PAGE_H - 150, 220, 150, "#2b2470");
-  c.rect(PAGE_W - 110, PAGE_H - 150, 110, 150, "#3a2fa0");
+  c.rect(0, PAGE_H - 150, PAGE_W, 150, "#0a0a12");
+  c.rect(PAGE_W - 220, PAGE_H - 150, 220, 150, "#121a4a");
+  c.rect(PAGE_W - 110, PAGE_H - 150, 110, 150, "#1c2a8f");
   drawMascot(c, MARGIN, PAGE_H - 62, 28);
   c.text(MARGIN + 36, PAGE_H - 51, "PulseNote", { size: 12, bold: true, color: "#ffffff" });
   if (badge) {
     const w = textWidth(badge, 8.5, true) + 18;
-    c.roundRect(PAGE_W - MARGIN - w, PAGE_H - 57, w, 20, 10, "#4a3fc0");
+    c.roundRect(PAGE_W - MARGIN - w, PAGE_H - 57, w, 20, 10, "#2b3fd6");
     c.text(PAGE_W - MARGIN - w / 2, PAGE_H - 50.5, badge, { size: 8.5, bold: true, color: "#ffffff", align: "center" });
   }
   if (kicker) c.text(MARGIN, PAGE_H - 84, kicker.toUpperCase(), { size: 8, bold: true, color: "#a5b4fc" });

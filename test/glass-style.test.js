@@ -10,8 +10,9 @@ test("estilo Vidro: folha própria, carregada antes do web.css e no cache offlin
   const html = read("src/index.html");
   const sw = read("src/sw.js");
   const links = [...html.matchAll(/<link rel="stylesheet" href="\/src\/([^"?]+)/g)].map((m) => m[1]);
-  assert.equal(links.at(-2), "glass.css");
-  assert.equal(links.at(-1), "web.css");
+  assert.equal(links.at(-3), "glass.css");
+  assert.equal(links.at(-2), "web.css");
+  assert.equal(links.at(-1), "themes.css", "temas por último, só cores");
   assert.match(sw, /"\/src\/glass\.css"/);
 });
 

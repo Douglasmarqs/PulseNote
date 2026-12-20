@@ -30,23 +30,26 @@
     (function () {
       try {
         var theme = localStorage.getItem("pulsenote-theme");
-        var dark = theme === "dark" || theme === "aurora" || theme === "eclipse" || (!theme && window.matchMedia("(prefers-color-scheme: dark)").matches);
-        if (theme === "light" || theme === "dark" || theme === "aurora" || theme === "eclipse") document.documentElement.setAttribute("data-theme", theme);
-        document.getElementById("themeColorMeta").setAttribute("content", theme === "eclipse" ? "#000000" : (dark ? "#09101e" : "#f6f7fc"));
+        if (theme === "aurora" || theme === "eclipse" || theme === "dark") theme = "orbita";
+        var dark = theme === "orbita" || theme === "brisa" || (theme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        var resolved = (theme === "light" || theme === "orbita" || theme === "brisa") ? theme : (dark ? "orbita" : "light");
+        document.documentElement.setAttribute("data-theme", resolved);
+        document.getElementById("themeColorMeta").setAttribute("content", resolved === "brisa" ? "#12122e" : (resolved === "orbita" ? "#0a0a12" : "#f6f7fc"));
         document.getElementById("colorSchemeMeta").setAttribute("content", dark ? "dark" : "light");
       } catch (e) {}
     })();
   </script>
-  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png"/>
-  <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=20261220"/>
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png?v=20261220"/>
   <link rel="shortcut icon" href="favicon.ico"/>
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=20261119"/>
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=20261220"/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
   <meta name="apple-mobile-web-app-title" content="PulseNote"/>
 
-  <link rel="stylesheet" href="/src/boards.css?v=12"/>
+  <link rel="stylesheet" href="/src/boards.css?v=13"/>
   <link rel="stylesheet" href="/src/auth-boards.css?v=6"/>
+  <link rel="stylesheet" href="/src/themes.css?v=1"/>
 </head>
 <body class="auth-page bd bda">
     <!-- Ícones do sistema visual (use: <svg class="i"><use href="#i-nome"/></svg>) -->

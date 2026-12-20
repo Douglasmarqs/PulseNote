@@ -1,0 +1,53 @@
+/* =====================================================================
+   PulseNote · Console · temas (carrega por ÚLTIMO no console.html)
+   Mesma paleta do app (src/themes.css), sem o roxo padrão:
+   · Claro          branco de sempre, destaque ultramar #2B3FD6
+   · Órbita         preto #0A0A12 · ultramar #2B3FD6 · água #7FEAF0
+   · Brisa do mar   azul-meia-noite #12122E · violeta #6B3FD1 · azul-gelo #CDEBFA
+   O escuro padrão (sem tema salvo, aparelho no escuro) é a Órbita.
+   O console não carrega themes.css: os nomes --bg/--line de lá colidem
+   com os tokens do console, por isso a escala --pa-* vive aqui também.
+   ===================================================================== */
+
+/* escala de tons do destaque: tNN = NN% da cor + branco, sNN = NN% + preto */
+:root{
+--pn-acc:#2b3fd6;--pn-acc-2:#7feaf0;
+--pa-t90:color-mix(in srgb,var(--pn-acc) 90%,#fff);--pa-t80:color-mix(in srgb,var(--pn-acc) 80%,#fff);
+--pa-t70:color-mix(in srgb,var(--pn-acc) 70%,#fff);--pa-t60:color-mix(in srgb,var(--pn-acc) 60%,#fff);
+--pa-t50:color-mix(in srgb,var(--pn-acc) 50%,#fff);--pa-t40:color-mix(in srgb,var(--pn-acc) 40%,#fff);
+--pa-t30:color-mix(in srgb,var(--pn-acc) 30%,#fff);--pa-t20:color-mix(in srgb,var(--pn-acc) 20%,#fff);
+--pa-t12:color-mix(in srgb,var(--pn-acc) 12%,#fff);--pa-t6:color-mix(in srgb,var(--pn-acc) 6%,#fff);
+--pa-s85:color-mix(in srgb,var(--pn-acc) 85%,#000);--pa-s70:color-mix(in srgb,var(--pn-acc) 70%,#000);
+--pa-s55:color-mix(in srgb,var(--pn-acc) 55%,#000);--pa-s40:color-mix(in srgb,var(--pn-acc) 40%,#000);
+--pa-s25:color-mix(in srgb,var(--pn-acc) 25%,#000);--pa-s15:color-mix(in srgb,var(--pn-acc) 15%,#000)}
+
+/* ---------- Órbita (também o escuro padrão) ----------
+   Seletor simples :root: [data-theme=light] e o bloco do modo claro do
+   aparelho têm mais peso e continuam valendo para o Claro. */
+:root,:root[data-theme=orbita]{color-scheme:dark;
+--bg:#0a0a12;--bg2:#0d0d17;--rail:#0b0b14;--panel:#12121d;--panel2:#171724;--raise:#1d1d2c;--hover:rgba(127,234,240,.05);
+--card:linear-gradient(180deg,#13131f,#0e0e18);
+--glow:radial-gradient(1300px 560px at 50% 122%,rgba(43,63,214,.34),transparent 62%),radial-gradient(900px 380px at 50% 116%,rgba(127,234,240,.12),transparent 60%),radial-gradient(900px 520px at 90% -14%,rgba(43,63,214,.14),transparent 60%);
+--line:rgba(160,175,255,.085);--line2:rgba(160,175,255,.14);--line3:rgba(170,185,255,.24);
+--ink:#eef1ff;--ink2:#c4c9e6;--mute:#9196b5;--faint:#767b9a;
+--brand:#3448e0;--brand2:#5a6cf0;--brand-ink:#9db0ff;--brand-soft:rgba(43,63,214,.24);--brand-line:rgba(127,150,255,.4);
+--on:#2b3fd6;--seg-on:#2b3fd6;--seg-on-ink:#fff;--input:rgba(255,255,255,.035);
+--nav-on:rgba(43,63,214,.22);--nav-on-line:rgba(127,234,240,.32);--nav-on-ink:#7feaf0;
+--k-violet:rgba(43,63,214,.24);--c1:#5a6cf0}
+
+/* ---------- Brisa do mar ---------- */
+:root[data-theme=brisa]{color-scheme:dark;
+--pn-acc:#6b3fd1;--pn-acc-2:#cdebfa;
+--bg:#12122e;--bg2:#151535;--rail:#10102a;--panel:#1a1a3d;--panel2:#202048;--raise:#262652;--hover:rgba(205,235,250,.05);
+--card:linear-gradient(180deg,#1c1c42,#17173a);
+--glow:radial-gradient(1200px 600px at 82% -16%,rgba(107,63,209,.38),transparent 62%),radial-gradient(900px 480px at -6% 110%,rgba(205,235,250,.08),transparent 60%);
+--line:rgba(205,235,250,.09);--line2:rgba(205,235,250,.15);--line3:rgba(205,235,250,.26);
+--ink:#f1f5ff;--ink2:#cbd3ee;--mute:#99a1c6;--faint:#7a82aa;
+--brand:#7a4fe0;--brand2:#9a7cf0;--brand-ink:#c7b3ff;--brand-soft:rgba(107,63,209,.28);--brand-line:rgba(199,179,255,.4);
+--on:#6b3fd1;--seg-on:#6b3fd1;--seg-on-ink:#fff;--input:rgba(255,255,255,.04);
+--nav-on:rgba(107,63,209,.28);--nav-on-line:rgba(205,235,250,.3);--nav-on-ink:#cdebfa;
+--k-violet:rgba(107,63,209,.28);--c1:#9a7cf0}
+
+:root[data-theme=orbita] ::selection{background:rgba(127,234,240,.26)}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) ::selection{background:rgba(127,234,240,.26)}}
+:root[data-theme=brisa] ::selection{background:rgba(205,235,250,.24)}

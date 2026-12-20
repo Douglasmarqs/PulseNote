@@ -47,12 +47,12 @@
   place-items: center;
   overflow: hidden;
   border-radius: 50%;
-  background: linear-gradient(145deg, #7c6cff, #c07dff);
+  background: linear-gradient(145deg, var(--pa-t80), var(--pn-acc-2));
   color: #fff;
   font-size: 34px;
   font-weight: 750;
   letter-spacing: -.02em;
-  box-shadow: 0 0 0 3px var(--bd-card), 0 18px 34px -16px rgba(91, 79, 245, .7);
+  box-shadow: 0 0 0 3px var(--bd-card), 0 18px 34px -16px color-mix(in srgb,var(--pn-acc) 70%,#0000);
 }
 /* A foto ocupa o círculo inteiro qualquer que seja o formato (retrato,
    paisagem): posição absoluta + cover. Antes, numa foto vertical o
@@ -75,12 +75,12 @@
   padding: 3px 10px;
   border: 2px solid var(--bd-card);
   border-radius: 999px;
-  background: linear-gradient(135deg, #5b4ff5, #22d3ee);
+  background: linear-gradient(135deg, var(--pn-acc), #22d3ee);
   color: #fff;
   font-size: 11.5px;
   font-weight: 650;
   white-space: nowrap;
-  box-shadow: 0 8px 18px -10px rgba(91, 79, 245, .9);
+  box-shadow: 0 8px 18px -10px color-mix(in srgb,var(--pn-acc) 90%,#0000);
 }
 .pfx-level-pill b { font-weight: 800; }
 .pfx-avatar-edit {
@@ -96,10 +96,10 @@
   padding: 0;
   border: 3px solid var(--bd-card);
   border-radius: 50%;
-  background: linear-gradient(135deg, #6d5efc, #8b7bff);
+  background: linear-gradient(135deg, var(--pa-t90), var(--pa-t70));
   color: #fff;
   cursor: pointer;
-  box-shadow: 0 6px 14px -6px rgba(91, 79, 245, .9);
+  box-shadow: 0 6px 14px -6px color-mix(in srgb,var(--pn-acc) 90%,#0000);
   transition: transform .25s var(--pfx-ease), filter .2s;
 }
 .pfx-avatar-edit:hover { transform: scale(1.08); filter: brightness(1.1); }
@@ -186,7 +186,7 @@
 }
 .pfx-tile:hover { border-color: color-mix(in srgb, var(--tc) 45%, var(--bd-line)); transform: translateY(-2px); box-shadow: 0 14px 28px -20px color-mix(in srgb, var(--tc) 80%, #000); }
 .pfx-tile:focus-visible { outline: 0; box-shadow: var(--bd-focus); }
-.pfx-tile.tone-violet { --tc: #7c6cff; }
+.pfx-tile.tone-violet { --tc: var(--pa-t80); }
 .pfx-tile.tone-green { --tc: #22c55e; }
 .pfx-tile.tone-amber { --tc: #f59e0b; }
 .pfx-tile.tone-cyan { --tc: #22d3ee; }
@@ -212,7 +212,7 @@
 .pfx-heat i.l1 { background: color-mix(in srgb, var(--bd-primary) 30%, transparent); }
 .pfx-heat i.l2 { background: color-mix(in srgb, var(--bd-primary) 55%, transparent); }
 .pfx-heat i.l3 { background: color-mix(in srgb, var(--bd-primary) 80%, transparent); }
-.pfx-heat i.l4 { background: linear-gradient(135deg, #7c6cff, #22d3ee); box-shadow: 0 0 10px -2px rgba(124, 108, 255, .7); }
+.pfx-heat i.l4 { background: linear-gradient(135deg, var(--pa-t80), #22d3ee); box-shadow: 0 0 10px -2px color-mix(in srgb,var(--pa-t80) 70%,#0000); }
 .pfx-heat i.is-future { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bd-text) 6%, transparent); }
 .pfx-heat i.is-today { outline: 2px solid var(--bd-primary-ink); outline-offset: 1px; }
 .view.active-view .pfx-heat i { animation: pfxCell .5s var(--pfx-ease) both; animation-delay: calc(min(var(--d), 111) * 5ms); }
@@ -228,14 +228,14 @@
 .pfx-heat-legend i.l1 { background: color-mix(in srgb, var(--bd-primary) 30%, transparent); }
 .pfx-heat-legend i.l2 { background: color-mix(in srgb, var(--bd-primary) 55%, transparent); }
 .pfx-heat-legend i.l3 { background: color-mix(in srgb, var(--bd-primary) 80%, transparent); }
-.pfx-heat-legend i.l4 { background: linear-gradient(135deg, #7c6cff, #22d3ee); }
+.pfx-heat-legend i.l4 { background: linear-gradient(135deg, var(--pa-t80), #22d3ee); }
 
 /* Conquistas compactas */
 .pfx-ach-bar { --bar-h: 6px; height: 6px; margin-bottom: 14px; }
 .pfx-medals { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 14px; }
 .pfx-medal { display: grid; place-items: center; aspect-ratio: 1; border-radius: 12px; background: color-mix(in srgb, var(--bd-text) 5%, transparent); color: var(--bd-text-3); opacity: .55; transition: transform .25s var(--pfx-ease); }
 .pfx-medal .i { width: 17px; height: 17px; }
-.pfx-medal.is-on { opacity: 1; background: linear-gradient(140deg, #5b4ff5, #9b7bff); color: #fff; box-shadow: 0 8px 18px -12px rgba(91, 79, 245, .9); }
+.pfx-medal.is-on { opacity: 1; background: linear-gradient(140deg, var(--pn-acc), var(--pa-t60)); color: #fff; box-shadow: 0 8px 18px -12px color-mix(in srgb,var(--pn-acc) 90%,#0000); }
 .pfx-medal:hover { transform: translateY(-2px); }
 .pfx-next { display: grid; gap: 10px; }
 .pfx-next-title { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--bd-text-3); }
@@ -268,7 +268,7 @@
 .pfx-ach-item { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 11px; background: color-mix(in srgb, var(--bd-text) 3%, transparent); }
 .pfx-ach-ico { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: color-mix(in srgb, var(--bd-text) 7%, transparent); color: var(--bd-text-3); }
 .pfx-ach-ico .i { width: 15px; height: 15px; }
-.pfx-ach-item.is-on .pfx-ach-ico { background: linear-gradient(140deg, #5b4ff5, #9b7bff); color: #fff; }
+.pfx-ach-item.is-on .pfx-ach-ico { background: linear-gradient(140deg, var(--pn-acc), var(--pa-t60)); color: #fff; }
 .pfx-ach-copy { display: grid; min-width: 0; }
 .pfx-ach-copy strong { overflow: hidden; font-size: 12.5px; font-weight: 650; color: var(--bd-text); text-overflow: ellipsis; white-space: nowrap; }
 .pfx-ach-copy small { font-size: 11.5px; color: var(--bd-text-3); }

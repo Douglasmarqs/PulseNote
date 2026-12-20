@@ -6,7 +6,7 @@ import {
   activeWorkspaceId, escapeHtml, finCatName, finMonthLabel, finUpcomingItems, findCategory,
   formatCurrency, formatDate, getCarryOverBalance, getUser, isMonthClosed, safeFormatDate,
   showToast, state, toLocalIso,
-} from "../app.js?v=121";
+} from "../app.js?v=122";
 
 // ============================================================
 // EXPORTAÇÃO — XLSX nativo (sem bibliotecas externas)
@@ -492,7 +492,7 @@ function exportMonthReport(monthKey) {
     return `${act ? `<rect x="${cx - slot / 2 + 4}" y="${top}" width="${slot - 8}" height="${plotH}" rx="8" fill="#f3f1ff"/>` : ""}
       <rect x="${cx - bw - 1}" y="${y(0) - rH}" width="${bw}" height="${rH}" rx="4" fill="${act ? "#10b981" : "#a7e8cf"}"/>
       <rect x="${cx + 1}" y="${y(0) - dH}" width="${bw}" height="${dH}" rx="4" fill="${act ? "#f43f5e" : "#fbc2cd"}"/>
-      <text x="${cx}" y="${cH - 7}" text-anchor="middle" font-size="10" font-weight="${act ? 700 : 500}" fill="${act ? "#4338ca" : "#8b90a7"}">${esc(m.lbl)}</text>`;
+      <text x="${cx}" y="${cH - 7}" text-anchor="middle" font-size="10" font-weight="${act ? 700 : 500}" fill="${act ? "#2232b8" : "#8b90a7"}">${esc(m.lbl)}</text>`;
   }).join("");
   const svgNs = ["http:", "", "www.w3.org", "2000", "svg"].join("/");
   const chartSvg = `<svg viewBox="0 0 ${cW} ${cH}" xmlns="${svgNs}" role="img" aria-label="Receitas e despesas dos últimos 6 meses">${grid}${bars}</svg>`;
@@ -521,7 +521,7 @@ function exportMonthReport(monthKey) {
     const spent = byCat[g.categoryId]?.total || 0;
     const pct = g.limit > 0 ? Math.round((spent / g.limit) * 100) : 0;
     const status = pct > 100 ? { k: "over", t: "Estourou" } : pct >= 80 ? { k: "warn", t: "Atenção" } : { k: "ok", t: "No limite" };
-    return { ...g, name: finCatName(g.categoryId), color: findCategory(g.categoryId).color || "#6c5ce7", spent, pct, status, left: Number(g.limit || 0) - spent };
+    return { ...g, name: finCatName(g.categoryId), color: findCategory(g.categoryId).color || "#2b3fd6", spent, pct, status, left: Number(g.limit || 0) - spent };
   }).sort((a, b) => b.pct - a.pct);
 
   // Compromissos: contas fixas cadastradas e, no mês atual, o que vence nos
@@ -563,7 +563,7 @@ function exportMonthReport(monthKey) {
   // Logo oficial: o Pulsinho (o mesmo do ícone do app instalado).
   const logo = `<svg viewBox="0 0 64 64" width="40" height="40" xmlns="${svgNs}" aria-hidden="true">
     <defs><linearGradient id="pnBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262650"/><stop offset="1" stop-color="#15152e"/></linearGradient>
-    <radialGradient id="pnBall" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#a99bff"/><stop offset=".55" stop-color="#7f6df6"/><stop offset="1" stop-color="#6450e0"/></radialGradient></defs>
+    <radialGradient id="pnBall" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#8e9cf0"/><stop offset=".55" stop-color="#3a4fdc"/><stop offset="1" stop-color="#2232b8"/></radialGradient></defs>
     <rect width="64" height="64" rx="15" fill="url(#pnBg)"/>
     <path d="M33 11c12.5.4 21 9.6 20.6 22.2C53.2 45.6 44 54 31.6 53.6 19.4 53.2 10.6 44.4 11 32 11.4 19.6 20.6 10.6 33 11z" fill="url(#pnBall)"/>
     <ellipse cx="25" cy="20" rx="7" ry="4.2" fill="#fff" opacity=".28" transform="rotate(-24 25 20)"/>
@@ -584,14 +584,14 @@ function exportMonthReport(monthKey) {
 <title>PulseNote · Relatório financeiro · ${esc(label)}</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  :root{--ink:#141729;--ink-2:#4a5068;--ink-3:#8b90a7;--line:#e7e9f2;--soft:#f6f7fb;--brand:#6c5ce7;--brand-2:#c07dff;--in:#059669;--out:#e11d48;--warn:#d97706}
+  :root{--ink:#141729;--ink-2:#4a5068;--ink-3:#8b90a7;--line:#e7e9f2;--soft:#f6f7fb;--brand:#2b3fd6;--brand-2:#7feaf0;--in:#059669;--out:#e11d48;--warn:#d97706}
   html{background:#eceef5}
   body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI Variable','Segoe UI',Roboto,sans-serif;color:var(--ink);font-size:12.5px;line-height:1.5;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
   .sheet{max-width:860px;margin:24px auto 48px;background:#fff;border-radius:18px;box-shadow:0 24px 60px -30px rgba(20,23,41,.35);overflow:hidden}
   /* Barra de ações (só na tela) */
   .actions{position:sticky;top:0;z-index:5;display:flex;justify-content:center;gap:8px;padding:12px;background:rgba(236,238,245,.86);backdrop-filter:blur(10px)}
   .actions button{font:inherit;font-weight:600;font-size:13px;border:0;border-radius:999px;padding:9px 18px;cursor:pointer}
-  .btn-primary{background:var(--brand);color:#fff;box-shadow:0 8px 18px -10px rgba(108,92,231,.9)}
+  .btn-primary{background:var(--brand);color:#fff;box-shadow:0 8px 18px -10px rgba(43,63,214,.9)}
   .btn-ghost{background:#fff;color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line)}
   /* Cabeçalho (papel timbrado) */
   .head{padding:30px 40px 0}
@@ -605,12 +605,12 @@ function exportMonthReport(monthKey) {
   .doc h1{margin-top:2px;font-size:26px;line-height:1.1;font-weight:800;letter-spacing:-.03em}
   .doc h1::first-letter{text-transform:uppercase}
   .doc p{margin-top:6px;display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--ink-3)}
-  .status{font-size:10.5px;font-weight:700;padding:3px 10px;border-radius:999px;background:#eef0ff;color:#4338ca}
+  .status{font-size:10.5px;font-weight:700;padding:3px 10px;border-radius:999px;background:#eef0ff;color:#2232b8}
   .status.is-closed{background:#dcfce7;color:#047857}
-  .rule{margin-top:20px;height:4px;border-radius:999px;background:linear-gradient(90deg,#7c6cff,#c07dff 55%,#22d3ee)}
+  .rule{margin-top:20px;height:4px;border-radius:999px;background:linear-gradient(90deg,#4a5ae0,#7feaf0 55%,#22d3ee)}
   /* Resumo */
   .summary{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px}
-  .hero{border-radius:16px;padding:18px 20px;color:#fff;background:radial-gradient(120% 140% at 100% 0%,rgba(34,211,238,.22) 0%,transparent 45%),linear-gradient(135deg,#1b1840 0%,#2b2470 55%,#4c35c9 100%)}
+  .hero{border-radius:16px;padding:18px 20px;color:#fff;background:radial-gradient(120% 140% at 100% 0%,rgba(34,211,238,.22) 0%,transparent 45%),linear-gradient(135deg,#0a0a12 0%,#121a4a 55%,#2b3fd6 100%)}
   .hero small{display:block;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.66)}
   .hero strong{display:block;margin-top:4px;font-size:30px;line-height:1.1;font-weight:800;letter-spacing:-.03em}
   .hero strong.is-neg{color:#fda4af}
@@ -639,7 +639,7 @@ function exportMonthReport(monthKey) {
   .card.ext{break-inside:auto}
   .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px;break-after:avoid}
   h2{display:flex;align-items:center;gap:9px;font-size:14.5px;font-weight:750;letter-spacing:-.01em}
-  .sec-n{display:inline-grid;place-items:center;min-width:26px;height:20px;padding:0 6px;border-radius:7px;font-size:10px;font-weight:800;letter-spacing:.04em;color:var(--brand);background:#f1efff}
+  .sec-n{display:inline-grid;place-items:center;min-width:26px;height:20px;padding:0 6px;border-radius:7px;font-size:10px;font-weight:800;letter-spacing:.04em;color:var(--brand);background:#eef1fd}
   .sec-head > span{font-size:11px;color:var(--ink-3)}
   .card{border:1px solid var(--line);border-radius:16px;padding:16px 18px;background:#fff}
   .sub{margin:16px 0 8px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-3)}
@@ -806,7 +806,7 @@ function exportMonthReport(monthKey) {
   <section>
     ${secHead(nextSec(), "Evolução", "últimos 6 meses")}
     <div class="card chart">${chartSvg}
-      <div class="legend"><span><i style="background:#10b981"></i>Receitas</span><span><i style="background:#f43f5e"></i>Despesas</span><span><i style="background:#f3f1ff;box-shadow:inset 0 0 0 1px #d9d4ff"></i>Mês do relatório</span></div>
+      <div class="legend"><span><i style="background:#10b981"></i>Receitas</span><span><i style="background:#f43f5e"></i>Despesas</span><span><i style="background:#f3f1ff;box-shadow:inset 0 0 0 1px #d6ddfb"></i>Mês do relatório</span></div>
     </div>
     <div class="card hist-card">
       <table class="hist">

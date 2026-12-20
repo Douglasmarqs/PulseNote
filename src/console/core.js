@@ -20,7 +20,7 @@ const dfmt=d=>d.toLocaleDateString("pt-BR",{day:"2-digit",month:"short"}).replac
 const mfmt=d=>d.toLocaleDateString("pt-BR",{month:"short"}).replace(".","");
 const sd=d=>`${d.getDate()} ${mfmt(d)}`;
 const ago=d=>d==null?"nunca":d<=0?"hoje":d===1?"ontem":`há ${d} dias`;
-const AVC=["#7b68ee","#1aa785","#c47f2a","#3a8de0","#d4537a","#2a9fb8","#6f7fd0","#a85fd0"];
+const AVC=["#2b3fd6","#1aa785","#c47f2a","#3a8de0","#d4537a","#2a9fb8","#6f7fd0","#6b3fd1"];
 const ini=n=>String(n||"?").trim().split(/\s+/).map(p=>p[0]).slice(0,2).join("").toUpperCase()||"?";
 const avatar=(p,c="",on=false)=>{const ph=/^https:\/\//.test(p.photo||"")?p.photo:"";return`<span class="av ${c}${ph?" ph":""}" style="background:${ph?`url(&quot;${esc(ph)}&quot;) center/cover,`:""}${AVC[(p.id||0)%AVC.length]}" aria-hidden="true">${ph?"":esc(ini(p.name||"?"))}${on?`<span class="on"></span>`:""}</span>`};
 const plural=(n,a,b)=>`${n} ${n===1?a:b}`;
@@ -169,9 +169,13 @@ function popAt(btn,html){const p=$("#popv");if(p.classList.contains("on")&&p.dat
  p.style.left=left+"px";p.style.top=Math.round(r.bottom+8)+"px";p.style.maxHeight=Math.max(200,vh-r.bottom-8-tbh-m)+"px";
  p.style.transformOrigin=`${Math.round(Math.min(Math.max(r.left+r.width/2-left,16),w-16))}px top`;p.classList.add("on")}
 /* tema com revelação circular */
-function applyTheme(t){document.documentElement.dataset.theme=t;$("#theme").innerHTML=ic(t==="light"?"moon":"sun");try{localStorage.setItem("pn-console-theme",t)}catch(e){}}
-function curTheme(){return document.documentElement.dataset.theme||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark")}
-function toggleTheme(e){const next=curTheme()==="light"?"dark":"light";const done=()=>{if(booted&&S.route==="planos")drawPreview();if(booted&&S.route==="central"&&$("#hero")){}};
+const THEME_BAR={light:"#f5f4fa",orbita:"#0a0a12",brisa:"#12122e"},THEME_NAME={light:"Claro",orbita:"Órbita",brisa:"Brisa do mar"};
+function themeBar(t){const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",THEME_BAR[t]||THEME_BAR.orbita)}
+/* escuro preferido para o botão do topo: o último entre Órbita e Brisa do mar */
+function darkPick(){try{const d=localStorage.getItem("pn-console-dark");if(d==="orbita"||d==="brisa")return d}catch(e){}return "orbita"}
+function applyTheme(t){if(t==="dark")t="orbita";if(!THEME_BAR[t])t="orbita";document.documentElement.dataset.theme=t;$("#theme").innerHTML=ic(t==="light"?"moon":"sun");themeBar(t);try{localStorage.setItem("pn-console-theme",t);if(t!=="light")localStorage.setItem("pn-console-dark",t)}catch(e){}}
+function curTheme(){return document.documentElement.dataset.theme||(matchMedia("(prefers-color-scheme: light)").matches?"light":"orbita")}
+function toggleTheme(e){const next=curTheme()==="light"?darkPick():"light";const done=()=>{if(booted&&S.route==="planos")drawPreview();if(booted&&S.route==="central"&&$("#hero")){}};
  if(RM||!document.startViewTransition){applyTheme(next);done();return}const r=$("#theme").getBoundingClientRect(),x=e?.clientX||r.left+r.width/2,y=e?.clientY||r.top+r.height/2,R=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
  document.documentElement.classList.add("vt-theme");const t=document.startViewTransition(()=>{applyTheme(next)});t.ready.then(()=>document.documentElement.animate({clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${R}px at ${x}px ${y}px)`]},{duration:650,easing:"cubic-bezier(.2,.8,.2,1)",pseudoElement:"::view-transition-new(root)"})).catch(()=>{});t.finished.finally(()=>{document.documentElement.classList.remove("vt-theme");done()})}
 $("#theme").onclick=toggleTheme;

@@ -13,16 +13,16 @@
 /* ---------- Design Tokens ---------- */
 :root {
   --bg: #f6f5fb;
-  --bg2: #eeecf9;
+  --bg2: var(--pa-t12);
   --surface: #ffffff;
   --surface2: #faf9fd;
   --text: #1a1b2e;
   --text2: #4a4a68;
   --muted: #8b8aa8;
   --line: #e7e5f4;
-  --accent: #6c5ce7;
-  --accent2: #5b4bd6;
-  --accent-soft: #ece9fc;
+  --accent: var(--pn-acc);
+  --accent2: var(--pa-s85);
+  --accent-soft: var(--pa-t12);
   --green: #34c759;
   --green-soft: #e5f9ec;
   --orange: #0ea5e9;
@@ -44,7 +44,7 @@
   --note-green: #e8fdf0;
   --note-pink: #fde8f0;
   --note-purple: #f0e8fd;
-  --note-orange: #f3edff;
+  --note-orange: var(--pa-t6);
   --note-teal: #e8f9fd;
   --note-red: #fde8e8;
 
@@ -53,7 +53,7 @@
   --note-green-border: #a5d6a7;
   --note-pink-border: #f48fb1;
   --note-purple-border: #ce93d8;
-  --note-orange-border: #bca7f5;
+  --note-orange-border: var(--pa-t40);
   --note-teal-border: #80deea;
   --note-red-border: #ef9a9a;
 
@@ -127,7 +127,7 @@
    brilho sutil (glow) nas sombras dos cartões e no hero, em vez do
    cinza-chumbo neutro do antigo tema "Escuro" (removido por não estar
    funcionando direito). */
-:root[data-theme="aurora"] {
+:root[data-theme="brisa"] {
   color-scheme: dark;
   --bg: #060a18;
   --bg2: #0a1024;
@@ -137,8 +137,8 @@
   --text2: #b8c0e8;
   --muted: #7c84b8;
   --line: #262c52;
-  --accent: #7c6cff;
-  --accent2: #6456f0;
+  --accent: var(--pa-t80);
+  --accent2: var(--pn-acc);
   --accent-soft: #241f4e;
   --green: #2fe0b0;
   --green-soft: #0e2f38;
@@ -182,27 +182,27 @@
    quanto para o modo Automático quando o aparelho está escuro (ambos
    compartilham a mesma aparência). */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="aurora"]):not([data-theme="eclipse"]) .daily-hero {
-    background: linear-gradient(120deg, #5546e0 0%, #8451e6 45%, #29b6d8 100%);
-    box-shadow: 0 16px 46px rgba(84, 70, 224, 0.35), 0 4px 16px rgba(41, 182, 216, 0.18);
+  :root:not([data-theme="light"]):not([data-theme="brisa"]):not([data-theme="orbita"]) .daily-hero {
+    background: linear-gradient(120deg, var(--pn-acc) 0%, var(--pn-acc) 45%, #29b6d8 100%);
+    box-shadow: 0 16px 46px color-mix(in srgb,var(--pn-acc) 35%,#0000), 0 4px 16px rgba(41, 182, 216, 0.18);
   }
 }
-:root[data-theme="aurora"] .daily-hero {
-  background: linear-gradient(120deg, #5546e0 0%, #8451e6 45%, #29b6d8 100%);
-  box-shadow: 0 16px 46px rgba(84, 70, 224, 0.35), 0 4px 16px rgba(41, 182, 216, 0.18);
+:root[data-theme="brisa"] .daily-hero {
+  background: linear-gradient(120deg, var(--pn-acc) 0%, var(--pn-acc) 45%, #29b6d8 100%);
+  box-shadow: 0 16px 46px color-mix(in srgb,var(--pn-acc) 35%,#0000), 0 4px 16px rgba(41, 182, 216, 0.18);
 }
-:root[data-theme="aurora"] .daily-hero::before {
+:root[data-theme="brisa"] .daily-hero::before {
   background: radial-gradient(circle, rgba(79, 224, 255, 0.25), transparent 70%);
   width: 260px;
   height: 260px;
 }
-:root[data-theme="aurora"] ::selection { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+:root[data-theme="brisa"] ::selection { background: color-mix(in srgb, var(--accent) 45%, transparent); }
 
 /* Modo "Eclipse" — preto verdadeiro (bom pra tela OLED) + dourado, no
    lugar do azul-violeta do Aurora. Mesma estrutura do Aurora (cartões
    ligeiramente mais claros que o fundo pra criar profundidade sobre o
    preto puro, glow sutil dourado no hero e atrás do topo da tela). */
-:root[data-theme="eclipse"] {
+:root[data-theme="orbita"] {
   color-scheme: dark;
   --bg: #000000;
   --bg2: #0a0a0a;
@@ -212,8 +212,8 @@
   --text2: #cec5b0;
   --muted: #8f8873;
   --line: #2c2818;
-  --accent: #9a7dff;
-  --accent2: #7158dd;
+  --accent: var(--pa-t60);
+  --accent2: var(--pn-acc);
   --accent-soft: #211a3f;
   --green: #35d488;
   --green-soft: #0d2a1c;
@@ -253,18 +253,18 @@
 
 /* Eclipse: preto profundo com brilho violeta/azul, mantendo o fundo
    protagonista sem reintroduzir o antigo laranja em outro tema. */
-:root[data-theme="eclipse"] .daily-hero {
-  background: linear-gradient(135deg, #100d22 0%, #1c1640 55%, #173650 100%);
-  box-shadow: 0 16px 46px rgba(154, 125, 255, 0.22), 0 4px 16px rgba(0, 0, 0, 0.6);
+:root[data-theme="orbita"] .daily-hero {
+  background: linear-gradient(135deg, #100d22 0%, var(--pa-s25) 55%, #173650 100%);
+  box-shadow: 0 16px 46px color-mix(in srgb,var(--pa-t60) 22%,#0000), 0 4px 16px rgba(0, 0, 0, 0.6);
 }
-:root[data-theme="eclipse"] .daily-hero::before {
+:root[data-theme="orbita"] .daily-hero::before {
   background: radial-gradient(circle, rgba(113, 212, 255, 0.28), transparent 70%);
   width: 260px;
   height: 260px;
 }
-:root[data-theme="eclipse"] ::selection { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+:root[data-theme="orbita"] ::selection { background: color-mix(in srgb, var(--accent) 45%, transparent); }
 
-:root[data-theme="eclipse"] body {
+:root[data-theme="orbita"] body {
   background:
     radial-gradient(620px 380px at 12% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 65%),
     radial-gradient(560px 360px at 100% 8%, color-mix(in srgb, var(--orange) 12%, transparent), transparent 62%),
@@ -280,7 +280,7 @@
    Aqui a gente reforça só pro escuro (o claro já ficava bem do jeito
    original) e acrescenta um brilho extra por trás do topo, que é a
    área mais visível sem nenhum cartão por cima. */
-:root[data-theme="aurora"] body {
+:root[data-theme="brisa"] body {
   background:
     radial-gradient(620px 380px at 12% 0%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 65%),
     radial-gradient(560px 360px at 100% 8%, color-mix(in srgb, var(--teal) 24%, transparent), transparent 62%),
@@ -294,7 +294,7 @@
    usa a MESMA paleta do Aurora (em vez do antigo "Escuro" neutro), já
    que essa é a versão escura que realmente ficou boa. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="aurora"]):not([data-theme="eclipse"]) {
+  :root:not([data-theme="light"]):not([data-theme="brisa"]):not([data-theme="orbita"]) {
     color-scheme: dark;
     --bg: #060a18;
     --bg2: #0a1024;
@@ -304,8 +304,8 @@
     --text2: #b8c0e8;
     --muted: #7c84b8;
     --line: #262c52;
-    --accent: #7c6cff;
-    --accent2: #6456f0;
+    --accent: var(--pa-t80);
+    --accent2: var(--pn-acc);
     --accent-soft: #241f4e;
     --green: #2fe0b0;
     --green-soft: #0e2f38;
@@ -342,12 +342,12 @@
     --shadow-float: 0 26px 80px rgba(2,4,16,0.8);
     --shadow-edge-color: rgba(2, 4, 16, 0.6);
   }
-  :root:not([data-theme="light"]):not([data-theme="aurora"]):not([data-theme="eclipse"]) .daily-hero::before {
+  :root:not([data-theme="light"]):not([data-theme="brisa"]):not([data-theme="orbita"]) .daily-hero::before {
     background: radial-gradient(circle, rgba(79, 224, 255, 0.25), transparent 70%);
     width: 260px;
     height: 260px;
   }
-  :root:not([data-theme="light"]):not([data-theme="aurora"]):not([data-theme="eclipse"]) body {
+  :root:not([data-theme="light"]):not([data-theme="brisa"]):not([data-theme="orbita"]) body {
     background:
       radial-gradient(620px 380px at 12% 0%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 65%),
       radial-gradient(560px 360px at 100% 8%, color-mix(in srgb, var(--teal) 24%, transparent), transparent 62%),
@@ -363,16 +363,16 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: #f6f5fb;
-  --bg2: #eeecf9;
+  --bg2: var(--pa-t12);
   --surface: #ffffff;
   --surface2: #faf9fd;
   --text: #1a1b2e;
   --text2: #4a4a68;
   --muted: #8b8aa8;
   --line: #e7e5f4;
-  --accent: #6c5ce7;
-  --accent2: #5b4bd6;
-  --accent-soft: #ece9fc;
+  --accent: var(--pn-acc);
+  --accent2: var(--pa-s85);
+  --accent-soft: var(--pa-t12);
   --green: #34c759;
   --green-soft: #e5f9ec;
   --orange: #0ea5e9;
@@ -616,7 +616,7 @@ img, video { max-width: 100%; height: auto; }
   background:
     radial-gradient(circle at 12% 15%, rgba(255,159,10,0.5), transparent 55%),
     radial-gradient(circle at 90% 10%, rgba(255,55,95,0.4), transparent 55%),
-    radial-gradient(circle at 70% 95%, rgba(191,90,242,0.4), transparent 60%),
+    radial-gradient(circle at 70% 95%, color-mix(in srgb,var(--pn-acc-2) 40%,#0000), transparent 60%),
     linear-gradient(135deg, var(--accent), var(--purple));
   border-radius: 20px;
   padding: 22px 24px;
@@ -2686,8 +2686,8 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
   border-radius: 50%;
   background:
     radial-gradient(circle at 20% 20%, rgba(255,159,10,0.55), transparent 55%),
-    radial-gradient(circle at 85% 85%, rgba(191,90,242,0.5), transparent 60%),
-    linear-gradient(135deg, #6c5ce7, #af52de);
+    radial-gradient(circle at 85% 85%, color-mix(in srgb,var(--pn-acc-2) 50%,#0000), transparent 60%),
+    linear-gradient(135deg, var(--pn-acc), var(--pn-acc-2));
   color: #fff;
   font-size: 2rem;
   font-weight: 800;

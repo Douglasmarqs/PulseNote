@@ -96,7 +96,7 @@ test("Instalação: banner e instruções no visual novo, sem emojis, com o íco
   assert.match(pwa, /const APP_ICON = "icons\/icon-192\.png/);
   assert.match(pwa, /navigator\.maxTouchPoints > 1/); // iPadOS
   const manifest = JSON.parse(read("src/manifest.json"));
-  assert.ok(manifest.icons.every((icon) => /\?v=20261119$/.test(icon.src)), "ícones com versão nova (cache)");
+  assert.ok(manifest.icons.every((icon) => /\?v=20261220$/.test(icon.src)), "ícones com versão nova (cache)");
 });
 
 test("Resto do app: sem emojis na interface e aviso de erro sem alarme falso", () => {

@@ -10,7 +10,8 @@ test("camada do navegador carrega por último e entra no cache offline", () => {
   const html = read("src/index.html");
   const sw = read("src/sw.js");
   const links = [...html.matchAll(/<link rel="stylesheet" href="\/src\/([^"?]+)/g)].map((m) => m[1]);
-  assert.equal(links.at(-1), "web.css", "web.css precisa ser a última folha de estilo");
+  // Depois do web.css só vem o themes.css (apenas cores de cada tema).
+  assert.deepEqual(links.slice(-2), ["web.css", "themes.css"], "web.css é a última folha de layout");
   assert.match(html, /<script src="\/src\/web-motion\.js\?v=\d+" defer><\/script>/);
   assert.match(sw, /"\/src\/web\.css"/);
   assert.match(sw, /"\/src\/web-motion\.js"/);
@@ -418,5 +419,6 @@ test("CSS sem regras mortas das telas antigas", () => {
   // a limpeza tirou ~200 KB do que o app baixa e lê na abertura
   const total = ["styles", "auth", "mobile", "premium", "product-system", "experience", "boards", "refine", "finance-v2", "profile-v3", "web"]
     .reduce((sum, f) => sum + read(`src/${f}.css`).length, 0);
-  assert.ok(total < 712000, `CSS do app: ${total} bytes`);
+  // +~4 KB em dez/2026: os roxos fixos viraram tokens dos temas (var(--pa-…)).
+  assert.ok(total < 718000, `CSS do app: ${total} bytes`);
 });

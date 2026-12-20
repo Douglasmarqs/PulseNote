@@ -78,7 +78,7 @@ body.auth-page {
 
 .auth-tab.active {
   background: #1a1f3d;
-  color: #a496ff;
+  color: var(--pa-t50);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
@@ -116,8 +116,8 @@ body.auth-page {
 
 .field-input:focus {
   outline: none;
-  border-color: #7c6cff;
-  box-shadow: 0 0 0 3px rgba(124, 108, 255, 0.22);
+  border-color: var(--pa-t80);
+  box-shadow: 0 0 0 3px color-mix(in srgb,var(--pa-t80) 22%,#0000);
   background: #10142c;
 }
 
@@ -191,7 +191,7 @@ body.auth-page {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #6c5ce7, #af52de);
+  background: linear-gradient(135deg, var(--pn-acc), var(--pn-acc-2));
   color: #fff;
   font-weight: 800;
   font-size: 0.95rem;
@@ -285,8 +285,8 @@ body.auth-page {
   padding: 0 20px;
   border-radius: 999px;
   background: rgba(79, 142, 247, 0.1);
-  color: #6c5ce7;
-  border: 1.5px solid #6c5ce7;
+  color: var(--pn-acc);
+  border: 1.5px solid var(--pn-acc);
   font-size: 0.88rem;
   font-weight: 700;
   cursor: pointer;
@@ -294,7 +294,7 @@ body.auth-page {
   font-family: inherit;
 }
 .pwa-fixed-install-btn:hover {
-  background: #6c5ce7;
+  background: var(--pn-acc);
   color: #fff;
   transform: translateY(-1px);
 }
@@ -311,11 +311,11 @@ body.auth-page {
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]):not([data-theme="dark"]) .pwa-fixed-install-btn {
     background: rgba(91, 158, 248, 0.15);
-    color: #8f7dfb;
-    border-color: #8f7dfb;
+    color: var(--pa-t70);
+    border-color: var(--pa-t70);
   }
   html:not([data-theme="light"]):not([data-theme="dark"]) .pwa-fixed-install-btn:hover {
-    background: #8f7dfb;
+    background: var(--pa-t70);
     color: #0b0d12;
   }
 }
@@ -339,12 +339,12 @@ body.auth-page {
   width: 64px;
   height: 64px;
   border-radius: 58% 42% 53% 47% / 55% 48% 52% 45%;
-  background: linear-gradient(155deg, #7c6cff, #c07dff);
+  background: linear-gradient(155deg, var(--pa-t80), var(--pn-acc-2));
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
-  box-shadow: 0 12px 30px rgba(124, 108, 255, 0.35);
+  box-shadow: 0 12px 30px color-mix(in srgb,var(--pa-t80) 35%,#0000);
   animation: pulsinhoBob 3.2s ease-in-out infinite, pulsinhoMorph 6s ease-in-out infinite;
   flex-shrink: 0;
 }
@@ -368,7 +368,7 @@ body.auth-page {
 
 /* Humor "preocupado" — usado no card de erro de login/cadastro */
 .pulsinho.mood-worried {
-  background: linear-gradient(155deg, #ff6b8b, #c07dff);
+  background: linear-gradient(155deg, #ff6b8b, var(--pn-acc-2));
   animation: pulsinhoDroop 3.4s ease-in-out infinite, pulsinhoMorph 7s ease-in-out infinite;
 }
 .pulsinho.mood-worried .pulsinho__eye { height: 3px; border-radius: 3px; animation: none; }
@@ -419,15 +419,15 @@ body.auth-page {
   --auth-text-soft: #4a4a68;
   --auth-muted: #8b8aa8;
   --auth-line: #e7e5f4;
-  --auth-accent: #6c5ce7;
-  --auth-accent-strong: #5b4bd6;
-  --auth-accent-soft: #ece9fc;
-  --auth-glow-one: rgba(108, 92, 231, 0.18);
+  --auth-accent: var(--pn-acc);
+  --auth-accent-strong: var(--pa-s85);
+  --auth-accent-soft: var(--pa-t12);
+  --auth-glow-one: color-mix(in srgb,var(--pn-acc) 18%,#0000);
   --auth-glow-two: rgba(90, 200, 250, 0.13);
-  --auth-card-shadow: 0 20px 60px rgba(34, 30, 84, 0.12), 0 2px 12px rgba(34, 30, 84, 0.06);
+  --auth-card-shadow: 0 20px 60px color-mix(in srgb,var(--pa-s40) 12%,#0000), 0 2px 12px color-mix(in srgb,var(--pa-s40) 6%,#0000);
 }
 
-:root[data-theme="aurora"] {
+:root[data-theme="brisa"] {
   color-scheme: dark;
   --auth-bg: #060a18;
   --auth-surface: rgba(16, 20, 44, 0.88);
@@ -437,15 +437,15 @@ body.auth-page {
   --auth-text-soft: #b8c0e8;
   --auth-muted: #7c84b8;
   --auth-line: #262c52;
-  --auth-accent: #a496ff;
-  --auth-accent-strong: #7c6cff;
-  --auth-accent-soft: rgba(124, 108, 255, 0.18);
-  --auth-glow-one: rgba(124, 108, 255, 0.27);
+  --auth-accent: var(--pa-t50);
+  --auth-accent-strong: var(--pa-t80);
+  --auth-accent-soft: color-mix(in srgb,var(--pa-t80) 18%,#0000);
+  --auth-glow-one: color-mix(in srgb,var(--pa-t80) 27%,#0000);
   --auth-glow-two: rgba(90, 200, 250, 0.18);
   --auth-card-shadow: 0 24px 70px rgba(2, 4, 16, 0.68), inset 0 1px 0 rgba(255,255,255,0.05);
 }
 
-:root[data-theme="eclipse"] {
+:root[data-theme="orbita"] {
   color-scheme: dark;
   --auth-bg: #000000;
   --auth-surface: rgba(18, 18, 18, 0.9);
@@ -455,16 +455,16 @@ body.auth-page {
   --auth-text-soft: #d7ccb6;
   --auth-muted: #9f9688;
   --auth-line: #302a20;
-  --auth-accent: #b19bff;
-  --auth-accent-strong: #8068ec;
-  --auth-accent-soft: rgba(154, 125, 255, 0.16);
-  --auth-glow-one: rgba(154, 125, 255, 0.2);
+  --auth-accent: var(--pa-t50);
+  --auth-accent-strong: var(--pn-acc);
+  --auth-accent-soft: color-mix(in srgb,var(--pa-t60) 16%,#0000);
+  --auth-glow-one: color-mix(in srgb,var(--pa-t60) 20%,#0000);
   --auth-glow-two: rgba(113, 212, 255, 0.1);
   --auth-card-shadow: 0 24px 70px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255,255,255,0.04);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="aurora"]):not([data-theme="eclipse"]) {
+  :root:not([data-theme="light"]):not([data-theme="brisa"]):not([data-theme="orbita"]) {
     color-scheme: dark;
     --auth-bg: #060a18;
     --auth-surface: rgba(16, 20, 44, 0.88);
@@ -474,10 +474,10 @@ body.auth-page {
     --auth-text-soft: #b8c0e8;
     --auth-muted: #7c84b8;
     --auth-line: #262c52;
-    --auth-accent: #a496ff;
-    --auth-accent-strong: #7c6cff;
-    --auth-accent-soft: rgba(124, 108, 255, 0.18);
-    --auth-glow-one: rgba(124, 108, 255, 0.27);
+    --auth-accent: var(--pa-t50);
+    --auth-accent-strong: var(--pa-t80);
+    --auth-accent-soft: color-mix(in srgb,var(--pa-t80) 18%,#0000);
+    --auth-glow-one: color-mix(in srgb,var(--pa-t80) 27%,#0000);
     --auth-glow-two: rgba(90, 200, 250, 0.18);
     --auth-card-shadow: 0 24px 70px rgba(2, 4, 16, 0.68), inset 0 1px 0 rgba(255,255,255,0.05);
   }
@@ -497,7 +497,7 @@ body.auth-page {
 .toggle-pw:hover { color: var(--auth-accent); }
 
 
-.pulsinho { background: linear-gradient(155deg, var(--auth-accent), color-mix(in srgb, var(--auth-accent) 55%, #af52de)); box-shadow: 0 12px 30px color-mix(in srgb, var(--auth-accent) 30%, transparent); }
+.pulsinho { background: linear-gradient(155deg, var(--auth-accent), color-mix(in srgb, var(--auth-accent) 55%, var(--pn-acc-2))); box-shadow: 0 12px 30px color-mix(in srgb, var(--auth-accent) 30%, transparent); }
 
 @media (max-width: 480px) {
   body.auth-page { padding-inline: 12px; }

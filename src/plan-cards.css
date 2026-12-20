@@ -16,7 +16,7 @@
   font-family: Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   color: var(--pc-text);
 }
-:root[data-theme="aurora"] .pc-scope, :root[data-theme="eclipse"] .pc-scope, :root[data-theme="dark"] .pc-scope {
+:root[data-theme="brisa"] .pc-scope, :root[data-theme="orbita"] .pc-scope, :root[data-theme="dark"] .pc-scope {
   --pc-surface: #121a2e;
   --pc-surface-2: #0e1526;
   --pc-text: #eef1ff;
@@ -28,7 +28,7 @@
   --pc-good: #3ddc97;
   --pc-good-soft: rgba(61, 220, 151, .12);
 }
-:root[data-theme="eclipse"] .pc-scope { --pc-surface: #0b111d; --pc-surface-2: #070b14; --pc-line: #1b2336; }
+:root[data-theme="orbita"] .pc-scope { --pc-surface: #0b111d; --pc-surface-2: #070b14; --pc-line: #1b2336; }
 
 /* Cores de destaque de cada plano */
 .pc-accent-violet { --pc-a: #6d5dfc; --pc-a2: #a16bff; --pc-a-ink: #5847e6; --pc-a-soft: rgba(109, 93, 252, .12); }
@@ -37,8 +37,8 @@
 .pc-accent-amber  { --pc-a: #e08a0b; --pc-a2: #f5b740; --pc-a-ink: #b46d00; --pc-a-soft: rgba(224, 138, 11, .13); }
 .pc-accent-rose   { --pc-a: #e5487a; --pc-a2: #ff7aa8; --pc-a-ink: #c93466; --pc-a-soft: rgba(229, 72, 122, .12); }
 .pc-accent-slate  { --pc-a: #5b6785; --pc-a2: #8a95b3; --pc-a-ink: #48536f; --pc-a-soft: rgba(91, 103, 133, .13); }
-:root[data-theme="aurora"] .pc-scope :is(.pc-accent-violet, .pc-accent-blue, .pc-accent-green, .pc-accent-amber, .pc-accent-rose, .pc-accent-slate),
-:root[data-theme="eclipse"] .pc-scope :is(.pc-accent-violet, .pc-accent-blue, .pc-accent-green, .pc-accent-amber, .pc-accent-rose, .pc-accent-slate),
+:root[data-theme="brisa"] .pc-scope :is(.pc-accent-violet, .pc-accent-blue, .pc-accent-green, .pc-accent-amber, .pc-accent-rose, .pc-accent-slate),
+:root[data-theme="orbita"] .pc-scope :is(.pc-accent-violet, .pc-accent-blue, .pc-accent-green, .pc-accent-amber, .pc-accent-rose, .pc-accent-slate),
 :root[data-theme="dark"] .pc-scope :is(.pc-accent-violet, .pc-accent-blue, .pc-accent-green, .pc-accent-amber, .pc-accent-rose, .pc-accent-slate) { --pc-a-ink: color-mix(in srgb, var(--pc-a) 62%, #ffffff); --pc-a-soft: color-mix(in srgb, var(--pc-a) 20%, transparent); }
 
 .pc-i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
