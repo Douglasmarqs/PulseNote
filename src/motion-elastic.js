@@ -403,7 +403,6 @@
     btn.classList.add("pn-progressable", "is-progress");
     btn.style.setProperty("--pn-p", "0");
     btn.setAttribute("aria-busy", "true");
-    if (label) label.textContent = "Gerando…";
     void btn.offsetWidth; // fixa o 0 antes do trabalho
     run();
     const finish = () => {
@@ -420,7 +419,8 @@
         if (label) label.textContent = original;
       }, 1250);
     };
-    if (out && typeof out.then === "function") { btn.style.setProperty("--pn-p", ".7"); out.finally(finish); }
+    // "Gerando…" só quando a tarefa realmente continua depois do toque.
+    if (out && typeof out.then === "function") { if (label) label.textContent = "Gerando…"; btn.style.setProperty("--pn-p", ".7"); out.finally(finish); }
     else requestAnimationFrame(finish);
     return out;
   };
