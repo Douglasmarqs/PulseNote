@@ -9,12 +9,13 @@ import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, cloneBases, changedStateKeys, mergeDirtyState } from "./state-sync.js?v=2";
 import * as NoteVault from "./note-vault.js?v=1";
 import { TONES as PULSINHO_TONES, TONE_ORDER as PULSINHO_TONE_ORDER, EXAMPLE_INTRO as PULSINHO_TONE_INTRO, normalizeTone as normalizePulsinhoTone, greetingLine as pulsinhoGreetingLine, INTRO_LEAD as PULSINHO_INTRO_LEAD, parseNicknameAlts, NICK_ALTS_MAX } from "./pulsinho-tone.js?v=2";
-import { askVaultPassword, askVaultBio, vaultMenu, confirmVaultReset, closeVaultSheet, padlockSvg } from "./note-vault-ui.js?v=2";
+import { askVaultPassword, askVaultBio, vaultMenu, confirmVaultReset, closeVaultSheet, padlockSvg, weatherSheet } from "./note-vault-ui.js?v=3";
 import { bioAvailable, bioErrorMessage, bioLabel, createBio, forgetBio, readBioSecret } from "./note-vault-bio.js?v=1";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
 import { createPlanCheckout } from "./plan-checkout.js?v=3";
 import { createTrialNotice } from "./trial-notice.js?v=1";
 import { daySkyHtml, moveSky, skyAt, skyTitle } from "./day-sky.js?v=1";
+import { createDayWeather, describeWeather, rainGear } from "./day-weather.js?v=1";
 import {
   onAuthStateChanged,
   signOut,
@@ -3148,6 +3149,7 @@ function bindSettingsView() {
         localStorage.removeItem(`pulsenote-pulsinho-thread:${account.uid}`);
         localStorage.removeItem(`pulsenote:vault-bio:${account.uid}`);
         localStorage.removeItem(`pulsenote:vault-bio-off:${account.uid}`);
+        localStorage.removeItem(`pulsenote:weather:${account.uid}`);
       } catch { /* a conta já foi removida; a navegação prossegue */ }
       window.location.replace("/login");
     } catch (err) {
@@ -8044,6 +8046,51 @@ function refreshAppBadge(snapshot = bdAgendaSnapshot()) {
 // Com o dia de hoje vazio, o que vem depois: conta vencida primeiro, senão o
 // compromisso, tarefa ou conta mais próximo dos próximos 30 dias.
 let bdEmptyDayKey = "";
+
+// Clima de onde a pessoa está (src/day-weather.js), na paisagem do dia livre.
+const dayWeather = createDayWeather({
+  storageKey: () => `pulsenote:weather:${currentUser?.uid || "anon"}`,
+  onChange: () => { if (activeView === "dashboard") renderBoardsToday(); },
+  send: async (place) => {
+    const token = await currentUser.getIdToken();
+    const response = await fetch("/api/weather", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(place),
+    });
+    if (!response.ok) throw new Error("weather_unavailable");
+    return response.json();
+  },
+});
+// Prévia (?designPreview=1&clima=heavyrain,18): um clima fictício.
+function bdWeatherHour() {
+  const demo = isLocalDesignPreview && new URLSearchParams(window.location.search).get("clima");
+  if (!demo) return dayWeather.now();
+  const [symbol, temp = 20, wind = 2] = demo.split(",");
+  return { symbol, temp: Number(temp), wind: Number(wind) };
+}
+function bdDayWeather(sky) {
+  const hour = bdWeatherHour();
+  return hour ? { ...describeWeather(hour, sky), gear: rainGear() } : null;
+}
+async function bdEnableWeather(button) {
+  if (button) button.disabled = true;
+  try { await dayWeather.enable(); }
+  catch (error) {
+    showToast(error.reason === "denied" ? "Sem a localização, a paisagem continua normal. Para ligar o clima, permita a localização nos ajustes do navegador."
+      : error.reason === "server" ? "O clima não respondeu agora. Vamos tentar de novo daqui a pouco."
+        : "Não deu para achar sua localização. Confira se ela está ligada no aparelho e tente de novo.");
+    renderBoardsToday();
+  } finally { if (button?.isConnected) button.disabled = false; }
+}
+async function bdOpenWeather() {
+  const weather = bdDayWeather(skyAt());
+  if (!weather) return;
+  const choice = await weatherSheet(weather);
+  if (choice === "update") await bdEnableWeather();
+  if (choice === "off") { dayWeather.off(); showToast("Clima desligado neste aparelho."); }
+}
+
 function bdNextUp() {
   const limit = offsetDate(30);
   const ahead = (date) => Boolean(date) && date > todayIso && date <= limit;
@@ -8088,14 +8135,18 @@ function renderBoardsToday() {
   if (!items.length) {
     const sky = skyAt();
     const next = bdNextUp();
+    const weather = bdDayWeather(sky);
+    const ask = !weather && dayWeather.canAsk();
+    if (!isLocalDesignPreview) dayWeather.refresh();
     // Sem mudança desde a última vez: só o sol anda, a cena não recomeça.
-    const key = JSON.stringify([sky.phase, next]);
+    const key = JSON.stringify([sky.phase, next, weather, ask]);
     const scene = host.querySelector(".bd-sky");
     if (scene && bdEmptyDayKey === key) { moveSky(scene, sky); return; }
     bdEmptyDayKey = key;
     host.innerHTML = `<li class="bd-agenda-empty">
-      ${daySkyHtml(sky)}
-      <strong>${skyTitle(sky)}</strong>
+      <span class="bd-sky-wrap">${daySkyHtml(sky, weather)}${weather ? `<button type="button" class="bd-sky-temp" data-sky-weather="open" aria-label="Clima agora: ${weather.temp} graus, ${weather.label.toLowerCase()}. Ver detalhes"><span>${weather.temp}° ${weather.label}</span></button>`
+        : ask ? `<button type="button" class="bd-sky-temp" data-sky-weather="ask"><span>${bdIcon("cloud")}Ver o clima daqui</span></button>` : ""}</span>
+      <strong>${skyTitle(sky, weather)}</strong>
       <small>Nenhum compromisso, tarefa ou conta para hoje.</small>
       ${next ? `<button type="button" class="bd-agenda-next${next.late ? " is-late" : ""}" data-agenda-view="${next.view}"${next.view === "planner" ? ` data-agenda-focus="date" data-agenda-date="${next.date}"` : ""}>
         <span class="bd-li-ico tone-${next.tone}">${bdIcon(next.icon)}</span>
@@ -8139,6 +8190,8 @@ function bindBoardsToday() {
     if (view === "finances") setFinBoardTab("automacao");
   };
   const onClick = (event) => {
+    const climate = event.target.closest("[data-sky-weather]");
+    if (climate) { if (climate.dataset.skyWeather === "ask") bdEnableWeather(climate); else bdOpenWeather(); return; }
     const sky = event.target.closest(".bd-sky");
     if (sky && !sky.classList.contains("is-hop")) {
       sky.classList.add("is-hop");

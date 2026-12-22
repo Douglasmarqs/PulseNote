@@ -118,6 +118,7 @@ const CORE_ASSETS = [
   "/src/note-vault.css",
   "/src/day-sky.css",
   "/src/day-sky.js",
+  "/src/day-weather.js",
   "/src/plan-cards.css",
   "/src/plan-cards.js",
   "/src/plan-checkout.css",

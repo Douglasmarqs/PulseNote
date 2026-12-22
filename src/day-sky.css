@@ -55,12 +55,85 @@
 .bd-sky-pulsinho :is(.is-asleep, .is-pulse) { fill: none; stroke: #10163f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .bd-sky-pulsinho .is-pulse { stroke: #fff; stroke-width: 2.2; }
 .bd-sky-pulsinho .is-asleep, .bd-sky-pulsinho b { display: none; }
-.bd-sky[data-phase="night"]:not(.is-hop) .bd-sky-pulsinho .is-asleep { display: block; }
-.bd-sky[data-phase="night"]:not(.is-hop) .bd-sky-pulsinho .is-awake { display: none; }
-.bd-sky[data-phase="night"]:not(.is-hop) .bd-sky-pulsinho b { display: block; position: absolute; right: -8px; top: -4px; font-size: 12px; line-height: 1; font-weight: 700; color: #dfe8ff; opacity: 0; animation: bdSkyZ 3.6s ease-out infinite; }
+.bd-sky[data-phase="night"]:not(.is-hop):not(.is-up) .bd-sky-pulsinho .is-asleep { display: block; }
+.bd-sky[data-phase="night"]:not(.is-hop):not(.is-up) .bd-sky-pulsinho .is-awake { display: none; }
+.bd-sky[data-phase="night"]:not(.is-hop):not(.is-up) .bd-sky-pulsinho b { display: block; position: absolute; right: -8px; top: -4px; font-size: 12px; line-height: 1; font-weight: 700; color: #dfe8ff; opacity: 0; animation: bdSkyZ 3.6s ease-out infinite; }
 .bd-sky[data-phase="night"] .bd-sky-pulsinho b:last-child { right: -15px; top: -13px; font-size: 9px; animation-delay: 1.2s !important; }
 /* Um toque na cena: o Pulsinho pula (e acorda, se for noite). */
 .bd-sky.is-hop .bd-sky-pulsinho { animation: bdSkyHop .72s cubic-bezier(.3, .7, .3, 1); }
+
+/* ---------- O tempo lá fora (src/day-weather.js) ---------- */
+.bd-sky[data-weather] .bd-sky-pulsinho { width: 46px; height: 46px; }
+.bd-sky-pulsinho svg { overflow: visible; }
+.bd-sky.has-shades .is-awake { display: none; }
+.bd-sky:is([data-weather="chuva"], [data-weather="temporal"], [data-weather="neblina"], [data-weather="nublado"], [data-weather="frio"], [data-weather="neve"]) { --orb-glow: rgba(255,255,255,.12) }
+.bd-sky[data-weather="nublado"] { --sky-a: #4a66ad; --sky-b: #86a6d6; --sky-c: #dbe7f3; --land-1: #93b2dd; --land-2: #5a80c6; --land-3: #35559f }
+.bd-sky[data-weather="chuva"] { --sky-a: #263a78; --sky-b: #5070ad; --sky-c: #9db9d9; --land-1: #6a8abf; --land-2: #3c5ca3; --land-3: #22397c }
+.bd-sky[data-weather="temporal"] { --sky-a: #10173c; --sky-b: #2a3a74; --sky-c: #5b73a8; --land-1: #40588f; --land-2: #263c78; --land-3: #142354 }
+.bd-sky:is([data-weather="frio"], [data-weather="neve"]) { --sky-a: #4d78c8; --sky-b: #9cc3ea; --sky-c: #eef7ff; --land-1: #d6e8f8; --land-2: #9fc3e8; --land-3: #6f9ad2 }
+.bd-sky[data-weather="neblina"] { --sky-a: #6c82ab; --sky-b: #a5b6d0; --sky-c: #dde5ee; --land-1: #a9bad3; --land-2: #7e95b9; --land-3: #5a739f }
+.bd-sky[data-weather="calor"] { --sky-a: #2f62e0; --sky-b: #6db2f2; --sky-c: #ffe3a6; --land-1: #f5cf8a; --land-2: #eeb767; --land-3: #dd9c4b; --orb-glow: rgba(255,214,90,.85) }
+.bd-sky[data-weather][data-phase="night"]:not([data-weather="sol"]):not([data-weather="vento"]):not([data-weather="calor"]) { --sky-a: #070a1f; --sky-b: #131d4a; --sky-c: #2b3f7c; --land-1: #223470; --land-2: #17244f; --land-3: #0d1636 }
+.bd-sky[data-weather][data-phase="night"][data-weather="calor"] { --orb-glow: rgba(255, 224, 170, .3); --sky-a: #080c26; --sky-b: #1a2560; --sky-c: #4b4f8f; --land-1: #5a4d6c; --land-2: #46395a; --land-3: #2b2542 }
+.bd-sky:is([data-weather="chuva"], [data-weather="temporal"], [data-weather="nublado"], [data-weather="neblina"]) .bd-sky-orb { opacity: .35; animation: none }
+.bd-sky:is([data-weather="chuva"], [data-weather="temporal"]) .bd-sky-orb,.bd-sky:is([data-weather="chuva"], [data-weather="temporal"]) .bd-sky-arc,.bd-sky:is([data-weather="chuva"], [data-weather="temporal"], [data-weather="neblina"], [data-weather="nublado"]) .bd-sky-stars { display: none }
+.sky-bank { position: absolute; inset: 0 0 auto; height: 62px; z-index: 1 }
+.sky-bank svg { position: absolute; width: 112%; height: 100%; left: -6%; animation: bdSkyDrift 22s ease-in-out infinite alternate }
+.sky-bank .c1 { fill: #e6eef8; opacity: .75 }
+.sky-bank .c2 { fill: #c6d5ea; opacity: .8 }
+[data-weather="chuva"] .sky-bank .c1 { fill: #8ea5cb }
+[data-weather="chuva"] .sky-bank .c2 { fill: #6d88b8 }
+[data-weather="temporal"] .sky-bank .c1 { fill: #4a5c8e }
+[data-weather="temporal"] .sky-bank .c2 { fill: #33457a }
+[data-phase="night"] .sky-bank .c1 { fill: #33457f!important }
+[data-phase="night"] .sky-bank .c2 { fill: #253568!important }
+.sky-rain { position: absolute; inset: -20px 0 0; z-index: 4; pointer-events: none }
+.sky-rain i { position: absolute; top: -16px; width: 1.6px; height: 13px; border-radius: 2px; background: linear-gradient(transparent,#dcebff); opacity: .75; animation: skyFall .85s linear infinite }
+[data-weather="temporal"] .sky-rain { transform: skewX(-14deg) }
+[data-weather="temporal"] .sky-rain i { animation-duration: .6s; height: 17px }
+@keyframes skyFall { to { transform: translateY(200px) } }
+.sky-puddle i { position: absolute; bottom: 7px; z-index: 3; width: 26px; height: 7px; border: 1.4px solid #cfe2ff; border-radius: 50%; opacity: 0; animation: skyRip 1.8s ease-out infinite }
+@keyframes skyRip { 0% { transform: scale(.2); opacity: .8 } 100% { transform: scale(1.15); opacity: 0 } }
+.sky-bolt { position: absolute; left: 22%; top: 34px; z-index: 2; width: 26px; height: 58px; fill: #ffe58a; opacity: 0; animation: skyBolt 6s linear infinite }
+.bd-sky[data-weather="temporal"]::before { content: ""; position: absolute; inset: 0; z-index: 1; background: #cfdcff; opacity: 0; animation: skyFlash 6s linear infinite }
+@keyframes skyBolt { 0%,58%,68%,100% { opacity: 0 } 60%,65% { opacity: 1 } }
+@keyframes skyFlash { 0%,58%,72%,100% { opacity: 0 } 61% { opacity: .28 } }
+[data-weather="temporal"] .bd-sky-pulsinho { animation: skyShiver .28s linear infinite }
+@keyframes skyShiver { 0%,100% { transform: rotate(-2deg) } 50% { transform: rotate(2deg) } }
+.sky-fog i { position: absolute; left: -12%; width: 124%; height: 58px; z-index: 4; background: radial-gradient(38% 50% at 28% 50%,#ffffffb8,transparent),radial-gradient(44% 46% at 70% 55%,#ffffffa8,transparent); animation: skyFog 13s ease-in-out infinite alternate }
+[data-phase="night"] .sky-fog i { opacity: .22!important }
+@keyframes skyFog { from { transform: translateX(-5%) } to { transform: translateX(5%) } }
+.sky-wind path { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; opacity: .65; stroke-dasharray: 46 130; animation: skyGust 3s linear infinite }
+.sky-wind { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2 }
+@keyframes skyGust { from { stroke-dashoffset: 176 } to { stroke-dashoffset: 0 } }
+.sky-leaf { position: absolute; z-index: 3; width: 9px; height: 6px; border-radius: 0 90% 0 90%; background: #ffd062; left: -12px; animation: skyLeaf 5s linear infinite }
+@keyframes skyLeaf { to { transform: translate(640px,-26px) rotate(620deg) } }
+.sky-kite { transform-box: fill-box; transform-origin: 50% 100%; animation: skyKite 2.6s ease-in-out infinite alternate }
+@keyframes skyKite { from { transform: rotate(-5deg) } to { transform: rotate(5deg) } }
+.sky-puff { animation: skyPuff 2.8s ease-out infinite }
+@keyframes skyPuff { 0% { opacity: 0; transform: translate(0,0) } 30% { opacity: .85 } 100% { opacity: 0; transform: translate(-9px,-7px) } }
+.sky-steam { animation: skySteam 2.6s ease-in-out infinite }
+@keyframes skySteam { 0%,100% { opacity: .2 } 50% { opacity: .9 } }
+.sky-sway { transform-origin: 44px 32px; animation: skySway 3.4s ease-in-out infinite }
+@keyframes skySway { 0%,100% { transform: rotate(-20deg) } 50% { transform: rotate(-14deg) } }
+.bd-sky[data-weather="neve"] :is(.bd-sky-orb, .bd-sky-arc, .bd-sky-stars) { display: none; }
+.sky-snow { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.sky-snow i { position: absolute; top: -8px; width: 5px; height: 5px; border-radius: 50%; background: #fff; animation: skySnow 6s linear infinite; }
+@keyframes skySnow { 50% { transform: translate(12px, 82px); } to { transform: translate(-4px, 166px); } }
+
+/* Etiqueta do clima, no canto da cena: abre os detalhes ou liga o clima. */
+.bd-sky-wrap { position: relative; display: block; width: 100%; }
+.bd-sky-temp { position: absolute; left: 6px; bottom: 14px; z-index: 7; display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; border: 0; background: none; font: inherit; cursor: pointer; }
+.bd-sky-temp > span { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 99px; background: rgba(8, 12, 45, .56); color: #fff; font-size: 12px; line-height: 1.3; font-weight: 650; font-variant-numeric: tabular-nums; }
+.bd-sky-temp .i { width: 14px; height: 14px; }
+.bd-sky-temp:hover > span { background: rgba(8, 12, 45, .72); }
+.bd-sky-temp:focus-visible { outline: 0; }
+.bd-sky-temp:focus-visible > span { box-shadow: 0 0 0 3px #fff; }
+.bd-sky-temp[disabled] { cursor: progress; }
+/* O convite de instalar o app espera a janela aberta fechar. */
+body:has(> .pn-vault) #pwaInstallBanner { visibility: hidden !important; }
+.pn-weather-credit { margin: 14px 0 0; font-size: 12px; line-height: 1.45; color: var(--bd-text-3); }
+.pn-weather-credit a { color: var(--bd-primary-ink); }
 
 /* O que vem depois de hoje: a linha útil da tela vazia. */
 .bd-agenda-next { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 11px; width: 100%; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--bd-line); border-radius: 15px; background: var(--bd-card-2); color: var(--bd-text); font: inherit; text-align: left; cursor: pointer; }
@@ -84,5 +157,6 @@
 @keyframes bdSkyZ { 0% { opacity: 0; transform: translate(0, 4px); } 30% { opacity: .9; } 100% { opacity: 0; transform: translate(6px, -10px); } }
 @keyframes bdSkyHop { 0% { transform: scale(1.1, .84); } 38% { transform: translateY(-26px) scale(.95, 1.07); } 72% { transform: scale(1.1, .88); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .bd-sky *, .bd-sky.is-hop .bd-sky-pulsinho { animation: none !important; transition: none !important; }
+  .bd-sky *, .bd-sky::before, .bd-sky.is-hop .bd-sky-pulsinho { animation: none !important; transition: none !important; }
+  .sky-rain i, .sky-snow i { top: var(--t); }
 }
