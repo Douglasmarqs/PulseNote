@@ -16,6 +16,8 @@ import { createPlanCheckout } from "./plan-checkout.js?v=3";
 import { createTrialNotice } from "./trial-notice.js?v=1";
 import { daySkyHtml, moveSky, skyAt, skyTitle } from "./day-sky.js?v=1";
 import { createDayWeather, describeWeather, rainGear } from "./day-weather.js?v=1";
+import { createTrail } from "./day-trail.js?v=1";
+import { leisureFor, leisureSvg } from "./day-leisure.js?v=1";
 import {
   onAuthStateChanged,
   signOut,
@@ -7953,7 +7955,7 @@ function bdAgendaSnapshot() {
       kind: "event", order: `2 ${event.time || "00:00"} 0`, icon: "calendar", tone: "blue",
       title: event.title, sub: [event.time ? plannerTimeRange(event) : "Dia todo", where].filter(Boolean).join(" · "),
       trail: event.time ? { text: event.time, cls: "time" } : { text: "Dia todo", cls: "soft" },
-      past, id: event.id, view: "planner", focus: "agenda",
+      past, id: event.id, key: `event:${event.id}`, time: event.time || "", view: "planner", focus: "agenda",
     });
   }
 
@@ -7971,7 +7973,15 @@ function bdAgendaSnapshot() {
       title: task.title,
       sub: done ? (series ? `Feito · ${seriesText}` : "Tarefa concluída") : series ? `Lembrete · ${seriesText}` : `Tarefa${important ? ` · prioridade ${String(task.priority).toLowerCase()}` : ""}`,
       trail: task.dueTime ? { text: task.dueTime, cls: "time" } : { text: done ? "Feita" : "Hoje", cls: "soft" },
-      done, id: task.id, view: "planner", focus: "tasks",
+      done, id: task.id, key: `task:${task.id}`, time: task.dueTime || "", view: "planner", focus: "tasks",
+    });
+  }
+  // Atrasada que foi concluída hoje: continua na lista, riscada, até o dia virar.
+  for (const task of state.tasks.filter((t) => t && t.dueDate && t.dueDate < todayIso && t.status === "Concluida" && t.completedAt === todayIso)) {
+    items.push({
+      kind: "overdue", order: `4 ${task.dueTime || "99:99"}`, icon: "check-circle", tone: "green",
+      title: task.title, sub: `Concluída hoje · venceu ${bdShortDate(task.dueDate)}`,
+      trail: { text: "Feita", cls: "soft" }, done: true, wasLate: true, id: task.id, key: `task:${task.id}`, date: task.dueDate, view: "planner", focus: "tasks",
     });
   }
 
@@ -7984,7 +7994,7 @@ function bdAgendaSnapshot() {
     items.push({
       kind: "overdue", order: `0 ${task.dueDate} ${task.dueTime || ""}`, icon: "alert", tone: "red",
       title: task.title, sub: missed > 1 ? `Atrasada · ${missed} dias sem marcar` : `Atrasada · venceu ${bdShortDate(task.dueDate)}`,
-      trail: { text: "Atrasada", cls: "danger" }, overdue: true, id: task.id, view: "planner", focus: "tasks",
+      trail: { text: "Atrasada", cls: "danger" }, overdue: true, id: task.id, key: `task:${task.id}`, date: task.dueDate, view: "planner", focus: "tasks",
     });
   }
 
@@ -8001,7 +8011,7 @@ function bdAgendaSnapshot() {
       kind: "bill", order: "3", icon: income ? "coin" : bdRecurringIcon(item), tone: income ? "green" : "amber",
       title: item.description, sub: income ? "Receita fixa · entra hoje" : "Conta fixa · vence hoje",
       trail: { text: `${income ? "+ " : ""}${formatCurrency(Number(item.amount) || 0)}`, cls: "amount" },
-      view: "finances",
+      key: `bill:${item.id || item.description}`, view: "finances",
     });
   }
 
@@ -8091,6 +8101,66 @@ async function bdOpenWeather() {
   if (choice === "off") { dayWeather.off(); showToast("Clima desligado neste aparelho."); }
 }
 
+function bdWeatherButton(weather, ask, label = "Ver o clima daqui") {
+  if (weather) return `<button type="button" class="bd-sky-temp" data-sky-weather="open" aria-label="Clima agora: ${weather.temp} graus, ${weather.label.toLowerCase()}. Ver detalhes"><span>${weather.temp}° ${weather.label}</span></button>`;
+  return ask ? `<button type="button" class="bd-sky-temp" data-sky-weather="ask" aria-label="Ver o clima daqui"><span>${bdIcon("cloud")}${label}</span></button>` : "";
+}
+
+// Trilha do dia (src/day-trail.js): o Pulsinho acompanha as tarefas de hoje.
+let bdTrail = null;
+let bdTrailFrom = null;      // de onde sai a faísca da próxima atualização
+let bdAgendaHoldUntil = 0;   // a lista espera o visto se desenhar antes de reordenar
+let bdAgendaHoldTimer = 0;
+
+function bdRenderTrail(items, { sky, weather }) {
+  const host = document.querySelector("#bdTrail");
+  if (!host) return;
+  if (!items.length) { if (!host.hidden) { host.hidden = true; bdTrail?.reset(); } return; }
+  host.hidden = false;
+  bdTrail ||= createTrail(host, {
+    overlay: (now) => bdWeatherButton(now, !now && dayWeather.canAsk(), "Clima"),
+    tone: currentPulsinhoTone,
+    onPick: (key) => {
+      const row = [...document.querySelectorAll("#bdToday .bd-ag")].find((el) => el.dataset.key === key);
+      if (row && !prefersReducedMotion()) row.animate([{ backgroundColor: "color-mix(in srgb, var(--bd-primary) 16%, transparent)" }, { backgroundColor: "transparent" }], { duration: 1100, easing: "ease-out" });
+    },
+  });
+  const from = bdTrailFrom;
+  bdTrailFrom = null;
+  bdTrail.update(items, { sky, weather, from });
+}
+
+// Concluir (ou reabrir) sem sair do Início. Salva na hora; a lista só
+// reordena depois que o visto aparece e a faísca sai para a bandeira.
+function bdToggleAgendaTask(id, button) {
+  const task = state.tasks.find((item) => item.id === id);
+  if (!task) return;
+  const done = task.status === "Concluida";
+  const row = button.closest(".bd-ag");
+  button.classList.toggle("is-done", !done);
+  button.setAttribute("aria-pressed", String(!done));
+  row?.classList.toggle("is-done", !done);
+  if (!prefersReducedMotion()) {
+    button.animate?.([{ transform: "scale(1)" }, { transform: "scale(.82)", offset: 0.3 }, { transform: "scale(1.08)", offset: 0.7 }, { transform: "scale(1)" }], { duration: 320, easing: "cubic-bezier(.3,.7,.4,1)" });
+    if (!done) {
+      const box = button.getBoundingClientRect();
+      bdTrailFrom = { x: box.left + box.width / 2, y: box.top + box.height / 2, key: `task:${id}` };
+      plannerCheckSparks(button);
+    }
+    bdAgendaHoldUntil = performance.now() + (done ? 240 : 760);
+  }
+  bdSetAgendaStatus(id, done ? "Pendente" : "Concluida", done ? "Concluida" : task.status);
+}
+
+function bdSetAgendaStatus(id, status, previous) {
+  updateTaskStatus(id, status, { home: true });
+  if (status === "Concluida") {
+    showToast("Tarefa concluída. +XP", { tone: "success", actionLabel: "Desfazer", onAction: () => {
+      if (state.tasks.find((item) => item.id === id)?.status === "Concluida") bdSetAgendaStatus(id, previous || "Pendente");
+    } });
+  }
+}
+
 function bdNextUp() {
   const limit = offsetDate(30);
   const ahead = (date) => Boolean(date) && date > todayIso && date <= limit;
@@ -8132,20 +8202,24 @@ function renderBoardsToday() {
     summary.dataset.count = String(chips.length);
     summary.innerHTML = items.length ? chips.join("") : "";
   }
+  const sky = skyAt();
+  const weather = bdDayWeather(sky);
+  const ask = !weather && dayWeather.canAsk();
+  if (!isLocalDesignPreview) dayWeather.refresh();
+  bdRenderTrail(items, { sky, weather });
   if (!items.length) {
-    const sky = skyAt();
     const next = bdNextUp();
-    const weather = bdDayWeather(sky);
-    const ask = !weather && dayWeather.canAsk();
-    if (!isLocalDesignPreview) dayWeather.refresh();
+    bdAgendaHtml = "";
+    // À toa: um passatempo que muda ao longo do dia (src/day-leisure.js).
+    const hobby = (isLocalDesignPreview && new URLSearchParams(window.location.search).get("passatempo"))
+      || leisureFor({ phase: sky.phase, weatherKind: weather?.kind || null, date: new Date() });
     // Sem mudança desde a última vez: só o sol anda, a cena não recomeça.
-    const key = JSON.stringify([sky.phase, next, weather, ask]);
+    const key = JSON.stringify([sky.phase, next, weather, ask, hobby]);
     const scene = host.querySelector(".bd-sky");
     if (scene && bdEmptyDayKey === key) { moveSky(scene, sky); return; }
     bdEmptyDayKey = key;
     host.innerHTML = `<li class="bd-agenda-empty">
-      <span class="bd-sky-wrap">${daySkyHtml(sky, weather)}${weather ? `<button type="button" class="bd-sky-temp" data-sky-weather="open" aria-label="Clima agora: ${weather.temp} graus, ${weather.label.toLowerCase()}. Ver detalhes"><span>${weather.temp}° ${weather.label}</span></button>`
-        : ask ? `<button type="button" class="bd-sky-temp" data-sky-weather="ask"><span>${bdIcon("cloud")}Ver o clima daqui</span></button>` : ""}</span>
+      <span class="bd-sky-wrap">${daySkyHtml(sky, weather, { leisure: hobby ? leisureSvg(hobby) : null })}${bdWeatherButton(weather, ask)}</span>
       <strong>${skyTitle(sky, weather)}</strong>
       <small>Nenhum compromisso, tarefa ou conta para hoje.</small>
       ${next ? `<button type="button" class="bd-agenda-next${next.late ? " is-late" : ""}" data-agenda-view="${next.view}"${next.view === "planner" ? ` data-agenda-focus="date" data-agenda-date="${next.date}"` : ""}>
@@ -8160,16 +8234,49 @@ function renderBoardsToday() {
     </li>`;
     return;
   }
+  const wait = bdAgendaHoldUntil - performance.now();
+  if (wait > 0) {
+    window.clearTimeout(bdAgendaHoldTimer);
+    bdAgendaHoldTimer = window.setTimeout(renderBoardsToday, wait + 10);
+    return;
+  }
   const visible = items.slice(0, 5);
   const hidden = items.length - visible.length;
-  host.innerHTML = visible.map((item) => `<li class="bd-ag${item.past ? " is-past" : ""}${item.done ? " is-done" : ""}${item.overdue ? " is-overdue" : ""}" data-agenda-view="${item.view}"${item.focus ? ` data-agenda-focus="${item.focus}"` : ""} role="button" tabindex="0">
-    <span class="bd-li-ico tone-${item.tone}">${bdIcon(item.icon)}</span>
-    <span class="bd-li-main"><strong>${escapeHtml(item.title || "")}</strong><small>${escapeHtml(item.sub || "")}</small></span>
+  bdPaintAgenda(host, visible.map((item) => {
+    const task = item.kind === "task" || item.kind === "overdue";
+    const title = escapeHtml(item.title || "");
+    return `<li class="bd-ag${item.past ? " is-past" : ""}${item.done ? " is-done" : ""}${item.overdue ? " is-overdue" : ""}" data-key="${escapeHtml(item.key)}" data-agenda-view="${item.view}"${item.focus ? ` data-agenda-focus="${item.focus}"` : ""}>
+    ${task ? `<button type="button" class="bp-check pt-check bd-ag-check tone-${item.tone}${item.done ? " is-done" : ""}" data-agenda-check="${escapeHtml(item.id)}" aria-pressed="${Boolean(item.done)}" aria-label="Concluir: ${title}">${plannerCheckSvg()}</button>`
+      : `<span class="bd-li-ico tone-${item.tone}">${bdIcon(item.icon)}</span>`}
+    <button type="button" class="bd-li-main bd-ag-open"><strong>${title}</strong><small>${escapeHtml(item.sub || "")}</small></button>
     <span class="bd-ag-trail is-${item.trail.cls}">${item.trail.cls === "time" ? bdIcon("clock") : ""}${escapeHtml(item.trail.text)}</span>
-  </li>`).join("");
+  </li>`;
+  }).join(""));
   // Um atalho só para o Planner: o do cabeçalho mostra quantos itens faltam
   // (antes havia "Ver planner" em cima e "Ver mais N itens" embaixo).
   if (agendaLink && hidden > 0) agendaLink.textContent = `+${hidden} no planner`;
+}
+
+// Troca a lista só quando algo mudou; as linhas que ficam deslizam até o
+// lugar novo e o foco do teclado continua na mesma tarefa.
+let bdAgendaHtml = "";
+function bdPaintAgenda(host, html) {
+  if (html === bdAgendaHtml && host.querySelector(".bd-ag")) return;
+  bdAgendaHtml = html;
+  const rows = () => [...host.querySelectorAll(".bd-ag")];
+  const before = new Map(rows().map((el) => [el.dataset.key, el.getBoundingClientRect().top]));
+  const focused = host.contains(document.activeElement) ? document.activeElement : null;
+  const focusKey = focused?.closest(".bd-ag")?.dataset.key;
+  const focusCheck = Boolean(focused?.matches(".bd-ag-check"));
+  host.innerHTML = html;
+  if (focusKey) rows().find((el) => el.dataset.key === focusKey)?.querySelector(focusCheck ? ".bd-ag-check" : ".bd-ag-open")?.focus({ preventScroll: true });
+  if (!before.size || prefersReducedMotion() || !host.getClientRects().length) return;
+  rows().forEach((el) => {
+    const old = before.get(el.dataset.key);
+    if (old === undefined) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out" }); return; }
+    const delta = old - el.getBoundingClientRect().top;
+    if (Math.abs(delta) >= 1) el.animate([{ transform: `translateY(${delta}px)` }, { transform: "none" }], { duration: 340, easing: "cubic-bezier(.2,.8,.2,1)" });
+  });
 }
 
 function bindBoardsToday() {
@@ -8190,6 +8297,8 @@ function bindBoardsToday() {
     if (view === "finances") setFinBoardTab("automacao");
   };
   const onClick = (event) => {
+    const check = event.target.closest("[data-agenda-check]");
+    if (check) { bdToggleAgendaTask(check.dataset.agendaCheck, check); return; }
     const climate = event.target.closest("[data-sky-weather]");
     if (climate) { if (climate.dataset.skyWeather === "ask") bdEnableWeather(climate); else bdOpenWeather(); return; }
     const sky = event.target.closest(".bd-sky");
@@ -8202,13 +8311,13 @@ function bindBoardsToday() {
   };
   host.addEventListener("click", onClick);
   document.querySelector("#bdTodaySummary")?.addEventListener("click", onClick);
-  host.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    const target = event.target.closest(".bd-ag[data-agenda-view]");
-    if (!target) return;
-    event.preventDefault();
-    go(target);
-  });
+  document.querySelector("#bdTrail")?.addEventListener("click", (event) => { if (event.target.closest("[data-sky-weather]")) onClick(event); });
+  // O Pulsinho olha para a bandeira da linha em que a pessoa está.
+  const glance = (event) => bdTrail?.look(event.target.closest?.(".bd-ag")?.dataset.key || null);
+  host.addEventListener("pointerover", (event) => { if (event.pointerType === "mouse") glance(event); });
+  host.addEventListener("pointerleave", () => bdTrail?.look(null));
+  host.addEventListener("focusin", glance);
+  host.addEventListener("focusout", () => bdTrail?.look(null));
 }
 
 // Percentual para ler de relance: sem casas quando passa de 10%, e nada de
@@ -14543,7 +14652,7 @@ function toggleTask(id) {
   updateTaskStatus(id, nextStatus);
 }
 
-function updateTaskStatus(id, status, { smooth = false } = {}) {
+function updateTaskStatus(id, status, { smooth = false, home = false } = {}) {
   const previous = state.tasks.find((task) => task.id === id)?.status;
   state.tasks = state.tasks.map((task) =>
     task.id === id
@@ -14559,11 +14668,16 @@ function updateTaskStatus(id, status, { smooth = false } = {}) {
     // Só o Planner agora (a linha desliza); o resto depois da animação.
     renderPlanner();
     renderRestLater([renderDashboard, renderTasks, renderCalendar, renderProfile]);
+  } else if (home) {
+    // Concluída no Início: o cartão do dia reage já; o resto, depois da cena.
+    renderBoardsToday();
+    renderRestLater([renderPlanner, renderDashboard, renderTasks, renderCalendar, renderProfile], 900);
   } else {
     renderAll();
   }
   if (status === "Concluida" && previous !== "Concluida") {
-    if (smooth) showToast("Tarefa concluída. +XP", { tone: "success", actionLabel: "Desfazer", onAction: () => commitTaskStatusSmooth(id, previous || "Pendente") });
+    if (home) { /* quem chamou mostra o aviso com Desfazer */ }
+    else if (smooth) showToast("Tarefa concluída. +XP", { tone: "success", actionLabel: "Desfazer", onAction: () => commitTaskStatusSmooth(id, previous || "Pendente") });
     else celebrate("Tarefa concluída. XP ganho.");
     const task = state.tasks.find((t) => t.id === id);
     if (task?.recurrence) spawnNextRecurringTask(task);
@@ -14573,6 +14687,8 @@ function updateTaskStatus(id, status, { smooth = false } = {}) {
 // Cria automaticamente a próxima ocorrência de uma tarefa recorrente quando
 // a atual é concluída — igual já acontece com lançamentos financeiros.
 function spawnNextRecurringTask(task) {
+  // Reaberta e concluída de novo: a próxima já existe, não cria outra.
+  if (state.tasks.some((item) => item.repeatOf === task.id)) return;
   const base = task.dueDate ? new Date(task.dueDate + "T00:00:00") : new Date();
   const next = new Date(base);
   if (task.recurrence === "diaria") next.setDate(next.getDate() + 1);
@@ -14582,6 +14698,7 @@ function spawnNextRecurringTask(task) {
 
   const newTask = createTask(task.title, "Pendente", task.priority, toLocalIso(next));
   newTask.recurrence = task.recurrence;
+  newTask.repeatOf = task.id;
   newTask.subtasks = (task.subtasks || []).map((s) => ({ ...s, id: crypto.randomUUID(), done: false }));
   state.tasks.unshift(newTask);
   saveState();

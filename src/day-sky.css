@@ -55,9 +55,9 @@
 .bd-sky-pulsinho :is(.is-asleep, .is-pulse) { fill: none; stroke: #10163f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .bd-sky-pulsinho .is-pulse { stroke: #fff; stroke-width: 2.2; }
 .bd-sky-pulsinho .is-asleep, .bd-sky-pulsinho b { display: none; }
-.bd-sky[data-phase="night"]:not(.is-hop):not(.is-up) .bd-sky-pulsinho .is-asleep { display: block; }
-.bd-sky[data-phase="night"]:not(.is-hop):not(.is-up) .bd-sky-pulsinho .is-awake { display: none; }
-.bd-sky[data-phase="night"]:not(.is-hop):not(.is-up) .bd-sky-pulsinho b { display: block; position: absolute; right: -8px; top: -4px; font-size: 12px; line-height: 1; font-weight: 700; color: #dfe8ff; opacity: 0; animation: bdSkyZ 3.6s ease-out infinite; }
+.bd-sky[data-phase="night"]:not(.is-hop):not(.is-up):not(.is-busy:not(.is-rest)) .bd-sky-pulsinho .is-asleep { display: block; }
+.bd-sky[data-phase="night"]:not(.is-hop):not(.is-up):not(.is-busy:not(.is-rest)) .bd-sky-pulsinho .is-awake { display: none; }
+.bd-sky[data-phase="night"]:not(.is-hop):not(.is-up):not(.is-busy:not(.is-rest)) .bd-sky-pulsinho b { display: block; position: absolute; right: -8px; top: -4px; font-size: 12px; line-height: 1; font-weight: 700; color: #dfe8ff; opacity: 0; animation: bdSkyZ 3.6s ease-out infinite; }
 .bd-sky[data-phase="night"] .bd-sky-pulsinho b:last-child { right: -15px; top: -13px; font-size: 9px; animation-delay: 1.2s !important; }
 /* Um toque na cena: o Pulsinho pula (e acorda, se for noite). */
 .bd-sky.is-hop .bd-sky-pulsinho { animation: bdSkyHop .72s cubic-bezier(.3, .7, .3, 1); }
@@ -135,6 +135,96 @@ body:has(> .pn-vault) #pwaInstallBanner { visibility: hidden !important; }
 .pn-weather-credit { margin: 14px 0 0; font-size: 12px; line-height: 1.45; color: var(--bd-text-3); }
 .pn-weather-credit a { color: var(--bd-primary-ink); }
 
+/* ---------- À toa no dia livre (src/day-leisure.js) ---------- */
+.bd-sky.eyes-closed:not(.is-hop) .is-awake { display: none; }
+.bd-sky.eyes-closed:not(.is-hop) .bd-sky-pulsinho .is-asleep { display: block; }
+.bd-sky.eyes-down .is-awake { translate: 0 2.6px; }
+/* Com a cena montada em volta dele, o toque dá só um pulinho. */
+.bd-sky:is(.eyes-open, .eyes-down, .eyes-closed).is-hop .bd-sky-pulsinho { animation: skyNudge .5s ease-out; }
+@keyframes skyNudge { 35% { transform: translateY(-5px) scale(.98, 1.03); } 70% { transform: scale(1.03, .97); } }
+/* Passatempos do Pulsinho (src/day-leisure.js): só o movimento. Quem pediu
+   menos movimento vê tudo parado (regra .bd-sky * em day-sky.css). */
+.bd-sky[data-phase="night"] .sky-paw { fill: #6c94e2; }
+/* A rede balança com ele dentro; os coqueiros ficam no lugar. */
+.sky-hammock, .bd-sky-pulsinho:has(.sky-hammock) :is(.is-body, .is-asleep, .is-pulse) { transform-origin: 24px -14px; animation: skyHammock 4.6s ease-in-out infinite; }
+@keyframes skyHammock { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+.sky-palm { transform-origin: 5px -20px; animation: skyPalm 5.2s ease-in-out infinite; }
+@keyframes skyPalm { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(3deg); } }
+.sky-note { animation: skyNote 4.4s ease-in-out infinite; }
+@keyframes skyNote { 0% { opacity: 0; transform: translate(0, 7px) rotate(-8deg); } 25%, 65% { opacity: 1; } 50% { transform: translate(3px, -2px) rotate(8deg); } 100% { opacity: 0; transform: translate(-2px, -12px) rotate(-6deg); } }
+.sky-bubble { animation: skyBubble 6s ease-in-out infinite; }
+@keyframes skyBubble { 0% { opacity: 0; transform: translate(8px, 8px) scale(.5); } 20%, 85% { opacity: 1; } 95% { opacity: 0; transform: translate(-6px, -9px) scale(1); } 100% { opacity: 0; transform: translate(-6px, -9px) scale(1.25); } }
+.sky-float { animation: skyFloat 2.8s ease-in-out infinite; }
+@keyframes skyFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2.6px); } }
+.sky-ripple { transform-box: fill-box; transform-origin: 50% 50%; animation: skyRipple 2.8s ease-out infinite; }
+@keyframes skyRipple { 0% { opacity: .9; transform: scale(.5); } 100% { opacity: 0; transform: scale(1.7); } }
+.sky-strum { animation: skyStrum 1.5s ease-in-out infinite; }
+@keyframes skyStrum { 0%, 100% { transform: translate(0, -2px); } 50% { transform: translate(1.5px, 4px); } }
+.sky-dab { transform-origin: 2px 33px; animation: skyDab 3.2s ease-in-out infinite; }
+@keyframes skyDab { 0%, 100% { transform: rotate(-3deg); } 25%, 60% { transform: rotate(8deg); } 42%, 78% { transform: rotate(1deg); } }
+.sky-flame { transform-origin: -28px 45px; animation: skyFlame 1.3s ease-in-out infinite; }
+@keyframes skyFlame { 0%, 100% { transform: scale(1, 1); } 30% { transform: scale(.94, 1.07) skewX(-2deg); } 65% { transform: scale(1.04, .94) skewX(2deg); } }
+.sky-glow { animation: skyGlow 2.6s ease-in-out infinite; }
+@keyframes skyGlow { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+.sky-meteor { opacity: 0; animation: skyMeteor 7s ease-in infinite; }
+@keyframes skyMeteor { 0%, 78% { opacity: 0; transform: translate(34px, -17px); } 84% { opacity: 1; } 94%, 100% { opacity: 0; transform: translate(-22px, 11px); } }
+
+/* ---------- A trilha do dia (src/day-trail.js) ---------- */
+.bd-trail { position: relative; margin: 0 0 12px; }
+.bd-trail[hidden] { display: none; }
+.bd-trail .bd-sky { height: 144px; margin-bottom: 0; }
+.bd-trail .bd-sky-temp { top: 1px; bottom: auto; transition: opacity .2s; }
+.bd-trail.is-saying .bd-sky-temp { opacity: 0; pointer-events: none; }
+.bd-sky-land.is-near { z-index: 3; }
+.sky-way { fill: none; stroke: rgba(255, 255, 255, .5); stroke-width: 2; stroke-linecap: round; stroke-dasharray: .1 7; vector-effect: non-scaling-stroke; }
+/* Trilhos da largura da cena: andar é só transform, sem recalcular a página. */
+.sky-stop, .sky-walker { position: absolute; left: 0; bottom: 0; width: 100%; height: 0; pointer-events: none; }
+.sky-stops { position: absolute; inset: 0; z-index: 2; }
+.sky-stop { transition: transform .7s cubic-bezier(.3, .8, .3, 1); }
+.sky-stop svg { position: absolute; left: -8px; bottom: 0; width: 34px; height: 46px; overflow: visible; transform-origin: 8px 45px; }
+.sky-stop:not([data-quiet]) svg { animation: skyPlant .5s cubic-bezier(.2, 1.3, .4, 1) both; }
+.sky-pole { stroke: #fff; stroke-width: 2.4; stroke-linecap: round; }
+.sky-knob { fill: #fff; }
+.sky-cloth { fill: rgba(255, 255, 255, .62); transform: translateY(21px); transition: transform .55s cubic-bezier(.2, 1.4, .4, 1), fill .3s; }
+.sky-tick { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; stroke-dashoffset: 16; transition: stroke-dashoffset .3s .3s; }
+.sky-stop.is-now .sky-cloth { fill: #ffc53d; transform: translateY(11px); }
+.sky-stop.is-late .sky-cloth { fill: #ff6f5e; }
+.sky-stop.is-done .sky-cloth { fill: #35b56b; transform: none; }
+.sky-stop.is-done .sky-tick { stroke-dashoffset: 0; }
+.sky-stops .sky-stop:is(.is-soon, .is-hint) svg { animation: skyWave 1s ease-in-out infinite; }
+@keyframes skyPlant { from { transform: translateY(16px) scaleY(.2); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes skyWave { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(5deg); } }
+
+.sky-walker { z-index: 4; }
+.bd-trail .bd-sky-pulsinho { left: -20px; right: auto; bottom: 0; width: 40px; height: 40px; }
+.bd-sky-pulsinho .is-glad { display: none; fill: none; stroke: #10163f; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.is-look { transform: translateX(var(--look, 0px)); transition: transform .25s ease-out; }
+.sky-hold { transform-box: view-box; transform-origin: 4px 31px; }
+.bd-sky.is-joy:not(.has-shades) .is-glad { display: block; }
+.bd-sky.is-joy .is-awake, .bd-sky.is-joy .is-asleep { display: none !important; }
+.bd-sky.is-walking .bd-sky-pulsinho { animation: skyStep .34s ease-in-out infinite; }
+.bd-sky.is-walking.is-left .bd-sky-pulsinho { animation-name: skyStepBack; }
+@keyframes skyStep { 0%, 100% { transform: rotate(5deg) scale(1.05, .95); } 50% { transform: translateY(-7px) rotate(9deg) scale(.97, 1.04); } }
+@keyframes skyStepBack { 0%, 100% { transform: rotate(-5deg) scale(1.05, .95); } 50% { transform: translateY(-7px) rotate(-9deg) scale(.97, 1.04); } }
+
+.sky-touch { position: absolute; inset: 0; z-index: 6; width: 100%; padding: 0; border: 0; border-radius: 18px; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sky-touch:focus-visible { outline: 0; box-shadow: var(--bd-focus); }
+.sky-say { position: absolute; bottom: 74px; z-index: 8; width: max-content; max-width: min(232px, calc(100% - 16px)); padding: 7px 12px 8px; border-radius: 14px; background: #fff; color: #10163f; box-shadow: 0 6px 18px rgba(8, 12, 50, .28); font-size: 12.5px; line-height: 1.3; font-weight: 620; text-align: center; opacity: 0; visibility: hidden; transform: translateX(-50%) translateY(6px) scale(.94); transform-origin: 50% 100%; transition: opacity .16s, transform .26s cubic-bezier(.2, 1.4, .4, 1), visibility 0s .2s; pointer-events: none; }
+.sky-say > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.sky-say::after { content: ""; position: absolute; left: calc(50% + var(--tail, 0px)); bottom: -5px; width: 12px; height: 12px; margin-left: -6px; border-radius: 3px; background: inherit; transform: rotate(45deg); }
+.sky-say.is-on { opacity: 1; visibility: visible; transform: translateX(-50%); transition: opacity .16s, transform .26s cubic-bezier(.2, 1.4, .4, 1), visibility 0s; }
+.sky-party { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.sky-party i { position: absolute; bottom: 40px; width: 6px; height: 9px; border-radius: 2px; opacity: 0; }
+.sky-spark { position: fixed; left: -7px; top: -7px; z-index: 1200; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle, #fff 0 25%, #ffd75e 55%, rgba(255, 197, 61, 0) 72%); box-shadow: 0 0 14px 4px rgba(255, 205, 90, .7); pointer-events: none; }
+
+/* Linhas do dia: o círculo conclui, o resto abre no Planner. */
+.bd-agenda .bd-ag-check { justify-self: center; margin: 0; --pv-c: var(--bd-primary); }
+.bd-agenda .bd-ag-check.tone-amber { --pv-c: var(--bd-amber, #d98a00); }
+.bd-agenda .bd-ag-check.tone-red { --pv-c: var(--bd-red); }
+.bd-ag-open { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.bd-ag-open:focus-visible { outline: 0; }
+.bd-agenda .bd-ag:has(.bd-ag-open:focus-visible) { box-shadow: var(--bd-focus); }
+
 /* O que vem depois de hoje: a linha útil da tela vazia. */
 .bd-agenda-next { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 11px; width: 100%; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--bd-line); border-radius: 15px; background: var(--bd-card-2); color: var(--bd-text); font: inherit; text-align: left; cursor: pointer; }
 .bd-agenda-next:hover { border-color: color-mix(in srgb, var(--bd-primary) 45%, var(--bd-line)); }
@@ -157,6 +247,6 @@ body:has(> .pn-vault) #pwaInstallBanner { visibility: hidden !important; }
 @keyframes bdSkyZ { 0% { opacity: 0; transform: translate(0, 4px); } 30% { opacity: .9; } 100% { opacity: 0; transform: translate(6px, -10px); } }
 @keyframes bdSkyHop { 0% { transform: scale(1.1, .84); } 38% { transform: translateY(-26px) scale(.95, 1.07); } 72% { transform: scale(1.1, .88); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .bd-sky *, .bd-sky::before, .bd-sky.is-hop .bd-sky-pulsinho { animation: none !important; transition: none !important; }
+  .bd-sky *, .bd-sky::before, .sky-say, .bd-sky.is-hop .bd-sky-pulsinho { animation: none !important; transition: none !important; }
   .sky-rain i, .sky-snow i { top: var(--t); }
 }

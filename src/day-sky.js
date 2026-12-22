@@ -65,12 +65,15 @@ const COVERED = new Set(["chuva", "temporal", "neve", "nublado", "neblina"]);
 
 // O que ele usa: [atrás, na frente]. À noite ele dorme, então ficam só as
 // coisas que fazem sentido dormindo (menos no temporal: aí ele acorda).
-function gearFor({ kind, gear }, night) {
+// busy: na trilha, a mão esquerda segura o objeto da tarefa (sem pipa nem guarda-sol).
+function gearFor({ kind, gear }, night, busy) {
   if (kind === "chuva") return [BEHIND[gear] ? [gear] : [], FRONT[gear] ? [gear] : []];
   if (kind === "temporal") return [[], ["virado"]];
   if (kind === "frio" || kind === "neve") return [[], ["gorro"]];
   if (kind === "neblina") return [[], ["lanterna"]];
   if (night) return [[], []];
+  if (busy && kind === "calor") return [[], ["oculos", "coco"]];
+  if (busy && kind === "vento") return [[], []];
   return { sol: [[], ["oculos"]], calor: [["guardasol"], ["oculos", "coco"]], vento: [[], ["pipa"]], nublado: [[], ["cafe"]] }[kind] || [[], []];
 }
 
@@ -88,30 +91,37 @@ function weatherLayer({ kind, level }) {
   return html;
 }
 
+const LAND = `<svg class="bd-sky-land" viewBox="0 0 360 80" preserveAspectRatio="none">
+        <path class="is-back" d="M0 38C44 14 92 16 138 34s88 20 130 2 66-16 92-6v50H0z"/>
+        <path class="is-mid" d="M0 54c52-20 104-12 152 0s96 8 134-8 56-10 74-4v38H0z"/>
+        <path class="is-front" d="M0 70c60-14 118-10 176-2s120 4 184-12v24H0z"/>
+      </svg>`;
+
 // weather: { kind, level, gear } de describeWeather + rainGear, ou null.
-export function daySkyHtml(sky, weather = null) {
+// leisure: { behind, front, eyes } do passatempo (src/day-leisure.js).
+// stage(mascote): troca a colina e o lugar do Pulsinho (src/day-trail.js).
+export function daySkyHtml(sky, weather = null, { leisure = null, stage = null, busy = false } = {}) {
   const night = sky.phase === "night";
-  const [behind, front] = weather ? gearFor(weather, night) : [[], []];
+  const [behind, front] = weather ? gearFor(weather, night, busy) : [[], []];
+  // Com um passatempo, os óculos escuros saem: cobririam o olhar.
+  if (leisure && front.includes("oculos")) front.splice(front.indexOf("oculos"), 1);
   const coat = front.includes("capa");
-  const face = `<g class="is-awake"><circle cx="17.500" cy="20" r="2.700"/><circle cx="30.500" cy="20" r="2.700"/></g>
+  const face = `<g class="is-look"><g class="is-awake"><circle cx="17.500" cy="20" r="2.700"/><circle cx="30.500" cy="20" r="2.700"/></g></g>
+        <path class="is-glad" d="M14.500 21.500q3-4.500 6 0M27.500 21.500q3-4.500 6 0"/>
         <path class="is-asleep" d="M14.500 20.500q3 2.600 6 0M27.500 20.500q3 2.600 6 0"/>
         <path class="is-pulse" d="M11 30h7l2.400-3.600 3 7 2.600-5 1.600 1.600H37"/>`;
   const frontHtml = front.map((name) => FRONT[name]).join("");
-  const state = `${front.includes("oculos") ? " has-shades" : ""}${weather?.kind === "temporal" ? " is-up" : ""}`;
+  const state = `${front.includes("oculos") ? " has-shades" : ""}${weather?.kind === "temporal" || leisure?.eyes === "open" ? " is-up" : ""}${leisure ? ` eyes-${leisure.eyes}` : ""}${busy ? " is-busy" : ""}`;
+  const mascot = `<span class="bd-sky-pulsinho"><svg viewBox="0 0 48 48">
+        ${leisure?.behind || ""}${behind.map((name) => BEHIND[name]).join("")}<circle class="is-body" cx="24" cy="24" r="22"/><ellipse class="is-shine" cx="17" cy="12" rx="8" ry="4.500" transform="rotate(-28 17 12)"/>
+        ${coat ? frontHtml + face : face + frontHtml}${leisure?.front || ""}${busy ? '<g class="sky-hold"></g>' : ""}
+      </svg><b>z</b><b>z</b></span>`;
   return `<span class="bd-sky${state}" data-phase="${sky.phase}"${weather ? ` data-weather="${weather.kind}"` : ""} style="--sky-x:${sky.x}%;--sky-y:${sky.y}%" aria-hidden="true">
       <span class="bd-sky-stars">${STARS.map(([x, y, size], i) => `<i style="left:${x}%;top:${y}%;width:${size}px;height:${size}px;animation-delay:-${i * 0.7}s"></i>`).join("")}</span>
       <svg class="bd-sky-arc" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${ARC}"/></svg>
       <span class="bd-sky-orb"><i></i></span>
       ${weather && COVERED.has(weather.kind) ? "" : '<span class="bd-sky-clouds"><i></i><i></i></span>'}
-      <svg class="bd-sky-land" viewBox="0 0 360 80" preserveAspectRatio="none">
-        <path class="is-back" d="M0 38C44 14 92 16 138 34s88 20 130 2 66-16 92-6v50H0z"/>
-        <path class="is-mid" d="M0 54c52-20 104-12 152 0s96 8 134-8 56-10 74-4v38H0z"/>
-        <path class="is-front" d="M0 70c60-14 118-10 176-2s120 4 184-12v24H0z"/>
-      </svg>
-      <span class="bd-sky-pulsinho"><svg viewBox="0 0 48 48">
-        ${behind.map((name) => BEHIND[name]).join("")}<circle class="is-body" cx="24" cy="24" r="22"/><ellipse class="is-shine" cx="17" cy="12" rx="8" ry="4.500" transform="rotate(-28 17 12)"/>
-        ${coat ? frontHtml + face : face + frontHtml}
-      </svg><b>z</b><b>z</b></span>${weather ? weatherLayer(weather) : ""}
+      ${stage ? stage(mascot) : LAND + mascot}${weather ? weatherLayer(weather) : ""}
     </span>`;
 }
 
