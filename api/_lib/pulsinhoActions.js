@@ -26,6 +26,7 @@ const { mentionsPriority, twinWithOtherPriority, priorityLabel, taskTitleKey } =
 const { CHECKLIST_TYPES, normalizeChecklistAction } = require("./checklistActions");
 const { HABIT_TYPES, normalizeHabitAction, applyHabitOp } = require("./habitActions");
 const { readableNotes } = require("./lockedNotes");
+const { stepDate, nextOccurrence, completeTaskInList } = require("./taskRecurrence");
 
 // Categorias amplas que podem ser refinadas pelo que está escrito na
 // descrição (ex.: "alimentação" + "Mercado" → Mercado).
@@ -153,15 +154,6 @@ const REPEAT_FREQS = ["diaria", "semanal", "mensal"];
 const SERIES_MAX = 60;
 const REPEAT_LABEL = { diaria: "todo dia", semanal: "toda semana", mensal: "todo mês" };
 
-function stepDate(iso, freq, n) {
-  if (freq === "diaria") return addDays(iso, n);
-  if (freq === "semanal") return addDays(iso, 7 * n);
-  const [y, m, d] = iso.split("-").map(Number);
-  const target = new Date(Date.UTC(y, m - 1 + n, 1));
-  const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
-  target.setUTCDate(Math.min(d, last));
-  return target.toISOString().slice(0, 10);
-}
 
 // Datas da série a partir da primeira: até "until" (inclusive) ou "count" vezes.
 function seriesDates(start, freq, { until = "", count = 0 } = {}) {
@@ -411,13 +403,15 @@ function normalizeAction(raw, ctx) {
     if (found.status === "ambiguous") return { ok: false, ask: ambiguityQuestion("uma tarefa", found.items, "task") };
     if (found.status !== "unique") return { ok: false, ask: "Não achei essa tarefa entre as pendentes. Como ela se chama?" };
     const task = found.item;
+    // Repete: a próxima nasce ao aplicar (applyActionToState ou o app).
+    const next = nextOccurrence(asArray(state.tasks), task, today);
     return {
       ok: true,
       action: {
         type, risk: "auto", targetId: task.id, targetTitle: itemTitle("task", task),
         patch: { status: "Concluida", completedAt: today },
         previous: { status: task.status || "Pendente", completedAt: task.completedAt || "" },
-        summary: `✅ Tarefa concluída: “${itemTitle("task", task)}”`,
+        summary: `✅ Tarefa concluída: “${itemTitle("task", task)}”${next ? ` · a próxima fica para ${formatWhen(next.dueDate, next.dueTime, today)}` : ""}`,
       },
     };
   }
@@ -556,7 +550,8 @@ const COLLECTION = {
   add_habit: "habits", check_habit: "habits", edit_habit: "habits",
 };
 
-function applyActionToState(state, action) {
+// today: a data de quem usa (fuso da pessoa), para a conclusão cair no dia certo.
+function applyActionToState(state, action, { today = "" } = {}) {
   const key = COLLECTION[action?.type];
   if (!key) return { ok: false };
   const list = Array.isArray(state[key]) ? state[key] : (state[key] = []);
@@ -595,6 +590,10 @@ function applyActionToState(state, action) {
     if (!next) return { ok: false };
     list[index] = next;
     return { ok: true, record: next };
+  }
+  if (action.type === "complete_task") {
+    const { task, next } = completeTaskInList(list, action.targetId, validIsoDate(today) || action.patch.completedAt);
+    return { ok: true, record: task, ...(next ? { next } : {}) };
   }
   list[index] = { ...list[index], ...action.patch };
   return { ok: true, record: list[index] };

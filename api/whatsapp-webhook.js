@@ -85,7 +85,8 @@ const { META_GRAPH_VERSION } = require("./_lib/metaGraph");
 const { geminiAllowedForPersonalText } = require("./_lib/geminiFetch");
 const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, learnedCategoryId } = require("./_lib/financeCategories");
 const { converse, detectSmallTalk, buildSmallTalkReply, greetingLine, firstName, brazilNow } = require("./_lib/pulsinhoBrain");
-const { applyActionToState, serializeAction, normalizeAction } = require("./_lib/pulsinhoActions");
+const { applyActionToState, serializeAction, normalizeAction, formatWhen } = require("./_lib/pulsinhoActions");
+const { completeTaskInList } = require("./_lib/taskRecurrence");
 const { mentionsPriority, parsePriorityReply, twinWithOtherPriority, taskSeriesMembers, priorityLabel } = require("./_lib/taskPriority");
 const { cleanNickname, parseNicknameCommand, parseNicknameReply, callName, nicknameAlts } = require("./_lib/nickname");
 const { TONES, TONE_ORDER, EXAMPLE_INTRO, toneOf, parseToneCommand, toneMenuText } = require("./_lib/pulsinhoTone");
@@ -792,7 +793,7 @@ async function applyPendingAssistantActions(fb, uid, pending) {
   return withUserData(fb, uid, (state) => {
     const done = Array.isArray(spaceDone) ? [...spaceDone] : [];
     for (const action of actions.filter((item) => !toSpace.includes(item))) {
-      const result = applyActionToState(state, action);
+      const result = applyActionToState(state, action, { today: userClock(state.timeZone).today });
       if (result.ok) done.push({ type: action.type, title: action.targetTitle || action.record?.title || action.record?.description || "", summary: action.summary });
     }
     state.whatsappPendingAssistantAction = null;
@@ -1607,15 +1608,16 @@ async function applyTaskActionFromWhatsApp(fb, uid, raw, { categories, rawMessag
   }, `task_${raw.type}`);
 }
 
-async function completeTaskByQuery(fb, uid, query, todayIso) {
+async function completeTaskByQuery(fb, uid, query) {
   return withUserData(fb, uid, (state) => {
     const tasks = Array.isArray(state.tasks) ? state.tasks : [];
     const open = tasks.filter((t) => t.status !== "Concluida" && t.status !== "Cancelada");
     const match = findBestMatch(query, open, "title");
     if (!match) return undefined;
-    const idx = tasks.findIndex((t) => t.id === match.id);
-    tasks[idx] = { ...tasks[idx], status: "Concluida", completedAt: todayIso };
-    return tasks[idx];
+    // A data é a de quem usa, e tarefa que repete já deixa a próxima criada.
+    const { today } = userClock(state.timeZone);
+    const { task, next } = completeTaskInList(tasks, match.id, today);
+    return { ...task, nextWhen: next ? formatWhen(next.dueDate, next.dueTime, today) : "" };
   }, "complete_task");
 }
 
@@ -2075,7 +2077,7 @@ async function handleBrainMessage({ fb, uid, phone, rawText, history, categories
     const applyAll = (list) => (s) => {
       const out = [];
       for (const action of list) {
-        const outcome = applyActionToState(s, action);
+        const outcome = applyActionToState(s, action, { today: userClock(s.timeZone).today });
         if (outcome.ok) out.push({ type: action.type, summary: action.summary, record: outcome.record || null });
       }
       return out.length ? out : undefined;
@@ -3037,10 +3039,10 @@ module.exports = async (req, res) => {
           const created = `✅ 📋 Tarefa criada: "${task.title}"${task.dueDate ? `, vence em ${formatDateBr(task.dueDate)}` : ""}${task.dueTime ? ` às ${task.dueTime} (lembrete ${task.reminder === 0 ? "na hora" : `${task.reminder} min antes`})` : ""}${task.priority === "Alta" ? " 🔴 prioridade alta" : ""}.${!task.dueDate ? " Defina a data no Planner para receber um lembrete." : !task.dueTime ? " Defina um horário no Planner para receber um aviso com antecedência." : ""}`;
           if (!(await followUpCreatedTask(fb, uid, fromPhone, task, rawText, created))) await sendWhatsAppMessage(fromPhone, created);
         } else if (action === "complete") {
-          const task = await completeTaskByQuery(fb, uid, result.task.query, today);
+          const task = await completeTaskByQuery(fb, uid, result.task.query);
           await sendWhatsAppMessage(
             fromPhone,
-            task ? `✅ Concluí: "${task.title}". Mandou bem! 🎉` : `Não achei nenhuma tarefa parecida com "${result.task.query}" 🤔`
+            task ? `✅ Concluí: "${task.title}". Mandou bem! 🎉${task.nextWhen ? `\n🔁 A próxima fica para ${task.nextWhen}.` : ""}` : `Não achei nenhuma tarefa parecida com "${result.task.query}" 🤔`
           );
         } else {
           const deletion = await deleteTaskByQuery(fb, uid, result.task.query);
