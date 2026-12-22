@@ -14,6 +14,7 @@ import { bioAvailable, bioErrorMessage, bioLabel, createBio, forgetBio, readBioS
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
 import { createPlanCheckout } from "./plan-checkout.js?v=3";
 import { createTrialNotice } from "./trial-notice.js?v=1";
+import { daySkyHtml, moveSky, skyAt, skyTitle } from "./day-sky.js?v=1";
 import {
   onAuthStateChanged,
   signOut,
@@ -36,16 +37,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=125";
+} from "./app/profile.js?v=126";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=125";
+} from "./app/xlsx-export.js?v=126";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=125";
-import { normalizeMoneyWords } from "./app/money-words.js?v=125";
+} from "./app/recurring.js?v=126";
+import { normalizeMoneyWords } from "./app/money-words.js?v=126";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -8040,6 +8041,31 @@ function refreshAppBadge(snapshot = bdAgendaSnapshot()) {
   updateAppBadge(counts.overdue + (counts.tasksTotal - counts.tasksDone) + lateBills);
 }
 
+// Com o dia de hoje vazio, o que vem depois: conta vencida primeiro, senão o
+// compromisso, tarefa ou conta mais próximo dos próximos 30 dias.
+let bdEmptyDayKey = "";
+function bdNextUp() {
+  const limit = offsetDate(30);
+  const ahead = (date) => Boolean(date) && date > todayIso && date <= limit;
+  const bills = finUpcomingItems();
+  const late = bills.find((item) => item.late && item.type === "despesa");
+  const list = late ? [] : [
+    ...state.events.filter((e) => e && ahead(e.date)).map((e) => ({ kind: "event", date: e.date, time: e.time || "", title: e.title })),
+    ...state.tasks.filter((t) => t && ahead(t.dueDate) && t.status !== "Concluida" && t.status !== "Cancelada").map((t) => ({ kind: "task", date: t.dueDate, time: t.dueTime || "", title: t.title })),
+    ...bills.filter((item) => !item.late && ahead(item.date)).map((item) => ({ kind: item.type === "receita" ? "income" : "bill", date: item.date, time: "", title: item.description })),
+  ].sort((a, b) => a.date.localeCompare(b.date) || (a.time || "99").localeCompare(b.time || "99"));
+  const item = late ? { kind: "bill", date: late.date, time: "", title: late.description } : list[0];
+  if (!item) return null;
+  const days = plannerDaysBetween(todayIso, item.date);
+  const day = days === 1 ? "Amanhã" : days < 7 ? new Date(`${item.date}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "").replace(/^./, (c) => c.toUpperCase()) : bdShortDate(item.date);
+  const look = { event: ["calendar", "blue", "Próximo compromisso"], task: ["task-check", "violet", "Próxima tarefa"], bill: ["receipt", "amber", "Próxima conta"], income: ["coin", "green", "Próxima entrada"] }[item.kind];
+  return {
+    icon: look[0], tone: late ? "red" : look[1], label: late ? "Conta vencida" : look[2], late: Boolean(late),
+    title: item.title || "Sem título", date: item.date, view: item.kind === "event" || item.kind === "task" ? "planner" : "finances",
+    when: late ? `Há ${-days} ${days === -1 ? "dia" : "dias"}` : item.time ? `${day}, ${item.time}` : day,
+  };
+}
+
 function renderBoardsToday() {
   const host = document.querySelector("#bdToday");
   if (!host) return;
@@ -8060,10 +8086,22 @@ function renderBoardsToday() {
     summary.innerHTML = items.length ? chips.join("") : "";
   }
   if (!items.length) {
+    const sky = skyAt();
+    const next = bdNextUp();
+    // Sem mudança desde a última vez: só o sol anda, a cena não recomeça.
+    const key = JSON.stringify([sky.phase, next]);
+    const scene = host.querySelector(".bd-sky");
+    if (scene && bdEmptyDayKey === key) { moveSky(scene, sky); return; }
+    bdEmptyDayKey = key;
     host.innerHTML = `<li class="bd-agenda-empty">
-      <span class="bd-agenda-empty-art" aria-hidden="true">${bdIcon("sun")}<i></i><i></i><i></i></span>
-      <strong>Dia livre por aqui</strong>
+      ${daySkyHtml(sky)}
+      <strong>${skyTitle(sky)}</strong>
       <small>Nenhum compromisso, tarefa ou conta para hoje.</small>
+      ${next ? `<button type="button" class="bd-agenda-next${next.late ? " is-late" : ""}" data-agenda-view="${next.view}"${next.view === "planner" ? ` data-agenda-focus="date" data-agenda-date="${next.date}"` : ""}>
+        <span class="bd-li-ico tone-${next.tone}">${bdIcon(next.icon)}</span>
+        <span class="bd-agenda-next-main"><small>${next.label}</small><strong>${escapeHtml(next.title)}</strong></span>
+        <b>${next.when}</b>
+      </button>` : ""}
       <span class="bd-agenda-empty-actions">
         <button type="button" class="bd-chip-btn" data-agenda-add="event">${bdIcon("calendar")}Compromisso</button>
         <button type="button" class="bd-chip-btn" data-agenda-add="task">${bdIcon("task-check")}Tarefa</button>
@@ -8096,10 +8134,16 @@ function bindBoardsToday() {
     if (view === "planner") {
       if (target.dataset.agendaFocus === "tasks") setPlannerTab("list");
       if (target.dataset.agendaFocus === "agenda") { plannerDayDate = todayIso; setPlannerTab("day"); }
+      if (target.dataset.agendaFocus === "date") { plannerDayDate = target.dataset.agendaDate; setPlannerTab("day"); }
     }
     if (view === "finances") setFinBoardTab("automacao");
   };
   const onClick = (event) => {
+    const sky = event.target.closest(".bd-sky");
+    if (sky && !sky.classList.contains("is-hop")) {
+      sky.classList.add("is-hop");
+      setTimeout(() => sky.classList.remove("is-hop"), 1100);
+    }
     const target = event.target.closest("[data-agenda-view], [data-agenda-add]");
     if (target) go(target);
   };
