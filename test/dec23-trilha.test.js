@@ -103,7 +103,7 @@ test("Início: concluir na própria lista, com desfazer, sem botão dentro de bo
   assert.match(app, /updateTaskStatus\(id, status, \{ home: true \}\);/);
   assert.match(app, /actionLabel: "Desfazer", onAction: \(\) => \{\s*if \(state\.tasks\.find/);
   assert.match(app, /t\.status === "Concluida" && t\.completedAt === todayIso/, "atrasada concluída hoje continua na lista");
-  assert.match(app, /item\.repeatOf === task\.id\)\) return;/, "reabrir e concluir de novo não duplica a próxima");
+  assert.match(app, /item\.repeatOf === task\.id\)\) return "";/, "reabrir e concluir de novo não duplica a próxima");
   assert.match(read("src/index.html"), /id="bdTrail" hidden/);
 });
 

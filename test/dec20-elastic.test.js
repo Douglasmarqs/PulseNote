@@ -22,7 +22,7 @@ test("arquivos novos ligados no app e guardados pelo service worker", () => {
   assert.match(html, /motion-elastic\.js\?v=\d+" defer/);
   assert.match(sw, /"\/src\/motion-elastic\.js"/);
   assert.match(sw, /"\/src\/motion-elastic\.css"/);
-  assert.match(sw, /const CACHE_NAME = "pulsenote-v149";/);
+  assert.match(sw, /const CACHE_NAME = "pulsenote-v150";/);
 });
 
 test("mola igual à do painel e movimento reduzido respeitado", () => {

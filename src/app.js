@@ -40,16 +40,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=126";
+} from "./app/profile.js?v=127";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=126";
+} from "./app/xlsx-export.js?v=127";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=126";
-import { normalizeMoneyWords } from "./app/money-words.js?v=126";
+} from "./app/recurring.js?v=127";
+import { normalizeMoneyWords } from "./app/money-words.js?v=127";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -5160,9 +5160,12 @@ function applyPulsinhoAction(action) {
       ? { ...list[index], skips: applyHabitSkip(habit, action.habitOp), updatedAt: new Date().toISOString() }
       : { ...list[index], log: applyHabitCheck(habit, action.habitOp), updatedAt: new Date().toISOString() };
   } else list[index] = { ...list[index], ...(action.patch || {}) };
+  // Concluir uma tarefa que repete cria a próxima; "Desfazer" a retira.
+  const nextId = action.type === "complete_task" && before.recurrence && before.status !== "Concluida" ? spawnNextRecurringTask(before) : "";
   return {
     summary: action.summary,
     undo: () => {
+      if (nextId) state[key] = state[key].filter((item) => item.id !== nextId || item.status !== "Pendente");
       const position = state[key].findIndex((item) => item.id === before.id);
       if (position >= 0) state[key][position] = before;
     },
@@ -14744,14 +14747,15 @@ function nextRecurringDate(task) {
 
 function spawnNextRecurringTask(task) {
   // Reaberta e concluída de novo: a próxima já existe, não cria outra.
-  if (state.tasks.some((item) => item.repeatOf === task.id)) return;
+  if (state.tasks.some((item) => item.repeatOf === task.id)) return "";
   const dueDate = nextRecurringDate(task);
-  if (!dueDate) return;
+  if (!dueDate) return "";
   const newTask = createTask(task.title, "Pendente", task.priority, dueDate, "", task.dueTime || "", task.reminder ?? 15);
   newTask.recurrence = task.recurrence;
   newTask.repeatOf = task.id;
   newTask.subtasks = (task.subtasks || []).map((s) => ({ ...s, id: crypto.randomUUID(), done: false }));
   state.tasks.unshift(newTask);
+  return newTask.id;
 }
 
 // Alterna a recorrência de uma tarefa entre nenhuma → diária → semanal →

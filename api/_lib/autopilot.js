@@ -1,4 +1,5 @@
 const crypto = require("node:crypto");
+const { completeTaskInList } = require("./taskRecurrence");
 
 const DEFAULT_TIME_ZONE = "America/Sao_Paulo";
 const MAX_SUGGESTIONS_PER_KIND = 3;
@@ -305,10 +306,10 @@ function applySuggestionAction(state, suggestionItem, action, now = new Date()) 
     const tasks = asArray(state.tasks);
     const task = tasks.find((item) => item.id === suggestionItem.target.id);
     if (!task || !isOpen(task)) throw Object.assign(new Error("stale_suggestion"), { status: 409 });
-    const next = action === "complete_task"
-      ? { ...task, status: "Concluida", completedAt: today }
-      : { ...task, dueDate: addCalendarDays(today, 1) };
-    patch.tasks = tasks.map((item) => item.id === task.id ? next : item);
+    if (action === "complete_task") {
+      patch.tasks = [...tasks];
+      completeTaskInList(patch.tasks, task.id, today);
+    } else patch.tasks = tasks.map((item) => item.id === task.id ? { ...task, dueDate: addCalendarDays(today, 1) } : item);
     result = { type: "task", id: task.id, title: asText(task.title), message: action === "complete_task" ? "Tarefa concluída." : "Tarefa reagendada para amanhã." };
   } else if (action === "mark_checklist_item" || action === "convert_note_to_task") {
     const notes = asArray(state.notes);
