@@ -9,7 +9,8 @@ import { deleteAccountDataAndIdentity } from "./account-deletion.mjs";
 import { cloneState, cloneBases, changedStateKeys, mergeDirtyState } from "./state-sync.js?v=2";
 import * as NoteVault from "./note-vault.js?v=1";
 import { TONES as PULSINHO_TONES, TONE_ORDER as PULSINHO_TONE_ORDER, EXAMPLE_INTRO as PULSINHO_TONE_INTRO, normalizeTone as normalizePulsinhoTone, greetingLine as pulsinhoGreetingLine, INTRO_LEAD as PULSINHO_INTRO_LEAD, parseNicknameAlts, NICK_ALTS_MAX } from "./pulsinho-tone.js?v=2";
-import { askVaultPassword, vaultMenu, confirmVaultReset, closeVaultSheet, padlockSvg } from "./note-vault-ui.js?v=1";
+import { askVaultPassword, askVaultBio, vaultMenu, confirmVaultReset, closeVaultSheet, padlockSvg } from "./note-vault-ui.js?v=2";
+import { bioAvailable, bioErrorMessage, bioLabel, createBio, forgetBio, readBioSecret } from "./note-vault-bio.js?v=1";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
 import { createPlanCheckout } from "./plan-checkout.js?v=3";
 import { createTrialNotice } from "./trial-notice.js?v=1";
@@ -35,16 +36,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=124";
+} from "./app/profile.js?v=125";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=124";
+} from "./app/xlsx-export.js?v=125";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=124";
-import { normalizeMoneyWords } from "./app/money-words.js?v=124";
+} from "./app/recurring.js?v=125";
+import { normalizeMoneyWords } from "./app/money-words.js?v=125";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -403,118 +404,103 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") vaultHiddenAt = 0;
 });
 
-// ── Face ID / digital neste aparelho (WebAuthn com PRF) ─────────────
+// ── Desbloqueio do aparelho: Face ID, digital ou senha do celular ────
+// (note-vault-bio.js). O registro vale só neste aparelho e nesta conta.
 function vaultBioKey() { return currentUser ? `pulsenote:vault-bio:${currentUser.uid}` : null; }
+function vaultBioOffKey() { return currentUser ? `pulsenote:vault-bio-off:${currentUser.uid}` : null; }
 function vaultBioRecord() {
-  try { const raw = localStorage.getItem(vaultBioKey()); return raw ? JSON.parse(raw) : null; } catch { return null; }
-}
-function vaultBioLabel() {
-  const ua = navigator.userAgent || "";
-  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "Usar Face ID";
-  if (/Mac OS X/.test(ua)) return "Usar Touch ID";
-  if (/Android/.test(ua)) return "Usar digital ou rosto";
-  if (/Windows/.test(ua)) return "Usar Windows Hello";
-  return "Usar biometria do aparelho";
-}
-async function vaultBioAvailable() {
   try {
-    if (!window.PublicKeyCredential || !window.isSecureContext) return false;
-    return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-  } catch { return false; }
+    const record = JSON.parse(localStorage.getItem(vaultBioKey()) || "null");
+    // Senha recriada em outro aparelho ("Esqueci a senha"): a cópia daqui é
+    // da chave antiga e cifraria as notas com uma chave que ninguém abre.
+    if (record?.vault && record.vault !== state.noteVault?.createdAt) return null;
+    return record?.id && record.box ? record : null;
+  } catch { return null; }
 }
-const b64u = {
-  enc(bytes) { let s = ""; new Uint8Array(bytes).forEach((b) => { s += String.fromCharCode(b); }); return btoa(s); },
-  dec(text) { const bin = atob(text); return Uint8Array.from(bin, (c) => c.charCodeAt(0)); },
-};
-async function vaultBioSecret(credentialId, salt) {
-  const assertion = await navigator.credentials.get({ publicKey: {
-    challenge: crypto.getRandomValues(new Uint8Array(32)),
-    rpId: location.hostname,
-    allowCredentials: [{ type: "public-key", id: credentialId }],
-    userVerification: "required",
-    timeout: 60000,
-    extensions: { prf: { eval: { first: salt } } },
-  } });
-  const secret = assertion?.getClientExtensionResults?.()?.prf?.results?.first;
-  if (!secret) throw new Error("Este aparelho não liberou a biometria para as notas.");
-  return new Uint8Array(secret);
+function clearVaultBio() {
+  const record = vaultBioRecord();
+  try { localStorage.removeItem(vaultBioKey()); } catch { /* sem armazenamento */ }
+  if (record) forgetBio(record);
 }
+function setVaultBioOff(off) {
+  try { if (off) localStorage.setItem(vaultBioOffKey(), "1"); else localStorage.removeItem(vaultBioOffKey()); } catch { /* sem armazenamento */ }
+}
+function vaultBioOff() { try { return localStorage.getItem(vaultBioOffKey()) === "1"; } catch { return false; } }
+
 async function enrollVaultBio() {
-  if (!vaultOpened) throw new Error("Destranque as notas primeiro.");
-  const salt = crypto.getRandomValues(new Uint8Array(32));
-  const credential = await navigator.credentials.create({ publicKey: {
-    rp: { name: "PulseNote", id: location.hostname },
-    user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "Notas trancadas", displayName: "Notas trancadas" },
-    challenge: crypto.getRandomValues(new Uint8Array(32)),
-    pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
-    authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },
-    timeout: 60000,
-    extensions: { prf: { eval: { first: salt } } },
-  } });
-  const ext = credential?.getClientExtensionResults?.()?.prf;
-  if (!ext || ext.enabled === false) throw new Error("Este aparelho ainda não permite usar a biometria nas notas. Use a senha.");
-  const rawId = new Uint8Array(credential.rawId);
-  const secret = ext.results?.first ? new Uint8Array(ext.results.first) : await vaultBioSecret(rawId, salt);
-  const box = await NoteVault.sealKeyForDevice(vaultOpened, secret);
-  localStorage.setItem(vaultBioKey(), JSON.stringify({ id: b64u.enc(rawId), salt: b64u.enc(salt), box, vault: state.noteVault?.createdAt || "" }));
+  const opened = vaultOpened;
+  if (!opened) throw Object.assign(new Error("Destranque as notas primeiro."), { code: "locked" });
+  const { record, secret } = await createBio();
+  const box = await NoteVault.sealKeyForDevice(opened, secret);
+  localStorage.setItem(vaultBioKey(), JSON.stringify({ ...record, box, vault: state.noteVault?.createdAt || "" }));
+  setVaultBioOff(false);
 }
 async function openVaultWithBio() {
   const record = vaultBioRecord();
-  if (!record) throw new Error("A biometria não está ligada neste aparelho.");
+  if (!record) throw new Error("O desbloqueio do aparelho não está ligado aqui. Use a senha das notas.");
   let secret;
-  try { secret = await vaultBioSecret(b64u.dec(record.id), b64u.dec(record.salt)); }
-  catch (error) { throw new Error(error?.name === "NotAllowedError" ? "" : (error?.message || "")); }
+  try {
+    secret = await readBioSecret(record, { onPick: () => { try { localStorage.setItem(vaultBioKey(), JSON.stringify({ ...record, pick: true })); } catch { /* só repete na próxima */ } } });
+  } catch (error) { throw new Error(bioErrorMessage(error)); }
   try { vaultOpened = await NoteVault.openKeyForDevice(record.box, secret); }
   catch {
-    localStorage.removeItem(vaultBioKey());
-    throw new Error("A biometria deste aparelho ficou desatualizada. Entre com a senha e ligue de novo.");
+    clearVaultBio();
+    throw new Error("O desbloqueio deste aparelho ficou desatualizado. Entre com a senha e ative de novo.");
   }
   await decryptLockedNotes();
   armVaultAutoLock();
 }
+// Oferece ligar o desbloqueio do aparelho depois de usar a senha. O toque
+// em "Ativar" é novo de propósito: o iPhone só abre o Face ID a partir de um
+// toque recente. "Agora não" não volta a perguntar (fica em Senha das notas).
+async function offerVaultBio({ force = false } = {}) {
+  if (!vaultOpened || vaultBioRecord() || (!force && vaultBioOff()) || !(await bioAvailable())) return;
+  const on = await askVaultBio({
+    label: bioLabel(),
+    onEnable: async () => {
+      try { await enrollVaultBio(); } catch (error) { throw new Error(bioErrorMessage(error, { creating: true })); }
+    },
+  });
+  if (on) showToast("Pronto! Da próxima vez, é só usar o desbloqueio do aparelho.");
+  else setVaultBioOff(true);
+}
 
-// Pede a senha (ou biometria) e destranca. true = destrancado.
-async function promptUnlockVault({ noteTitle = "" } = {}) {
+// Pede a senha (ou o desbloqueio do aparelho) e destranca. true = destrancado.
+async function promptUnlockVault({ noteTitle = "", forceOffer = false } = {}) {
   if (vaultOpened) return true;
   if (!vaultExists()) return false;
-  const bioOn = Boolean(vaultBioRecord()) && await vaultBioAvailable();
+  const bioOn = Boolean(vaultBioRecord()) && await bioAvailable();
   const ok = await askVaultPassword({
     mode: "unlock",
     noteTitle,
     hint: state.noteVault?.hint || "",
-    bio: bioOn ? { label: vaultBioLabel(), auto: true, onUse: openVaultWithBio } : null,
+    bio: bioOn ? { label: bioLabel(), auto: true, onUse: openVaultWithBio } : null,
     onPassword: ({ password }) => openVaultWithPassword(password),
   });
   if (ok) {
     afterVaultNotesChanged();
     // O texto das notas aparece se decifrando (motion-elastic.js).
     if (vaultOpened) document.dispatchEvent(new CustomEvent("pn:vault-open"));
+    // Entrou com a senha num aparelho sem o desbloqueio ligado: oferece.
+    await offerVaultBio({ force: forceOffer });
   }
   return Boolean(ok && vaultOpened);
 }
 
 // Cria a senha na primeira vez que alguém tranca uma nota.
 async function promptCreateVault() {
-  const bioCan = await vaultBioAvailable();
-  let wantsBio = false;
   const ok = await askVaultPassword({
     mode: "create",
-    bioOffer: bioCan ? { label: `${vaultBioLabel()} para destrancar` } : null,
-    onPassword: async ({ password, confirm, hint, biometric }) => {
+    onPassword: async ({ password, confirm, hint }) => {
       const problem = NoteVault.passwordProblem(password, confirm);
       if (problem) throw Object.assign(new Error(problem), { field: problem.includes("iguais") ? "pnVaultPw2" : "pnVaultPw" });
       const { vault, opened } = await NoteVault.createVault(password, { hint });
       state.noteVault = vault;
       vaultOpened = opened;
-      wantsBio = biometric;
       saveState();
       armVaultAutoLock();
     },
   });
-  if (ok && wantsBio) {
-    try { await enrollVaultBio(); showToast(`${vaultBioLabel().replace(/^Usar /, "")} ligado para as notas.`); }
-    catch (error) { if (error?.message && error.name !== "NotAllowedError") showToast(error.message); }
-  }
   return Boolean(ok && vaultOpened);
 }
 
@@ -523,7 +509,8 @@ async function lockNote(id) {
   const current = state.notes.find((note) => note.id === id);
   if (!current || current.locked) return;
   if (current.draft) { showToast("Escreva algo e conclua a nota antes de trancar."); return; }
-  if (!vaultExists()) { if (!(await promptCreateVault())) return; }
+  const creating = !vaultExists();
+  if (creating) { if (!(await promptCreateVault())) return; }
   else if (!vaultOpened && !(await promptUnlockVault())) return;
   if (ndCurrentNoteId === id) flushNoteDetailSave({ persist: "idle" });
   const note = state.notes.find((item) => item.id === id);
@@ -535,6 +522,8 @@ async function lockNote(id) {
   renderNotes();
   if (ndCurrentNoteId === id) renderNoteDetailMeta(state.notes.find((item) => item.id === id));
   updateVaultChrome();
+  // Só depois de a nota já estar trancada e salva.
+  if (creating) await offerVaultBio({ force: true });
   showToast("Nota trancada. Ela some da tela quando as notas trancarem.", { actionLabel: "Trancar agora", onAction: () => lockVaultNow() });
 }
 
@@ -563,24 +552,21 @@ async function openVaultSettings() {
     await confirmAction({ title: "Nenhuma senha criada", message: "Abra uma nota e toque em ⋮ › Trancar nota para criar a senha das notas.", confirmLabel: "Entendi", cancelLabel: "Fechar", danger: false });
     return;
   }
-  const bioCan = await vaultBioAvailable();
+  const bioCan = await bioAvailable();
   const bioOn = Boolean(vaultBioRecord());
   const actions = [];
   if (vaultOpened) actions.push({ id: "lock", icon: "lock", label: "Trancar agora", detail: "Esconde o conteúdo de todas as notas trancadas" });
   else actions.push({ id: "unlock", icon: "key", label: "Destrancar notas", detail: "Mostra o conteúdo até você trancar de novo" });
-  if (bioCan) actions.push({ id: "bio", icon: "smile", label: vaultBioLabel(), detail: "Só neste aparelho", toggle: bioOn });
+  if (bioCan) actions.push({ id: "bio", icon: "faceid", label: "Desbloqueio do aparelho", detail: bioLabel().replace(/^./, (c) => c.toUpperCase()), toggle: bioOn });
   actions.push({ id: "change", icon: "pencil", label: "Alterar senha", detail: state.noteVault?.hint ? "Dica salva" : "" });
   actions.push({ id: "forgot", icon: "alert", label: "Esqueci a senha", danger: true });
   const choice = await vaultMenu({ unlocked: Boolean(vaultOpened), lockedCount: lockedNoteCount(), actions });
   if (choice === "lock") await lockVaultNow();
   else if (choice === "unlock") await promptUnlockVault();
   else if (choice === "bio") {
-    if (bioOn) { localStorage.removeItem(vaultBioKey()); showToast("Biometria desligada neste aparelho."); }
-    else {
-      if (!vaultOpened && !(await promptUnlockVault())) return;
-      try { await enrollVaultBio(); showToast("Biometria ligada para as notas neste aparelho."); }
-      catch (error) { if (error?.message && error.name !== "NotAllowedError") showToast(error.message); }
-    }
+    if (bioOn) { clearVaultBio(); setVaultBioOff(true); showToast("Desligado neste aparelho. As notas abrem só com a senha."); }
+    else if (!vaultOpened) await promptUnlockVault({ forceOffer: true });
+    else await offerVaultBio({ force: true });
   } else if (choice === "change") {
     await askVaultPassword({
       mode: "change",
@@ -602,8 +588,8 @@ async function openVaultSettings() {
     await lockVaultNow({ quiet: true });
     if (ndCurrentNoteId && state.notes.find((n) => n.id === ndCurrentNoteId)?.locked) closeNoteDetailUI();
     state.notes = state.notes.filter((note) => !note.locked);
+    clearVaultBio();
     delete state.noteVault;
-    try { localStorage.removeItem(vaultBioKey()); } catch { /* sem armazenamento */ }
     saveState();
     renderNotes();
     updateVaultChrome();
@@ -3159,6 +3145,8 @@ function bindSettingsView() {
         localStorage.removeItem(`${BASE_STORAGE_KEY}:${account.uid}`);
         localStorage.removeItem(`${BASE_STORAGE_KEY}:pending:${account.uid}`);
         localStorage.removeItem(`pulsenote-pulsinho-thread:${account.uid}`);
+        localStorage.removeItem(`pulsenote:vault-bio:${account.uid}`);
+        localStorage.removeItem(`pulsenote:vault-bio-off:${account.uid}`);
       } catch { /* a conta já foi removida; a navegação prossegue */ }
       window.location.replace("/login");
     } catch (err) {

@@ -151,5 +151,5 @@ test("celular: margem entre cadeado e + não vale quando a grade já tem folga",
   const css = read("src/note-vault.css");
   const mobile = css.slice(css.indexOf("@media (max-width: 760px)"));
   assert.match(mobile, /\.bn-lib-head \.bn-vault-btn \+ \.bn-new-note \{ margin-left: 0; \}/);
-  assert.match(read("src/index.html"), /note-vault\.css\?v=3/);
+  assert.match(read("src/index.html"), /note-vault\.css\?v=4/);
 });
