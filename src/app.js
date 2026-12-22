@@ -35,16 +35,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=123";
+} from "./app/profile.js?v=124";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=123";
+} from "./app/xlsx-export.js?v=124";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=123";
-import { normalizeMoneyWords } from "./app/money-words.js?v=123";
+} from "./app/recurring.js?v=124";
+import { normalizeMoneyWords } from "./app/money-words.js?v=124";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -12546,9 +12546,26 @@ function noteColorIsVivid(value) {
   return Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) >= 48;
 }
 
+// Cor de texto que vale guardar: viva E clara o bastante para ler nos
+// temas escuros. Azul-marinho/vinho copiados do tema claro (ex.: "Brisa do
+// mar") passavam no teste de "viva" e o texto sumia no fundo escuro.
+function noteTextColorKept(value) {
+  const c = noteCssRgb(value);
+  return Boolean(c && c.a >= 0.6 && noteColorIsVivid(value) && Math.max(c.r, c.g, c.b) >= 140);
+}
+
+// Fundo só é guardado quando é o marca-texto (amarelo, bem visível). O
+// Safari às vezes grava um fundo vermelho/translúcido ao aplicar cor; com
+// a regra de texto escuro sobre o marca-texto, o trecho ficava ilegível.
+function noteHighlightBgKept(value) {
+  const c = noteCssRgb(value);
+  return Boolean(c && c.a >= 0.35 && c.r > 200 && c.g > 170 && c.b < 170);
+}
+
 function noteStyleValueKept(prop, value) {
   if (!value) return false;
-  if (prop === "color" || prop === "backgroundColor") return noteColorIsVivid(value);
+  if (prop === "color") return noteTextColorKept(value);
+  if (prop === "backgroundColor") return noteHighlightBgKept(value);
   if (prop === "textDecorationLine") return value !== "none";
   return true;
 }
@@ -12858,6 +12875,82 @@ function noteUnhighlight(editor, texts) {
       wrap.appendChild(text);
     });
   });
+}
+
+// Tirar a cor do texto (tocar de novo na cor que já está marcada).
+const noteIsColoredEl = (el) => Boolean(el && el.nodeType === Node.ELEMENT_NODE && (el.style?.color || (el.tagName === "FONT" && el.getAttribute("color"))));
+function noteWithoutColor(el) {
+  const copy = el.cloneNode(false);
+  copy.style?.removeProperty("color");
+  if (copy.tagName === "FONT") copy.removeAttribute("color");
+  if (copy.getAttribute("style") === "") copy.removeAttribute("style");
+  return (copy.tagName === "SPAN" || copy.tagName === "FONT") && !copy.attributes.length ? null : copy;
+}
+function noteRemoveColor(editor) {
+  const sel = window.getSelection();
+  const range = noteSelectionIn(editor);
+  if (!range) return;
+  if (range.collapsed) {
+    // Cursor parado: o que vier depois do cursor sai sem cor (o trecho já
+    // escrito antes continua colorido, igual ao marca-texto).
+    let holder = null;
+    for (let el = noteClosest(range.startContainer, editor, noteIsColoredEl); el; el = noteClosest(el.parentNode, editor, noteIsColoredEl)) holder = el;
+    const zw = document.createTextNode(NOTE_ZWSP);
+    if (holder) {
+      const tailRange = document.createRange();
+      tailRange.setStart(range.startContainer, range.startOffset);
+      tailRange.setEnd(holder, holder.childNodes.length);
+      const tail = tailRange.extractContents();
+      const plain = noteWithoutColor(holder);
+      if (plain) { plain.appendChild(zw); holder.after(plain); } else holder.after(zw);
+      if (tail.textContent.replace(new RegExp(NOTE_ZWSP, "g"), "").length) {
+        const rest = holder.cloneNode(false);
+        rest.appendChild(tail);
+        (plain || zw).after(rest);
+      }
+      if (!holder.textContent.replace(new RegExp(NOTE_ZWSP, "g"), "").length) holder.remove();
+    } else {
+      range.insertNode(zw);
+    }
+    notePending = null;
+    const caret = document.createRange();
+    caret.setStart(zw, 1);
+    caret.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(caret);
+    notePending = { editor, offset: noteCaretOffset(editor, caret), values: { color: "" } };
+    return;
+  }
+  noteSplitRange(range);
+  const texts = noteTextNodesIn(range, editor);
+  if (!texts.length) return;
+  const selected = new Set(texts);
+  const holders = new Set();
+  texts.forEach((text) => {
+    for (let el = noteClosest(text, editor, noteIsColoredEl); el; el = noteClosest(el.parentNode, editor, noteIsColoredEl)) holders.add(el);
+  });
+  holders.forEach((holder) => {
+    if (!holder.isConnected) return;
+    const inner = [];
+    const walker = document.createTreeWalker(holder, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) inner.push(node);
+    const colored = holder.cloneNode(false);
+    const plain = noteWithoutColor(holder);
+    holder.replaceWith(...holder.childNodes);
+    inner.forEach((text) => {
+      if (!text.textContent.replace(new RegExp(NOTE_ZWSP, "g"), "").length) return;
+      const wrap = selected.has(text) ? plain?.cloneNode(false) : colored.cloneNode(false);
+      if (!wrap) return;
+      text.before(wrap);
+      wrap.appendChild(text);
+    });
+  });
+  notePending = null;
+  const after = document.createRange();
+  after.setStart(texts[0], 0);
+  after.setEnd(texts.at(-1), texts.at(-1).length);
+  sel.removeAllRanges();
+  sel.addRange(after);
 }
 
 let notePending = null;
@@ -14128,7 +14221,10 @@ function bindNoteDetail() {
         });
       }
     } else if (swatch) {
-      noteApplyCommand(body, "color", swatch.dataset.ndColor);
+      // Tocar na cor que já está marcada tira a cor (seleção ou cursor).
+      const current = noteFormatState(body).color;
+      if (current && current === String(swatch.dataset.ndColor).toLowerCase()) noteRemoveColor(body);
+      else noteApplyCommand(body, "color", swatch.dataset.ndColor);
     } else if (cmd) {
       noteApplyCommand(body, cmd);
     }
