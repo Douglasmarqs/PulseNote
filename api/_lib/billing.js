@@ -7,7 +7,10 @@ const { publicPlan, sortPlans } = require("./plans");
 const { buildPixCode } = require("./pixCode");
 const { renewalRecord } = require("./renewals");
 
-const OFFICIAL_APP_URL = "https://pulse-note-5erj.vercel.app";
+const OFFICIAL_APP_URL = "https://pulsenote.com.br";
+// Endereço de antes do domínio próprio. Continua no ar para quem já tem o app
+// instalado por ele e para os webhooks (WhatsApp, Stripe e lembretes).
+const LEGACY_APP_URL = "https://pulse-note-5erj.vercel.app";
 
 function billingError(status, code) {
   const error = new Error(code);
@@ -26,6 +29,14 @@ function appBaseUrl() {
   } catch {
     throw billingError(500, "invalid_app_base_url");
   }
+}
+
+// Depois do pagamento a pessoa volta para o endereço de onde saiu: o login vale
+// por endereço, e voltar no outro pediria para entrar de novo. Só os dois
+// endereços do PulseNote são aceitos; qualquer outro volta para o oficial.
+function returnOrigin(req) {
+  const origin = String(req?.headers?.origin || "").trim();
+  return origin === OFFICIAL_APP_URL || origin === LEGACY_APP_URL ? origin : appBaseUrl();
 }
 
 function stripeConfigured() {
@@ -254,7 +265,7 @@ async function createBoletoCheckout(firebase, user, planId) {
   const ref = db.collection("adminCharges").doc();
   const now = new Date().toISOString();
   const customerId = await ensureCustomer(firebase, user);
-  const base = appBaseUrl();
+  const base = user.returnOrigin || appBaseUrl();
   const session = await stripeRequest("checkout/sessions", {
     mode: "payment",
     customer: customerId,
@@ -380,7 +391,7 @@ async function createChargeCheckout(firebase, user, chargeId) {
   const amount = Number(charge.amountCents);
   if (!Number.isSafeInteger(amount) || amount < 100) throw billingError(400, "invalid_charge_amount");
   const customerId = await ensureCustomer(firebase, user);
-  const base = appBaseUrl();
+  const base = user.returnOrigin || appBaseUrl();
   const session = await stripeRequest("checkout/sessions", {
     mode: "payment",
     customer: customerId,
@@ -455,7 +466,7 @@ async function createCheckout(firebase, user, planId, interval = "month") {
   const trialDays = Number.isInteger(plan.trialDays) && plan.trialDays > 0 && plan.trialDays <= 60
     && previous.provider !== "stripe" && !previous.providerSubscriptionId ? plan.trialDays : 0;
   const customerId = await ensureCustomer(firebase, user);
-  const base = appBaseUrl();
+  const base = user.returnOrigin || appBaseUrl();
   const session = await stripeRequest("checkout/sessions", {
     mode: "subscription",
     customer: customerId,
@@ -482,7 +493,7 @@ async function createPortal(firebase, user) {
   if (!customerId) throw billingError(404, "billing_customer_not_found");
   const session = await stripeRequest("billing_portal/sessions", {
     customer: customerId,
-    return_url: `${appBaseUrl()}/app`,
+    return_url: `${user.returnOrigin || appBaseUrl()}/app`,
   });
   return { url: session.url };
 }
@@ -587,7 +598,9 @@ async function readRawBody(req, maxBytes = 1024 * 1024) {
 
 module.exports = {
   OFFICIAL_APP_URL,
+  LEGACY_APP_URL,
   appBaseUrl,
+  returnOrigin,
   stripeConfigured,
   requireUser,
   publicBillingState,

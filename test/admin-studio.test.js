@@ -29,6 +29,7 @@ test("prévia local só liga com a flag em localhost ou prévia do projeto", () 
   assert.equal(PREVIEW({ hostname: "localhost", search: "" }), false);
   assert.equal(PREVIEW({ hostname: "pulsenote.app", search: "?designPreview=1" }), false);
   assert.equal(PREVIEW({ hostname: "pulse-note-5erj.vercel.app", search: "?designPreview=1" }), false);
+  assert.equal(PREVIEW({ hostname: "pulsenote.com.br", search: "?designPreview=1" }), false);
   assert.equal(PREVIEW({ hostname: "localhost.evil.com", search: "?designPreview=1" }), false);
 });
 
