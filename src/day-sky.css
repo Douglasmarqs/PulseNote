@@ -182,13 +182,14 @@ body:has(> .pn-vault) #pwaInstallBanner { visibility: hidden !important; }
 .sky-stops { position: absolute; inset: 0; z-index: 2; }
 .sky-stop { transition: transform .7s cubic-bezier(.3, .8, .3, 1); }
 .sky-stop svg { position: absolute; left: -8px; bottom: 0; width: 34px; height: 46px; overflow: visible; transform-origin: 8px 45px; }
-.sky-stop:not([data-quiet]) svg { animation: skyPlant .5s cubic-bezier(.2, 1.3, .4, 1) both; }
+.sky-stop[data-fresh] svg { animation: skyPlant .5s cubic-bezier(.2, 1.3, .4, 1) both; }
 .sky-pole { stroke: #fff; stroke-width: 2.4; stroke-linecap: round; }
 .sky-knob { fill: #fff; }
 .sky-cloth { fill: rgba(255, 255, 255, .62); transform: translateY(21px); transition: transform .55s cubic-bezier(.2, 1.4, .4, 1), fill .3s; }
 .sky-tick { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; stroke-dashoffset: 16; transition: stroke-dashoffset .3s .3s; }
 .sky-stop.is-now .sky-cloth { fill: #ffc53d; transform: translateY(11px); }
 .sky-stop.is-late .sky-cloth { fill: #ff6f5e; }
+.sky-stop.is-day .sky-cloth { fill: #7feaf0; transform: none; }
 .sky-stop.is-done .sky-cloth { fill: #35b56b; transform: none; }
 .sky-stop.is-done .sky-tick { stroke-dashoffset: 0; }
 .sky-stops .sky-stop:is(.is-soon, .is-hint) svg { animation: skyWave 1s ease-in-out infinite; }
@@ -200,7 +201,10 @@ body:has(> .pn-vault) #pwaInstallBanner { visibility: hidden !important; }
 .bd-sky-pulsinho .is-glad { display: none; fill: none; stroke: #10163f; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .is-look { transform: translateX(var(--look, 0px)); transition: transform .25s ease-out; }
 .sky-hold { transform-box: view-box; transform-origin: 4px 31px; }
-.bd-sky.is-joy:not(.has-shades) .is-glad { display: block; }
+.bd-sky.is-joy .is-glad { display: block; }
+/* Contente, ele levanta os óculos escuros. */
+.sky-shades { transition: transform .3s cubic-bezier(.2, 1.4, .4, 1); }
+.bd-sky.is-joy .sky-shades { transform: translateY(-12px) rotate(-3deg); }
 .bd-sky.is-joy .is-awake, .bd-sky.is-joy .is-asleep { display: none !important; }
 .bd-sky.is-walking .bd-sky-pulsinho { animation: skyStep .34s ease-in-out infinite; }
 .bd-sky.is-walking.is-left .bd-sky-pulsinho { animation-name: skyStepBack; }
@@ -221,6 +225,7 @@ body:has(> .pn-vault) #pwaInstallBanner { visibility: hidden !important; }
 .bd-agenda .bd-ag-check { justify-self: center; margin: 0; --pv-c: var(--bd-primary); }
 .bd-agenda .bd-ag-check.tone-amber { --pv-c: var(--bd-amber, #d98a00); }
 .bd-agenda .bd-ag-check.tone-red { --pv-c: var(--bd-red); }
+.bd-agenda .bd-ag-check:focus-visible { box-shadow: var(--bd-focus); }
 .bd-ag-open { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .bd-ag-open:focus-visible { outline: 0; }
 .bd-agenda .bd-ag:has(.bd-ag-open:focus-visible) { box-shadow: var(--bd-focus); }

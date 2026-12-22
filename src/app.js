@@ -8011,7 +8011,7 @@ function bdAgendaSnapshot() {
       kind: "bill", order: "3", icon: income ? "coin" : bdRecurringIcon(item), tone: income ? "green" : "amber",
       title: item.description, sub: income ? "Receita fixa · entra hoje" : "Conta fixa · vence hoje",
       trail: { text: `${income ? "+ " : ""}${formatCurrency(Number(item.amount) || 0)}`, cls: "amount" },
-      key: `bill:${item.id || item.description}`, view: "finances",
+      key: `bill:${item.id || item.description}`, income, view: "finances",
     });
   }
 
@@ -8137,6 +8137,7 @@ function bdToggleAgendaTask(id, button) {
   if (!task) return;
   const done = task.status === "Concluida";
   const row = button.closest(".bd-ag");
+  bdAgendaHtml = ""; // a linha muda à mão agora: a próxima pintura refaz
   button.classList.toggle("is-done", !done);
   button.setAttribute("aria-pressed", String(!done));
   row?.classList.toggle("is-done", !done);
@@ -8149,14 +8150,18 @@ function bdToggleAgendaTask(id, button) {
     }
     bdAgendaHoldUntil = performance.now() + (done ? 240 : 760);
   }
-  bdSetAgendaStatus(id, done ? "Pendente" : "Concluida", done ? "Concluida" : task.status);
+  if (!done) bdStatusBefore.set(id, task.status);
+  bdSetAgendaStatus(id, done ? bdStatusBefore.get(id) || "Pendente" : "Concluida");
 }
 
-function bdSetAgendaStatus(id, status, previous) {
+const bdStatusBefore = new Map(); // "Em andamento" volta como estava
+
+function bdSetAgendaStatus(id, status) {
+  bdAgendaHtml = "";
   updateTaskStatus(id, status, { home: true });
   if (status === "Concluida") {
     showToast("Tarefa concluída. +XP", { tone: "success", actionLabel: "Desfazer", onAction: () => {
-      if (state.tasks.find((item) => item.id === id)?.status === "Concluida") bdSetAgendaStatus(id, previous || "Pendente");
+      if (state.tasks.find((item) => item.id === id)?.status === "Concluida") bdSetAgendaStatus(id, bdStatusBefore.get(id) || "Pendente");
     } });
   }
 }
@@ -8234,14 +8239,17 @@ function renderBoardsToday() {
     </li>`;
     return;
   }
+  const visible = items.slice(0, 5);
+  const hidden = items.length - visible.length;
+  // Um atalho só para o Planner: o do cabeçalho mostra quantos itens faltam
+  // (antes havia "Ver planner" em cima e "Ver mais N itens" embaixo).
+  if (agendaLink && hidden > 0) agendaLink.textContent = `+${hidden} no planner`;
   const wait = bdAgendaHoldUntil - performance.now();
   if (wait > 0) {
     window.clearTimeout(bdAgendaHoldTimer);
     bdAgendaHoldTimer = window.setTimeout(renderBoardsToday, wait + 10);
     return;
   }
-  const visible = items.slice(0, 5);
-  const hidden = items.length - visible.length;
   bdPaintAgenda(host, visible.map((item) => {
     const task = item.kind === "task" || item.kind === "overdue";
     const title = escapeHtml(item.title || "");
@@ -8252,9 +8260,6 @@ function renderBoardsToday() {
     <span class="bd-ag-trail is-${item.trail.cls}">${item.trail.cls === "time" ? bdIcon("clock") : ""}${escapeHtml(item.trail.text)}</span>
   </li>`;
   }).join(""));
-  // Um atalho só para o Planner: o do cabeçalho mostra quantos itens faltam
-  // (antes havia "Ver planner" em cima e "Ver mais N itens" embaixo).
-  if (agendaLink && hidden > 0) agendaLink.textContent = `+${hidden} no planner`;
 }
 
 // Troca a lista só quando algo mudou; as linhas que ficam deslizam até o
@@ -8268,8 +8273,13 @@ function bdPaintAgenda(host, html) {
   const focused = host.contains(document.activeElement) ? document.activeElement : null;
   const focusKey = focused?.closest(".bd-ag")?.dataset.key;
   const focusCheck = Boolean(focused?.matches(".bd-ag-check"));
+  const focusAt = focusKey ? rows().findIndex((el) => el.dataset.key === focusKey) : -1;
   host.innerHTML = html;
-  if (focusKey) rows().find((el) => el.dataset.key === focusKey)?.querySelector(focusCheck ? ".bd-ag-check" : ".bd-ag-open")?.focus({ preventScroll: true });
+  if (focusKey) {
+    // A linha saiu das cinco à vista: o foco fica na que ocupou o lugar dela.
+    const row = rows().find((el) => el.dataset.key === focusKey) || rows()[Math.min(focusAt, rows().length - 1)];
+    (row?.querySelector(focusCheck ? ".bd-ag-check" : ".bd-ag-open") || row?.querySelector(".bd-ag-open"))?.focus({ preventScroll: true });
+  }
   if (!before.size || prefersReducedMotion() || !host.getClientRects().length) return;
   rows().forEach((el) => {
     const old = before.get(el.dataset.key);
@@ -14653,7 +14663,8 @@ function toggleTask(id) {
 }
 
 function updateTaskStatus(id, status, { smooth = false, home = false } = {}) {
-  const previous = state.tasks.find((task) => task.id === id)?.status;
+  const old = state.tasks.find((task) => task.id === id);
+  const previous = old?.status;
   state.tasks = state.tasks.map((task) =>
     task.id === id
       ? {
@@ -14663,6 +14674,13 @@ function updateTaskStatus(id, status, { smooth = false, home = false } = {}) {
         }
       : task
   );
+  // Tarefa que repete: concluir cria a próxima; desfazer no mesmo dia a retira,
+  // se ninguém mexeu nela.
+  if (status === "Concluida" && previous !== "Concluida" && old?.recurrence) spawnNextRecurringTask(old);
+  if (previous === "Concluida" && status !== "Concluida" && old.recurrence && old.completedAt === todayIso) {
+    state.tasks = state.tasks.filter((task) => !(task.repeatOf === id && task.status === "Pendente" && task.title === old.title
+      && (task.dueTime || "") === (old.dueTime || "") && task.priority === old.priority && task.dueDate === nextRecurringDate(old) && !(task.subtasks || []).some((step) => step.done)));
+  }
   saveState();
   if (smooth) {
     // Só o Planner agora (a linha desliza); o resto depois da animação.
@@ -14679,30 +14697,30 @@ function updateTaskStatus(id, status, { smooth = false, home = false } = {}) {
     if (home) { /* quem chamou mostra o aviso com Desfazer */ }
     else if (smooth) showToast("Tarefa concluída. +XP", { tone: "success", actionLabel: "Desfazer", onAction: () => commitTaskStatusSmooth(id, previous || "Pendente") });
     else celebrate("Tarefa concluída. XP ganho.");
-    const task = state.tasks.find((t) => t.id === id);
-    if (task?.recurrence) spawnNextRecurringTask(task);
   }
 }
 
 // Cria automaticamente a próxima ocorrência de uma tarefa recorrente quando
 // a atual é concluída — igual já acontece com lançamentos financeiros.
-function spawnNextRecurringTask(task) {
-  // Reaberta e concluída de novo: a próxima já existe, não cria outra.
-  if (state.tasks.some((item) => item.repeatOf === task.id)) return;
-  const base = task.dueDate ? new Date(task.dueDate + "T00:00:00") : new Date();
-  const next = new Date(base);
+function nextRecurringDate(task) {
+  const next = new Date(`${task.dueDate || todayIso}T00:00:00`);
   if (task.recurrence === "diaria") next.setDate(next.getDate() + 1);
   else if (task.recurrence === "semanal") next.setDate(next.getDate() + 7);
   else if (task.recurrence === "mensal") next.setMonth(next.getMonth() + 1);
-  else return;
+  else return "";
+  return toLocalIso(next);
+}
 
-  const newTask = createTask(task.title, "Pendente", task.priority, toLocalIso(next));
+function spawnNextRecurringTask(task) {
+  // Reaberta e concluída de novo: a próxima já existe, não cria outra.
+  if (state.tasks.some((item) => item.repeatOf === task.id)) return;
+  const dueDate = nextRecurringDate(task);
+  if (!dueDate) return;
+  const newTask = createTask(task.title, "Pendente", task.priority, dueDate, "", task.dueTime || "", task.reminder ?? 15);
   newTask.recurrence = task.recurrence;
   newTask.repeatOf = task.id;
   newTask.subtasks = (task.subtasks || []).map((s) => ({ ...s, id: crypto.randomUUID(), done: false }));
   state.tasks.unshift(newTask);
-  saveState();
-  renderAll();
 }
 
 // Alterna a recorrência de uma tarefa entre nenhuma → diária → semanal →

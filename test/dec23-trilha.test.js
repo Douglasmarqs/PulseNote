@@ -37,6 +37,31 @@ test("a ordem é a do dia: atrasadas, com hora, sem hora e contas; concluir não
   assert.equal(trailModel([], at("10:00")).allDone, false);
 });
 
+test("dia inteiro não trava a trilha; com hora marcada longe, ele adianta o que não tem hora", async () => {
+  const { trailModel, stopLine, doneLine } = await load();
+  const day = { kind: "event", key: "event:a", title: "Aniversário da Ana", time: "" };
+  const now = (items, hm = "10:00") => { const model = trailModel(items, at(hm)); return model.stops[model.current]?.key; };
+  assert.equal(now([day, task("a"), task("b")]), "task:a");
+  assert.equal(now([day, task("a", "", { done: true }), task("b")]), "task:b");
+  const end = trailModel([day, task("a", "", { done: true })], at("10:00"));
+  assert.equal(end.allDone, true);
+  assert.equal(doneLine(end), "Tudo feito por hoje!");
+  const only = trailModel([day], at("10:00"));
+  assert.equal(only.allDone, false);
+  assert.equal(stopLine(only.stops[0]), "Hoje: Aniversário da Ana");
+  const night = { kind: "event", key: "event:n", title: "Jantar", time: "19:00" };
+  assert.equal(now([night, task("a")]), "task:a");
+  assert.equal(now([night, task("a")], "18:10"), "event:n");
+  assert.equal(stopLine(trailModel([{ ...night, time: "09:30" }], at("10:00")).stops[0]), "Agora: Jantar");
+  assert.equal(stopLine(trailModel([{ kind: "bill", key: "b", title: "Salário", income: true }], at("10:00")).stops[0]), "Entra hoje: Salário");
+});
+
+test("tarefa que repete: a próxima leva a hora e o lembrete, e o desfazer a retira", () => {
+  assert.match(app, /createTask\(task\.title, "Pendente", task\.priority, dueDate, "", task\.dueTime \|\| "", task\.reminder \?\? 15\)/);
+  assert.match(app, /task\.repeatOf === id && task\.status === "Pendente"/);
+  for (const file of ["src/planner-v2.css", "src/finance-v2.css", "src/boards.css"]) assert.doesNotMatch(read(file), /3px var\(--bd-focus\)/, "anel de foco válido");
+});
+
 test("cabem 5 bandeiras e a próxima está sempre à vista, dentro da cena", async () => {
   const { trailModel, trailWindow, MAX_STOPS, ridge, path: road } = await load();
   for (let total = 1; total <= 14; total += 1) for (let done = 0; done <= total; done += 1) {

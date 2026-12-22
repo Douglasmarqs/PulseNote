@@ -11,6 +11,7 @@ import { propFor, propSvg } from "./day-props.js?v=1";
 
 export const MAX_STOPS = 5;
 const SOON = 30;      // minutos antes da hora em que ele avisa
+const AHEAD = 60;     // com hora marcada longe, ele adianta o que não tem hora
 const SKY_H = 144;    // altura da cena (igual ao CSS)
 const LAND_H = 76;
 
@@ -27,18 +28,25 @@ export function trailModel(items, now = new Date()) {
   const clock = now.getHours() * 60 + now.getMinutes();
   const stops = (items || []).map((item) => {
     const at = item.kind === "overdue" ? null : minutesOf(item.time);
+    // Dia inteiro (aniversário, feriado): faz parte do dia, mas não é algo a concluir.
+    const allDay = item.kind === "event" && at === null;
     const done = Boolean(item.done || item.past);
     const left = at === null ? null : at - clock;
     return {
-      key: item.key, kind: item.kind, title: String(item.title || "Sem título"), time: at === null ? "" : item.time, done, left,
+      key: item.key, kind: item.kind, title: String(item.title || "Sem título"), time: at === null ? "" : item.time, done, left, allDay, income: Boolean(item.income),
       late: !done && item.kind === "overdue",
       soon: !done && left !== null && left >= 0 && left <= SOON,
-      rank: item.kind === "overdue" || item.wasLate ? `0 ${item.date || ""} ${item.key}` : `${at === null ? (item.kind === "bill" ? 3 : 2) : 1} ${item.time || ""} ${item.key}`,
+      rank: item.kind === "overdue" || item.wasLate ? `0 ${item.date || ""} ${item.key}` : `${allDay ? "0z" : at === null ? (item.kind === "bill" ? 3 : 2) : 1} ${item.time || ""} ${item.key}`,
     };
   }).sort((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0));
-  const current = stops.findIndex((stop) => !stop.done);
-  const total = stops.length;
-  const doneCount = stops.filter((stop) => stop.done).length;
+  const open = (stop) => !stop.done && !stop.allDay;
+  let current = stops.findIndex(open);
+  if (current !== -1 && stops[current].left > AHEAD) {
+    const free = stops.findIndex((stop) => open(stop) && stop.left === null && stop.kind !== "bill");
+    if (free !== -1) current = free;
+  }
+  const total = stops.filter((stop) => !stop.allDay).length;
+  const doneCount = stops.filter((stop) => stop.done && !stop.allDay).length;
   return { stops, current, total, doneCount, allDone: total > 0 && current === -1 };
 }
 
@@ -56,11 +64,13 @@ export function trailWindow({ stops, current }) {
 
 export function stopLine(stop) {
   const { title, kind, left, time } = stop;
+  if (stop.allDay) return `Hoje: ${title}`;
   if (stop.done) return kind === "event" ? `Já passou: ${title}` : `Feita: ${title}`;
   if (stop.late) return `Atrasada: ${title}`;
   if (stop.soon) return left === 0 ? `É agora: ${title}` : `Em ${left} min: ${title}`;
+  if (kind === "event" && left < 0) return `Agora: ${title}`;
   if (time) return `${left < 0 ? "Era às" : "Às"} ${time}: ${title}`;
-  return kind === "bill" ? `Vence hoje: ${title}` : `Ainda hoje: ${title}`;
+  return stop.income ? `Entra hoje: ${title}` : kind === "bill" ? `Vence hoje: ${title}` : `Ainda hoje: ${title}`;
 }
 
 const PRAISE = { profissional: "Concluída.", amigavel: "Feito!", parceiro: "Aí sim!", carinhoso: "Que orgulho!" };
@@ -105,6 +115,7 @@ export function createTrail(host, { overlay = () => "", tone = () => "amigavel",
   let timers = [];
   let waiting = null;   // atualização que espera a faísca chegar
   let turn = 0;
+  let goTimer = 0;      // ele comemora um instante antes de sair andando
   const warned = new Set();
 
   const $ = (selector) => host.querySelector(selector);
@@ -115,7 +126,7 @@ export function createTrail(host, { overlay = () => "", tone = () => "amigavel",
   let hushTimer = 0;
   function say(text, at = x, ms = 3600) {
     const bubble = $(".sky-say");
-    if (!bubble || !text) return;
+    if (!bubble || !text || !host.clientWidth) return;
     bubble.firstElementChild.textContent = text;
     const width = host.clientWidth;
     const half = bubble.offsetWidth / 2;
@@ -160,7 +171,7 @@ export function createTrail(host, { overlay = () => "", tone = () => "amigavel",
     step?.animation.cancel();
     walker.style.transform = railAt(to, path(to));
     const frames = Array.from({ length: 19 }, (_, i) => { const at = from + (to - from) * smooth(i / 18); return { transform: railAt(at, path(at)) }; });
-    const animation = walker.animate(frames, { duration: Math.min(1700, 420 + distance * 2300) });
+    const animation = walker.animate(frames, { duration: Math.min(1500, 380 + distance * 1900) });
     const mine = { animation, from, to };
     step = mine;
     x = to;
@@ -215,27 +226,30 @@ export function createTrail(host, { overlay = () => "", tone = () => "amigavel",
         el = document.createElement("span");
         el.dataset.key = stop.key;
         el.innerHTML = FLAG;
-        if (!row.dataset.ready) el.dataset.quiet = "";
+        if (row.dataset.ready) {
+          el.dataset.fresh = "";
+          el.addEventListener("animationend", () => el.removeAttribute("data-fresh"), { once: true });
+        }
       }
-      el.className = `sky-stop${stop.done ? " is-done" : stop.late ? " is-late" : ""}${stop.current ? " is-now" : ""}${stop.soon ? " is-soon" : ""}`;
+      el.className = `sky-stop${stop.done ? " is-done" : stop.allDay ? " is-day" : stop.late ? " is-late" : ""}${stop.current ? " is-now" : ""}${stop.soon ? " is-soon" : ""}`;
       el.style.transform = railAt(stop.x, ridge(stop.x) - 3);
       if (row.children[i] !== el) row.insertBefore(el, row.children[i] || null);
     });
     old.forEach((el) => el.remove());
     row.dataset.ready = "1";
-    $(".bd-sky")?.classList.toggle("has-more", model.total > shown.length);
   }
 
   const target = () => {
-    const now = shown.find((stop) => stop.current) || shown.at(-1);
+    const now = shown.find((stop) => stop.current) || (model.allDone ? shown.at(-1) : shown[0]);
     return now ? now.x : 0.5;
   };
   const holding = () => {
-    const now = model.stops[model.current];
+    const now = model.stops[model.current] || (model.allDone ? null : model.stops[0]);
     return now ? propFor(now) : "";
   };
 
   function apply(next) {
+    window.clearTimeout(goTimer);
     const before = model;
     model = next;
     shown = trailWindow(model);
@@ -251,7 +265,7 @@ export function createTrail(host, { overlay = () => "", tone = () => "amigavel",
       if (finished.length) { if (model.allDone) cheer(true); say(doneLine(model, tone()), x, model.allDone ? 5200 : 3800); }
     });
     if (!before || calm()) { place(target()); setProp(holding()); if (model.allDone) scene.classList.add("is-joy"); if (finished.length) say(doneLine(model, tone())); return; }
-    if (finished.length) { cheer(false); later(go, 560); } else { if (changedSpot) hush(); go(); }
+    if (finished.length) { cheer(false); goTimer = later(go, 480); } else { if (changedSpot) hush(); go(); }
   }
 
   // Do botão da lista até a bandeira: um ponto de luz em arco.
@@ -307,7 +321,7 @@ export function createTrail(host, { overlay = () => "", tone = () => "amigavel",
     if (near) { say(stopLine(near), near.x + 0.03); onPick(near.key); return; }
     const scene = $(".bd-sky");
     if (!scene.classList.contains("is-hop")) { scene.classList.add("is-hop"); later(() => scene.classList.remove("is-hop"), 740); }
-    const lines = model.allDone ? [doneLine(model, tone())] : [stopLine(model.stops[model.current]), countLine(model)];
+    const lines = model.allDone ? [doneLine(model, tone())] : [stopLine(model.stops[model.current] || model.stops[0]), countLine(model)].filter(Boolean);
     say(lines[turn % lines.length]);
     turn += 1;
   }

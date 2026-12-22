@@ -83,7 +83,7 @@ test("conversa: sugestão 'O que você sabe fazer?' e hábitos na apresentação
 
 test("versões de cache (temas Órbita e Brisa do mar)", () => {
   assert.match(html, /\/src\/app\.js\?v=126/);
-  assert.match(html, /\/src\/planner-v2\.css\?v=12/);
+  assert.match(html, /\/src\/planner-v2\.css\?v=13/);
   assert.match(html, /\/src\/push-notifications\.js\?v=37/);
   assert.match(html, /\/src\/refine\.css\?v=17/);
   assert.match(read("src/sw.js"), /const CACHE_NAME = "pulsenote-v149";/);
