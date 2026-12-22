@@ -116,3 +116,28 @@ test("título da pessoa nunca vira HTML na cena e movimento reduzido é respeita
   const sw = read("src/sw.js");
   for (const file of ["day-trail", "day-props", "day-leisure"]) assert.match(sw, new RegExp(`"/src/${file}\\.js"`));
 });
+
+test("a lista não foge do dedo: espera a pessoa parar e ignora toque logo após mudar", () => {
+  assert.match(app, /BD_AGENDA_HOLD = 1800/);
+  assert.match(app, /event\.detail && performance\.now\(\) - bdAgendaMovedAt < BD_AGENDA_GUARD/);
+  assert.match(app, /if \(previousView !== view\) flushHomeRest\(\);/, "trocar de tela não mostra dado velho");
+});
+
+test("próxima repetição: nunca nasce atrasada e respeita o fim do mês", () => {
+  const src = app.match(/function nextRecurringDate[\s\S]*?\n}/)[0];
+  const next = (todayIso, dueDate, recurrence) => new Function("todayIso", "toLocalIso", `${src}; return nextRecurringDate(${JSON.stringify({ dueDate, recurrence })});`)(
+    todayIso, (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
+  assert.equal(next("2026-12-22", "2026-12-22", "diaria"), "2026-12-23");
+  assert.equal(next("2026-12-22", "2026-12-19", "diaria"), "2026-12-22");
+  assert.equal(next("2026-12-22", "2026-12-25", "diaria"), "2026-12-26");
+  assert.equal(next("2026-12-22", "2026-12-01", "semanal"), "2026-12-22");
+  assert.equal(next("2027-01-31", "2027-01-31", "mensal"), "2027-02-28");
+  assert.equal(next("2026-12-22", "2026-08-31", "mensal"), "2026-12-31");
+  assert.equal(next("2026-12-22", "2026-12-22", null), "");
+});
+
+test("chaves repetidas viram bandeiras separadas", async () => {
+  const { trailModel } = await load();
+  const bill = { kind: "bill", key: "bill:Luz", title: "Luz" };
+  assert.deepEqual(trailModel([bill, bill], at("10:00")).stops.map((stop) => stop.key), ["bill:Luz", "bill:Luz#1"]);
+});

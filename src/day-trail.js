@@ -26,14 +26,17 @@ export const path = (x) => round(17 + 3.5 * Math.sin(x * 6.3 + 2.4) + 1.5 * Math
 // Da lista do dia para a trilha. Função pura.
 export function trailModel(items, now = new Date()) {
   const clock = now.getHours() * 60 + now.getMinutes();
+  const keys = new Map(); // dado antigo sem id pode repetir a chave
   const stops = (items || []).map((item) => {
+    const twin = keys.get(item.key) || 0;
+    keys.set(item.key, twin + 1);
     const at = item.kind === "overdue" ? null : minutesOf(item.time);
     // Dia inteiro (aniversário, feriado): faz parte do dia, mas não é algo a concluir.
     const allDay = item.kind === "event" && at === null;
     const done = Boolean(item.done || item.past);
     const left = at === null ? null : at - clock;
     return {
-      key: item.key, kind: item.kind, title: String(item.title || "Sem título"), time: at === null ? "" : item.time, done, left, allDay, income: Boolean(item.income),
+      key: twin ? `${item.key}#${twin}` : item.key, kind: item.kind, title: String(item.title || "Sem título"), time: at === null ? "" : item.time, done, left, allDay, income: Boolean(item.income),
       late: !done && item.kind === "overdue",
       soon: !done && left !== null && left >= 0 && left <= SOON,
       rank: item.kind === "overdue" || item.wasLate ? `0 ${item.date || ""} ${item.key}` : `${allDay ? "0z" : at === null ? (item.kind === "bill" ? 3 : 2) : 1} ${item.time || ""} ${item.key}`,
@@ -260,12 +263,15 @@ export function createTrail(host, { overlay = () => "", tone = () => "amigavel",
     const scene = $(".bd-sky");
     scene.classList.toggle("is-rest", model.allDone);
     if (!model.allDone) scene.classList.remove("is-joy");
+    else if (!finished.length) scene.classList.add("is-joy");
+    const reopened = model.stops.some((stop) => !stop.done && was.get(stop.key) === true);
+    if (!finished.length && (changedSpot || reopened)) hush();
     const go = () => walk(target(), () => {
       setProp(holding());
       if (finished.length) { if (model.allDone) cheer(true); say(doneLine(model, tone()), x, model.allDone ? 5200 : 3800); }
     });
     if (!before || calm()) { place(target()); setProp(holding()); if (model.allDone) scene.classList.add("is-joy"); if (finished.length) say(doneLine(model, tone())); return; }
-    if (finished.length) { cheer(false); goTimer = later(go, 480); } else { if (changedSpot) hush(); go(); }
+    if (finished.length) { cheer(false); goTimer = later(go, 480); } else go();
   }
 
   // Do botão da lista até a bandeira: um ponto de luz em arco.

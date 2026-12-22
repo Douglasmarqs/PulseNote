@@ -6245,6 +6245,7 @@ function setView(view, { fromHistory = false } = {}) {
   if (!fromHistory && noteModal && !noteModal.hidden) closeNoteDetail({ updateHistory: false });
 
   const previousView = activeView;
+  if (previousView !== view) flushHomeRest();
   if (previousView !== view) {
     const leaving = document.querySelector(`#${previousView}View`);
     if (leaving) pnSeenSections.add(leaving);
@@ -8109,7 +8110,12 @@ function bdWeatherButton(weather, ask, label = "Ver o clima daqui") {
 // Trilha do dia (src/day-trail.js): o Pulsinho acompanha as tarefas de hoje.
 let bdTrail = null;
 let bdTrailFrom = null;      // de onde sai a faísca da próxima atualização
-let bdAgendaHoldUntil = 0;   // a lista espera o visto se desenhar antes de reordenar
+// A lista só muda de ordem quando a pessoa para de tocar: quem vai marcando de
+// cima para baixo não pode ver a linha fugir debaixo do dedo.
+const BD_AGENDA_HOLD = 1800;
+const BD_AGENDA_GUARD = 450; // logo depois de mudar de ordem, um toque já a caminho não vale
+let bdAgendaHoldUntil = 0;
+let bdAgendaMovedAt = -1e9;
 let bdAgendaHoldTimer = 0;
 
 function bdRenderTrail(items, { sky, weather }) {
@@ -8148,8 +8154,8 @@ function bdToggleAgendaTask(id, button) {
       bdTrailFrom = { x: box.left + box.width / 2, y: box.top + box.height / 2, key: `task:${id}` };
       plannerCheckSparks(button);
     }
-    bdAgendaHoldUntil = performance.now() + (done ? 240 : 760);
   }
+  bdAgendaHoldUntil = performance.now() + BD_AGENDA_HOLD;
   if (!done) bdStatusBefore.set(id, task.status);
   bdSetAgendaStatus(id, done ? bdStatusBefore.get(id) || "Pendente" : "Concluida");
 }
@@ -8161,7 +8167,9 @@ function bdSetAgendaStatus(id, status) {
   updateTaskStatus(id, status, { home: true });
   if (status === "Concluida") {
     showToast("Tarefa concluída. +XP", { tone: "success", actionLabel: "Desfazer", onAction: () => {
-      if (state.tasks.find((item) => item.id === id)?.status === "Concluida") bdSetAgendaStatus(id, bdStatusBefore.get(id) || "Pendente");
+      if (state.tasks.find((item) => item.id === id)?.status !== "Concluida") return;
+      bdAgendaHoldUntil = 0; // desfazer responde na hora
+      bdSetAgendaStatus(id, bdStatusBefore.get(id) || "Pendente");
     } });
   }
 }
@@ -8275,6 +8283,7 @@ function bdPaintAgenda(host, html) {
   const focusCheck = Boolean(focused?.matches(".bd-ag-check"));
   const focusAt = focusKey ? rows().findIndex((el) => el.dataset.key === focusKey) : -1;
   host.innerHTML = html;
+  if (before.size && [...before.keys()].join("\n") !== rows().map((el) => el.dataset.key).join("\n")) bdAgendaMovedAt = performance.now();
   if (focusKey) {
     // A linha saiu das cinco à vista: o foco fica na que ocupou o lugar dela.
     const row = rows().find((el) => el.dataset.key === focusKey) || rows()[Math.min(focusAt, rows().length - 1)];
@@ -8308,7 +8317,11 @@ function bindBoardsToday() {
   };
   const onClick = (event) => {
     const check = event.target.closest("[data-agenda-check]");
-    if (check) { bdToggleAgendaTask(check.dataset.agendaCheck, check); return; }
+    if (check) {
+      if (event.detail && performance.now() - bdAgendaMovedAt < BD_AGENDA_GUARD) return;
+      bdToggleAgendaTask(check.dataset.agendaCheck, check);
+      return;
+    }
     const climate = event.target.closest("[data-sky-weather]");
     if (climate) { if (climate.dataset.skyWeather === "ask") bdEnableWeather(climate); else bdOpenWeather(); return; }
     const sky = event.target.closest(".bd-sky");
@@ -8326,7 +8339,8 @@ function bindBoardsToday() {
   const glance = (event) => bdTrail?.look(event.target.closest?.(".bd-ag")?.dataset.key || null);
   host.addEventListener("pointerover", (event) => { if (event.pointerType === "mouse") glance(event); });
   host.addEventListener("pointerleave", () => bdTrail?.look(null));
-  host.addEventListener("focusin", glance);
+  // Só o foco do teclado: depois do toque o foco fica no botão e a bandeira não parava.
+  host.addEventListener("focusin", (event) => { if (event.target.matches(":focus-visible")) glance(event); });
   host.addEventListener("focusout", () => bdTrail?.look(null));
 }
 
@@ -14662,6 +14676,15 @@ function toggleTask(id) {
   updateTaskStatus(id, nextStatus);
 }
 
+const HOME_REST = [() => renderPlanner(), () => renderDashboard(), () => renderTasks(), () => renderCalendar(), () => renderProfile()];
+let homeRestTimer = 0;
+function flushHomeRest() {
+  if (!homeRestTimer) return;
+  window.clearTimeout(homeRestTimer);
+  homeRestTimer = 0;
+  HOME_REST.forEach((fn) => fn());
+}
+
 function updateTaskStatus(id, status, { smooth = false, home = false } = {}) {
   const old = state.tasks.find((task) => task.id === id);
   const previous = old?.status;
@@ -14687,9 +14710,11 @@ function updateTaskStatus(id, status, { smooth = false, home = false } = {}) {
     renderPlanner();
     renderRestLater([renderDashboard, renderTasks, renderCalendar, renderProfile]);
   } else if (home) {
-    // Concluída no Início: o cartão do dia reage já; o resto, depois da cena.
+    // Concluída no Início: o cartão do dia reage já; o resto, depois da cena
+    // (ou na hora, se a pessoa trocar de tela antes).
     renderBoardsToday();
-    renderRestLater([renderPlanner, renderDashboard, renderTasks, renderCalendar, renderProfile], 900);
+    window.clearTimeout(homeRestTimer);
+    homeRestTimer = window.setTimeout(() => { homeRestTimer = 0; renderRestLater(HOME_REST, 0); }, 2700);
   } else {
     renderAll();
   }
@@ -14703,12 +14728,18 @@ function updateTaskStatus(id, status, { smooth = false, home = false } = {}) {
 // Cria automaticamente a próxima ocorrência de uma tarefa recorrente quando
 // a atual é concluída — igual já acontece com lançamentos financeiros.
 function nextRecurringDate(task) {
-  const next = new Date(`${task.dueDate || todayIso}T00:00:00`);
-  if (task.recurrence === "diaria") next.setDate(next.getDate() + 1);
-  else if (task.recurrence === "semanal") next.setDate(next.getDate() + 7);
-  else if (task.recurrence === "mensal") next.setMonth(next.getMonth() + 1);
-  else return "";
-  return toLocalIso(next);
+  const [year, month, day] = String(task.dueDate || todayIso).slice(0, 10).split("-").map(Number);
+  const at = {
+    diaria: (n) => new Date(year, month - 1, day + n),
+    semanal: (n) => new Date(year, month - 1, day + 7 * n),
+    // Dia 31 em mês curto cai no último dia, não no começo do mês seguinte.
+    mensal: (n) => new Date(year, month - 1 + n, Math.min(day, new Date(year, month + n, 0).getDate())),
+  }[task.recurrence];
+  if (!at || !year) return "";
+  // Dias atrasados não voltam um por um: a próxima é de hoje em diante.
+  let n = 1;
+  while (n < 4000 && toLocalIso(at(n)) < todayIso) n += 1;
+  return toLocalIso(at(n));
 }
 
 function spawnNextRecurringTask(task) {
