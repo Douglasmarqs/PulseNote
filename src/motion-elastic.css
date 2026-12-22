@@ -146,3 +146,37 @@
    (clientY) e aceita scrollY negativo durante o estique. */
 html, body,
 html.pn-ptr-enabled, html.pn-ptr-enabled body { overscroll-behavior-y: auto; overscroll-behavior-x: none; }
+
+/* ── Celular: topo que recolhe ao descer e volta ao subir ──────
+   A faixa da hora/bateria continua coberta: só o conteúdo do topo sai. */
+@media (max-width: 760px) {
+  .bd-topbar { transition: transform .4s cubic-bezier(.22, 1, .36, 1); }
+  .bd-topbar > :not(.pn-scroll-line):not(.pn-route-bar) { transition: opacity .2s ease; }
+  body.pn-bar-tucked .bd-topbar { transform: translateY(calc(-100% + env(safe-area-inset-top, 0px))); }
+  body.pn-bar-tucked .bd-topbar::before { background: color-mix(in srgb, var(--bd-bg) 92%, transparent); bottom: calc(-1 * min(22px, env(safe-area-inset-top, 0px))); }
+  body.pn-bar-tucked .bd-topbar > :not(.pn-scroll-line):not(.pn-route-bar) { opacity: 0; pointer-events: none; }
+  body.pn-view-switch .bd-topbar, body.pn-view-switch .bd-topbar > * { transition: none !important; }
+}
+
+/* ── Computador: resposta ao passar o mouse onde ainda faltava ── */
+@media (hover: hover) and (pointer: fine) {
+  .bd-brand .bd-brand-mark { transition: transform .45s var(--pn-spring); }
+  .bd-brand:hover .bd-brand-mark { transform: rotate(-8deg) scale(1.08); }
+  :is(.bd-ws-option, .bd-seg > button, .segmented > button, .fin-type-btn, .bf-type-seg > button, .bn-nd-tabs > button):not(.active):not(.is-active):hover { color: var(--bd-text); }
+  :is(.bf-back, .bp-nav-today, .bf-plan-test-x, .st-inline-link, .bd-res-plan) { transition: color .18s, background-color .18s, border-color .18s; }
+  :is(.bf-back, .bp-nav-today, .bf-plan-test-x):hover { color: var(--bd-primary-ink); background-color: var(--bd-primary-soft); }
+  .bd-res-plan:hover { border-color: color-mix(in srgb, var(--bd-primary) 45%, var(--bd-line)); }
+  .st-inline-link:hover, .st-note a:hover { text-underline-offset: 4px; color: var(--bd-text); }
+  .st-ai-opt:hover { border-color: color-mix(in srgb, var(--bd-primary) 45%, var(--bd-line)); }
+  .nd-swatch, .st-avatar, .bf-fab, .bd-send, .bd-chat-jump { transition: transform .35s var(--pn-spring), filter .18s; }
+  .nd-swatch:hover { transform: scale(1.14); }
+  :is(.st-avatar, .bf-fab, .bd-send:not(:disabled)):hover { transform: scale(1.06); }
+  :is(.bd-btn, .pqa-delete, .bf-danger-btn, .st-quick-btn, .bn-check-addbtn, #aiQuickSubmit, .bd-chat-jump):not(:disabled):hover { filter: brightness(1.07); }
+  .st-switch:not(:disabled):hover { box-shadow: 0 0 0 4px color-mix(in srgb, var(--bd-primary) 14%, transparent); }
+  :is(.bp-check, .bn-star, .bf-av--add) { transition: transform .35s var(--pn-spring); }
+  :is(.bp-check, .bn-star, .bf-av--add):hover { transform: scale(1.12); }
+  :is(.bn-chip, .bn-folder-chip, .bd-teaser-chip, .bb-sug-add, .bf-invite, .bd-donut-center, .pt-day, #finAutoCloseToggle):hover { filter: brightness(.96); }
+  :root:is([data-theme="orbita"], [data-theme="brisa"]) :is(.bn-chip, .bn-folder-chip, .bd-teaser-chip, .bb-sug-add, .bf-invite, .bd-donut-center, .pt-day, #finAutoCloseToggle):hover { filter: brightness(1.15); }
+  :is(.bd-ag-open, .pt-body, .bp-agenda-main, .bp-group-head, .bb-link, .bf-srow-copy, .fin-shared-open):hover { color: var(--bd-primary-ink); }
+  :is(.bf-confirm, .bd-sky-temp, button:not([class])):not(:disabled):hover { filter: brightness(1.07); }
+}

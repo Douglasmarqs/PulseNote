@@ -24,6 +24,7 @@
   <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png?v=20261220"/>
   <link rel="shortcut icon" href="favicon.ico"/>
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=20261220"/>
+  <link rel="stylesheet" href="/src/site.css?v=1"/>
   <style>
     * { box-sizing: border-box; }
     :root {
@@ -34,16 +35,10 @@
     :root[data-theme="orbita"] { --bg: #0a0a12; --card: #12121d; --text: #eef0fb; --text-2: #aeb2cc; --text-3: #767a96; --line: #242436; --accent: #9db0ff; --accent-2: #7feaf0; --accent-soft: #171c4a; }
     :root[data-theme="brisa"] { --bg: #12122e; --card: #1a1a3d; --text: #f0f4ff; --text-2: #b7bedf; --text-3: #8086ad; --line: #2c2c5a; --accent: #c7b3ff; --accent-2: #cdebfa; --accent-soft: #2a1f5c; }
     body { margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.65; }
-    .wrap { max-width: 720px; margin: 0 auto; padding: 32px 20px 80px; }
-    .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
-    .mascot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 44px; height: 44px; border-radius: 58% 42% 53% 47% / 55% 48% 52% 45%; background: linear-gradient(155deg, #2b3fd6, #7feaf0); box-shadow: 0 10px 22px -10px rgba(43,63,214,.7); flex: none; }
-    .mascot .eyes { display: flex; gap: 7px; }
-    .mascot .eyes i { width: 6px; height: 6px; border-radius: 50%; background: #0c0d1c; }
-    .mascot svg { width: 26px; height: 6px; overflow: visible; }
-    .mascot path { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
-    .brand strong { font-size: 1.1rem; }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 28px 20px 0; }
     h1 { font-size: 1.6rem; font-weight: 800; letter-spacing: -.02em; margin: 0 0 4px; }
     h2 { font-size: 1.08rem; font-weight: 750; margin: 34px 0 10px; }
+    h2[id] { scroll-margin-top: 84px; }
     h3 { font-size: .95rem; font-weight: 700; margin: 18px 0 6px; }
     p, li { font-size: .93rem; color: var(--text-2); }
     li { margin-bottom: 6px; }
@@ -54,10 +49,9 @@
     .summary ul { margin: 8px 0 0; }
     a { color: var(--accent); text-decoration: none; font-weight: 600; }
     a:hover { text-decoration: underline; }
-    .back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 22px; font-size: .88rem; }
     .toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 4px; padding: 0; list-style: none; }
     .toc li { margin: 0; }
-    .toc a { display: inline-block; padding: 5px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font-size: .8rem; font-weight: 600; color: var(--text-2); }
+    .toc a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font-size: .8rem; font-weight: 600; color: var(--text-2); transition: border-color .2s, color .2s; }
     .toc a:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
     table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: .86rem; }
     th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; color: var(--text-2); }
@@ -77,15 +71,17 @@
     })();
   </script>
 </head>
-<body>
-  <div class="wrap">
-    <div class="brand">
-      <span class="mascot" aria-hidden="true"><span class="eyes"><i></i><i></i></span><svg viewBox="0 0 120 26"><path d="M0,13 L28,13 L36,3 L44,23 L52,13 L64,13 L70,6 L76,20 L82,13 L120,13"/></svg></span>
-      <strong>PulseNote</strong>
+<body id="topo">
+  <header class="s-bar">
+    <div class="s-bar-in">
+      <a class="s-logo" href="/" aria-label="PulseNote, ir para o início"><span class="s-face" aria-hidden="true"><span class="s-eyes"><i></i><i></i></span><svg viewBox="0 0 120 26"><path d="M0,13 L28,13 L36,3 L44,23 L52,13 L64,13 L70,6 L76,20 L82,13 L120,13"/></svg></span>PulseNote</a>
+      <span class="s-now" aria-hidden="true"></span>
+      <a class="s-back" href="/login" data-site-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Voltar</a>
     </div>
+    <i class="s-read" aria-hidden="true"></i>
+  </header>
 
-    <a href="/login" class="back">← Voltar</a>
-
+  <main class="wrap">
     <h1>Privacidade e Termos de Uso</h1>
     <p class="updated">Última atualização: 22 de dezembro de 2026</p>
 
@@ -319,6 +315,33 @@
       Esta política pode ser atualizada conforme o app evolui. Mudanças relevantes serão comunicadas no
       próprio aplicativo, com a data de atualização indicada no topo desta página.
     </p>
-  </div>
+  </main>
+
+  <footer class="s-foot">
+    <div class="s-peek" aria-hidden="true"><span class="s-face" aria-hidden="true"><span class="s-eyes"><i></i><i></i></span><svg viewBox="0 0 120 26"><path d="M0,13 L28,13 L36,3 L44,23 L52,13 L64,13 L70,6 L76,20 L82,13 L120,13"/></svg></span></div>
+    <div class="s-beat" aria-hidden="true"><i></i><svg viewBox="0 0 46 26"><path d="M0,13 L8,13 L15,3 L23,24 L31,8 L37,13 L46,13"/></svg><i></i><i></i><svg viewBox="0 0 46 26"><path d="M0,13 L8,13 L15,3 L23,24 L31,8 L37,13 L46,13"/></svg><i></i></div>
+    <div class="s-foot-in">
+      <p class="s-foot-say">Você chegou ao fim dos termos. O Pulsinho ficou impressionado.</p>
+      <nav class="s-cols" aria-label="Rodapé">
+        <div><h2>Sua conta</h2><ul>
+          <li><a href="/login?modo=entrar">Entrar</a></li>
+          <li><a href="/login?modo=criar">Criar conta grátis</a></li>
+          <li><a href="/forgot-password">Recuperar senha</a></li>
+        </ul></div>
+        <div><h2>Seus dados</h2><ul>
+          <li><a href="#dados">O que coletamos</a></li>
+          <li><a href="#direitos">Baixar ou excluir</a></li>
+          <li><a href="#cookies">Cookies</a></li>
+        </ul></div>
+        <div class="s-col-wide"><h2>Regras</h2><ul>
+          <li><a href="#termos">Termos de uso</a></li>
+          <li><a href="#pagamentos">Pagamentos</a></li>
+          <li><a href="#reembolso">Cancelar e reembolso</a></li>
+        </ul></div>
+      </nav>
+      <div class="s-end"><span>© PulseNote</span><a class="s-top" href="#topo">Voltar ao topo<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></a></div>
+    </div>
+  </footer>
+  <script src="/src/site.js?v=1" defer></script>
 </body>
 </html>

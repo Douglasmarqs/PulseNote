@@ -77,7 +77,7 @@ test("painel traduz o motivo da falha e mantém o código no title", () => {
   assert.match(read("src/console-org.css"), /\.task small\.why\{display:block/);
   const html = read("src/console.html");
   assert.match(html, /admin-pages\.js\?v=6/);
-  assert.match(html, /console-org\.css\?v=6/);
+  assert.match(html, /console-org\.css\?v=7/);
 });
 
 test("app pede token novo quando o servidor tirou o token deste aparelho", () => {
