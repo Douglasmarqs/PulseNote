@@ -104,8 +104,7 @@ async function celebrateOpen(wrap) {
 // mode: "create" | "unlock" | "change"
 // onPassword(values) → Promise; lançar Error(msg) mostra a mensagem.
 // bio: { label, onUse } quando o Face ID/digital deste aparelho está ligado.
-// bioOffer: { label } para oferecer ligar o Face ID ao criar.
-export function askVaultPassword({ mode = "unlock", title, hint = "", noteTitle = "", bio = null, bioOffer = null, onPassword }) {
+export function askVaultPassword({ mode = "unlock", title, hint = "", noteTitle = "", bio = null, onPassword }) {
   const copy = {
     create: {
       title: title || "Crie a senha das notas",
@@ -114,7 +113,7 @@ export function askVaultPassword({ mode = "unlock", title, hint = "", noteTitle 
     },
     unlock: {
       title: title || "Nota trancada",
-      text: noteTitle ? `Digite a senha das notas para ver “${noteTitle}”.` : "Digite a senha das notas para ver o conteúdo.",
+      text: `${bio ? `Use ${bio.label}, ou digite a senha das notas,` : "Digite a senha das notas"} para ver ${noteTitle ? `“${noteTitle}”` : "o conteúdo"}.`,
       submit: "Destrancar",
     },
     change: {
@@ -129,7 +128,6 @@ export function askVaultPassword({ mode = "unlock", title, hint = "", noteTitle 
        ${passwordField("pnVaultPw2", "Repita a senha", { autocomplete: "new-password" })}
        <label class="pn-vault-field" for="pnVaultHint"><span>Dica <em>(opcional)</em></span>
          <span class="pn-vault-input"><input id="pnVaultHint" type="text" maxlength="60" autocomplete="off" placeholder="Algo que só você entenda" /></span></label>
-       ${bioOffer ? `<label class="pn-vault-switch"><input type="checkbox" id="pnVaultBio" checked /><i aria-hidden="true"></i><span>${icon("smile")}${esc(bioOffer.label)}</span></label>` : ""}
        <p class="pn-vault-warn">${icon("alert")}<span>Se você esquecer a senha, não há como recuperar as notas trancadas.</span></p>`
     : mode === "change"
       ? `${passwordField("pnVaultOld", "Senha atual")}
@@ -145,13 +143,13 @@ export function askVaultPassword({ mode = "unlock", title, hint = "", noteTitle 
         <div class="pn-vault-lock${mode === "create" ? " is-new" : ""}">${padlockSvg()}</div>
         <h2 id="pnVaultTitle">${esc(copy.title)}</h2>
         <p class="pn-vault-text">${esc(copy.text)}</p>
+        ${bio && mode === "unlock" ? `<button type="button" class="pn-vault-btn is-ok pn-vault-bio" data-vault-bio>${icon("faceid")}<span>Usar o desbloqueio do aparelho</span></button><p class="pn-vault-or"><span>ou</span></p>` : ""}
         <div class="pn-vault-fields">${fields}</div>
         <p class="pn-vault-err" role="alert" hidden></p>
         <div class="pn-vault-actions">
           <button type="button" class="pn-vault-btn" data-vault-cancel>Cancelar</button>
           <button type="submit" class="pn-vault-btn is-ok" data-vault-submit><span>${esc(copy.submit)}</span></button>
         </div>
-        ${bio && mode === "unlock" ? `<button type="button" class="pn-vault-bio" data-vault-bio>${icon("smile")}<span>${esc(bio.label)}</span></button>` : ""}
       </form>`, { onClose: (result) => resolve(result || false) });
     const { wrap } = sheet;
     bindEyes(wrap);
@@ -167,7 +165,6 @@ export function askVaultPassword({ mode = "unlock", title, hint = "", noteTitle 
         confirm: wrap.querySelector("#pnVaultPw2")?.value,
         current: wrap.querySelector("#pnVaultOld")?.value,
         hint: wrap.querySelector("#pnVaultHint")?.value,
-        biometric: Boolean(wrap.querySelector("#pnVaultBio")?.checked),
       };
       showError(wrap, "");
       setBusy(wrap, true, mode === "unlock" ? "Verificando…" : "Protegendo…");
@@ -183,7 +180,10 @@ export function askVaultPassword({ mode = "unlock", title, hint = "", noteTitle 
         field?.focus({ preventScroll: true });
       }
     });
-    wrap.querySelector("[data-vault-bio]")?.addEventListener("click", async () => {
+    wrap.querySelector("[data-vault-bio]")?.addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      if (button.disabled) return; // um pedido por vez
+      button.disabled = true;
       showError(wrap, "");
       try {
         await bio.onUse();
@@ -191,12 +191,45 @@ export function askVaultPassword({ mode = "unlock", title, hint = "", noteTitle 
         sheet.close(true);
       } catch (error) {
         if (error?.message) showError(wrap, error.message);
+      } finally {
+        button.disabled = false;
       }
     });
     requestAnimationFrame(() => {
       if (bio?.auto && mode === "unlock") wrap.querySelector("[data-vault-bio]")?.click();
       else wrap.querySelector("#pnVaultOld, #pnVaultPw")?.focus({ preventScroll: true });
     });
+  });
+}
+
+// Oferta para destrancar com o bloqueio do aparelho. true = ativou.
+export function askVaultBio({ label, onEnable }) {
+  return new Promise((resolve) => {
+    const sheet = mount(`<div class="pn-vault-card" role="dialog" aria-modal="true" aria-labelledby="pnVaultTitle">
+        <div class="pn-vault-lock is-new">${icon("faceid")}</div>
+        <h2 id="pnVaultTitle">Abrir sem digitar a senha?</h2>
+        <p class="pn-vault-text">Use ${esc(label)} para ver as notas trancadas neste aparelho. A senha das notas continua valendo.</p>
+        <p class="pn-vault-warn">${icon("alert")}<span>Quem souber a senha deste aparelho também vai conseguir abrir as notas.</span></p>
+        <p class="pn-vault-err" role="alert" hidden></p>
+        <div class="pn-vault-actions">
+          <button type="button" class="pn-vault-btn" data-vault-cancel>Agora não</button>
+          <button type="button" class="pn-vault-btn is-ok" data-vault-submit><span>Ativar</span></button>
+        </div>
+      </div>`, { onClose: (result) => resolve(Boolean(result)) });
+    const { wrap } = sheet;
+    const submit = wrap.querySelector("[data-vault-submit]");
+    submit.addEventListener("click", async () => {
+      showError(wrap, "");
+      setBusy(wrap, true, "Ativando…");
+      try {
+        await onEnable();
+        sheet.close(true);
+      } catch (error) {
+        setBusy(wrap, false, "Ativar");
+        showError(wrap, error?.message || "Não deu certo. Tente de novo.");
+      }
+    });
+    requestAnimationFrame(() => submit.focus({ preventScroll: true }));
   });
 }
 

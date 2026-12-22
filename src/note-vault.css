@@ -59,15 +59,10 @@
 .pn-vault-eye:hover, .pn-vault-eye[aria-pressed="true"] { color: var(--bd-text); }
 .pn-vault-warn { display: flex; gap: 8px; align-items: flex-start; margin: 2px 0 0; padding: 10px 12px; border-radius: 12px; font-size: 12.5px; line-height: 1.4; color: var(--bd-text-2); background: color-mix(in srgb, var(--bd-amber, #f59e0b) 12%, transparent); }
 .pn-vault-warn .i { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--bd-amber, #f59e0b); }
-.pn-vault-switch { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--bd-card-2); font-size: 14px; font-weight: 600; cursor: pointer; }
-.pn-vault-switch input { position: absolute; opacity: 0; pointer-events: none; }
-.pn-vault-switch > span { display: inline-flex; align-items: center; gap: 8px; }
-.pn-vault-switch > span .i { width: 18px; height: 18px; color: var(--bd-primary); }
-.pn-vault-switch > i, .pn-vault-toggle { position: relative; flex: none; width: 38px; height: 22px; border-radius: 99px; background: var(--bd-line-strong, #3a3f5c); transition: background .2s; order: 2; margin-left: auto; }
-.pn-vault-switch > i::after, .pn-vault-toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .22s cubic-bezier(.3, 1.4, .5, 1); }
-.pn-vault-switch input:checked + i, .pn-vault-toggle.is-on { background: var(--bd-green); }
-.pn-vault-switch input:checked + i::after, .pn-vault-toggle.is-on::after { transform: translateX(16px); }
-.pn-vault-switch input:focus-visible + i { box-shadow: var(--bd-focus); }
+.pn-vault-toggle { position: relative; flex: none; width: 38px; height: 22px; border-radius: 99px; background: var(--bd-line-strong, #3a3f5c); transition: background .2s; order: 2; margin-left: auto; }
+.pn-vault-toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .22s cubic-bezier(.3, 1.4, .5, 1); }
+.pn-vault-toggle.is-on { background: var(--bd-green); }
+.pn-vault-toggle.is-on::after { transform: translateX(16px); }
 .pn-vault-hintbtn { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: var(--bd-primary); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
 .pn-vault-hintbtn .i { width: 15px; height: 15px; }
 .pn-vault-hint { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--bd-card-2); font-size: 13.5px; color: var(--bd-text); }
@@ -81,8 +76,12 @@
 .pn-vault-btn.is-danger { background: var(--bd-red); }
 .pn-vault-btn:disabled { opacity: .75; cursor: progress; }
 .pn-vault-btn.is-busy::before { content: ""; width: 15px; height: 15px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .45); border-top-color: #fff; animation: pnVaultSpin .7s linear infinite; }
-.pn-vault-bio { display: inline-flex; align-items: center; justify-content: center; gap: 8px; justify-self: center; min-height: 44px; margin-top: 10px; padding: 0 16px; border: 0; border-radius: 12px; background: transparent; color: var(--bd-primary); font: inherit; font-size: 14.5px; font-weight: 680; cursor: pointer; }
+.pn-vault-bio { width: 100%; margin-top: 18px; }
 .pn-vault-bio .i { width: 20px; height: 20px; }
+.pn-vault-or { display: flex; align-items: center; gap: 12px; margin: 14px 0 -6px; font-size: 12.5px; color: var(--bd-text-3); }
+.pn-vault-or::before, .pn-vault-or::after { content: ""; flex: 1; height: 1px; background: var(--bd-line); }
+.pn-vault-lock > .i { width: 100%; height: 100%; }
+.pn-vault-text + .pn-vault-warn { margin-top: 16px; text-align: left; }
 
 /* Painel "Senha das notas" */
 .pn-vault-list { display: grid; gap: 6px; margin-top: 18px; text-align: left; }
