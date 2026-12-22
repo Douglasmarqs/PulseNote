@@ -50,6 +50,7 @@
   <link rel="stylesheet" href="/src/boards.css?v=13"/>
   <link rel="stylesheet" href="/src/auth-boards.css?v=6"/>
   <link rel="stylesheet" href="/src/themes.css?v=1"/>
+  <link rel="stylesheet" href="/src/site.css?v=1"/>
 </head>
 <body class="auth-page bd bda">
     <!-- Ícones do sistema visual (use: <svg class="i"><use href="#i-nome"/></svg>) -->
@@ -272,9 +273,14 @@
         (function () {
           // O acesso ao painel é sempre uma entrada, nunca um novo cadastro.
           if (new URLSearchParams(location.search).get("next") === "/admin") return;
-          try {
-            if (localStorage.getItem("pulsenote_known_device") === "1") return;
-          } catch (e) { return; }
+          var modo = new URLSearchParams(location.search).get("modo");
+          if (modo === "entrar") return;
+          // "Criar conta" no rodapé abre o cadastro mesmo em aparelho conhecido.
+          if (modo !== "criar") {
+            try {
+              if (localStorage.getItem("pulsenote_known_device") === "1") return;
+            } catch (e) { return; }
+          }
           document.querySelectorAll(".auth-form").forEach(function (f) {
             f.classList.toggle("active-form", f.id === "registerForm");
           });
@@ -283,7 +289,7 @@
 
       <p class="bda-legal">
         <svg class="i"><use href="#i-lock"/></svg>
-        <span>Ao continuar, você concorda com os <a href="/privacy">Termos de Uso</a> e a <a href="/privacy">Política de Privacidade</a>.</span>
+        <span>Ao continuar, você concorda com os <a href="/privacy#termos">Termos de Uso</a> e a <a href="/privacy">Política de Privacidade</a>.</span>
       </p>
 
       <!-- O botão "Instalar app" é inserido aqui pelo pwa-install.js,
@@ -293,7 +299,13 @@
 
   </main>
 
+  <footer class="s-foot s-foot--slim">
+    <div class="s-beat" aria-hidden="true"><i></i><svg viewBox="0 0 46 26"><path d="M0,13 L8,13 L15,3 L23,24 L31,8 L37,13 L46,13"/></svg><i></i></div>
+    <div class="s-foot-row"><span>© PulseNote</span><nav aria-label="Rodapé"><a href="/privacy">Privacidade</a><a href="/privacy#termos">Termos de uso</a><a href="/privacy#cookies">Cookies</a></nav></div>
+  </footer>
+
   <script src="/src/pwa-install.js"></script>
+  <script src="/src/site.js?v=1" defer></script>
   <script type="module" src="/src/auth.js?v=26"></script>
 </body>
 </html>

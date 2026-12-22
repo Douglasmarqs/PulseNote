@@ -40,7 +40,7 @@
 // v50: editor de nota novo, Pulsinho encaixado acima do teclado, botões do foco e app sem zoom.
 // v51: modo conversa do Pulsinho, abas do Planner e ilustrações de Planner/Finanças.
 // v53: Pulsinho em balão, Planner e Notas reformulados, tema automático sem mistura.
-const CACHE_NAME = "pulsenote-v150";
+const CACHE_NAME = "pulsenote-v151";
 
 // ── Firebase Cloud Messaging (push em segundo plano) ──────────────
 // Isso é o que permite uma notificação aparecer mesmo com o PulseNote
@@ -132,6 +132,8 @@ const CORE_ASSETS = [
   "/src/motion-elastic.js",
   "/src/motion-elastic.css",
   "/src/auth-boards.css",
+  "/src/site.css",
+  "/src/site.js",
   "/src/mobile.css",
   "/src/manifest.json",
   "/src/icons/icon-192.png",

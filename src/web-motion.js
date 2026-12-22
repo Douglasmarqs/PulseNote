@@ -213,9 +213,44 @@
         const on = doc.body.classList.contains("pn-scrolled");
         if (!on && scrollY > 16) doc.body.classList.add("pn-scrolled");
         else if (on && scrollY < 4) doc.body.classList.remove("pn-scrolled");
+        tuckTopbar();
       });
     }
     addEventListener("scroll", onScroll, { passive: true });
+
+    // ── Celular: o topo sai do caminho ao descer e volta ao subir ─
+    // Só desloca a faixa (nada muda de tamanho, então o conteúdo não pula).
+    // Pede 14px na mesma direção para reagir e fica parado enquanto há algo
+    // aberto ou em foco no topo.
+    let tuckAnchor = 0;
+    let tucked = false;
+    function setTucked(on) {
+      tuckAnchor = Math.max(0, scrollY);
+      if (tucked === on) return;
+      tucked = on;
+      doc.body.classList.toggle("pn-bar-tucked", on);
+    }
+    function tuckTopbar() {
+      const max = doc.documentElement.scrollHeight - innerHeight;
+      if (desktop.matches || scrollY < 110 || topbar.querySelector(":focus-visible") || topbar.querySelector('[aria-expanded="true"]')) { setTucked(false); return; }
+      if (scrollY > max) return; // quique do fim da página no iPhone
+      if (tucked ? scrollY > tuckAnchor : scrollY < tuckAnchor) tuckAnchor = scrollY;
+      if (Math.abs(scrollY - tuckAnchor) >= 14) setTucked(scrollY > tuckAnchor);
+    }
+    topbar.addEventListener("focusin", () => setTucked(false));
+    desktop.addEventListener?.("change", () => setTucked(false));
+
+    // Tocar na área em que você já está sobe a tela até o começo
+    let sameTab = false;
+    doc.addEventListener("pointerdown", (event) => {
+      const tab = event.target.closest?.(".bd-tabbar [data-view]");
+      sameTab = Boolean(tab) && tab.dataset.view === doc.body.dataset.activeView && scrollY > 40;
+    }, true);
+    doc.addEventListener("click", (event) => {
+      if (!sameTab || !event.target.closest?.(".bd-tabbar [data-view]")) return;
+      sameTab = false;
+      scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" });
+    }, true);
 
     // ── Valores em reais: contagem suave ────────────────────────
     // O número conta até o valor (ao abrir a área) ou do valor antigo ao
@@ -538,6 +573,7 @@
       subtitle?.classList.remove("pn-title-in");
       doc.body.classList.add("pn-view-switch");
       doc.body.classList.remove("pn-scrolled", "pn-scrolling");
+      setTucked(false);
       requestAnimationFrame(() => requestAnimationFrame(() => doc.body.classList.remove("pn-view-switch")));
       const section = doc.getElementById(`${view}View`);
       // Só na primeira visita os valores contam (escondidos já aqui, antes da

@@ -95,7 +95,13 @@ function vtClip(top0){const r=$("#main").getBoundingClientRect(),st=document.doc
  st.setProperty("--vt-dy",Math.round(top0-r.top)+"px");st.setProperty("--vt-ct",Math.max(0,Math.round((tb?tb.bottom:0)-r.top))+"px");st.setProperty("--vt-cb",Math.max(0,Math.round(r.bottom-Math.min(innerHeight,barTop)))+"px")}
 function refresh(){const y=scrollY;render(S.route);window.scrollTo({top:y});if(S.drawer)drawDrawer();if(S.member)drawMember()}
 window.addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(booted&&id&&id!==S.route)go(id,false)});
-addEventListener("scroll",()=>$("#top").classList.toggle("sc",scrollY>4),{passive:true});
+/* celular: o topo recolhe ao descer e volta ao subir (só desloca, nada muda de tamanho) */
+let topA=0;
+addEventListener("scroll",()=>{const t=$("#top"),y=scrollY,on=t.classList.contains("tuck");t.classList.toggle("sc",y>4);
+ if(innerWidth>760||y<110||t.querySelector(":focus-visible")||$("#popv").classList.contains("on")){topA=Math.max(0,y);t.classList.remove("tuck");return}
+ if(y>document.documentElement.scrollHeight-innerHeight)return;
+ if(on?y>topA:y<topA)topA=y;
+ if(Math.abs(y-topA)>=14){t.classList.toggle("tuck",y>topA);topA=y}},{passive:true});
 addEventListener("resize",()=>{placeNav();thumbs();slideInd($("#ckAreasWrap"),$("#ckPill"),$("#ckAreas button.on"),"x");const bb=$("#tabbar button.on");slideInd($("#tabbar"),$("#tabbar .blob"),bb,"x")});
 
 /* ============================ SÉRIES REAIS ============================ */

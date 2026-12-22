@@ -12,8 +12,8 @@ const css = read("src/console-org.css");
 
 test("versões novas do roteador, utilidades e estilos do painel", () => {
   assert.match(html, /\/src\/console\/core\.js\?v=6/);
-  assert.match(html, /\/src\/console\/pages\.js\?v=7/);
-  assert.match(html, /\/src\/console-org\.css\?v=6/);
+  assert.match(html, /\/src\/console\/pages\.js\?v=8/);
+  assert.match(html, /\/src\/console-org\.css\?v=7/);
 });
 
 test("barras trocam os botões sem recriar a bolinha e o marcador", () => {

@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="/src/console.css?v=6">
 <link rel="stylesheet" href="/src/console-cockpit.css?v=3">
 <link rel="stylesheet" href="/src/console-vitrine.css?v=3">
-<link rel="stylesheet" href="/src/console-org.css?v=6">
+<link rel="stylesheet" href="/src/console-org.css?v=7">
 <link rel="stylesheet" href="/src/console-themes.css?v=1">
 </head>
 <body class="locked">
@@ -95,7 +95,7 @@
 <div class="loader" id="loader" aria-hidden="true"><div style="display:grid;justify-items:center"><span class="mascot" data-mascot></span><div class="lb"><i></i></div></div></div>
 <div class="shell" id="shell">
  <aside class="rail" aria-label="Menu do painel">
-  <div class="brand"><span class="mascot" data-mascot style="width:34px;height:34px;border-radius:11px"></span><span class="t"><b>PulseNote</b><small>Console</small></span><button class="collapse" id="collapse" type="button" aria-label="Recolher menu"><svg class="i"><use href="#i-sidebar"/></svg></button></div>
+  <div class="brand"><a class="blogo" href="#central" data-go="central" aria-label="PulseNote, ir para o Início do painel"><span class="mascot" data-mascot style="width:34px;height:34px;border-radius:11px"></span><span class="t"><b>PulseNote</b><small>Console</small></span></a><button class="collapse" id="collapse" type="button" aria-label="Recolher menu"><svg class="i"><use href="#i-sidebar"/></svg></button></div>
   <button class="ws" id="wsBtn" type="button"><span class="dotl"></span><div><b id="wsName">Produção</b><small id="wsSub">dados reais</small></div><svg class="i"><use href="#i-chev-down"/></svg></button>
   <nav class="nav" id="nav"></nav>
   <div class="usage" id="railUse"></div>
@@ -103,7 +103,7 @@
  </aside>
  <div style="min-width:0">
   <header class="top" id="top">
-   <span class="mlogo mascot" data-mascot style="width:30px;height:30px;border-radius:10px"></span><b class="mname">PulseNote <small>Admin</small></b>
+   <a class="tlogo" href="#central" data-go="central" aria-label="PulseNote, ir para o Início do painel"><span class="mlogo mascot" data-mascot style="width:30px;height:30px;border-radius:10px"></span><b class="mname">PulseNote <small>Admin</small></b></a>
    <div class="ckareas" id="ckAreasWrap"><span class="ckpill" id="ckPill" aria-hidden="true"></span><nav id="ckAreas" aria-label="Áreas do painel"></nav></div>
    <div class="crumb" id="crumb"></div>
    <span class="tsp"></span>
@@ -127,7 +127,7 @@
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script defer src="/src/console/core.js?v=6"></script>
 <script defer src="/src/console/data.js?v=4"></script>
-<script defer src="/src/console/pages.js?v=7"></script>
+<script defer src="/src/console/pages.js?v=8"></script>
 <script defer src="/src/console/people.js?v=5"></script>
 <script defer src="/src/console/money.js?v=4"></script>
 <script defer src="/src/console/vitrine.js?v=3"></script>

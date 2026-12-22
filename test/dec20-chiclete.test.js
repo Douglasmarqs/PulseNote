@@ -27,7 +27,7 @@ test("app: o estique vertical nativo volta (html, body e com puxar-para-atualiza
 });
 
 test("app: versões novas dos arquivos da camada elástica", () => {
-  assert.match(html, /motion-elastic\.css\?v=2"/);
+  assert.match(html, /motion-elastic\.css\?v=3"/);
   assert.match(html, /motion-elastic\.js\?v=2" defer/);
 });
 
@@ -78,5 +78,5 @@ test("painel: ficha fecha com arremesso, exportar vira barra, botão principal �
   assert.match(org, /\.btn\.pbar::after\{/);
   assert.match(org, /\.btn\.mag\{transition:/);
   assert.match(consoleHtml, /console\/actions\.js\?v=7/);
-  assert.match(consoleHtml, /console-org\.css\?v=6/);
+  assert.match(consoleHtml, /console-org\.css\?v=7/);
 });

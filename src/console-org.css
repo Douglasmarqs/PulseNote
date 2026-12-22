@@ -202,3 +202,15 @@ a.kpi:active{transform:scale(.985)}
 
 /* Lembretes: motivo da falha em texto simples, em linha própria */
 .task small.why{display:block;margin-top:3px;color:var(--bad);line-height:1.4;white-space:normal}
+
+/* Logo leva ao Início do painel */
+.blogo,.tlogo{display:flex;align-items:center;color:inherit;text-decoration:none;border-radius:12px}
+.blogo{gap:11px;min-width:0}.tlogo{gap:8px;flex:none;min-height:44px}
+.blogo .mascot,.tlogo .mascot{transition:transform .45s cubic-bezier(.34,1.56,.64,1)}
+@media (hover:hover) and (pointer:fine){.blogo:hover .mascot,.tlogo:hover .mascot{transform:rotate(-8deg) scale(1.08)}}
+/* Celular: topo que recolhe ao descer e volta ao subir */
+@media (max-width:760px){
+ .top{transition:transform .42s cubic-bezier(.22,1,.36,1),opacity .25s,border-color .2s}
+ .top.tuck{transform:translateY(calc(-100% - 16px - var(--sat)));opacity:0}
+}
+@media (prefers-reduced-motion:reduce){.top,.blogo .mascot,.tlogo .mascot{transition:none}}
