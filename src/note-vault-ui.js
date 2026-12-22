@@ -42,7 +42,7 @@ function mount(html, { onClose } = {}) {
   const onKey = (event) => {
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); api.close(false); return; }
     if (event.key !== "Tab") return;
-    const focusables = [...wrap.querySelectorAll("button:not([disabled]), input:not([disabled])")].filter((el) => el.offsetParent !== null);
+    const focusables = [...wrap.querySelectorAll("button:not([disabled]), input:not([disabled]), a[href]")].filter((el) => el.offsetParent !== null);
     if (!focusables.length) return;
     const at = focusables.indexOf(document.activeElement);
     event.preventDefault();
@@ -199,6 +199,25 @@ export function askVaultPassword({ mode = "unlock", title, hint = "", noteTitle 
       if (bio?.auto && mode === "unlock") wrap.querySelector("[data-vault-bio]")?.click();
       else wrap.querySelector("#pnVaultOld, #pnVaultPw")?.focus({ preventScroll: true });
     });
+  });
+}
+
+// Detalhes do clima do Início: "update" (conferir o lugar), "off" ou null.
+export function weatherSheet({ temp, label }) {
+  return new Promise((resolve) => {
+    const sheet = mount(`<div class="pn-vault-card pn-vault-card--menu" role="dialog" aria-modal="true" aria-labelledby="pnVaultTitle">
+        <div class="pn-vault-lock">${icon("cloud")}</div>
+        <h2 id="pnVaultTitle">${esc(temp)}° · ${esc(label)}</h2>
+        <p class="pn-vault-text">Previsão desta hora para onde você está. Sua localização fica só neste aparelho; para buscar o clima, enviamos a posição arredondada em cerca de 1 km.</p>
+        <div class="pn-vault-list">
+          <button type="button" class="pn-vault-row" data-vault-action="update"><span class="pn-vault-row-ico">${icon("refresh")}</span><span class="pn-vault-row-copy"><b>Atualizar minha localização</b><small>Se você mudou de lugar</small></span>${icon("chev-right")}</button>
+          <button type="button" class="pn-vault-row" data-vault-action="off"><span class="pn-vault-row-ico">${icon("x")}</span><span class="pn-vault-row-copy"><b>Desligar o clima</b><small>Apaga a localização deste aparelho</small></span>${icon("chev-right")}</button>
+        </div>
+        <p class="pn-weather-credit">Baseado em dados do <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>), adaptados pelo PulseNote.</p>
+        <div class="pn-vault-actions pn-vault-actions--single"><button type="button" class="pn-vault-btn" data-vault-cancel>Fechar</button></div>
+      </div>`, { onClose: (result) => resolve(result || null) });
+    sheet.wrap.querySelectorAll("[data-vault-action]").forEach((button) => button.addEventListener("click", () => sheet.close(button.dataset.vaultAction)));
+    requestAnimationFrame(() => sheet.wrap.querySelector("[data-vault-cancel]")?.focus({ preventScroll: true }));
   });
 }
 

@@ -186,18 +186,19 @@
     <!-- Camada de experiência: uma linguagem única para todas as áreas. -->
     <link rel="stylesheet" href="/src/experience.css?v=9" />
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
-    <link rel="stylesheet" href="/src/boards.css?v=46" />
+    <link rel="stylesheet" href="/src/boards.css?v=47" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
     <link rel="stylesheet" href="/src/refine.css?v=17" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
-    <link rel="stylesheet" href="/src/finance-v2.css?v=19" />
+    <link rel="stylesheet" href="/src/finance-v2.css?v=20" />
     <!-- Perfil v3 -->
     <link rel="stylesheet" href="/src/profile-v3.css?v=7" />
     <!-- Experiência no navegador: profundidade, barra lateral viva, movimento -->
     <link rel="stylesheet" href="/src/plan-cards.css?v=4" />
     <link rel="stylesheet" href="/src/plan-checkout.css?v=5" />
-    <link rel="stylesheet" href="/src/planner-v2.css?v=12" />
+    <link rel="stylesheet" href="/src/planner-v2.css?v=13" />
     <!-- Estilo Vidro: superfícies de destaque e valores em partes -->
+    <link rel="stylesheet" href="/src/day-sky.css?v=1" />
     <link rel="stylesheet" href="/src/note-vault.css?v=4" />
     <link rel="stylesheet" href="/src/motion-elastic.css?v=2" />
     <link rel="stylesheet" href="/src/glass.css?v=2" />
@@ -514,6 +515,7 @@
                     <h3>Seus compromissos de hoje</h3>
                     <button type="button" class="bd-link" id="bdAgendaLink" data-view-shortcut="planner" data-planner-focus="agenda"><span>Ver planner</span> <svg class="i"><use href="#i-arrow-right"/></svg></button>
                   </header>
+                  <div class="bd-trail" id="bdTrail" hidden></div>
                   <div class="bd-today-summary" id="bdTodaySummary" hidden></div>
                   <ul class="bd-list bd-agenda" id="bdToday"></ul>
                 </article>
@@ -2217,7 +2219,7 @@
     <script src="/src/notifications.js?v=37" defer></script>
     <script src="/src/web-motion.js?v=36" defer></script>
     <script src="/src/motion-elastic.js?v=2" defer></script>
-    <script type="module" src="/src/app.js?v=125"></script>
+    <script type="module" src="/src/app.js?v=126"></script>
     <script type="module" src="/src/push-notifications.js?v=37"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>

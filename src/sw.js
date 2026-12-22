@@ -40,7 +40,7 @@
 // v50: editor de nota novo, Pulsinho encaixado acima do teclado, botões do foco e app sem zoom.
 // v51: modo conversa do Pulsinho, abas do Planner e ilustrações de Planner/Finanças.
 // v53: Pulsinho em balão, Planner e Notas reformulados, tema automático sem mistura.
-const CACHE_NAME = "pulsenote-v148";
+const CACHE_NAME = "pulsenote-v149";
 
 // ── Firebase Cloud Messaging (push em segundo plano) ──────────────
 // Isso é o que permite uma notificação aparecer mesmo com o PulseNote
@@ -116,6 +116,12 @@ const CORE_ASSETS = [
   "/src/web.css",
   "/src/themes.css",
   "/src/note-vault.css",
+  "/src/day-sky.css",
+  "/src/day-sky.js",
+  "/src/day-weather.js",
+  "/src/day-trail.js",
+  "/src/day-props.js",
+  "/src/day-leisure.js",
   "/src/plan-cards.css",
   "/src/plan-cards.js",
   "/src/plan-checkout.css",

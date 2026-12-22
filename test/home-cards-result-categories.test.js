@@ -36,9 +36,12 @@ test("rodapé das categorias não fica colado (vence o reset de .bd-shell p)", (
   assert.match(boards, /\.bd-cats \{ container-type: inline-size; display: flex; flex-direction: column; padding-bottom: 18px; \}/);
 });
 
-test("Resultado do mês: painel em vidro e valores em partes (R$, inteiro, centavos)", () => {
+test("Resultado do mês: painel com manchas de cor e valores em partes (R$, inteiro, centavos)", () => {
   const motion = read("src/web-motion.js");
-  assert.match(boards, /\.bd-res-panel \{[^}]*backdrop-filter: blur\(18px\)/);
+  assert.match(boards, /\.bd-res-panel \{[^}]*radial-gradient\([^}]*var\(--bd-res-tone\)/);
+  // As manchas são fundo do painel: com blur em ::before/::after elas
+  // vazavam pelo canto arredondado no iPhone.
+  assert.doesNotMatch(boards, /\.bd-res-panel::(after|before)/);
   for (const id of ["bdResTotal", "bdResIn", "bdResOut"]) assert.match(html, new RegExp(`id="${id}" data-money="split"`));
   assert.match(app, /function bdMoneyParts\(text\)/);
   assert.match(app, /bdMoneyPaint\(document\.querySelector\("#bdResTotal"\), /);

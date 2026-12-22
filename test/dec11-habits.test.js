@@ -299,7 +299,7 @@ test("CSS dos hábitos: fora do orçamento, acessível e sem resto dos desafios"
 
 test("Plano de gastos: 'Quanto entra por mês' com uma borda só no foco", () => {
   const fin = read("src/finance-v2.css");
-  assert.match(fin, /\.bb-b-money:focus-within \{ border-color: var\(--bd-primary\); box-shadow: 0 0 0 3px var\(--bd-focus\); \}/);
+  assert.match(fin, /\.bb-b-money:focus-within \{ border-color: var\(--bd-primary\); box-shadow: var\(--bd-focus\); \}/);
   assert.match(fin, /\.bb-b-money input,\n\.bb-b-money input:focus \{[^}]*border: 0 !important;[^}]*box-shadow: none !important;[^}]*background: transparent !important;/);
 });
 
