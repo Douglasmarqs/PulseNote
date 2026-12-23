@@ -175,7 +175,8 @@ async function fetchGeminiGrounded({ apiKey, systemPrompt, prompt, label = "grou
 // para melhorar produtos (com revisão humana). Por isso, sem a confirmação
 // de plano pago (GEMINI_PAID_TIER=true na Vercel), o Gemini não recebe
 // textos com dados pessoais quando existe alternativa (GPT/Claude pelo
-// gateway). Fotos/PDF e áudio continuam no Gemini — não há substituto.
+// gateway). Fotos/PDF e áudio começam no Gemini e têm o gateway
+// como reserva.
 function geminiAllowedForPersonalText() {
   return String(process.env.GEMINI_PAID_TIER || "").trim().toLowerCase() === "true";
 }

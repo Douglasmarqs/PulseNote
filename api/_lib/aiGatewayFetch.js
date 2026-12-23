@@ -349,4 +349,53 @@ async function fetchGatewayWebAnswer({ systemPrompt, prompt, label = "web_search
   return last;
 }
 
-module.exports = { fetchGatewayJson, fetchGatewayWebAnswer, gatewayCredential, gatewayCredentialSource, rememberRequestOidc, gatewayModels, normalizeMessages, salvageReply, stripStructuredArtifacts, _rateLimitedUntil: rateLimitedUntil };
+// Transcrição de áudio pelo AI Gateway (modelos próprios para fala). Reserva
+// do Gemini. AI_GATEWAY_TRANSCRIBE_MODEL (opcional) troca o modelo.
+const TRANSCRIBE_MODELS = ["openai/gpt-transcribe", "openai/whisper-1"];
+async function fetchGatewayTranscript({ audioBase64, mimeType, timeoutMs = 12000, totalBudgetMs = 18000 }) {
+  const token = gatewayCredential();
+  if (!token) return { ok: false, status: 503, error: "ai_gateway_not_configured" };
+  const custom = String(process.env.AI_GATEWAY_TRANSCRIBE_MODEL || "").trim();
+  const models = [...new Set([custom, ...TRANSCRIBE_MODELS].filter(Boolean))].slice(0, 3);
+  const deadline = Date.now() + totalBudgetMs;
+  let last = { ok: false, status: 502, error: "ai_gateway_failed" };
+  for (const model of models) {
+    const remaining = deadline - Date.now();
+    if (remaining < 2000) break;
+    const startedAt = Date.now();
+    try {
+      const response = await fetch("https://ai-gateway.vercel.sh/v4/ai/transcription-model", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          "ai-gateway-protocol-version": "0.0.1",
+          "ai-transcription-model-specification-version": "4",
+          "ai-model-id": model,
+        },
+        signal: AbortSignal.timeout(Math.min(timeoutMs, remaining)),
+        body: JSON.stringify({
+          audio: audioBase64,
+          mediaType: mimeType,
+          ...(model === "openai/gpt-transcribe" ? { providerOptions: { openai: { languages: ["pt"] } } } : {}),
+        }),
+      });
+      if (!response.ok) {
+        const detail = await gatewayErrorDetail(response);
+        console.warn("ai_gateway_transcription", { status: response.status, durationMs: Date.now() - startedAt, model, errorType: detail.type, errorMessage: detail.message });
+        last = { ok: false, status: response.status, errorType: detail.type, errorMessage: detail.message, error: "ai_gateway_failed" };
+        if (accountWideFailure(last)) break;
+        continue;
+      }
+      const text = String((await response.json())?.text || "").trim();
+      console.info("ai_gateway_transcription", { status: response.status, durationMs: Date.now() - startedAt, model, chars: text.length });
+      return { ok: true, text, model };
+    } catch (error) {
+      console.warn("ai_gateway_transcription", { error: error?.name || "network_error", durationMs: Date.now() - startedAt, model });
+      last = { ok: false, status: 502, error: "ai_gateway_failed" };
+    }
+  }
+  return last;
+}
+
+module.exports = { fetchGatewayJson, fetchGatewayTranscript, fetchGatewayWebAnswer, gatewayCredential, gatewayCredentialSource, rememberRequestOidc, gatewayModels, normalizeMessages, salvageReply, stripStructuredArtifacts, _rateLimitedUntil: rateLimitedUntil };
