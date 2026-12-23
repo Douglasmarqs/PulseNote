@@ -89,7 +89,7 @@ test("saudação junto com pedido: cumprimenta e, sem IA, registra pelo caminho 
     const sim = createSimulator({ state: baseState(), model: async () => { throw new Error("comando claro não usa IA"); } });
     const { replies } = await sim.say("Oi Pulsinho! gastei 45 no mercado");
     assert.equal(replies.length, 1);
-    assert.match(replies[0].text, /^(Oi|Olá|E aí), Douglas! 👋\n✅ Novo Gasto Registrado!/);
+    assert.match(replies[0].text, /^(Oi|Olá|E aí), Douglas! 👋\n(?!.*Douglas)[^\n]+\n\n🛒 Gasto de R\$\s45,00 · /);
     assert.equal(sim.state().finances[0].category, "mercado");
   } finally { restore(); }
 });
@@ -183,7 +183,7 @@ test("gasto com categoria incerta pergunta a categoria em vez de chutar", async 
     assert.match(ask.replies[0].text, /Me diz o número:\n1\) 🎬 Lazer\n2\) 🎁 Presentes\n3\) 🎉 Festas e Eventos/);
     assert.equal(sim.state().finances.length, 0);
     const pick = await sim.say("2");
-    assert.match(pick.replies[0].text, /Novo Gasto Registrado/);
+    assert.match(pick.replies[0].text, /Gasto de R\$\s80,00 · Presente da Ana/);
     assert.equal(sim.state().finances[0].category, "presentes");
   } finally { restore(); }
 });

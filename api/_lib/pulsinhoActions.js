@@ -145,6 +145,16 @@ function categoryLabel(categories, id) {
   return asArray(categories).find((c) => c.id === id)?.label || id || "Outros";
 }
 
+// "🚕 Gasto de R$ 24,94 · Uber (🚗 Transporte), hoje": a mesma linha na
+// conversa, no comprovante por foto e nas correções.
+function financeEntrySummary(record, categories, today) {
+  const fullLabel = categoryLabel(categories, record.category);
+  const emoji = financeEmoji({ emoji: record.emoji, description: record.description, type: record.type, categoryLabel: fullLabel });
+  // "⛽ Gasto… (⛽ Combustível)" repetiria o emoji: a categoria vai sem ele.
+  const catText = categoryEmoji(fullLabel) === emoji ? fullLabel.replace(/^\S+\s+/, "") : fullLabel;
+  return `${emoji} ${record.type === "receita" ? "Receita" : "Gasto"} de ${money(record.amount)} · ${record.description} (${catText}), ${formatWhen(record.date, "", today)}`;
+}
+
 // ── Lembretes que se repetem por um período ──
 // "me lembra de tomar o remédio todo dia às 8h por 7 dias" vira UMA série:
 // uma tarefa por dia (assim cada dia tem o seu aviso no horário), todas
@@ -302,15 +312,12 @@ function normalizeAction(raw, ctx) {
     if (typeof ctx.paymentMethodFor === "function") record.paymentMethod = ctx.paymentMethodFor(record) || "";
     // Emoji do que foi comprado/recebido (IA → palavras → categoria).
     record.emoji = financeEmoji({ emoji: raw.emoji, description: record.description, rawText: ctx.rawMessage, type: kind, categoryLabel: categoryLabel(categories, categoryId) });
-    // "⛽ Gasto… (⛽ Combustível)" repetiria o emoji: a categoria vai sem ele.
-    const fullLabel = categoryLabel(categories, categoryId);
-    const catText = categoryEmoji(fullLabel) === record.emoji ? fullLabel.replace(/^\S+\s+/, "") : fullLabel;
     return {
       ok: true,
       action: {
         type, risk: "auto", record, lowConfidence,
         categoryAlternatives: alternatives,
-        summary: `${record.emoji} ${kind === "receita" ? "Receita" : "Gasto"} de ${money(amount)} · ${record.description} (${catText}), ${formatWhen(date, "", today)}`,
+        summary: financeEntrySummary(record, categories, today),
       },
     };
   }
@@ -641,6 +648,7 @@ module.exports = {
   toLegacyProposedAction,
   resolveTarget,
   formatWhen,
+  financeEntrySummary,
   validTime,
   validIsoDate,
   parseAmount,

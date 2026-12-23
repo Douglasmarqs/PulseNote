@@ -149,11 +149,9 @@ test("WhatsApp mantém dois centavos e responde com ações de edição/exclusã
     id: "wa_123456abcdef", type: "despesa", amount: parsed.entry.amount,
     description: "Pão", category: "alimentacao", date: "2026-10-13",
     whatsappRawMessage: "gastei 10,90 com pão no pix",
-  }, parsed.entry, categories);
-  assert.match(confirmation, /✅ Novo Gasto Registrado!/);
-  assert.match(confirmation, /🥖 Descrição: Pão\n🍔 Categoria: Alimentação/);
-  assert.match(confirmation, /💸 Valor: R\$ 10,90/);
-  assert.match(confirmation, /📅 Data: 13\/10\/2026/);
+  }, parsed.entry, categories, { today: "2026-10-14" });
+  assert.doesNotMatch(confirmation, /Registrado!|Descrição:|ID:/);
+  assert.match(confirmation, /🥖 Gasto de R\$\s10,90 · Pão \(🍔 Alimentação\), ontem/);
   assert.match(confirmation, /💳 Pagamento: Pix/);
   const short = await parseTextIntent({ text: "pão 3 reais", categories, today: "2026-10-13", aiEnabled: false });
   assert.equal(short.intent, "expense");

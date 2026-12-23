@@ -71,7 +71,7 @@ const { buildPdfReportBuffer, buildTextPdfBuffer } = require("./_lib/buildPdfRep
 const { getRuntimeConfig, assertFeatureEnabled } = require("./_lib/adminConfig");
 const { getUserEntitlements } = require("./_lib/admin");
 const { recordUsage } = require("./_lib/usageTracking");
-const { cleanFinanceEmoji, guessFinanceEmoji, categoryEmoji, financeEmoji } = require("./_lib/financeEmoji");
+const { cleanFinanceEmoji, guessFinanceEmoji, financeEmoji } = require("./_lib/financeEmoji");
 const { normalizeHabits, matchHabitCheckin, matchHabitSkip, habitDayValue, formatHabitAmount, addDays: habitAddDays } = require("./_lib/habits");
 const { planHabitCheck, planHabitSkip, applyHabitOp } = require("./_lib/habitActions");
 const { pendingHabitReminders } = require("./_lib/habitMessages");
@@ -90,6 +90,7 @@ const { completeTaskInList } = require("./_lib/taskRecurrence");
 const { mentionsPriority, parsePriorityReply, twinWithOtherPriority, taskSeriesMembers, priorityLabel } = require("./_lib/taskPriority");
 const { cleanNickname, parseNicknameCommand, parseNicknameReply, callName, nicknameAlts } = require("./_lib/nickname");
 const { TONES, TONE_ORDER, EXAMPLE_INTRO, toneOf, parseToneCommand, toneMenuText } = require("./_lib/pulsinhoTone");
+const { phrase, receiptPhrase, entryConfirmation } = require("./_lib/entryReply");
 const messageContext = new AsyncLocalStorage();
 
 function logStage(stage, startedAt, messageId) {
@@ -626,6 +627,8 @@ async function getUserCategoriesAndContext(fb, uid) {
     if (store.accountName === undefined) store.accountName = store.userName || "";
     store.userName = callName(state, store.accountName);
     store.pulsinhoTone = toneOf(state);
+    store.altNames = nicknameAlts(state);
+    store.aiProviderPreference = state.aiProviderPreference || "auto";
   }
   const finances = workspaceFinances(state, workspace);
   const lastFinanceEntry = finances.find((f) => f.source === "whatsapp") || null;
@@ -1059,46 +1062,70 @@ function isDestructiveAudioIntent(result) {
     || (result.intent === "note_action" && result.note?.action === "delete"));
 }
 
-function formatWhatsAppFinanceConfirmation(record, entry, categories) {
-  const categoryId = record?.category || entry.categoryId;
-  const categoryLabel = categories.find((c) => c.id === categoryId)?.label || "";
-  const categoryName = categoryNameForWhatsApp(categoryLabel, categoryId || "Outros");
-  const type = record?.type || entry.type;
-  // O emoji fala do que foi comprado (⛽, 🍕, 💊); a categoria usa o dela.
-  const itemEmoji = financeEmoji({ emoji: record?.emoji, description: record?.description || entry.description, type, categoryLabel });
-  const ownEmoji = categoryEmoji(categoryLabel);
-  const groupEmoji = ownEmoji && ownEmoji !== itemEmoji ? ownEmoji : "🗂️";
-  const reference = String(record?.id || "").replace(/^wa_/, "").slice(-6) || "novo";
-  const heading = record?.type === "receita" ? "Nova Receita Registrada!" : "Novo Gasto Registrado!";
-  const paymentMethod = typeof record?.paymentMethod === "string"
-    ? record.paymentMethod : inferPaymentMethod(record?.whatsappRawMessage);
-  const budgetLine = Number.isFinite(Number(record?.budgetUsagePercent))
-    ? `\n📣 Você já utilizou ${Number(record.budgetUsagePercent).toFixed(2)}% do seu limite mensal.`
-    : "";
-  return [
-    `✅ ${heading}`,
-    `${itemEmoji} Descrição: ${record?.description || entry.description}`,
-    `${groupEmoji} Categoria: ${categoryName}`,
-    `💸 Valor: R$ ${formatWhatsAppAmount(record?.amount ?? entry.amount)}`,
-    `📅 Data: ${formatDateBr(record?.date || entry.date, { includeYear: true })}`,
-    `⚙️ ID: #${reference}`,
-    paymentMethod ? `💳 Pagamento: ${paymentMethod}` : "",
-    workspaceLine(currentWorkspace()),
-    currentWorkspace().notice ? `ℹ️ ${currentWorkspace().notice}` : "",
-  ].filter(Boolean).join("\n") + budgetLine;
+// Como o Pulsinho fala com esta pessoa: jeito escolhido e apelido. Depois de
+// um "Oi, Dodô! 👋" na mesma mensagem, o nome não se repete.
+function voiceFromContext(seed = "") {
+  const store = messageContext.getStore() || {};
+  const greeting = store.greetingPrefix && !store.greeted;
+  return {
+    tone: store.pulsinhoTone,
+    name: greeting ? "" : firstName(store.userName || ""),
+    altNames: store.altNames || [],
+    seed: seed || store.messageId || "",
+  };
+}
+
+// Mesma cara dos lançamentos feitos na conversa: uma frase do Pulsinho e a
+// linha do que ficou salvo. "kind" escolhe a frase pronta; "lead" traz uma
+// frase já escrita.
+function formatWhatsAppFinanceConfirmation(record, entry, categories, { kind = "entry", lead = "", today = getTodayInBrazil() } = {}) {
+  const saved = {
+    ...record,
+    type: record?.type || entry.type,
+    amount: record?.amount ?? entry.amount,
+    category: record?.category || entry.categoryId,
+    description: record?.description || entry.description,
+    date: record?.date || entry.date,
+  };
+  const workspace = currentWorkspace();
+  return entryConfirmation(saved, {
+    lead: lead || phrase(kind, voiceFromContext(saved.id)),
+    categories,
+    today,
+    paymentMethod: typeof record?.paymentMethod === "string" ? record.paymentMethod : inferPaymentMethod(record?.whatsappRawMessage),
+    spaceLine: workspaceLine(workspace),
+    notice: workspace.notice || "",
+  });
+}
+
+// Documento sem comprovação de pagamento: diz o que leu e pergunta.
+function formatUnpaidDocument(entry, assessment, categories, today = getTodayInBrazil()) {
+  const label = categories.find((c) => c.id === entry.categoryId)?.label || "";
+  const emoji = financeEmoji({ emoji: entry.emoji, description: entry.description, type: entry.type, categoryLabel: label });
+  const due = String(assessment?.dueDate || "");
+  const dueText = /^\d{4}-\d{2}-\d{2}$/.test(due) ? `, ${due < today ? "venceu" : "vence"} ${formatWhen(due, "", today)}` : "";
+  return `${phrase("bill", voiceFromContext())}\n\n${emoji} *${entry.description}* · R$ ${formatWhatsAppAmount(entry.amount)}${dueText}\n\nO que você quer que eu faça?`;
 }
 
 // Compartilhado entre texto e foto: salva o lançamento e manda a
-// confirmação organizada, ou a mensagem de "não entendi" se o Gemini não
+// confirmação organizada, ou a mensagem de "não entendi" se a IA não
 // conseguiu extrair nada válido.
-async function finishParsedResult({ fb, uid, fromPhone, categories, result, failureMsg, rawMessage }) {
+async function finishParsedResult({ fb, uid, fromPhone, categories, result, failureMsg, rawMessage, fromReceipt = false }) {
   if (!result.ok) {
     await sendWhatsAppMessage(fromPhone, failureMsg);
     return;
   }
 
-  const record = await timeStage("finance_write", messageContext.getStore()?.messageId, () => appendFinanceEntry(fb, uid, result.entry, rawMessage));
-  await sendWhatsAppButtons(fromPhone, formatWhatsAppFinanceConfirmation(record, result.entry, categories), [
+  const store = messageContext.getStore();
+  // A frase do comprovante é escrita enquanto o lançamento é salvo; ela só é
+  // enviada depois que salvou.
+  const [record, lead] = await Promise.all([
+    timeStage("finance_write", store?.messageId, () => appendFinanceEntry(fb, uid, result.entry, rawMessage)),
+    fromReceipt
+      ? timeStage("receipt_reply", store?.messageId, () => receiptPhrase({ ...voiceFromContext(), entry: result.entry, providerPreference: store?.aiProviderPreference }))
+      : "",
+  ]);
+  await sendWhatsAppButtons(fromPhone, formatWhatsAppFinanceConfirmation(record, result.entry, categories, { lead }), [
     { id: `fin:edit:${record.id}`, title: "Editar" },
     { id: `fin:delete:${record.id}`, title: "Excluir" },
   ], "Use os botões para corrigir ou excluir.");
@@ -2642,7 +2669,10 @@ module.exports = async (req, res) => {
       }
       const transcription = await timeStage("audio_transcribe", message.id, () => transcribeAudio({ audioBase64: media.base64, mimeType: media.mimeType }));
       if (!transcription.ok) {
-        await sendWhatsAppMessage(fromPhone, "Não consegui entender esse áudio 😕 Tente falar mais perto do microfone ou envie o comando em texto.");
+        // Fala que não deu para entender ≠ falha nossa: só a primeira pede
+        // para gravar melhor.
+        const failed = transcription.error !== "audio_not_understood";
+        await sendWhatsAppMessage(fromPhone, phrase(failed ? "audioFailed" : "audioUnclear", voiceFromContext()));
         return respondOk();
       }
       message.type = "text";
@@ -2815,7 +2845,7 @@ module.exports = async (req, res) => {
         if (patch) {
           const updated = await editWhatsAppEntryById(fb, uid, pendingFinanceEdit.recordId, patch);
           if (updated) {
-            await sendWhatsAppButtons(fromPhone, formatWhatsAppFinanceConfirmation(updated, updated, categories), [
+            await sendWhatsAppButtons(fromPhone, formatWhatsAppFinanceConfirmation(updated, updated, categories, { kind: "edited" }), [
               { id: `fin:edit:${updated.id}`, title: "Editar" },
               { id: `fin:delete:${updated.id}`, title: "Excluir" },
             ]);
@@ -2869,7 +2899,7 @@ module.exports = async (req, res) => {
       const financeDelete = financeDeletionTarget(norm);
       if (financeDelete) {
         if (financeDelete.underspecified) {
-          await sendWhatsAppMessage(fromPhone, "O que deseja excluir? Diga *apagar último gasto*, *apagar última receita* ou use o ID mostrado na confirmação. Não apaguei nada.");
+          await sendWhatsAppMessage(fromPhone, "O que deseja excluir? Diga *apagar último gasto*, *apagar última receita* ou toque em *Excluir* na confirmação do lançamento. Não apaguei nada.");
           return respondOk();
         }
         const entry = await findLastWhatsAppEntry(fb, uid, financeDelete);
@@ -2985,7 +3015,7 @@ module.exports = async (req, res) => {
         // Uma frase que chegou à IA escapou do parser determinístico.
         // Mesmo que o modelo a interprete como exclusão, não há alvo
         // verificado para mutar os dados com segurança.
-        await sendWhatsAppMessage(fromPhone, "Não apaguei nada. Para excluir, diga *apagar último gasto*, *apagar última receita* ou use o ID mostrado na confirmação.");
+        await sendWhatsAppMessage(fromPhone, "Não apaguei nada. Para excluir, diga *apagar último gasto*, *apagar última receita* ou toque em *Excluir* na confirmação do lançamento.");
         return respondOk();
       }
 
@@ -3183,9 +3213,22 @@ module.exports = async (req, res) => {
         return respondOk();
       }
 
+      // A foto também entra no histórico: "na verdade foi 40" logo depois
+      // precisa saber de qual comprovante a pessoa está falando.
+      const mediaStore = messageContext.getStore();
+      if (mediaStore) {
+        mediaStore.turn = {
+          fb, uid, history: await loadWhatsAppAssistantHistory(fb, uid),
+          question: `[Enviei ${message.type === "document" ? "o PDF" : "a foto"} de um comprovante]${caption ? ` ${caption}` : ""}`,
+        };
+      }
       const result = await timeStage("media_parse", message.id, () => parseTransactionImage({
         imageBase64: media.base64, mimeType: media.mimeType, categories, today, caption,
       }));
+      if (!result.ok && result.status !== 422) {
+        await sendWhatsAppMessage(fromPhone, phrase("photoFailed", voiceFromContext()));
+        return respondOk();
+      }
       if (!result.ok) {
         await sendWhatsAppMessage(fromPhone, "Não consegui identificar um valor total confiável nessa foto/PDF. Envie uma imagem mais nítida, informe o valor em texto ou mande com legenda *nota* para tentar salvar a transcrição.");
         return respondOk();
@@ -3200,7 +3243,7 @@ module.exports = async (req, res) => {
         // a opção era só "Criar tarefa", que ficava fora das Finanças.
         const schedulable = /^\d{4}-\d{2}-\d{2}$/.test(String(assessment.dueDate || "")) && result.entry.type !== "receita";
         await sendWhatsAppButtons(fromPhone,
-          `Li *${result.entry.description}* · R$ ${formatWhatsAppAmount(result.entry.amount)}. ${assessment.dueDate ? `Vencimento: ${formatDateBr(assessment.dueDate, { includeYear: true })}. ` : ""}Não há confirmação de pagamento; o que deseja fazer?`, schedulable ? [
+          formatUnpaidDocument(result.entry, assessment, categories, today), schedulable ? [
             { id: `media:sched:${token}`, title: "Agendar conta" },
             { id: `media:save:${token}`, title: "Já paguei" },
             { id: `media:cancel:${token}`, title: "Cancelar" },
@@ -3211,7 +3254,7 @@ module.exports = async (req, res) => {
           ], "Nada é lançado sem sua escolha.");
         return respondOk();
       }
-      await finishParsedResult({ fb, uid, fromPhone, categories, result, rawMessage,
+      await finishParsedResult({ fb, uid, fromPhone, categories, result, rawMessage, fromReceipt: true,
         failureMsg: "Não consegui ler o total dessa foto/PDF. Envie um arquivo mais nítido." });
       return respondOk();
     }
@@ -3240,7 +3283,7 @@ module.exports._test = {
   withDeletedKeys,
   handleToneCommand,
   handleNicknameAnswer,
-  formatWhatsAppFinanceConfirmation, inferPaymentMethod, paymentMethodForEntry,
+  formatWhatsAppFinanceConfirmation, formatUnpaidDocument, inferPaymentMethod, paymentMethodForEntry,
   inferMediaCaptionPaymentMethod, paymentMethodForMedia, formatWhatsAppAmount,
   isPhotoNoteRequest, isDestructiveAudioIntent, buttonFallbackText,
   parseFinanceReferenceCommand, sendWhatsAppDocument, findUidForPhone, confirmWhatsAppLink,

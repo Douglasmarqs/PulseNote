@@ -5,7 +5,10 @@
 // do cliente OAuth no Google Cloud: https://pulsenote.com.br/__/auth/handler
 export const OWN_AUTH_DOMAIN = "pulsenote.com.br";
 const FIREBASE_AUTH_DOMAIN = "pulsenote-f99e2.firebaseapp.com";
-export const authDomainFor = (hostname) => (hostname === OWN_AUTH_DOMAIN ? OWN_AUTH_DOMAIN : FIREBASE_AUTH_DOMAIN);
+// Só passar para true DEPOIS de essa autorização existir: sem ela o Google
+// recusa o login no endereço próprio (redirect_uri_mismatch).
+export const OWN_AUTH_READY = false;
+export const authDomainFor = (hostname, ready = OWN_AUTH_READY) => (ready && hostname === OWN_AUTH_DOMAIN ? OWN_AUTH_DOMAIN : FIREBASE_AUTH_DOMAIN);
 
 export const firebaseConfig = {
   apiKey: "AIzaSyC6SmmVCWogvtaOdN3NPPPKDreGClIGvlE",
