@@ -1,6 +1,15 @@
+// A janela do Google mostra o domínio do login ("Continuar para ..."). No
+// endereço próprio ela passa por pulsenote.com.br/__/auth (ver vercel.json);
+// nos demais (endereço antigo, prévias, local) segue pelo domínio do Firebase.
+// O domínio próprio precisa estar nos "URIs de redirecionamento autorizados"
+// do cliente OAuth no Google Cloud: https://pulsenote.com.br/__/auth/handler
+export const OWN_AUTH_DOMAIN = "pulsenote.com.br";
+const FIREBASE_AUTH_DOMAIN = "pulsenote-f99e2.firebaseapp.com";
+export const authDomainFor = (hostname) => (hostname === OWN_AUTH_DOMAIN ? OWN_AUTH_DOMAIN : FIREBASE_AUTH_DOMAIN);
+
 export const firebaseConfig = {
   apiKey: "AIzaSyC6SmmVCWogvtaOdN3NPPPKDreGClIGvlE",
-  authDomain: "pulsenote-f99e2.firebaseapp.com",
+  authDomain: authDomainFor(globalThis.location?.hostname),
   projectId: "pulsenote-f99e2",
   storageBucket: "pulsenote-f99e2.firebasestorage.app",
   messagingSenderId: "244574278691",

@@ -29,6 +29,16 @@
       ]
     },
     {
+      "source": "/__/auth/(.*)",
+      "headers": [
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+        { "key": "Cross-Origin-Opener-Policy", "value": "unsafe-none" },
+        { "key": "Content-Security-Policy", "value": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'" },
+        { "key": "Content-Security-Policy-Report-Only", "value": "frame-ancestors 'self'" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
       "source": "/admin",
       "headers": [
         { "key": "X-Frame-Options", "value": "DENY" },
@@ -138,6 +148,14 @@
   ],
 
   "rewrites": [
+    {
+      "source": "/__/auth/:path*",
+      "destination": "https://pulsenote-f99e2.firebaseapp.com/__/auth/:path*"
+    },
+    {
+      "source": "/__/firebase/init.json",
+      "destination": "https://pulsenote-f99e2.firebaseapp.com/__/firebase/init.json"
+    },
     {
       "source": "/api/finance-forecast",
       "destination": "/api/pulsinho?mode=forecast"

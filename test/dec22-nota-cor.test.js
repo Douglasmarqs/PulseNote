@@ -46,5 +46,5 @@ test("tocar na cor marcada tira a cor (seleção, trecho parcial e cursor)", () 
 test("versões novas do app e do cache", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "src", "index.html"), "utf8");
   assert.match(html, /\/src\/app\.js\?v=128/);
-  assert.match(fs.readFileSync(path.join(__dirname, "..", "src", "sw.js"), "utf8"), /pulsenote-v153/);
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "src", "sw.js"), "utf8"), /pulsenote-v154/);
 });
