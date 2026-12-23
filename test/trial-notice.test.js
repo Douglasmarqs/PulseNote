@@ -84,13 +84,13 @@ test("teste grátis: tela de fim só quando a conta perde algo de verdade", asyn
 
 test("teste grátis: ligado no app, no CSS e no cache", () => {
   const app = appSource();
-  assert.match(app, /import \{ createTrialNotice \} from "\.\/trial-notice\.js\?v=1";/);
+  assert.match(app, /import \{ createTrialNotice \} from "\.\/trial-notice\.js\?v=2";/);
   assert.match(app, /const trialNotice = createTrialNotice\(\{\s*host: \(\) => document\.querySelector\("#dashboardView \.bd-dash-main"\),\s*after: "\.bd-ws",/);
   assert.match(app, /subscription: active \? current : null \};\s*renderBillingPlans\(\);\s*renderBillingExtras\(\);\s*trialNotice\.update\(data, billingTodayIso\(\)\);/);
   assert.match(app, /timeZone: "America\/Sao_Paulo"/);
   const css = src("plan-checkout.css");
   for (const cls of [".tn {", ".tn.is-soon", ".tn-bar", ".tn-end {", ".tn-end-card", ".tn-end-act", ".tn-lrow", "html.tn-open"]) assert.ok(css.includes(cls), cls);
   assert.match(css, /\.bd-dash-main:has\(> \.tn\) \{ grid-template-areas: "ws ws" "tn tn" "kpis kpis"/);
-  assert.match(src("index.html"), /plan-checkout\.css\?v=5/);
+  assert.match(src("index.html"), /plan-checkout\.css\?v=6/);
   assert.match(src("sw.js"), /"\/src\/trial-notice\.js",/);
 });
