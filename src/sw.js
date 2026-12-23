@@ -40,7 +40,7 @@
 // v50: editor de nota novo, Pulsinho encaixado acima do teclado, botões do foco e app sem zoom.
 // v51: modo conversa do Pulsinho, abas do Planner e ilustrações de Planner/Finanças.
 // v53: Pulsinho em balão, Planner e Notas reformulados, tema automático sem mistura.
-const CACHE_NAME = "pulsenote-v153";
+const CACHE_NAME = "pulsenote-v154";
 
 // ── Firebase Cloud Messaging (push em segundo plano) ──────────────
 // Isso é o que permite uma notificação aparecer mesmo com o PulseNote
@@ -177,7 +177,9 @@ self.addEventListener("fetch", (event) => {
   // Interceptar essas requisições é o padrão mais associado a falsos
   // positivos de "site suspeito" em verificações automáticas de segurança,
   // porque se parece com um Service Worker tentando interceptar credenciais.
-  if (request.method !== "GET" || url.origin !== self.location.origin) {
+  // - as páginas de login do Firebase (/__/auth/...): passam por este domínio,
+  //   mas o endereço delas leva códigos de entrada, que nunca vão para o cache
+  if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/__/")) {
     return;
   }
 
