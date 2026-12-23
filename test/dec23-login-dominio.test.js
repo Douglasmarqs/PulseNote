@@ -14,10 +14,9 @@ test("só o domínio próprio usa o login por dentro dele", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pulsenote-login-"));
   fs.writeFileSync(path.join(dir, "config.mjs"), read("src/firebase-config.js"));
   const { authDomainFor, firebaseConfig } = await import(pathToFileURL(path.join(dir, "config.mjs")).href);
-  assert.equal(authDomainFor("pulsenote.com.br", true), "pulsenote.com.br");
-  assert.equal(authDomainFor("pulsenote.com.br", false), "pulsenote-f99e2.firebaseapp.com", "desligado até o Google autorizar o endereço");
+  assert.equal(authDomainFor("pulsenote.com.br"), "pulsenote.com.br");
   for (const host of ["pulse-note-5erj.vercel.app", "www.pulsenote.com.br", "localhost", "pulsenote.com.br.golpe.com", undefined]) {
-    assert.equal(authDomainFor(host, true), "pulsenote-f99e2.firebaseapp.com", String(host));
+    assert.equal(authDomainFor(host), "pulsenote-f99e2.firebaseapp.com", String(host));
   }
   assert.equal(firebaseConfig.authDomain, "pulsenote-f99e2.firebaseapp.com");
 });
