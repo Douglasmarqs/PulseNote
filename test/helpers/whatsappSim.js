@@ -85,30 +85,31 @@ function createSimulator({ state = {}, phone = "5531999990000", uid = "user-1", 
   const modelCalls = [];
   global.fetch = async (url, options = {}) => {
     const href = String(url);
-    if (href.includes("graph.facebook.com") && !options.body) {
-      return { ok: true, status: 200, json: async () => ({ url: "https://media.sim/file", mime_type: href.endsWith("audio01") ? "audio/ogg; codecs=opus" : "image/jpeg", file_size: 4 }) };
+    const { hostname, pathname } = new URL(href);
+    if (hostname === "graph.facebook.com" && !options.body) {
+      return { ok: true, status: 200, json: async () => ({ url: "https://media.sim/file", mime_type: pathname.endsWith("audio01") ? "audio/ogg; codecs=opus" : "image/jpeg", file_size: 4 }) };
     }
     if (href === "https://media.sim/file") {
       return { ok: true, status: 200, headers: { get: () => "4" }, arrayBuffer: async () => new Uint8Array([1, 2, 3, 4]).buffer };
     }
-    if (href.includes("generativelanguage.googleapis.com") && gemini) {
+    if (hostname === "generativelanguage.googleapis.com" && gemini) {
       const output = await gemini(JSON.parse(options.body));
       if (output?.status) return { ok: false, status: output.status, json: async () => ({}) };
       return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(output) }] } }] }) };
     }
-    if (href.includes("/transcription-model")) {
+    if (pathname.endsWith("/transcription-model")) {
       const output = transcript ? await transcript({ headers: options.headers, body: JSON.parse(options.body) }) : { status: 503 };
       if (output?.status) return { ok: false, status: output.status, text: async () => "{}" };
       return { ok: true, status: 200, json: async () => ({ text: output.text }) };
     }
-    if (href.includes("graph.facebook.com")) {
+    if (hostname === "graph.facebook.com") {
       const payload = JSON.parse(options.body || "{}");
       sent.push(payload.type === "interactive"
         ? { kind: "buttons", text: payload.interactive.body.text, buttons: payload.interactive.action.buttons.map((b) => b.reply.id) }
         : { kind: "text", text: payload.text?.body || "" });
       return { ok: true, status: 200, json: async () => ({ messages: [{ id: `out-${sent.length}` }] }) };
     }
-    if (href.includes("ai-gateway.vercel.sh")) {
+    if (hostname === "ai-gateway.vercel.sh") {
       const body = JSON.parse(options.body || "{}");
       const system = body.messages.find((m) => m.role === "system")?.content || "";
       const conversation = body.messages.filter((m) => m.role !== "system");
