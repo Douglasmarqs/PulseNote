@@ -13,7 +13,8 @@ import { askVaultPassword, askVaultBio, vaultMenu, confirmVaultReset, closeVault
 import { bioAvailable, bioErrorMessage, bioLabel, createBio, forgetBio, readBioSecret } from "./note-vault-bio.js?v=1";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
 import { createPlanCheckout } from "./plan-checkout.js?v=3";
-import { createTrialNotice } from "./trial-notice.js?v=1";
+import { createTrialNotice } from "./trial-notice.js?v=2";
+import { createNewAddressNotice } from "./new-address.js?v=1";
 import { daySkyHtml, moveSky, skyAt, skyTitle } from "./day-sky.js?v=1";
 import { createDayWeather, describeWeather, rainGear } from "./day-weather.js?v=1";
 import { createTrail } from "./day-trail.js?v=1";
@@ -40,16 +41,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=127";
+} from "./app/profile.js?v=128";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=127";
+} from "./app/xlsx-export.js?v=128";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=127";
-import { normalizeMoneyWords } from "./app/money-words.js?v=127";
+} from "./app/recurring.js?v=128";
+import { normalizeMoneyWords } from "./app/money-words.js?v=128";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -2291,6 +2292,16 @@ const trialNotice = createTrialNotice({
   storage: (() => { try { return window.localStorage; } catch { return null; } })(),
   reduced: () => prefersReducedMotion(),
 });
+// Convite discreto para pulsenote.com.br, só no endereço antigo. Na prévia
+// aparece com ?designPreview=1&endereco=1.
+const newAddressNotice = createNewAddressNotice({
+  host: () => document.querySelector("#dashboardView .bd-dash-main"),
+  after: ".bd-ws",
+  hostname: window.location.hostname,
+  force: isLocalDesignPreview && new URLSearchParams(window.location.search).get("endereco") === "1",
+  storage: (() => { try { return window.localStorage; } catch { return null; } })(),
+  reduced: () => prefersReducedMotion(),
+});
 // Data de hoje no fuso de São Paulo, o mesmo que o servidor usa no validUntil.
 function billingTodayIso() {
   try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
@@ -2487,6 +2498,7 @@ async function loadBillingSettings(force = false) {
     renderBillingExtras();
     const previewTrial = new URLSearchParams(window.location.search).get("trial");
     if (previewTrial) trialNotice.update(previewTrialStatus(previewTrial), billingTodayIso());
+    newAddressNotice.update();
     const actions = document.getElementById("billingActions");
     if (actions) actions.hidden = true;
     return null;
@@ -2530,6 +2542,7 @@ async function loadBillingSettings(force = false) {
     renderBillingPlans();
     renderBillingExtras();
     trialNotice.update(data, billingTodayIso());
+    newAddressNotice.update();
     if (billingAwaitingCard) {
       if (active && current.provider === "stripe") {
         billingAwaitingCard = false;

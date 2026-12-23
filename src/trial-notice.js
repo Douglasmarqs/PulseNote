@@ -14,6 +14,7 @@ const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const ACCENTS = ["violet", "blue", "green", "amber", "rose", "slate"];
 const FEATURE_ORDER = ["whatsapp", "aiParsing", "mediaRecognition", "reminders", "whatsappReminders", "pushNotifications", "autopilot", "pdfReports"];
+const TRIAL_STRIP = ".tn:not(.tn-move)"; // .tn-move é o convite do endereço novo (new-address.js)
 const isoDay = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value || ""));
 const dayNum = (iso) => { const [y, m, d] = String(iso).split("-").map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
 export const shortDay = (iso) => { if (!isoDay(iso)) return ""; const [, m, d] = iso.split("-").map(Number); return `${d} de ${MONTHS[m - 1]}`; };
@@ -114,7 +115,7 @@ export function createTrialNotice({ host, after = "", onSubscribe, storage, redu
     if (act === "subscribe") { closeEnd(); onSubscribe?.(last.plan.id); }
     else if (act === "hide") {
       set("pn-trial-hide", today);
-      const el = host()?.querySelector(".tn");
+      const el = host()?.querySelector(TRIAL_STRIP);
       if (!el) return;
       if (reduced() || !el.animate) { el.remove(); return; }
       el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-6px)" }], { duration: 200 }).onfinish = () => el.remove();
@@ -129,7 +130,7 @@ export function createTrialNotice({ host, after = "", onSubscribe, storage, redu
     last = t;
     const box = host();
     const html = t && !t.ended && get("pn-trial-hide") !== todayIso ? trialBannerHtml(t) : "";
-    const current = box?.querySelector(".tn");
+    const current = box?.querySelector(TRIAL_STRIP);
     // Mesmo conteúdo já na tela: não recria (evita repetir a entrada a cada atualização).
     if (current && html && html === lastBanner) return t;
     current?.remove();
@@ -138,7 +139,7 @@ export function createTrialNotice({ host, after = "", onSubscribe, storage, redu
       const anchor = after ? box.querySelector(`:scope > ${after}`) : null;
       if (anchor) anchor.insertAdjacentHTML("afterend", html);
       else box.insertAdjacentHTML("afterbegin", html);
-      const el = box.querySelector(".tn");
+      const el = box.querySelector(TRIAL_STRIP);
       lastBanner = html;
       if (el && !reduced()) el.animate?.([{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }], { duration: 380, easing: "cubic-bezier(.16, 1, .3, 1)" });
     }
