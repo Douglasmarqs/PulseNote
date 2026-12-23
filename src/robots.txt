@@ -10,4 +10,4 @@ Disallow: /admin
 Disallow: /app
 Disallow: /forgot-password
 
-Sitemap: https://pulse-note-5erj.vercel.app/sitemap.xml
+Sitemap: https://pulsenote.com.br/sitemap.xml

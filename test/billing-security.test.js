@@ -12,7 +12,7 @@ test("checkout always returns to the official HTTPS application origin", () => {
     delete process.env.APP_BASE_URL;
     delete process.env.PUBLIC_APP_URL;
     assert.equal(appBaseUrl(), OFFICIAL_APP_URL);
-    process.env.APP_BASE_URL = "https://pulse-note-5erj.vercel.app/some/path/";
+    process.env.APP_BASE_URL = "https://pulsenote.com.br/some/path/";
     assert.equal(appBaseUrl(), OFFICIAL_APP_URL);
     process.env.APP_BASE_URL = "http://attacker.example";
     assert.throws(() => appBaseUrl(), /invalid_app_base_url/);

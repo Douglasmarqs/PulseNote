@@ -4,8 +4,8 @@
 
 ## Páginas públicas
 
-- [Entrar ou criar conta](https://pulse-note-5erj.vercel.app/login): acesso ao app, com e-mail e senha ou Google.
-- [Privacidade e Termos de Uso](https://pulse-note-5erj.vercel.app/privacy): dados coletados, uso de IA, WhatsApp, pagamentos, segurança, direitos pela LGPD, reembolso e cookies.
+- [Entrar ou criar conta](https://pulsenote.com.br/login): acesso ao app, com e-mail e senha ou Google.
+- [Privacidade e Termos de Uso](https://pulsenote.com.br/privacy): dados coletados, uso de IA, WhatsApp, pagamentos, segurança, direitos pela LGPD, reembolso e cookies.
 
 ## O que o app faz
 

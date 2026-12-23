@@ -6,7 +6,7 @@ const path = require("node:path");
 const { hitRateLimit } = require("../api/_lib/rateLimit");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
-const DOMAIN = "https://pulse-note-5erj.vercel.app";
+const DOMAIN = "https://pulsenote.com.br";
 
 function fakeDb() {
   const docs = new Map();
@@ -75,7 +75,7 @@ test("páginas públicas: descrição, canonical, Open Graph, um único H1", () 
     const html = read(file);
     assert.ok(html.includes(`<link rel="canonical" href="${DOMAIN}${pathName}"/>`), file);
     assert.match(html, /<meta name="description" content="[^"]{60,}"\/>/, file);
-    assert.match(html, /<meta property="og:image" content="https:\/\/pulse-note-5erj\.vercel\.app\/icons\/og-image\.jpg"\/>/, file);
+    assert.match(html, /<meta property="og:image" content="https:\/\/pulsenote\.com\.br\/icons\/og-image\.jpg"\/>/, file);
     assert.match(html, /<meta name="twitter:card" content="summary_large_image"\/>/, file);
     assert.equal((html.match(/<h1[\s>]/g) || []).length, 1, file);
   }

@@ -24,7 +24,7 @@ npm run build
 
 ## Hospedagem
 
-Produção: [PulseNote na Vercel](https://pulse-note-5erj.vercel.app). O deploy está conectado à branch `main`.
+Produção: [PulseNote na Vercel](https://pulsenote.com.br). O deploy está conectado à branch `main`.
 
 As credenciais de Stripe, WhatsApp, Firebase Admin, QStash e provedores de IA devem ser configuradas como variáveis do projeto na Vercel, conforme o ambiente necessário. Não adicione chaves ou arquivos `.env` ao repositório. Para prévias, use credenciais separadas de produção sempre que possível.
 

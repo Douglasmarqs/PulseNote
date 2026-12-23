@@ -2,7 +2,7 @@
 
 const { getAdmin } = require("./_lib/admin");
 const { hitRateLimit, sendRateLimited } = require("./_lib/rateLimit");
-const { requireUser, publicBillingState, createCheckout, createChargeCheckout, createPortal, createPixPayment, createBoletoCheckout, chargeStatus } = require("./_lib/billing");
+const { requireUser, returnOrigin, publicBillingState, createCheckout, createChargeCheckout, createPortal, createPixPayment, createBoletoCheckout, chargeStatus } = require("./_lib/billing");
 
 module.exports = async function billingApi(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -10,7 +10,7 @@ module.exports = async function billingApi(req, res) {
   if (!["GET", "POST"].includes(req.method)) return res.status(405).json({ error: "method_not_allowed" });
   try {
     const firebase = getAdmin();
-    const user = await requireUser(req, firebase);
+    const user = { ...await requireUser(req, firebase), returnOrigin: returnOrigin(req) };
     const action = String(req.query?.action || "status");
     // Ações que criam sessão na Stripe/Pix: no máximo 12 a cada 10 minutos.
     if (req.method === "POST") {
