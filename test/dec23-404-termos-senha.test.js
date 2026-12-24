@@ -19,7 +19,10 @@ function matches(source, url) {
   return new RegExp(`^${pattern}$`).test(url);
 }
 const rewrite = (url) => conf.rewrites.find((r) => matches(r.source, url))?.destination;
-const redirect = (url) => conf.redirects.find((r) => matches(r.source, url))?.destination;
+// Regras com "has" só valem no host indicado (o endereço antigo).
+const OLD_HOST = "pulse-note-5erj.vercel.app";
+const redirect = (url, host = "pulsenote.com.br") => conf.redirects
+  .find((r) => (r.has || []).every((h) => h.type === "host" && h.value === host) && matches(r.source, url))?.destination;
 
 test("endereço desconhecido não vira a página inicial", () => {
   for (const url of ["/nao-existe", "/app/nao-existe", "/loginn", "/wp-login.php", "/__/outra-coisa"]) {
@@ -57,8 +60,10 @@ test("as rotas que o app usa continuam funcionando", () => {
   // Webhooks: nenhum redirecionamento, em nenhum formato do endereço.
   for (const url of ["/api/whatsapp-webhook", "/api/stripe-webhook", "/api/send-reminders"]) {
     assert.ok(fs.existsSync(path.join(ROOT, `${url}.js`)), url);
-    assert.equal(redirect(url), undefined, url);
-    assert.equal(redirect(`${url}/`), undefined, url);
+    for (const host of ["pulsenote.com.br", OLD_HOST]) {
+      assert.equal(redirect(url, host), undefined, `${host}${url}`);
+      assert.equal(redirect(`${url}/`, host), undefined, `${host}${url}/`);
+    }
   }
 });
 
