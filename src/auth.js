@@ -300,6 +300,22 @@ if (registerForm) {
 }
 
 // ── ESQUECI MINHA SENHA ────────────────────────────────────────
+// Só estes erros dizem algo sobre a conta. Neles a tela mostra o mesmo aviso
+// de sempre ("se este e-mail estiver cadastrado…"), para não revelar quem tem
+// conta. Nos outros o e-mail não saiu, e a pessoa precisa saber disso.
+const RESET_HIDDEN_ERRORS = new Set(["auth/user-not-found", "auth/user-disabled"]);
+const RESET_ERROR_MESSAGES = {
+  "auth/invalid-email":            "Informe um e-mail válido.",
+  "auth/missing-email":            "Informe um e-mail válido.",
+  "auth/network-request-failed":   "Sem conexão. Verifique sua internet e tente novamente.",
+  "auth/too-many-requests":        "Muitas tentativas. Aguarde alguns minutos e tente novamente.",
+  "auth/unauthorized-continue-uri": "Não foi possível enviar o e-mail por este endereço. Abra pulsenote.com.br e tente novamente.",
+};
+function resetErrorMessage(code) {
+  if (RESET_HIDDEN_ERRORS.has(code)) return "";
+  return RESET_ERROR_MESSAGES[code] || "Não foi possível enviar o e-mail agora. Tente novamente em alguns minutos.";
+}
+
 const forgotForm = document.getElementById("forgotForm");
 if (forgotForm) {
   forgotForm.addEventListener("submit", async (e) => {
@@ -316,12 +332,13 @@ if (forgotForm) {
       document.getElementById("stepSuccess").hidden = false;
     } catch (err) {
       console.error("Reset error:", err.code, err.message);
-      if (err.code === "auth/invalid-email") {
-        showError("forgotError", "Informe um e-mail válido.");
+      const message = resetErrorMessage(err.code);
+      if (message) {
+        showError("forgotError", message);
         setLoading("forgotBtn", false);
         return;
       }
-      // Qualquer outro erro: mostramos sucesso por segurança (não revelamos e-mails cadastrados)
+      // Mostramos sucesso por segurança (não revelamos e-mails cadastrados)
       document.getElementById("stepEmail").hidden   = true;
       document.getElementById("stepSuccess").hidden = false;
     }

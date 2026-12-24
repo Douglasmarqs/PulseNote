@@ -7,6 +7,9 @@ const ALLOWED_AREAS = new Set(["dashboard", "planner", "notes", "finances", "aut
 
 module.exports = async function usageEvent(req, res) {
   res.setHeader("Cache-Control", "no-store");
+  // Endereço /api/... que não existe chega aqui pelo vercel.json. Mora neste
+  // arquivo porque a pasta api/ já tem 12 funções, o máximo do plano gratuito.
+  if (req.query?.mode === "not-found") return res.status(404).json({ error: "not_found" });
   if (req.method !== "POST") return res.status(405).json({ error: "method_not_allowed" });
   const authorization = req.headers?.authorization || "";
   if (!authorization.startsWith("Bearer ")) return res.status(401).json({ error: "unauthorized" });

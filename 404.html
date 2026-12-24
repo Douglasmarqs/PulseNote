@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
+  <title>Página não encontrada · PulseNote</title>
+  <meta name="robots" content="noindex, follow"/>
+  <meta name="theme-color" id="themeColorMeta" content="#f6f7fc"/>
+  <meta name="color-scheme" id="colorSchemeMeta" content="dark light"/>
+  <script>
+    (function () {
+      try {
+        var theme = localStorage.getItem("pulsenote-theme");
+        if (theme === "aurora" || theme === "eclipse" || theme === "dark") theme = "orbita";
+        var dark = theme === "orbita" || theme === "brisa" || (theme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        var resolved = (theme === "light" || theme === "orbita" || theme === "brisa") ? theme : (dark ? "orbita" : "light");
+        document.documentElement.setAttribute("data-theme", resolved);
+        document.getElementById("themeColorMeta").setAttribute("content", resolved === "brisa" ? "#12122e" : (resolved === "orbita" ? "#0a0a12" : "#f6f7fc"));
+        document.getElementById("colorSchemeMeta").setAttribute("content", dark ? "dark" : "light");
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=20261220"/>
+  <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png?v=20261220"/>
+  <link rel="shortcut icon" href="/favicon.ico"/>
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=20261220"/>
+  <link rel="stylesheet" href="/src/boards.css?v=13"/>
+  <link rel="stylesheet" href="/src/auth-boards.css?v=6"/>
+  <link rel="stylesheet" href="/src/themes.css?v=1"/>
+  <link rel="stylesheet" href="/src/site.css?v=1"/>
+</head>
+<body class="auth-page bd bda">
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></symbol>
+      <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+    </defs>
+  </svg>
+  <main class="bda-shell bda-shell--single">
+    <section class="bda-card" aria-label="Página não encontrada">
+      <a class="bda-brand bda-brand--mobile" href="/"><span class="bd-brand-mark bd-mascot" aria-hidden="true"><span class="bd-mascot__eyes"><i></i><i></i></span><svg class="bd-mascot__pulse" viewBox="0 0 120 26"><path d="M0,13 L28,13 L36,3 L44,23 L52,13 L64,13 L70,6 L76,20 L82,13 L120,13"/></svg></span><strong>PulseNote</strong></a>
+
+      <span class="bda-badge-ico"><svg class="i"><use href="#i-search"/></svg></span>
+      <h1 class="bda-title">Página não encontrada</h1>
+      <p class="bda-subtitle">Este endereço não existe no PulseNote. Confira se ele foi digitado certo ou volte para o início.</p>
+      <a class="bda-submit" href="/" style="text-decoration:none">Ir para o início</a>
+
+      <p class="bda-switch bda-back">
+        <a href="/login" class="bda-link"><svg class="i"><use href="#i-arrow-left"/></svg>Ir para o login</a>
+      </p>
+    </section>
+  </main>
+
+  <footer class="s-foot s-foot--slim">
+    <div class="s-beat" aria-hidden="true"><i></i><svg viewBox="0 0 46 26"><path d="M0,13 L8,13 L15,3 L23,24 L31,8 L37,13 L46,13"/></svg><i></i></div>
+    <div class="s-foot-row"><span>© PulseNote</span><nav aria-label="Rodapé"><a href="/privacy">Privacidade</a><a href="/privacy#termos">Termos de uso</a><a href="/privacy#cookies">Cookies</a></nav></div>
+  </footer>
+
+  <script src="/src/site.js?v=1" defer></script>
+</body>
+</html>

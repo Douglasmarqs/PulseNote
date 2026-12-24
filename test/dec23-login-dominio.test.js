@@ -21,12 +21,11 @@ test("só o domínio próprio usa o login por dentro dele", async () => {
   assert.equal(firebaseConfig.authDomain, "pulsenote-f99e2.firebaseapp.com");
 });
 
-test("as páginas de login do Firebase são repassadas antes da regra geral", () => {
+test("as páginas de login do Firebase são repassadas", () => {
   const sources = conf.rewrites.map((r) => r.source);
   const auth = conf.rewrites.find((r) => r.source === "/__/auth/:path*");
   assert.equal(auth.destination, "https://pulsenote-f99e2.firebaseapp.com/__/auth/:path*");
   assert.ok(sources.includes("/__/firebase/init.json"));
-  assert.ok(sources.indexOf("/__/auth/:path*") < sources.indexOf("/(.*)"));
 });
 
 test("cabeçalhos: o login pode abrir no próprio site e falar com a janela que o abriu", () => {

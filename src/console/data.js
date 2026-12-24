@@ -7,7 +7,7 @@
 
 // Prévia (QA visual) só com ?designPreview=1 em localhost ou nas prévias do
 // projeto. No domínio oficial isto é sempre falso.
-const PREVIEW=(()=>{try{const h=location.hostname||"";const f=new URLSearchParams(location.search||"").get("designPreview")==="1";return f&&(/^(?:localhost|127\.0\.0\.1)$/.test(h)||/^pulse-note-5erj-[a-z0-9-]+-douglas-projects-c831a9fc\.vercel\.app$/i.test(h))}catch(e){return false}})();
+const PREVIEW=(()=>{try{const h=location.hostname||"";const f=new URLSearchParams(location.search||"").get("designPreview")==="1";return f&&(/^(?:localhost|127\.0\.0\.1)$/.test(h)||/^(?:pulse-note-5erj|pulsenote)-[a-z0-9-]+-douglas-projects-c831a9fc\.vercel\.app$/i.test(h))}catch(e){return false}})();
 const AUTH={user:null,seq:0,previewRequest:null,signOut:null};
 
 const ERRORS={permission_denied:"Seu papel não permite essa ação.",owner_required:"Só o proprietário pode fazer isso.",cannot_change_owner:"O proprietário e a sua própria conta não podem ser alterados aqui.",

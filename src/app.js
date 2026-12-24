@@ -784,7 +784,7 @@ async function logout() {
 const designPreviewMode = new URLSearchParams(window.location.search).get("designPreview") || "";
 const designPreviewRequested = ["1", "worst"].includes(designPreviewMode);
 const designPreviewHostAllowed = ["localhost", "127.0.0.1"].includes(window.location.hostname)
-  || /^pulse-note-5erj-[a-z0-9-]+-douglas-projects-c831a9fc\.vercel\.app$/i.test(window.location.hostname);
+  || /^(?:pulse-note-5erj|pulsenote)-[a-z0-9-]+-douglas-projects-c831a9fc\.vercel\.app$/i.test(window.location.hostname);
 // O modo de demonstração usa somente dados fictícios e existe para QA visual.
 // O domínio oficial não corresponde ao padrão acima, então esta rota jamais
 // ignora a autenticação em produção — mesmo que alguém copie o parâmetro.
