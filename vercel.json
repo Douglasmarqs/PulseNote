@@ -144,7 +144,10 @@
     { "source": "/vercel.json", "destination": "/", "permanent": false },
     { "source": "/.vercelignore", "destination": "/", "permanent": false },
     { "source": "/package.json", "destination": "/", "permanent": false },
-    { "source": "/package-lock.json", "destination": "/", "permanent": false }
+    { "source": "/package-lock.json", "destination": "/", "permanent": false },
+    { "source": "/", "has": [{ "type": "host", "value": "pulse-note-5erj.vercel.app" }], "destination": "https://pulsenote.com.br/", "permanent": false },
+    { "source": "/:page(app|login|admin|forgot-password|privacy|terms|termos)", "has": [{ "type": "host", "value": "pulse-note-5erj.vercel.app" }], "destination": "https://pulsenote.com.br/:page", "permanent": false },
+    { "source": "/src/:page(index|login|forgot-password|privacy).html", "has": [{ "type": "host", "value": "pulse-note-5erj.vercel.app" }], "destination": "https://pulsenote.com.br/src/:page.html", "permanent": false }
   ],
 
   "rewrites": [
