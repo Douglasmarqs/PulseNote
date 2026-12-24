@@ -16,7 +16,7 @@
 // para o sucessor indicado pela própria Google, mesmo nível
 // rápido/barato/gratuito. O mesmo modelo lê imagem também (multimodal).
 const { fetchGeminiJson, geminiAllowedForPersonalText, GEMINI_MODEL } = require("./geminiFetch");
-const { fetchGatewayJson, gatewayCredential, gatewayModels } = require("./aiGatewayFetch");
+const { fetchGatewayJson, fetchGatewayTranscript, gatewayCredential, gatewayModels } = require("./aiGatewayFetch");
 const { guessSpecificCategoryId } = require("./localTextFallback");
 const { normalizeMoneyWords } = require("./moneyWords");
 
@@ -304,25 +304,33 @@ async function parseNoteImage({ imageBase64, mimeType, caption = "" }) {
 // transcrição curta e depois reaproveitamos exatamente o mesmo parser de
 // comandos usado para mensagens de texto. Isso mantém "criar tarefa",
 // "anotar", "marcar compromisso" e lançamentos financeiros coerentes.
-async function transcribeAudio({ audioBase64, mimeType }) {
-  if (!audioBase64 || typeof audioBase64 !== "string") {
-    return { ok: false, status: 400, error: "invalid_audio" };
-  }
-  if (!process.env.GEMINI_API_KEY) {
-    return { ok: false, status: 500, error: "ai_not_configured" };
-  }
+//
+// O Gemini às vezes demora mais que o áudio inteiro: com 9 s por tentativa e
+// raciocínio padrão, uma fala de 3 s estourava o tempo duas vezes. Agora ele
+// tem mais tempo e raciocínio baixo, e a transcrição do gateway entra junto
+// se ele falhar, vier vazio ou passar de AUDIO_BACKUP_AFTER_MS. Vale a
+// primeira que entender a fala.
+//
+// Erros: "audio_not_understood" (ouviu, mas não havia fala compreensível) e
+// "audio_unavailable" (falha técnica: quem mandou o áudio não errou nada).
+const AUDIO_BACKUP_AFTER_MS = 4000;
 
+async function transcribeWithGemini(audioBase64, mimeType, attempts) {
   const result = await fetchGeminiJson({
     model: GEMINI_MODEL,
     apiKey: process.env.GEMINI_API_KEY,
     label: "audio_transcription",
-    systemPrompt: "Transcreva o áudio em português brasileiro. Retorne somente JSON. Não invente palavras; se não houver fala compreensível, use uma transcrição vazia.",
+    attempts,
+    timeoutMs: 12000,
+    thinkingLevel: "low",
+    systemPrompt: "Transcreva o áudio em português brasileiro. Retorne somente JSON. Não invente palavras; se não houver fala compreensível, use uma transcrição vazia. Escreva valores em dinheiro com algarismos (ex.: \"gastei 24,90 no mercado\").",
     contents: [
-      { inlineData: { mimeType: String(mimeType || "").split(";")[0].trim().toLowerCase() || "audio/ogg", data: audioBase64 } },
+      { inlineData: { mimeType, data: audioBase64 } },
       { text: "Transcreva a fala deste áudio." },
     ],
     generationConfig: {
-      maxOutputTokens: 300,
+      // O raciocínio usa o mesmo limite: com 300 o JSON podia vir cortado.
+      maxOutputTokens: 1024,
       responseMimeType: "application/json",
       responseSchema: {
         type: "object",
@@ -331,9 +339,50 @@ async function transcribeAudio({ audioBase64, mimeType }) {
       },
     },
   });
+  return result.ok ? { ok: true, text: String(result.parsed?.transcript || "").trim() } : result;
+}
 
-  const transcript = String(result.parsed?.transcript || "").trim().slice(0, 500);
-  return result.ok && transcript ? { ok: true, transcript } : { ok: false, status: result.status || 422, error: "audio_not_understood" };
+async function transcribeAudio({ audioBase64, mimeType, backupAfterMs = AUDIO_BACKUP_AFTER_MS }) {
+  if (!audioBase64 || typeof audioBase64 !== "string") {
+    return { ok: false, status: 400, error: "invalid_audio" };
+  }
+  const type = String(mimeType || "").split(";")[0].trim().toLowerCase() || "audio/ogg";
+  const hasGemini = Boolean(process.env.GEMINI_API_KEY);
+  const hasGateway = Boolean(gatewayCredential());
+  if (!hasGemini && !hasGateway) {
+    return { ok: false, status: 500, error: "ai_not_configured" };
+  }
+
+  const results = await new Promise((resolve) => {
+    const done = [];
+    const expected = Number(hasGemini) + Number(hasGateway);
+    let backupStarted = false;
+    let timer = null;
+    const settle = (result) => {
+      done.push(result);
+      if ((result.ok && result.text) || done.length === expected) {
+        clearTimeout(timer);
+        resolve(done);
+      }
+    };
+    const run = (work) => work.catch(() => ({ ok: false, status: 502, error: "ai_request_failed" })).then(settle);
+    const startBackup = () => {
+      if (!hasGateway || backupStarted) return;
+      backupStarted = true;
+      run(fetchGatewayTranscript({ audioBase64, mimeType: type }));
+    };
+    if (!hasGemini) return startBackup();
+    run(transcribeWithGemini(audioBase64, type, 2).then((result) => {
+      if (!result.ok || !result.text) startBackup();
+      return result;
+    }));
+    timer = setTimeout(startBackup, backupAfterMs);
+  });
+
+  const heard = results.find((result) => result.ok && result.text);
+  if (heard) return { ok: true, transcript: heard.text.slice(0, 500) };
+  if (results.some((result) => result.ok)) return { ok: false, status: 422, error: "audio_not_understood" };
+  return { ok: false, status: results.find((result) => result.status === 429) ? 429 : 502, error: "audio_unavailable" };
 }
 
 module.exports = { parseTransactionText, parseTransactionImage, parseNoteImage, transcribeAudio, _test: { toAmount, toIsoDate, finishEntry } };

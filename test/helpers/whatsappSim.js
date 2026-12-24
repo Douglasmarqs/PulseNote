@@ -2,6 +2,8 @@
 // Firestore em memória (com a semântica real de set+merge profundo),
 // Auth falso, Meta falsa (captura o que seria enviado) e IA falsa
 // (respostas roteirizadas por função). Nada sai da máquina.
+// Mídia: "gemini" responde às leituras do Gemini (foto/áudio) e "transcript"
+// à transcrição do gateway; cada uma pode devolver { status } para falhar.
 const crypto = require("node:crypto");
 const path = require("node:path");
 const { EventEmitter } = require("node:events");
@@ -57,7 +59,7 @@ function createFakeFirestore(initial = {}) {
   return db;
 }
 
-function createSimulator({ state = {}, phone = "5531999990000", uid = "user-1", displayName = "Douglas Marques", model, gatewayFails = false } = {}) {
+function createSimulator({ state = {}, phone = "5531999990000", uid = "user-1", displayName = "Douglas Marques", model, gatewayFails = false, gemini, transcript } = {}) {
   const db = createFakeFirestore({
     [`whatsappLinks/${phone}`]: { uid },
     [`userData/${uid}`]: { data: { whatsappLinkedPhone: phone, ...state } },
@@ -77,19 +79,37 @@ function createSimulator({ state = {}, phone = "5531999990000", uid = "user-1", 
     AI_GATEWAY_MODEL: "openai/sim-model",
   });
   delete process.env.GEMINI_API_KEY;
+  if (gemini) process.env.GEMINI_API_KEY = "sim-gemini";
 
   const sent = [];
   const modelCalls = [];
   global.fetch = async (url, options = {}) => {
     const href = String(url);
-    if (href.includes("graph.facebook.com")) {
+    const { hostname, pathname } = new URL(href);
+    if (hostname === "graph.facebook.com" && !options.body) {
+      return { ok: true, status: 200, json: async () => ({ url: "https://media.sim/file", mime_type: pathname.endsWith("audio01") ? "audio/ogg; codecs=opus" : "image/jpeg", file_size: 4 }) };
+    }
+    if (href === "https://media.sim/file") {
+      return { ok: true, status: 200, headers: { get: () => "4" }, arrayBuffer: async () => new Uint8Array([1, 2, 3, 4]).buffer };
+    }
+    if (hostname === "generativelanguage.googleapis.com" && gemini) {
+      const output = await gemini(JSON.parse(options.body));
+      if (output?.status) return { ok: false, status: output.status, json: async () => ({}) };
+      return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(output) }] } }] }) };
+    }
+    if (pathname.endsWith("/transcription-model")) {
+      const output = transcript ? await transcript({ headers: options.headers, body: JSON.parse(options.body) }) : { status: 503 };
+      if (output?.status) return { ok: false, status: output.status, text: async () => "{}" };
+      return { ok: true, status: 200, json: async () => ({ text: output.text }) };
+    }
+    if (hostname === "graph.facebook.com") {
       const payload = JSON.parse(options.body || "{}");
       sent.push(payload.type === "interactive"
         ? { kind: "buttons", text: payload.interactive.body.text, buttons: payload.interactive.action.buttons.map((b) => b.reply.id) }
         : { kind: "text", text: payload.text?.body || "" });
       return { ok: true, status: 200, json: async () => ({ messages: [{ id: `out-${sent.length}` }] }) };
     }
-    if (href.includes("ai-gateway.vercel.sh")) {
+    if (hostname === "ai-gateway.vercel.sh") {
       const body = JSON.parse(options.body || "{}");
       const system = body.messages.find((m) => m.role === "system")?.content || "";
       const conversation = body.messages.filter((m) => m.role !== "system");
@@ -132,6 +152,8 @@ function createSimulator({ state = {}, phone = "5531999990000", uid = "user-1", 
     db, sent, modelCalls,
     say: (text) => deliver({ type: "text", text: { body: text } }),
     press: (id) => deliver({ type: "interactive", interactive: { type: "button_reply", button_reply: { id, title: id } } }),
+    photo: (caption = "") => deliver({ type: "image", image: { id: "image01", ...(caption ? { caption } : {}) } }),
+    audio: () => deliver({ type: "audio", audio: { id: "audio01" } }),
     state: () => clone(db.docs.get(`userData/${uid}`)?.data || {}),
     thread: () => clone(db.docs.get(`whatsappAssistantThreads/${uid}`) || null),
   };

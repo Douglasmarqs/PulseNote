@@ -54,15 +54,13 @@ test("confirmação do WhatsApp: emoji do que foi comprado e o da categoria", ()
   const text = formatWhatsAppFinanceConfirmation(record, record, categories);
   const cat = categories.find((c) => c.id === "transporte");
   const catEmoji = E.categoryEmoji(cat.label);
-  assert.match(text, /^⛽ Descrição: Gasolina$/m);
-  assert.match(text, new RegExp(`^${catEmoji} Categoria: `, "m"));
-  assert.doesNotMatch(text, /📝 Descrição|🗂️ Categoria/);
+  assert.match(text, new RegExp(`^⛽ Gasto de R\\$\\s150,00 · Gasolina \\(${catEmoji} `, "m"));
   // Registro antigo (sem emoji) também ganha um pelas palavras.
   const old = { ...record, emoji: undefined, description: "Farmácia", category: "saude" };
-  assert.match(formatWhatsAppFinanceConfirmation(old, old, categories), /^💊 Descrição: Farmácia$/m);
+  assert.match(formatWhatsAppFinanceConfirmation(old, old, categories), /^💊 Gasto de .* · Farmácia \(/m);
   // Sem pista nenhuma: emoji da categoria.
   const vague = { ...record, emoji: undefined, description: "Diversos", category: "manutencao" };
-  assert.match(formatWhatsAppFinanceConfirmation(vague, vague, categories), /^🔧 Descrição: Diversos$/m);
+  assert.match(formatWhatsAppFinanceConfirmation(vague, vague, categories), /^🔧 Gasto de .* · Diversos \((?!🔧)/m);
 });
 
 test("IA pede o emoji nos dois caminhos (Pulsinho e comando rápido)", () => {
