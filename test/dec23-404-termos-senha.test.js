@@ -13,7 +13,7 @@ const conf = JSON.parse(read("vercel.json"));
 // formatos usados no vercel.json: ":nome*", ":nome(a|b)" e "(.*)".
 function matches(source, url) {
   const pattern = source
-    .replace(/\./g, "\\.").replace(/\(\\\.\*\)/g, "(.*)")
+    .replace(/[\\.]/g, "\\$&").replace(/\(\\\.\*\)/g, "(.*)")
     .replace(/\/:\w+\*/g, "(?:/(.+))?")
     .replace(/:\w+\(([^)]*)\)/g, "($1)");
   return new RegExp(`^${pattern}$`).test(url);
