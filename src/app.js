@@ -41,16 +41,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=128";
+} from "./app/profile.js?v=129";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=128";
+} from "./app/xlsx-export.js?v=129";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=128";
-import { normalizeMoneyWords } from "./app/money-words.js?v=128";
+} from "./app/recurring.js?v=129";
+import { normalizeMoneyWords } from "./app/money-words.js?v=129";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -6734,6 +6734,7 @@ function bindNoteEditor() {
     if (!button) return;
     const cmd = button.dataset.neCmd;
     if (cmd === "checklist") { addNoteChecklistItem(); return; }
+    noteCommitComposition(editor);
     noteRestoreEditorSelection(editor, neSavedRange);
     if (cmd === "clear") {
       const range = noteSelectionIn(editor);
@@ -13187,6 +13188,27 @@ function noteRemoveColor(editor) {
   sel.addRange(after);
 }
 
+// Teclado do Android (Gboard): a palavra fica "em digitação" (sublinhada) até
+// vir um espaço. Aplicar marca-texto ou cor nesse estado fazia a próxima
+// palavra substituir a anterior e a formatação se perdia. Por isso a palavra
+// é confirmada antes de qualquer botão (sair e voltar do texto faz isso sem
+// fechar o teclado).
+let noteComposingIn = null;
+document.addEventListener("compositionstart", (event) => { noteComposingIn = event.target?.closest?.("[contenteditable]") || null; });
+document.addEventListener("compositionend", () => { noteComposingIn = null; });
+function noteCommitComposition(editor) {
+  if (!editor || noteComposingIn !== editor) return;
+  const range = noteSelectionIn(editor)?.cloneRange();
+  editor.blur();
+  editor.focus({ preventScroll: true });
+  if (range) {
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+  noteComposingIn = null;
+}
+
 let notePending = null;
 function noteApplyCommand(editor, cmd, value) {
   const exec = (name, arg) => { try { return document.execCommand(name, false, arg); } catch { return false; } };
@@ -13220,7 +13242,25 @@ function noteApplyCommand(editor, cmd, value) {
   const prevValues = caret && notePendingMatches(editor, range) ? { ...(notePending?.values || {}) } : {};
   // Tags simples (<b>, <i>, <u>, <strike>): o estado do botão é lido delas.
   exec("styleWithCSS", false);
+  // Lista: o Chrome joga o cursor para o começo da linha, e o que vinha
+  // depois era escrito antes do texto. Conta os caracteres antes do cursor e
+  // o devolve para o mesmo ponto.
+  let listCaret = 0;
+  if (!inline && range?.collapsed && range.startContainer.nodeType === Node.TEXT_NODE && range.startOffset > 0) {
+    const head = document.createRange();
+    head.setStart(editor, 0);
+    head.setEnd(range.startContainer, range.startOffset);
+    listCaret = head.toString().length;
+  }
   exec(map[cmd]);
+  if (listCaret) {
+    const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+    let left = listCaret;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (left <= node.length) { window.getSelection().collapse(node, left); break; }
+      left -= node.length;
+    }
+  }
   if (caret) {
     const after = noteSelectionIn(editor);
     if (after && after.collapsed) {
@@ -14435,6 +14475,7 @@ function bindNoteDetail() {
       return;
     }
 
+    noteCommitComposition(body);
     noteRestoreEditorSelection(body, ndSavedRange);
     const beforeHtml = body.innerHTML;
     if (cmd === "clear") {
@@ -14489,6 +14530,7 @@ function bindNoteDetail() {
     let url = document.querySelector("#ndLinkInput").value.trim();
     if (!url) { document.querySelector("#ndLinkInput").focus(); return; }
     if (!/^(https?:\/\/|mailto:)/i.test(url)) url = `https://${url}`;
+    noteCommitComposition(body);
     noteRestoreEditorSelection(body, ndSavedRange);
     const sel = window.getSelection();
     if (sel && sel.rangeCount && !sel.getRangeAt(0).collapsed) document.execCommand("createLink", false, url);
