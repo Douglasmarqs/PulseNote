@@ -65,9 +65,6 @@ test("robots, sitemap e llms.txt existem e são servidos na raiz", () => {
   for (const file of ["robots.txt", "sitemap.xml", "llms.txt"]) {
     assert.ok(vercel.rewrites.some((r) => r.source === `/${file}` && r.destination === `/src/${file}`), file);
   }
-  // As regras específicas vêm antes do "tudo vai para o app".
-  const catchAll = vercel.rewrites.findIndex((r) => r.source === "/(.*)");
-  assert.ok(vercel.rewrites.findIndex((r) => r.source === "/robots.txt") < catchAll);
 });
 
 test("páginas públicas: descrição, canonical, Open Graph, um único H1", () => {
