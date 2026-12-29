@@ -41,16 +41,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=129";
+} from "./app/profile.js?v=130";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=129";
+} from "./app/xlsx-export.js?v=130";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=129";
-import { normalizeMoneyWords } from "./app/money-words.js?v=129";
+} from "./app/recurring.js?v=130";
+import { normalizeMoneyWords } from "./app/money-words.js?v=130";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
 
 // ============================================================
@@ -16357,6 +16357,7 @@ function fitCurrencyValues(...ids) {
       // etc.). Lendo isso em vez de usar um valor fixo, a mesma função
       // serve pra cards de tamanhos diferentes sem encolher um valor que
       // já cabia perfeitamente do jeito dele.
+      el.classList.add("pn-fit"); // com transição, a medida saía do tamanho antigo
       el.style.fontSize = "";
       const maxPx = parseFloat(getComputedStyle(el).fontSize) || 19.2;
       const minPx = Math.min(9.5, maxPx); // nunca fica ilegível, mesmo em telas minúsculas
@@ -16390,6 +16391,7 @@ function fitCurrencyValues(...ids) {
         el.style.whiteSpace = "normal";
       }
     });
+    window.pnFitValues?.(); // confere contra a borda do cartão
   }));
 }
 

@@ -6,7 +6,7 @@ import {
   activeWorkspaceId, escapeHtml, finCatName, finMonthLabel, finUpcomingItems, findCategory,
   formatCurrency, formatDate, getCarryOverBalance, getUser, isMonthClosed, safeFormatDate,
   showToast, state, toLocalIso,
-} from "../app.js?v=129";
+} from "../app.js?v=130";
 
 // ============================================================
 // EXPORTAÇÃO — XLSX nativo (sem bibliotecas externas)

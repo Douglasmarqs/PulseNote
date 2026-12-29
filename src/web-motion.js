@@ -452,6 +452,61 @@
       moneyObserver.observe(view, { childList: true, characterData: true, subtree: true });
     });
 
+    // ── Valor grande em cartão estreito: a fonte encolhe até caber ──
+    // Sem isto, centavos e últimos dígitos saíam cortados em celular
+    // pequeno e tablet. Só mexe quando não cabe.
+    const FIT = [[".bd-kpi-value", ".bd-kpi"], [".bf-kpi-body > strong", ".bf-kpi"], ["#bdResIn, #bdResOut", ".bd-res-pair"], [".bf-plan-hero > strong", ".bf-plan-hero"]];
+    function fitValue(el, box) {
+      el.classList.add("pn-fit"); // com transição, a medida saía do tamanho antigo
+      el.style.fontSize = "";
+      el.style.whiteSpace = "nowrap"; // mede numa linha só
+      const range = doc.createRange();
+      range.selectNodeContents(el);
+      const text = range.getBoundingClientRect();
+      const frame = box.getBoundingClientRect();
+      if (!text.width || !frame.width) return;
+      // O par "Entrou/Saiu" divide o painel: o limite é a própria coluna.
+      const column = el.closest(".bd-res-pair-copy")?.parentElement;
+      const edge = column ? column.getBoundingClientRect().right - 2 : frame.right - (parseFloat(getComputedStyle(box).paddingRight) || 0);
+      // Valor que corta o próprio conteúdo: vale também a borda dele.
+      const own = getComputedStyle(el).overflowX !== "visible" ? el.getBoundingClientRect().right : edge;
+      const room = Math.min(edge, own) - text.left;
+      if (room <= 0) return;
+      // O Safari arredonda diferente: confere o resultado e reduz de novo.
+      const excess = () => Math.max(range.getBoundingClientRect().width - room, own < edge ? el.scrollWidth - el.clientWidth : 0);
+      let size = parseFloat(getComputedStyle(el).fontSize);
+      if (excess() <= 0.5) return;
+      size *= room / Math.max(range.getBoundingClientRect().width, el.scrollWidth);
+      for (let i = 0; i < 6 && size > 9.5; i++, size -= 0.4) {
+        el.style.fontSize = `${Math.floor(size * 10) / 10}px`;
+        if (excess() <= 0.5) return;
+      }
+      el.style.fontSize = "9.5px";
+    }
+    let fitQueued = false;
+    const fitAll = () => {
+      fitQueued = false;
+      FIT.forEach(([value, frame]) => doc.querySelectorAll(value).forEach((el) => {
+        const box = el.closest(frame);
+        if (box) fitValue(el, box);
+      }));
+    };
+    window.pnFitValues = () => queueFit(); // o app chama depois do ajuste dele
+    const queueFit = () => { if (!fitQueued) { fitQueued = true; requestAnimationFrame(fitAll); } };
+    ["dashboardView", "financesView"].forEach((id) => {
+      const view = doc.getElementById(id);
+      if (!view) return;
+      new MutationObserver(queueFit).observe(view, { childList: true, characterData: true, subtree: true });
+    });
+    // Também quando a tela aparece, o cartão muda de largura, o aparelho
+    // gira ou a fonte termina de carregar.
+    if (window.ResizeObserver) {
+      const resized = new ResizeObserver(queueFit);
+      FIT.forEach(([, frame]) => doc.querySelectorAll(frame).forEach((box) => resized.observe(box)));
+    }
+    doc.fonts?.ready?.then(queueFit);
+    queueFit();
+
     // ── Tarefa concluída: faíscas na caixinha ───────────────────
     function pnSpark(rect, { count = 10, colors = ["#25d388", "var(--pn-acc)", "var(--pn-acc-2)", "#ffc83d"] } = {}) {
       if (calm() || !rect) return;
