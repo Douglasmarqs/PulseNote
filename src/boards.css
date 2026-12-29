@@ -3219,3 +3219,12 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-si
 .bf-input.is-ai-filled { animation: bfAiFilled 1.4s ease-out; }
 @keyframes bfAiFilled { 0%, 35% { border-color: var(--bd-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bd-primary) 22%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .bf-input.is-ai-filled { animation: none; } .bf-ai.is-busy .bf-ai-row button::after { animation-duration: 2s; } }
+
+/* iPhone: uma palavra enorme sem espaços não quebrava, a nota ficava mais
+   larga que a tela e deslizava para os lados (parecia zoom). O Safari, em
+   texto editável, só quebra depois de espaço: aqui a quebra é forçada e a
+   área da nota não rola na horizontal. */
+.bn-detail .bn-detail-scroll { overflow-x: hidden; }
+.bn-detail .bn-detail-body, .bn-detail .bn-detail-body *, .bn-rich-editor, .bn-rich-editor * {
+  overflow-wrap: anywhere; word-break: break-word; -webkit-line-break: auto;
+}
