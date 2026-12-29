@@ -51,7 +51,7 @@ test("Nota no celular: ✓ do teclado não treme nem deixa faixa vazia", () => {
   assert.match(css, /html:has\(body\.note-detail-open\) \{ background: color-mix\(in srgb, var\(--bd-card\) 88%, var\(--bd-bg\)\); \}/);
   // foco saindo para lugar nenhum (✓): sai da escrita na hora, sem seguir o teclado descendo
   assert.match(motion, /if \(!e\.relatedTarget && ndWrap\.contains\(e\.target\) && Date\.now\(\) - toolTapAt > 500\) \{/);
-  assert.match(motion, /closest\?\.\("#noteDetailToolbar, #ndLinkForm"\)\) toolTapAt = Date\.now\(\)/);
+  assert.match(motion, /closest\?\.\("#noteDetailToolbar, #ndLinkForm, #ndHistory"\)\) toolTapAt = Date\.now\(\)/);
   // nada de rolar a página de trás enquanto a nota (ou o Pulsinho) cobre a tela
   assert.match(app, /function repairViewportAfterOverlay\(\) \{\n[^]*?if \(document\.documentElement\.classList\.contains\("pn-scroll-locked"\)\) return;/);
 });

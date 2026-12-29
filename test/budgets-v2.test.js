@@ -57,7 +57,7 @@ test("orçamentos 2.0: alerta com folga, criar pelo painel e arrastar para fecha
   assert.match(app, /function finBudgetPickerHtml\(\)/);
   assert.match(app, /document\.querySelector\("#finOpenGoalsModal"\)\?\.addEventListener\("click", \(\) => openBudgetSheet\(\)\);/);
   assert.match(app, /function attachSheetDrag\(wrap, onClose\)/);
-  assert.match(app, /if \(\/\^\\d\{1,3\}\(\\\.\\d\{3\}\)\+\$\/\.test\(raw\)\) return Number\(raw\.replace\(\/\\\.\/g, ""\)\);/, "4.550 é milhar");
+  assert.match(app, /function finParseLimit\(text\) \{\s*return parseMoneyInput\(text\) \|\| 0;/, "4.550 é milhar (ver audit-dec07)");
 });
 
 test("posso gastar: prévia do efeito no limite ao preencher a despesa", () => {
