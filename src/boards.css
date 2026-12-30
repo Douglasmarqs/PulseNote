@@ -840,7 +840,7 @@ body.bdo-open { overflow: hidden; }
 .bn-find-box { position: relative; flex: 1; min-width: 0; color: var(--bd-text-3); }
 .bn-find-box > .i { position: absolute; left: 13px; top: 11px; width: 18px; height: 18px; pointer-events: none; }
 .bn-find #noteSearch { width: 100%; height: 40px; min-height: 0; margin: 0; padding: 0 40px 0 38px; border: 1px solid var(--bd-line-strong); border-radius: 999px; background: var(--bd-card); color: var(--bd-text); font: inherit; font-size: 16px; }
-.bn-find #noteSearch:focus { outline: 0; border-color: var(--bd-primary); box-shadow: var(--bd-focus); }
+.bn-find #noteSearch:focus { outline: 0; border-color: var(--bd-primary); box-shadow: inset 0 0 0 1px var(--bd-primary); }
 .bn-find button { place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 1px solid var(--bd-line-strong); border-radius: 999px; background: var(--bd-card); color: var(--bd-text-2); }
 .bn-find button:not([hidden]) { display: grid; }
 .bn-find .bn-find-clear { position: absolute; right: 0; top: 0; border-color: transparent; background: none; }
@@ -2821,8 +2821,8 @@ body.st-drawer-open .toast.t-toast { bottom: calc(14px + env(safe-area-inset-bot
   /* A barra de baixo desce e some com a abertura e volta junto com o
      fechamento (antes sumia/aparecia de uma vez). */
   .bd-tabbar { transition: transform .34s cubic-bezier(.2,.8,.2,1), opacity .26s ease; }
-  body.bd-chat-convo:not(.bd-chat-leaving) .bd-tabbar { transform: translateY(105%); opacity: 0; pointer-events: none; transition-duration: .3s, .2s; }
-  body.bd-chat-convo .pn-ptr, body.bd-chat-convo .bp-fab { visibility: hidden !important; }
+  body:is(.bd-chat-convo:not(.bd-chat-leaving), .pn-typing) .bd-tabbar { transform: translateY(105%); opacity: 0; pointer-events: none; transition-duration: .3s, .2s; }
+  body:is(.bd-chat-convo, .pn-typing) :is(.pn-ptr, .bp-fab, .bf-fab) { visibility: hidden !important; }
   body.bd-chat-convo .view,
 body.bd-chat-convo .bd-dash,
 body.bd-chat-convo .bd-main,
