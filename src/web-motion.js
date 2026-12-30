@@ -295,7 +295,11 @@
     // Leitura separada da escrita: todos os valores da área são lidos de uma
     // vez (um só cálculo de layout) e só depois começam a contar.
     function countMeasure(el) {
-      const to = el.textContent.replace(/\s+/g, " ").trim();
+      const shown = el.textContent.replace(/\s+/g, " ").trim();
+      // Pego no meio de uma contagem: o valor de verdade é o destino dela, não
+      // o número parcial que está na tela (o cartão parava nele).
+      const run = counting.get(el);
+      const to = run && shown === countLast.get(el) ? run.to : shown;
       if (counting.has(el)) countFinish(el, to);
       countLast.set(el, to);
       const target = parseMoney(to);
@@ -307,7 +311,7 @@
       // Mudou de sinal (saldo virou negativo): conta a partir do zero.
       const start = from && Math.sign(from.value || 1) === Math.sign(target.value || 1) ? from.abs : 0;
       if (start === target.abs) return;
-      const run = { raf: 0, minWidth: el.style.minWidth, inline };
+      const run = { raf: 0, minWidth: el.style.minWidth, inline, to };
       counting.set(el, run);
       if (inline) el.style.display = "inline-block";
       el.style.minWidth = `${Math.ceil(width)}px`;
@@ -1003,7 +1007,7 @@
 
       const keepWriting = () => {
         const a = doc.activeElement;
-        return a === ndBody || ndBody.contains(a) || Boolean(a?.closest?.("#noteDetailToolbar, #ndLinkForm"));
+        return a === ndBody || ndBody.contains(a) || Boolean(a?.closest?.("#noteDetailToolbar, #ndLinkForm, #ndHistory"));
       };
       let last = "";
       const syncKeyboard = () => {
@@ -1071,7 +1075,7 @@
       // que a pessoa tenha parado de escrever.
       let toolTapAt = 0;
       doc.addEventListener("pointerdown", (e) => {
-        if (e.target?.closest?.("#noteDetailToolbar, #ndLinkForm")) toolTapAt = Date.now();
+        if (e.target?.closest?.("#noteDetailToolbar, #ndLinkForm, #ndHistory")) toolTapAt = Date.now();
       }, true);
       doc.addEventListener("focusout", (e) => {
         // ✓ do teclado do iPhone (ou toque fora): o foco sai da nota sem ir

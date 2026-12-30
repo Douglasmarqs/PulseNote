@@ -7,8 +7,8 @@ import {
   finActiveMonth, finLogActivity, finMonthLabel, formatCurrency, formatDate, getAllCategories,
   isMonthClosed, renderFinRecurrents, renderFinances, renderRecurringSuggestions,
   requireFinanceWorkspaceEdit, saveState, showToast, state, todayIso,
-} from "../app.js?v=129";
-import { pnFlagFields } from "../form-validation.js?v=1";
+} from "../app.js?v=131";
+import { pnFlagFields, pnParseMoney } from "../form-validation.js?v=2";
 
 // ============================================================
 // LANÇAMENTOS RECORRENTES
@@ -37,7 +37,7 @@ function reviewRecurringSuggestion(key) {
   type.value = suggestion.type;
   type.dispatchEvent(new Event("change", { bubbles: true }));
   document.querySelector("#recurDesc").value = suggestion.description;
-  document.querySelector("#recurAmount").value = String(suggestion.amount.toFixed(2));
+  document.querySelector("#recurAmount").value = suggestion.amount.toFixed(2).replace(".", ",");
   document.querySelector("#recurDay").value = String(suggestion.day);
   const category = document.querySelector("#recurCategory");
   if ([...category.options].some((option) => option.value === suggestion.categoryId)) {
@@ -187,7 +187,7 @@ function bindFinRecurModal() {
   saveBtn?.addEventListener("click", () => {
     if (!requireFinanceWorkspaceEdit()) return;
     const desc   = document.querySelector("#recurDesc").value.trim();
-    const amount = parseFloat(document.querySelector("#recurAmount").value.replace(",", "."));
+    const amount = Math.round(pnParseMoney(document.querySelector("#recurAmount").value) * 100) / 100;
     const type   = typeSel.value;
     const catId  = catSel.value;
     const day    = parseInt(document.querySelector("#recurDay").value, 10);

@@ -1352,3 +1352,122 @@ body.pn-quiet-render :is(.pt-card, .pd-item, .bf-tx, .bn-card, .bp-group, .task-
   .bn-detail-wrap.pn-edge-swipe > .bn-detail { box-shadow: -18px 0 40px -18px rgba(0, 0, 0, .45); will-change: transform; }
 }
 @media (max-width: 760px) { .bn-detail-wrap.pn-edge-swipe { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
+
+/* ── Nota aberta: desfazer/refazer no topo ───────────────────────────── */
+.bn-nd-history { display: inline-flex; flex: none; border: 1px solid var(--bd-line-strong); border-radius: 999px; background: color-mix(in srgb, var(--bd-card-2) 75%, transparent); }
+.bn-nd-history button {
+  display: grid; place-items: center; width: 40px; height: 38px; padding: 0; border: 0; border-radius: 999px;
+  background: transparent; color: var(--bd-text); cursor: pointer; touch-action: manipulation;
+  transition: opacity .18s ease, transform .14s ease, background-color .15s ease;
+}
+.bn-nd-history button .i { width: 19px; height: 19px; }
+.bn-nd-history button:disabled { opacity: .32; cursor: default; }
+.bn-nd-history button:active:not(:disabled) { transform: scale(.88); }
+.bn-nd-history button:focus-visible { outline: 0; box-shadow: var(--bd-focus); }
+@media (hover: hover) and (pointer: fine) { .bn-nd-history button:hover:not(:disabled) { background: color-mix(in srgb, var(--bd-text) 7%, transparent); } }
+.bn-detail.is-locked .bn-nd-history { display: none; }
+@media (max-width: 760px) {
+  .bn-detail.pn-nd-flow .bn-detail-head { gap: 8px; }
+  /* Topo apertado: com o título pequeno à vista (ou em tela de 320px) o
+     status fica só com a bolinha. Erro ao salvar continua por extenso. */
+  .bn-detail.pn-nd-titled .bn-nd-status:not([data-state="error"]) > span { display: none; }
+}
+@media (max-width: 374px) {
+  .bn-nd-history button { width: 36px; }
+  .bn-detail .bn-nd-status:not([data-state="error"]) > span { display: none; }
+}
+
+/* Apagou tudo: o convite volta mesmo com o <br> que o navegador deixa. */
+.bn-detail-body.is-empty:not(:empty)::before { content: attr(data-placeholder); float: left; height: 0; color: var(--bd-text-3); pointer-events: none; }
+.bn-card-body, .bn-card h4 { overflow-wrap: anywhere; } /* palavra ou link longo na prévia do cartão */
+/* Nota antiga com conteúdo colado de site: quebra em vez de passar da tela. */
+.bn-detail-body :is(pre, code) { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bn-detail-body :is(table, img, video, h1, h2, h3, div, p) { max-width: 100%; }
+
+/* Abrir/voltar no celular (transitions.dev, "Page side-by-side"): o fundo fica
+   transparente para a lista aparecer recuando atrás da nota. */
+@media (max-width: 760px) {
+  .bn-detail-wrap.pn-nd-paging { overflow: hidden; background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .bn-detail-wrap.pn-nd-paging::after { display: none; }
+  .bn-detail-wrap.pn-nd-paging > .bn-detail { box-shadow: -18px 0 40px -18px rgba(0, 0, 0, .35); will-change: transform; }
+}
+/* Menu ⋮ (transitions.dev, "Menu dropdown"): nasce do botão e fecha mais rápido. */
+.bn-menu-wrap > .bn-menu {
+  transform-origin: top right;
+  transition: opacity .25s cubic-bezier(.22, 1, .36, 1), transform .25s cubic-bezier(.22, 1, .36, 1), display .15s allow-discrete;
+}
+.bn-menu-wrap > .bn-menu[hidden] { opacity: 0; transform: scale(.99); pointer-events: none; transition-duration: .15s; }
+@starting-style { .bn-menu-wrap > .bn-menu:not([hidden]) { opacity: 0; transform: scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .bn-nd-history button, .bn-menu-wrap > .bn-menu { transition: none; } }
+
+/* ── Textos cortados em tela estreita e tablet ───────────────────────── */
+.bd-ts small { white-space: normal; overflow-wrap: break-word; line-height: 1.2; text-overflow: clip; }
+@media (max-width: 1180px) { .bd-ts small { font-size: 10.5px; letter-spacing: -.01em; } }
+.bd-cat-line strong { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
+.pfx-row-copy small { white-space: normal !important; overflow: visible !important; }
+.pfx-tile { container-type: inline-size; }
+#profileStatBalance { font-size: clamp(12px, calc(195cqi / var(--chars, 15)), 24px); letter-spacing: -.03em; }
+@media (max-width: 640px) { #profileStatBalance { font-size: clamp(12px, calc(195cqi / var(--chars, 15)), 20px); } }
+#settingsView .st-themes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#settingsView .st-themes .theme-toggle-btn > span:last-child { min-width: 0; }
+.pfx-id { grid-template-columns: minmax(0, 1fr); width: 100%; }
+.pfx-id h2, .pfx-id p { max-width: 100%; }
+.pk-hist { box-sizing: border-box; min-width: 0; max-width: 100%; }
+@media (max-width: 380px) { .st-tone-opt.active::after { top: 6px; right: 6px; } }
+
+/* ── Planner: folha "Adicionar" e semana em tela estreita ────────────── */
+#plannerQuickAddModal .modal-body, #plannerQuickAddForm, #pqaTaskFields { grid-template-columns: minmax(0, 1fr); }
+#plannerQuickAddModal .form-grid > *, #plannerQuickAddModal .pqa-row-label { min-width: 0; }
+#plannerQuickAddModal .pqa-icon-row { flex-wrap: wrap; }
+#plannerQuickAddModal .pqa-icon-row > .pn-field-error { flex: 1 0 100%; margin: 0 0 6px; }
+.modal-backdrop .modal-header h2 { min-width: 0; overflow-wrap: anywhere; }
+.modal-backdrop .modal-header > button { flex: none; }
+.pd-today { white-space: nowrap; }
+.pd-kick-row { flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .pw-free { flex-wrap: wrap; }
+  .pw-free-days { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; }
+}
+
+/* ── Finanças e busca em tela estreita ───────────────────────────────── */
+/* Busca de categoria e de ícone: uma caixa só (a regra antiga do campo
+   desenhava outra borda e outra lupa dentro da caixa). */
+.cat-sheet-search #categoryPickerSearch, .cat-sheet-search #categoryPickerSearch:focus,
+.new-category-icon-search input[type], .new-category-icon-search input[type]:focus {
+  height: 100%; min-height: 0; margin: 0; padding: 0 !important; border: 0 !important; border-radius: 0 !important;
+  background: none !important; box-shadow: none !important; outline: 0;
+}
+#globalPaletteResults, #globalPaletteResults * { min-width: 0; overflow-wrap: anywhere; }
+.bd-res-ends { flex-wrap: wrap; }
+.bf .bf-plan-legend { padding-inline: 12px; }
+@media (min-width: 561px) { .bf .bf-plan-legend { padding-inline: 0; } }
+.bf-modal-actions > .primary-button:only-child { flex: 1; }
+.bb-state { white-space: normal; }
+.bb-builder, .bb-b-list, .bb-b-top, .bb-b-income, .bb-b-save { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 400px) {
+  .bb-b-row { grid-template-columns: auto auto minmax(0, 1fr); }
+  .bb-b-amt { grid-column: 1 / -1; justify-content: space-between; }
+  .bs-copy strong { flex-wrap: wrap; white-space: normal; }
+}
+@media (max-width: 760px) {
+  /* Acima da barra de baixo: "Criar e usar" ficava escondido atrás dela. */
+  .bf-pop { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .bf-pop-card { max-height: calc(100dvh - 100px - env(safe-area-inset-bottom)); }
+}
+@media (max-width: 340px) { .bd-ts small { font-size: 9.5px; } }
+
+/* Tablet: topo sem aperto; listas de Finanças */
+@media (min-width: 761px) and (max-width: 1380px) {
+  #bdTopActions .pwa-fixed-install-btn { width: 40px; height: 40px; padding: 0; justify-content: center; }
+  #bdTopActions .pwa-fixed-install-btn > span:last-child { display: none; }
+  .bd-titles h1 { white-space: nowrap; }
+  .bd-subtitle { max-height: 44px; white-space: normal; line-height: 1.3; }
+  body[data-active-view="finances"] .bd-top-slot { padding-left: 12px; }
+  body[data-active-view="finances"] .bd-titles { flex: 1 0 auto; }
+  body[data-active-view="finances"] .bd-subtitle { display: none; }
+}
+.bf-closure { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.bf-closure > span { flex: 1 0 auto; white-space: nowrap; }
+.bn-cards > :not(.bn-card) { grid-column: 1 / -1; }
+.bn-detail .bn-nd-status { color: var(--bd-text-2) !important; }
+.bn-menu button.is-danger, .bn-menu button.is-danger .i { color: color-mix(in srgb, var(--bd-red) 82%, var(--bd-text)); }

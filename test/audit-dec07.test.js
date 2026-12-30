@@ -112,6 +112,16 @@ test("validação: regras de campo (vazio, e-mail, valor, número, tamanho)", as
   assert.equal(pnFieldProblem(fakeField({ required: true, visible: false })), "");
 });
 
+test("dinheiro: ponto de milhar não vira centavos", async () => {
+  const { pnParseMoney } = await loadValidation();
+  const cases = { "1.500": 1500, "25.000": 25000, "1.234.567": 1234567, "1.234,56": 1234.56, "32,5": 32.5, "32.5": 32.5, "32.50": 32.5, "0.500": 0.5, "R$ 1.500": 1500, "-1.500": -1500, "0,99": 0.99 };
+  for (const [typed, value] of Object.entries(cases)) assert.equal(pnParseMoney(typed), value, typed);
+  for (const typed of ["", "abc", "1.2.3"]) assert.ok(Number.isNaN(pnParseMoney(typed)), typed);
+  // Todo campo de dinheiro usa a mesma leitura (type="number" quebrava 1.234,56).
+  for (const id of ["goalLimit", "recurAmount"]) assert.match(html, new RegExp(`id="${id}" type="text" inputmode="decimal"`), id);
+  assert.match(read("src/app/recurring.js"), /pnParseMoney\(document\.querySelector\("#recurAmount"\)/);
+});
+
 test("validação: mensagem fixa sob o campo, aria-invalid e foco no primeiro erro", () => {
   const fv = read("src/form-validation.js");
   assert.match(fv, /setAttribute\("role", "alert"\)/);

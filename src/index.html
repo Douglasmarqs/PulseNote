@@ -202,7 +202,7 @@
     <link rel="stylesheet" href="/src/note-vault.css?v=4" />
     <link rel="stylesheet" href="/src/motion-elastic.css?v=3" />
     <link rel="stylesheet" href="/src/glass.css?v=2" />
-    <link rel="stylesheet" href="/src/web.css?v=36" />
+    <link rel="stylesheet" href="/src/web.css?v=38" />
     <link rel="stylesheet" href="/src/themes.css?v=1" />
   </head>
   <body class="bd">
@@ -324,6 +324,7 @@
         <symbol id="i-graduation" viewBox="0 0 24 24"><path d="M2.500 9.500L12 5l9.500 4.500L12 14z"/><path d="M6.500 11.500v4.300c0 1.600 2.500 2.900 5.500 2.900s5.500-1.300 5.500-2.900v-4.300M21.500 9.500v5"/></symbol>
         <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.700 6.300a4 4 0 00-5.300 5.300l-6 6a1.800 1.800 0 002.500 2.500l6-6a4 4 0 005.300-5.300l-2.600 2.600-2.400-.5-.5-2.400z"/></symbol>
         <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.500 12.200V4.500a1 1 0 011-1h7.700l8.300 8.300a1.500 1.500 0 010 2.100l-6.100 6.100a1.500 1.500 0 01-2.100 0z"/><circle cx="8" cy="8" r="1.400"/></symbol>
+        <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.500a5.500 5.500 0 000 11H13"/></symbol>
         <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.500a5.500 5.500 0 010 11H11"/></symbol>
         <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4.500" y="5" width="15" height="10.500" rx="1.500"/><path d="M2.500 19h19"/></symbol>
         <symbol id="i-trend-up" viewBox="0 0 24 24"><path d="M3.500 17l5.500-5.500 4 4 7.500-7.500"/><path d="M15 8h5.500v5.500"/></symbol>
@@ -1137,6 +1138,10 @@
                     <button type="button" class="bd-icon-btn bn-detail-back" id="closeNoteDetail" aria-label="Voltar"><svg class="i"><use href="#i-arrow-left"/></svg></button>
                     <span class="bn-nd-status" id="ndStatus" role="status" aria-live="polite" data-state="saved"><i aria-hidden="true"></i><span>Salvo</span></span>
                     <span class="bn-nd-count" id="ndCount" aria-live="off">0 palavras</span>
+                    <div class="bn-nd-history" id="ndHistory" role="group" aria-label="Desfazer e refazer">
+                      <button type="button" id="ndUndoBtn" data-nd-history="undo" aria-label="Desfazer" title="Desfazer (Ctrl+Z)" disabled><svg class="i" aria-hidden="true"><use href="#i-undo"/></svg></button>
+                      <button type="button" id="ndRedoBtn" data-nd-history="redo" aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)" disabled><svg class="i" aria-hidden="true"><use href="#i-redo"/></svg></button>
+                    </div>
                     <div class="bn-menu-wrap">
                       <button type="button" class="bd-icon-btn" id="ndMenuBtn" aria-haspopup="true" aria-expanded="false" aria-label="Mais opções da nota"><svg class="i"><use href="#i-dots-v"/></svg></button>
                       <div class="bn-menu" id="ndMenu" hidden>
@@ -2063,7 +2068,7 @@
           </label>
           <label class="field">
             <span class="field-label">Limite mensal (R$)</span>
-            <input id="goalLimit" type="number" min="1" step="0.01" class="field-input" placeholder="ex.: 500">
+            <input id="goalLimit" type="text" inputmode="decimal" autocomplete="off" class="field-input" placeholder="ex.: 500">
           </label>
           <div id="finGoalsInsight" class="bf-goals-insight" aria-live="polite"></div>
           <div id="finGoalsCurrent" class="bf-goals-current"></div>
@@ -2150,7 +2155,7 @@
             <label class="field"><span class="field-label">Tipo</span><select id="schedType" class="field-input"><option value="despesa">Despesa</option><option value="receita">Receita</option></select></label>
             <label class="field"><span class="field-label">Categoria</span><select id="schedCategory" class="field-input"></select></label>
           </div>
-          <div class="bf-modal-actions"><span></span><button type="submit" class="primary-button">Agendar</button></div>
+          <div class="bf-modal-actions"><button type="submit" class="primary-button">Agendar</button></div>
         </form>
       </div>
     </div>
@@ -2169,7 +2174,7 @@
           </label>
           <label class="field">
             <span class="field-label">Valor (R$)</span>
-            <input id="recurAmount" type="number" min="0.01" step="0.01" class="field-input" placeholder="ex.: 49,90">
+            <input id="recurAmount" type="text" inputmode="decimal" autocomplete="off" class="field-input" placeholder="ex.: 49,90">
           </label>
           <label class="field">
             <span class="field-label">Tipo</span>
@@ -2217,9 +2222,9 @@
     <script src="/src/monthly-insights.js?v=1"></script>
     <script src="/src/card-installments.js?v=1"></script>
     <script src="/src/notifications.js?v=37" defer></script>
-    <script src="/src/web-motion.js?v=37" defer></script>
+    <script src="/src/web-motion.js?v=39" defer></script>
     <script src="/src/motion-elastic.js?v=2" defer></script>
-    <script type="module" src="/src/app.js?v=129"></script>
+    <script type="module" src="/src/app.js?v=131"></script>
     <script type="module" src="/src/push-notifications.js?v=37"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>

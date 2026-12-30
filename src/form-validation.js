@@ -31,9 +31,14 @@ function fieldLabel(field) {
   return (field.getAttribute("aria-label") || field.getAttribute("placeholder") || "").replace(/^Ex\.:.*$/i, "").trim();
 }
 
-function parseMoney(value) {
-  const raw = String(value || "").trim().replace(/\s/g, "").replace(/^R\$/i, "");
-  const normalized = raw.includes(",") ? raw.replace(/\./g, "").replace(",", ".") : raw;
+// Valor em reais como a pessoa digita. NaN quando não é um número.
+//   "1.500" = mil e quinhentos (ponto separando milhar), "1.234,56",
+//   "32,5" e "32.5" (teclado que só tem ponto) valem o que parecem.
+export function pnParseMoney(value) {
+  const raw = String(value ?? "").replace(/\s/g, "").replace(/^(-?)R\$/i, "$1");
+  if (!raw) return NaN;
+  const thousands = /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(raw);
+  const normalized = thousands || raw.includes(",") ? raw.replace(/\./g, "").replace(",", ".") : raw;
   const amount = Number(normalized);
   return Number.isFinite(amount) ? amount : NaN;
 }
@@ -60,7 +65,7 @@ export function pnFieldProblem(field) {
     if (!Number.isFinite(n) || n < min || n > max) return Number.isFinite(min) && Number.isFinite(max) ? `Use um número entre ${min} e ${max}.` : "Informe um número válido.";
   }
   if (field.matches("[data-pn-money]")) {
-    const amount = parseMoney(value);
+    const amount = pnParseMoney(value);
     if (!Number.isFinite(amount)) return "Use só números (ex.: 32,50).";
     if (amount <= 0) return "Informe um valor maior que zero.";
   }
