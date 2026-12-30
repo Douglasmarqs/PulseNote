@@ -173,12 +173,12 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="PulseNote" />
 
-    <link rel="stylesheet" href="/src/styles.css?v=45" />
+    <link rel="stylesheet" href="/src/styles.css?v=46" />
     <link rel="stylesheet" href="/src/auth.css?v=40" />
     <!-- Camada responsiva final: concentra os ajustes mobile do app em um
          único arquivo, carregado depois da base para evitar regras dispersas
          competindo entre si. -->
-    <link rel="stylesheet" href="/src/mobile.css?v=39" />
+    <link rel="stylesheet" href="/src/mobile.css?v=40" />
     <link rel="stylesheet" href="/src/premium.css?v=45" />
     <!-- Sistema visual definitivo. Carrega por ultimo para unificar as
          camadas historicas sem alterar a logica ou os dados do produto. -->
@@ -186,13 +186,13 @@
     <!-- Camada de experiência: uma linguagem única para todas as áreas. -->
     <link rel="stylesheet" href="/src/experience.css?v=9" />
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
-    <link rel="stylesheet" href="/src/boards.css?v=48" />
+    <link rel="stylesheet" href="/src/boards.css?v=49" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
     <link rel="stylesheet" href="/src/refine.css?v=17" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
     <link rel="stylesheet" href="/src/finance-v2.css?v=20" />
     <!-- Perfil v3 -->
-    <link rel="stylesheet" href="/src/profile-v3.css?v=7" />
+    <link rel="stylesheet" href="/src/profile-v3.css?v=8" />
     <!-- Experiência no navegador: profundidade, barra lateral viva, movimento -->
     <link rel="stylesheet" href="/src/plan-cards.css?v=4" />
     <link rel="stylesheet" href="/src/plan-checkout.css?v=6" />
@@ -1116,12 +1116,22 @@
                 </header>
                 <div class="bn-chips-row">
                   <div id="noteFolders" class="bn-chips" role="group" aria-label="Pastas"></div>
-                  <select id="noteFilter" class="bn-filter" aria-label="Filtrar notas">
+                  <select id="noteFilter" aria-label="Filtrar notas">
                     <option value="all">Todas</option>
                     <option value="favorite">Favoritas</option>
                     <option value="Alta">Prioridade alta</option>
                     <option value="Urgente">Urgentes</option>
                   </select>
+                </div>
+                <!-- Celular: a busca do topo não aparece lá, então Notas tem a sua. -->
+                <div class="bn-find" id="noteFind" role="search">
+                  <div class="bn-find-box">
+                    <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+                    <input id="noteSearch" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="80" placeholder="Buscar nas notas" aria-label="Buscar nas notas" />
+                    <button type="button" class="bn-find-clear" id="noteSearchClear" aria-label="Limpar busca" hidden><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+                  </div>
+                  <button type="button" class="bn-find-fav" id="noteFavOnly" aria-pressed="false" aria-label="Só favoritas" title="Só favoritas"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg></button>
+                  <span class="sr-only" id="noteFindStatus" role="status"></span>
                 </div>
                 <div id="noteFoldersWrap" hidden></div>
                 <div id="notesList" class="bn-cards"></div>
@@ -2224,7 +2234,7 @@
     <script src="/src/notifications.js?v=37" defer></script>
     <script src="/src/web-motion.js?v=39" defer></script>
     <script src="/src/motion-elastic.js?v=2" defer></script>
-    <script type="module" src="/src/app.js?v=132"></script>
+    <script type="module" src="/src/app.js?v=133"></script>
     <script type="module" src="/src/push-notifications.js?v=38"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>
