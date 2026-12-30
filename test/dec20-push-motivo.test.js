@@ -86,5 +86,5 @@ test("app pede token novo quando o servidor tirou o token deste aparelho", () =>
   assert.match(src, /async function refreshIfDropped\(messaging, registration, token\)/);
   assert.match(src, /saved\.includes\(token\)\) return token;\s*await deleteToken\(messaging\)/);
   assert.match(src, /if \(alreadyEnabled\) enablePushNotifications\(\{ heal: true \}\);/);
-  assert.match(read("src/index.html"), /push-notifications\.js\?v=37/);
+  assert.match(read("src/index.html"), /push-notifications\.js\?v=38/);
 });
