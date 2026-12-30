@@ -441,8 +441,8 @@
 /* Cartão recém-salvo */
 .bn-card.is-flash { animation: bnFlash 1.2s ease-out; }
 @keyframes bnFlash {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bd-primary) 55%, transparent); transform: scale(.985); }
-  30% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--bd-primary) 30%, transparent); transform: none; }
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bd-primary) 55%, transparent); }
+  30% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--bd-primary) 30%, transparent); }
   100% { box-shadow: 0 0 0 0 transparent; }
 }
 

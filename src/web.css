@@ -1322,6 +1322,8 @@ html.pn-plans-open, html.pn-plans-open body { overflow: hidden; }
 
 /* Excluir que recolhe: sem entrada escalonada no render seguinte. */
 body.pn-quiet-render :is(.pt-card, .pd-item, .bf-tx, .bn-card, .bp-group, .task-row) { animation: none !important; }
+/* No toque o :hover fica preso: nada sobe. */
+@media (hover: none) { :is(.bf-ccard.v2, .bf-goal, .pfx-tile, .pfx-medal, .st-tone-opt, .primary-button):hover { transform: none; } }
 
 /* Interruptor que estica ao pressionar. */
 .st-switch i { transition: transform .26s cubic-bezier(.3, 1.4, .5, 1), width .18s ease; }

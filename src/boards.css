@@ -849,7 +849,6 @@ body.bdo-open { overflow: hidden; }
 .bn-find [aria-pressed="true"] .i { fill: currentColor; }
 .bn-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .bn-card { display: flex; flex-direction: column; gap: 8px; min-height: 150px; padding: 12px 12px 10px; border: 1px solid color-mix(in srgb, var(--nc) 45%, var(--bd-line)); border-radius: 14px; background: var(--bd-card-2); cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
-.bn-card:hover { transform: translateY(-1px); box-shadow: var(--bd-shadow); }
 .bn-card:focus-visible { outline: 0; box-shadow: var(--bd-focus); }
 .bn-card.is-selected { border-color: var(--bd-primary); box-shadow: 0 0 0 1px var(--bd-primary) inset, 0 10px 24px -14px color-mix(in srgb, var(--bd-primary) 70%, transparent); }
 .bn-card header { display: flex; align-items: center; justify-content: space-between; }
