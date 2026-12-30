@@ -41,16 +41,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=132";
+} from "./app/profile.js?v=133";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=132";
+} from "./app/xlsx-export.js?v=133";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=132";
-import { normalizeMoneyWords } from "./app/money-words.js?v=132";
+} from "./app/recurring.js?v=133";
+import { normalizeMoneyWords } from "./app/money-words.js?v=133";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=2";
 import { pnParseMoney } from "./form-validation.js?v=2";
 import { createNoteHistory } from "./note-history.mjs?v=1";
@@ -5994,6 +5994,7 @@ window.clearFinanceCategory = clearFinanceCategory;
 function bindForms() {
   document.querySelector("#noteForm").addEventListener("submit", saveNote);
   document.querySelector("#noteFilter").addEventListener("change", renderNotes);
+  bindNoteFind();
   bindNoteQuickControls();
   enableAutogrowTextareas();
   // As telas antigas de Tarefas/Agenda/Metas foram removidas (o Planner já
@@ -6492,6 +6493,7 @@ function saveNote(event) {
   resetNoteForm();
   closeNotesFormSheet();
   if (isNew && notesFolderFilter !== "all" && notesFolderFilter !== payload.folder) notesFolderFilter = "all";
+  if (isNew) clearNoteFind();
   renderNotes();
   flashNoteCard(payload.id);
   if (notesPanelMode()) openNoteDetail(payload.id);
@@ -9484,7 +9486,7 @@ function icon(name, size = 18, extraClass = "") {
 }
 
 // ── Estado vazio premium (nunca caixa tracejada / texto seco) ──
-function emptyStateHtml({ iconName = "sparkle", tone = "accent", title, desc, ctaLabel, ctaOnClick, secondaryLabel, secondaryOnClick, mascot = false, mascotBadgeIcon }) {
+function emptyStateHtml({ iconName = "sparkle", tone = "accent", title, desc, ctaLabel, ctaOnClick, ctaIcon = "plus", secondaryLabel, secondaryOnClick, mascot = false, mascotBadgeIcon }) {
   // "mascot" é opt-in de propósito: só troca o ícone padrão pelo Pulsinho
   // nos lugares que pedirem explicitamente (hoje: Notas e Metas), sem
   // mudar nada nos outros estados vazios do app (Finanças, listas, etc.)
@@ -9507,7 +9509,7 @@ function emptyStateHtml({ iconName = "sparkle", tone = "accent", title, desc, ct
       <p>${desc}</p>
       ${ctaLabel ? `
         <div class="empty-state-pro-actions">
-          <button class="primary-button" type="button" onclick="${ctaOnClick}">${icon("plus", 15)}<span>${ctaLabel}</span></button>
+          <button class="primary-button" type="button" onclick="${ctaOnClick}">${icon(ctaIcon, 15)}<span>${ctaLabel}</span></button>
           ${secondaryLabel ? `<button class="ghost-button" type="button" onclick="${secondaryOnClick}">${secondaryLabel}</button>` : ""}
         </div>` : ""}
     </div>
@@ -12446,24 +12448,70 @@ function finalizeNoteDraft(id) {
     return { ...rest, title, updatedAt: new Date().toISOString() };
   });
   if (notesFolderFilter !== "all" && notesFolderFilter !== ((note.folder || "").trim() || "Sem pasta")) notesFolderFilter = "all";
+  clearNoteFind(); // a nota nova precisa aparecer na lista
   queueNotePersist();
   return "created";
 }
 
+// Busca e favoritas da própria tela de Notas (no celular a busca do topo some).
+const noteSearchKey = (text) => String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+function noteMatchesSearch(note, q) {
+  if (!q) return true;
+  // Nota trancada: a busca olha só o título (o conteúdo é segredo).
+  const fields = (note.locked ? ["title", "folder"] : ["title", "description", "category", "folder", "goal"]).map((field) => note[field]);
+  if (!note.locked) fields.push(...(note.checklist || []).map(noteChecklistItemText));
+  return fields.some((value) => noteSearchKey(value).includes(q));
+}
+
+function clearNoteFind() {
+  document.querySelector("#noteSearch").value = "";
+  document.querySelector("#noteFilter").value = "all";
+}
+
+function bindNoteFind() {
+  const input = document.querySelector("#noteSearch");
+  const filter = document.querySelector("#noteFilter");
+  const search = debounce(renderNotes, 120);
+  input.addEventListener("input", () => {
+    document.querySelector("#noteSearchClear").hidden = !input.value;
+    search();
+  });
+  // "Buscar" no teclado do celular: guarda o teclado e mostra a lista.
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing) input.blur();
+  });
+  document.querySelector("#noteSearchClear").addEventListener("click", () => {
+    input.value = "";
+    renderNotes();
+    input.focus();
+  });
+  document.querySelector("#noteFavOnly").addEventListener("click", () => {
+    filter.value = filter.value === "favorite" ? "all" : "favorite";
+    renderNotes();
+  });
+}
+window.resetNoteFind = () => { clearNoteFind(); renderNotes(); };
+
 function renderNotes() {
-  const filter = document.querySelector("#noteFilter").value;
-  const searchQuery = (elements.globalSearch.value || "").trim();
-  const q = searchQuery.toLowerCase();
   // Rascunhos que ficaram para trás (app fechado no meio): viram nota ou
   // somem. O rascunho aberto agora não aparece na biblioteca.
   state.notes.filter((note) => note.draft && note.id !== ndCurrentNoteId).forEach((note) => finalizeNoteDraft(note.id));
-  // Nota trancada: a busca olha só o título (o conteúdo é segredo).
-  let notes = state.notes.filter((note) => !note.draft && (!q || (note.locked ? ["title", "folder"] : ["title", "description", "category", "folder", "goal"]).some((field) => String(note[field] || "").toLowerCase().includes(q))));
+  const filter = document.querySelector("#noteFilter").value;
+  const localSearch = document.querySelector("#noteSearch").value.trim();
+  const searchQuery = localSearch || (elements.globalSearch.value || "").trim();
+  const q = noteSearchKey(searchQuery);
+  let notes = state.notes.filter((note) => !note.draft && noteMatchesSearch(note, q));
   if (filter === "favorite") notes = notes.filter((note) => note.favorite);
   if (["Alta", "Urgente"].includes(filter)) notes = notes.filter((note) => note.priority === filter);
   if (notesFolderFilter !== "all") notes = notes.filter((note) => ((note.folder || "").trim() || "Sem pasta") === notesFolderFilter);
 
   renderNoteFolders();
+  document.querySelector("#noteFind").classList.toggle("is-on", Boolean(localSearch) || filter === "favorite");
+  document.querySelector("#noteSearchClear").hidden = !document.querySelector("#noteSearch").value;
+  document.querySelector("#noteFavOnly").setAttribute("aria-pressed", String(filter === "favorite"));
+  document.querySelector("#noteFindStatus").textContent = localSearch || filter === "favorite"
+    ? `${notes.length} ${notes.length === 1 ? "nota encontrada" : "notas encontradas"}` : "";
 
   const isFiltering = Boolean(searchQuery) || filter !== "all" || notesFolderFilter !== "all";
   // Sem nenhuma nota: só o convite "Sua primeira nota" (sem barra de pastas).
@@ -12475,8 +12523,10 @@ function renderNotes() {
     emptyStateHtml(
       notesFolderFilter !== "all" && !searchQuery && filter === "all" && !state.notes.some((note) => !note.draft && ((note.folder || "").trim() || "Sem pasta") === notesFolderFilter)
         ? { iconName: "folder", title: `A pasta ${escapeHtml(notesFolderFilter)} está vazia`, desc: "Toque em Nova nota para escrever a primeira nota dela.", ctaLabel: "Nova nota", ctaOnClick: "startNewNote()" }
+        : filter === "favorite" && !searchQuery && !state.notes.some((note) => !note.draft && note.favorite)
+        ? { iconName: "star", title: "Nenhuma nota favorita ainda", desc: "Toque na estrela de uma nota para ela aparecer aqui.", ctaLabel: "Ver todas", ctaIcon: "notebook", ctaOnClick: "resetNoteFind()" }
         : isFiltering
-        ? { iconName: "inbox", title: "Nada por aqui com esse filtro", desc: "Tente limpar a busca, trocar a pasta ou o filtro." }
+        ? { iconName: "inbox", title: "Nada por aqui com esse filtro", desc: "Tente limpar a busca, trocar a pasta ou o filtro.", ...(localSearch || filter !== "all" ? { ctaLabel: "Limpar busca", ctaIcon: "x", ctaOnClick: "resetNoteFind()" } : {}) }
         : { iconName: "notebook", title: "Sua primeira nota está a um toque", desc: "Ideias, lembretes e recados soltos: tudo cabe aqui.", ctaLabel: "Nova nota", ctaOnClick: "startNewNote()", mascot: true, mascotBadgeIcon: "notebook" }
     ),
     ""

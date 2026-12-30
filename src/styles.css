@@ -3339,11 +3339,6 @@ mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border
 }
 
 #plannerView #plannerNewTaskBtn,
-#plannerView #plannerNewGoalBtn {
-  background: linear-gradient(135deg, var(--accent), var(--teal));
-  color: #fff;
-  border-color: transparent;
-}
 #plannerView #plannerNewTaskBtn:hover,
 #plannerView #plannerNewGoalBtn:hover {
   background: linear-gradient(135deg, var(--accent2), var(--teal));
@@ -3423,14 +3418,6 @@ mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border
   }
 
 
-  #plannerView #plannerNewGoalBtn {
-    width: auto;
-    min-width: 0;
-    min-height: 36px;
-    padding-inline: 10px;
-    flex: none;
-    white-space: nowrap;
-  }
 
 
   #plannerView .task-subtasks { min-width: 0; }
@@ -3451,7 +3438,6 @@ mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border
   #plannerView .planner-tabs.segmented button { font-size: .63rem; }
   #plannerView .planner-tabs.segmented button svg { width: 13px; height: 13px; }
 
-  #plannerView #plannerNewGoalBtn { padding-inline: 8px; font-size: .72rem; }
 }
 
 /* Faixa horizontal de dias na visão "Dia" do Planner (referência

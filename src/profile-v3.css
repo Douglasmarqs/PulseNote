@@ -291,7 +291,6 @@
 .pfx-row-cta .i { width: 16px; height: 16px; }
 
 
-.pfx-theme { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--bd-line); }
 
 .pfx-theme-seg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--bd-line); border-radius: 12px; background: color-mix(in srgb, var(--bd-text) 3%, transparent); }
 .pfx-theme-seg button { display: grid; place-items: center; width: 36px; height: 30px; border: 0; border-radius: 9px; background: transparent; color: var(--bd-text-2); cursor: pointer; transition: background .2s, color .2s; }
