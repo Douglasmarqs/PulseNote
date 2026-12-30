@@ -124,7 +124,7 @@ test("retorno do redirecionamento Google também respeita o destino administrati
 
 test("primeira visita pelo admin mostra Entrar, não Criar conta", () => {
   const html = source("login.html");
-  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+  const script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script[^>]*>/gi)]
     .map((match) => match[1])
     .find((code) => code.includes('new URLSearchParams(location.search).get("next")'));
   assert.ok(script, "script de seleção inicial da aba de autenticação");
