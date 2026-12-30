@@ -1,12 +1,14 @@
 // firebase-init.js — inicialização do Firebase (v10+)
 import { initializeApp }   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, setPersistence, browserLocalPersistence, GoogleAuthProvider }
+import { getAuth, GoogleAuthProvider }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
 export const app     = initializeApp(firebaseConfig);
+// getAuth já mantém a pessoa conectada. Não chame setPersistence aqui: ele muda
+// a sessão de lugar a cada página, e outra aba aberta entende como "saiu".
 export const auth    = getAuth(app);
 
 // E-mails de verificação/recuperação e as páginas de ação do Firebase em
@@ -41,6 +43,3 @@ export const db = initializeFirestore(app, {
     tabManager: persistentMultipleTabManager(),
   }),
 });
-
-// Mantém o usuário logado entre sessões
-setPersistence(auth, browserLocalPersistence).catch(() => {});
