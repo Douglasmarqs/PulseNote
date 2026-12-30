@@ -41,16 +41,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=134";
+} from "./app/profile.js?v=135";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=134";
+} from "./app/xlsx-export.js?v=135";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=134";
-import { normalizeMoneyWords } from "./app/money-words.js?v=134";
+} from "./app/recurring.js?v=135";
+import { normalizeMoneyWords } from "./app/money-words.js?v=135";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=2";
 import { pnParseMoney } from "./form-validation.js?v=2";
 import { createNoteHistory } from "./note-history.mjs?v=1";
@@ -6248,6 +6248,18 @@ let notesEnteringView = false;
 // (só o esmaecimento curto da troca continua).
 const pnSeenSections = new WeakSet();
 const PN_KEEP_ANIMS = new Set(["pnPanelIn"]);
+// Redesenho com a tela já aberta (salvou algo ou o servidor confirmou): as
+// entradas que recomeçariam do zero já aparecem prontas. As que mostram uma
+// mudança (item novo, destaque, confirmação) e as que já corriam continuam.
+const PN_CHANGE_ANIMS = /new|flash|confirm|pop|bump|glow|check|draw|slide|filled/i;
+function settleRedraw(section) {
+  if (!section?.getAnimations || typeof CSSAnimation === "undefined" || document.getElementById("appLoadingOverlay")) return () => {};
+  const running = new Set(section.getAnimations({ subtree: true }));
+  return () => section.getAnimations({ subtree: true }).forEach((anim) => {
+    if (running.has(anim) || !(anim instanceof CSSAnimation) || PN_CHANGE_ANIMS.test(anim.animationName)) return;
+    if (anim.effect?.getTiming().iterations !== Infinity) anim.finish();
+  });
+}
 function settleReplayedAnimations(section) {
   if (!section || !pnSeenSections.has(section) || typeof CSSAnimation === "undefined") return;
   // No quadro seguinte (antes da 1ª pintura): o estilo já é calculado ali.
@@ -7104,6 +7116,7 @@ function startLiveClock() {
 }
 
 function renderAll() {
+  const settle = settleRedraw(document.querySelector(".view.active-view"));
   setDefaultDates();
   renderDashboard();
   renderPlanner();
@@ -7114,6 +7127,7 @@ function renderAll() {
   renderProfile();
   renderSettings();
   refreshProfileAvatar();
+  settle();
 }
 
 // Campo de data compacto: o seletor nativo continua (toque abre o
@@ -7824,8 +7838,10 @@ function paintBoardsCategories(previewIndex) {
   const sum = host.querySelector(".bd-cats-sum");
   const insight = host.querySelector(".bd-cats-insight");
   const key = row ? `cat:${row.id}` : "total";
+  // Só ao trocar de categoria; no redesenho o painel já aparece pronto.
+  const fresh = !center?.dataset.key;
   const smooth = (el) => {
-    if (prefersReducedMotion()) return;
+    if (fresh || prefersReducedMotion()) return;
     el.getAnimations?.().forEach((a) => a.cancel());
     el.animate?.([{ opacity: 0.35, transform: "translateY(3px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.9,.3,1)" });
   };
@@ -12557,11 +12573,11 @@ function renderNoteFolders() {
   noteExtraFolders.forEach((name) => { if (!(name in counts)) counts[name] = 0; });
   const folders = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b, "pt-BR"));
   const chip = (value, label, count) => `<button type="button" class="bn-chip${notesFolderFilter === value ? " active" : ""}" data-note-folder="${escapeHtml(value)}" aria-pressed="${notesFolderFilter === value}">${escapeHtml(label)} <span>(${count})</span></button>`;
-  root.innerHTML = [
+  setHtmlIfChanged(root, [
     chip("all", "Todas", saved.length),
     ...folders.map((f) => chip(f, f, counts[f])),
     `<button type="button" class="bn-chip bn-chip--add" data-new-folder>${bdIcon("plus")}Pasta</button>`,
-  ].join("");
+  ].join(""));
 }
 
 function setNotesFolderFilter(folder) {
@@ -13474,7 +13490,16 @@ function unlockBackgroundScroll() {
 // rolagem E esconde a moldura): eles viram UM reparo só. Antes rodavam
 // quatro, e cada um mexia a página 1px — a lista "se ajustava" depois do
 // Concluir.
+// O empurrão sem conferir só acontece uma vez, enquanto o teclado ou a tela
+// ainda está saindo. Depois disso, só se a tela estiver mesmo deslocada:
+// repetir com tudo parado fazia os blocos "se ajeitarem" depois de salvar.
 let viewportRepairBusy = false;
+let keyboardWasOpen = false;
+function viewportIsShifted() {
+  const vv = window.visualViewport;
+  if (window.scrollY > Math.max(0, document.documentElement.scrollHeight - window.innerHeight) + 1) return true;
+  return Boolean(vv && Math.abs(vv.scale - 1) < 0.01 && (vv.offsetTop > 1 || window.innerHeight - vv.height > 1));
+}
 function repairViewportAfterOverlay() {
   // Nota aberta ou conversa do Pulsinho em tela cheia: elas cobrem a tela e
   // se ajustam sozinhas. Rolar a página de trás agora fazia a parte de baixo
@@ -13483,8 +13508,11 @@ function repairViewportAfterOverlay() {
   if (viewportRepairBusy) return;
   viewportRepairBusy = true;
   setTimeout(() => { viewportRepairBusy = false; }, 420);
-  const fix = () => {
+  const force = keyboardWasOpen;
+  keyboardWasOpen = false;
+  const fix = (always) => {
     if (document.documentElement.classList.contains("pn-scroll-locked")) return;
+    if (!always && !viewportIsShifted()) return;
     const root = document.documentElement;
     const y = Math.max(0, Math.min(window.scrollY, root.scrollHeight - window.innerHeight));
     const previous = document.body.style.minHeight;
@@ -13493,8 +13521,8 @@ function repairViewportAfterOverlay() {
     window.scrollTo(0, y);
     requestAnimationFrame(() => { document.body.style.minHeight = previous; });
   };
-  requestAnimationFrame(fix);
-  setTimeout(fix, 360);
+  requestAnimationFrame(() => fix(force));
+  setTimeout(() => fix(false), 360);
 }
 
 // Repara a tela sempre que o teclado do celular fecha (qualquer campo,
@@ -13503,6 +13531,7 @@ function bindKeyboardViewportRepair() {
   if (!("ontouchstart" in window) && !(navigator.maxTouchPoints > 0)) return;
   const editable = (el) => Boolean(el?.matches?.("input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]), textarea, select, [contenteditable='true']"));
   let pending = null;
+  document.addEventListener("focusin", (event) => { if (editable(event.target)) keyboardWasOpen = true; });
   document.addEventListener("focusout", (event) => {
     if (!editable(event.target)) return;
     clearTimeout(pending);
@@ -15596,7 +15625,16 @@ function renderAchievements() {
 
 function renderList(selector, items, renderer, emptyText, emptyClass = "empty-state") {
   const element = document.querySelector(selector);
-  element.innerHTML = items.length ? items.map(renderer).join("") : `<div class="${emptyClass}">${emptyText}</div>`;
+  setHtmlIfChanged(element, items.length ? items.map(renderer).join("") : `<div class="${emptyClass}">${emptyText}</div>`);
+}
+
+// Conteúdo igual ao que já está na tela: não troca nada. Refazer os cartões
+// idênticos (o servidor confirmando a nota salva) cortava o destaque no meio.
+const lastHtml = new WeakMap();
+function setHtmlIfChanged(element, html) {
+  if (lastHtml.get(element) === html) return;
+  lastHtml.set(element, html);
+  element.innerHTML = html;
 }
 
 // Formata uma data (string "YYYY-MM-DD", Date já pronto, ou qualquer

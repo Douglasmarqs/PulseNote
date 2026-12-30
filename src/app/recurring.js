@@ -7,7 +7,7 @@ import {
   finActiveMonth, finLogActivity, finMonthLabel, formatCurrency, formatDate, getAllCategories,
   isMonthClosed, renderFinRecurrents, renderFinances, renderRecurringSuggestions,
   requireFinanceWorkspaceEdit, saveState, showToast, state, todayIso,
-} from "../app.js?v=134";
+} from "../app.js?v=135";
 import { pnFlagFields, pnParseMoney } from "../form-validation.js?v=2";
 
 // ============================================================
