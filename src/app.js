@@ -41,16 +41,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=133";
+} from "./app/profile.js?v=134";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=133";
+} from "./app/xlsx-export.js?v=134";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=133";
-import { normalizeMoneyWords } from "./app/money-words.js?v=133";
+} from "./app/recurring.js?v=134";
+import { normalizeMoneyWords } from "./app/money-words.js?v=134";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=2";
 import { pnParseMoney } from "./form-validation.js?v=2";
 import { createNoteHistory } from "./note-history.mjs?v=1";
@@ -8959,6 +8959,7 @@ function bindBoardsShell() {
   bindBoardsCategories();
   bindPullToRefresh();
   bindKeyboardViewportRepair();
+  bindTypingChrome();
   // Intervalo do gráfico de evolução
   document.querySelector("#bdEvoRange")?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-range]");
@@ -13522,6 +13523,42 @@ function bindKeyboardViewportRepair() {
       if (mutations.some((m) => m.target.hidden && m.target.matches?.(".modal-backdrop, .modal, .bn-detail-wrap, [role='dialog'], [aria-modal='true']"))) repairViewportAfterOverlay();
     }).observe(document.body, { attributes: true, attributeFilter: ["hidden"], subtree: true });
   }
+}
+
+// O iPhone encolhe a página quando o teclado abre: a barra de baixo (fixa)
+// ia parar em cima do teclado e tapava o conteúdo. Enquanto a pessoa digita,
+// ela e os botões flutuantes saem; voltam quando o teclado fecha.
+function bindTypingChrome() {
+  if (!("ontouchstart" in window) && !(navigator.maxTouchPoints > 0)) return;
+  const noKeyboard = "[type=checkbox],[type=radio],[type=range],[type=button],[type=submit],[type=file],[type=color],[type=date],[type=time],[type=month],[type=datetime-local],[readonly]";
+  const writes = (el) => Boolean(el?.matches?.("input, textarea, [contenteditable='true']") && !el.matches(noKeyboard));
+  const vv = window.visualViewport;
+  const height = () => vv?.height || window.innerHeight;
+  let full = height();
+  let width = window.innerWidth;
+  let opened = false;
+  let timer = null;
+  const set = (on) => { if (!on) opened = false; document.body.classList.toggle("pn-typing", on); };
+  const check = () => {
+    // Girou a tela: a altura cheia é outra.
+    full = window.innerWidth === width ? Math.max(full, height()) : height();
+    width = window.innerWidth;
+    if (full - height() > 120) {
+      if (writes(document.activeElement)) { opened = true; set(true); }
+    } else if (opened) set(false); // teclado fechado com o campo ainda em foco (Android)
+  };
+  document.addEventListener("focusin", (event) => {
+    if (!writes(event.target)) return;
+    clearTimeout(timer);
+    set(true);
+    // Teclado físico (ou que não abriu): a barra volta.
+    timer = setTimeout(() => { check(); if (!opened) set(false); }, 900);
+  });
+  document.addEventListener("focusout", () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (!writes(document.activeElement)) set(false); }, 120);
+  });
+  (vv || window).addEventListener("resize", check);
 }
 
 // Salvamento da nota aberta — como no app Notas do iPhone (23/11/2026):

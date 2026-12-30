@@ -34,3 +34,11 @@ test("a linha de busca existe, aparece no celular e não dá zoom no iPhone", ()
   assert.match(css, /\.bn-find, \.bn-find:not\(\.is-on\) \{ display: flex;/);
   assert.match(css, /\.bn-find #noteSearch \{[^}]*font-size: 16px/);
 });
+
+test("a barra de baixo sai enquanto o teclado está aberto", () => {
+  const css = read("src/boards.css");
+  assert.match(js, /\n\s*bindTypingChrome\(\);/);
+  assert.match(js, /classList\.toggle\("pn-typing", on\)/);
+  assert.match(css, /\.pn-typing\) \.bd-tabbar \{ transform: translateY\(105%\); opacity: 0;/);
+  assert.match(css, /\.bn-find #noteSearch:focus \{[^}]*box-shadow: inset/, "contorno por dentro não é cortado na borda");
+});
