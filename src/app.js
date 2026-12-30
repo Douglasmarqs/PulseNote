@@ -41,16 +41,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=131";
+} from "./app/profile.js?v=132";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=131";
+} from "./app/xlsx-export.js?v=132";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=131";
-import { normalizeMoneyWords } from "./app/money-words.js?v=131";
+} from "./app/recurring.js?v=132";
+import { normalizeMoneyWords } from "./app/money-words.js?v=132";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=2";
 import { pnParseMoney } from "./form-validation.js?v=2";
 import { createNoteHistory } from "./note-history.mjs?v=1";
@@ -2612,7 +2612,8 @@ function renderWhatsAppSettings() {
   }
   const appReminderStatus = document.getElementById("appReminderStatus");
   if (appReminderStatus) {
-    const hasToken = Array.isArray(state.fcmTokens) && state.fcmTokens.some(Boolean);
+    // Só vale o registro DESTE aparelho: a lista da conta inclui os outros.
+    const deviceRegistered = window.pushNotificationsAreRegistered?.() === true;
     let persistedPushStatus = null;
     try {
       persistedPushStatus = JSON.parse(localStorage.getItem("pn_push_setup_status") || "null");
@@ -2639,7 +2640,7 @@ function renderWhatsAppSettings() {
       "invalid-vapid-key": "A chave pública Web Push configurada no PulseNote é inválida.",
       "vapid-key-missing": "A chave Web Push do projeto ainda não está configurada.",
     };
-    appReminderStatus.textContent = hasToken && state.appReminderOptIn !== false
+    appReminderStatus.textContent = deviceRegistered && state.appReminderOptIn !== false
       ? "Push em segundo plano ativo. Os avisos podem chegar com o app fechado."
       : failureLabels[pushStatus.code]
         || (("Notification" in window) && Notification.permission === "denied"
