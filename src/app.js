@@ -41,19 +41,20 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=135";
+} from "./app/profile.js?v=136";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=135";
+} from "./app/xlsx-export.js?v=136";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=135";
-import { normalizeMoneyWords } from "./app/money-words.js?v=135";
+} from "./app/recurring.js?v=136";
+import { normalizeMoneyWords } from "./app/money-words.js?v=136";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=2";
 import { pnParseMoney } from "./form-validation.js?v=2";
 import { createNoteHistory } from "./note-history.mjs?v=1";
+import { findRanges, findSpans } from "./note-find.mjs?v=1";
 
 // ============================================================
 // Rede de segurança: mostra erros na TELA em vez de falhar calado
@@ -6494,6 +6495,7 @@ function saveNote(event) {
     color: valueOf("#noteColor") || existing?.color || "blue",
     textColor,
     favorite: existing?.favorite || false,
+    pinned: existing?.pinned || false,
     createdAt: existing?.createdAt || todayIso,
     updatedAt: new Date().toISOString(),
     convertedToTaskId: existing?.convertedToTaskId || "",
@@ -12523,6 +12525,9 @@ function renderNotes() {
   if (["Alta", "Urgente"].includes(filter)) notes = notes.filter((note) => note.priority === filter);
   if (notesFolderFilter !== "all") notes = notes.filter((note) => ((note.folder || "").trim() || "Sem pasta") === notesFolderFilter);
 
+  // Fixadas primeiro; dentro de cada grupo a ordem continua a mesma.
+  notes = [...notes.filter((note) => note.pinned), ...notes.filter((note) => !note.pinned)];
+
   renderNoteFolders();
   document.querySelector("#noteFind").classList.toggle("is-on", Boolean(localSearch) || filter === "favorite");
   document.querySelector("#noteSearchClear").hidden = !document.querySelector("#noteSearch").value;
@@ -12600,6 +12605,7 @@ function renderNoteCard(note, searchQuery) {
   const complete = items.length > 0 && done === items.length;
   const sealed = noteIsSealed(note);
   const lockBadge = note.locked ? `<span class="bn-card-lock${sealed ? "" : " is-open"}" title="${sealed ? "Nota trancada" : "Nota trancada (aberta agora)"}">${bdIcon("lock")}<span class="sr-only">${sealed ? "Trancada" : "Destrancada"}</span></span>` : "";
+  const pinBadge = note.pinned ? `<span class="bn-card-lock is-pin" title="Nota fixada">${bdIcon("pin")}<span class="sr-only">Fixada</span></span>` : "";
   const body = sealed
     ? `<div class="bn-card-body bn-card-body--locked">${bdIcon("lock")}<span>Nota trancada</span></div>`
     : preview ? `<div class="bn-card-body">${preview}</div>` : "";
@@ -12609,7 +12615,7 @@ function renderNoteCard(note, searchQuery) {
       <span class="bn-prio-chip">${bdIcon(prio === "urgente" ? "alert" : "flag")}${escapeHtml(notePriorityLabel(note.priority))}</span>
       <button type="button" class="bn-star${note.favorite ? " is-on" : ""}" onclick="event.stopPropagation(); toggleFavorite('${note.id}')" aria-pressed="${!!note.favorite}" aria-label="${note.favorite ? "Remover dos favoritos" : "Favoritar"}"><svg class="i" ${note.favorite ? 'fill="currentColor"' : ""}><use href="#i-star"/></svg></button>
     </header>
-    <h4>${lockBadge}${titleHtml}</h4>
+    <h4>${pinBadge}${lockBadge}${titleHtml}</h4>
     ${body}
     <footer>
       ${items.length ? `<span class="bn-card-check${complete ? " is-complete" : ""}">${bdIcon(complete ? "check-circle" : "check")}${done}/${items.length}</span>` : "<span></span>"}
@@ -12729,6 +12735,19 @@ function editNote(id) {
   // Editar abre a própria nota (a mesma tela de criar e ler).
   setView("notes");
   openNoteDetail(note.id);
+}
+
+function renderPinButton(note) {
+  const label = document.querySelector("#ndPinBtn span");
+  if (label) label.textContent = note?.pinned ? "Desafixar nota" : "Fixar nota";
+}
+function togglePinned(id) {
+  state.notes = state.notes.map((note) => (note.id === id ? { ...note, pinned: !note.pinned } : note));
+  const note = state.notes.find((item) => item.id === id);
+  renderPinButton(note);
+  renderNotes();
+  queueNotePersist();
+  showToast(note?.pinned ? "Nota fixada no topo da lista" : "Nota desafixada");
 }
 
 function toggleFavorite(id) {
@@ -13633,6 +13652,9 @@ function flushNoteDetailSave({ persist = "idle" } = {}) {
 function setNdLockedView(note) {
   const sealed = noteIsSealed(note);
   ndLockedView = sealed;
+  const findBtn = document.querySelector("#ndFindBtn");
+  if (findBtn) findBtn.hidden = sealed;
+  if (sealed) closeNdFind();
   document.querySelector("#noteDetailModal .bn-detail")?.classList.toggle("is-locked", sealed);
   const panel = document.querySelector("#ndLocked");
   if (panel) panel.hidden = !sealed;
@@ -14088,6 +14110,86 @@ function notePasteHtml(html) {
   return sanitizeNoteHtml(template.innerHTML);
 }
 
+// ── Buscar na nota (texto e checklist) ──────────────────────────────
+// O destaque é pintado pelo navegador (CSS Highlight), sem tocar no HTML da
+// nota: nada da busca pode ser salvo junto. Em navegador antigo, sem esse
+// recurso, a busca conta e leva até o trecho, só não pinta.
+let ndFindHits = [];
+let ndFindAt = -1;
+function collectNdFind(query) {
+  const items = [...document.querySelectorAll("#ndChecklistItems [data-nd-check-text]")]
+    .filter((field) => findSpans(field.value, query).length)
+    .map((field) => ({ tab: "check", item: field.dataset.ndCheckText }));
+  return [...findRanges(document.querySelector("#ndBody"), query).map((range) => ({ tab: "text", range })), ...items];
+}
+function paintNdFind({ scroll = true } = {}) {
+  const hit = ndFindHits[ndFindAt];
+  if (hit && scroll && hit.tab !== ndTab) setNdTab(hit.tab);
+  if (window.CSS?.highlights && typeof Highlight === "function") {
+    CSS.highlights.set("nd-find", new Highlight(...ndFindHits.filter((h) => h.range && h !== hit).map((h) => h.range)));
+    CSS.highlights.set("nd-find-on", new Highlight(...(hit?.range ? [hit.range] : [])));
+  }
+  const rows = new Set(ndFindHits.map((h) => h.item));
+  document.querySelectorAll("#ndChecklistItems .bn-check-row").forEach((row) => {
+    row.classList.toggle("is-found", rows.has(row.dataset.checkIndex));
+    row.classList.toggle("is-found-on", hit?.item === row.dataset.checkIndex);
+  });
+  const query = document.querySelector("#ndFindInput").value.trim();
+  document.querySelector("#ndFindCount").textContent = hit ? `${ndFindAt + 1} de ${ndFindHits.length}` : query ? "Nada encontrado" : "";
+  document.querySelectorAll("#ndFind [data-find-step]").forEach((button) => { button.disabled = ndFindHits.length < 2; });
+  const scroller = document.querySelector("#noteDetailModal .bn-detail-scroll");
+  const target = hit?.range || (hit && document.querySelector(`#ndChecklistItems [data-check-index="${hit.item}"]`));
+  if (!target || !scroll || !scroller) return;
+  const box = scroller.getBoundingClientRect();
+  const at = target.getBoundingClientRect();
+  if (at.top < box.top + 8 || at.bottom > box.bottom - 8) scroller.scrollTop += at.top - box.top - box.height / 3;
+}
+function runNdFind({ keep = false } = {}) {
+  ndFindHits = collectNdFind(document.querySelector("#ndFindInput").value);
+  const here = ndFindHits.findIndex((hit) => hit.tab === ndTab);
+  ndFindAt = keep ? Math.min(Math.max(ndFindAt, 0), ndFindHits.length - 1) : ndFindHits.length ? Math.max(here, 0) : -1;
+  paintNdFind({ scroll: !keep });
+}
+function stepNdFind(step) {
+  if (!ndFindHits.length) return;
+  ndFindAt = (ndFindAt + step + ndFindHits.length) % ndFindHits.length;
+  paintNdFind();
+}
+function closeNdFind() {
+  const bar = document.querySelector("#ndFind");
+  if (!bar || bar.hidden) return;
+  bar.hidden = true;
+  document.querySelector("#ndFindInput").value = "";
+  ndFindHits = [];
+  ndFindAt = -1;
+  paintNdFind({ scroll: false });
+}
+function bindNdFind() {
+  const bar = document.querySelector("#ndFind");
+  const input = document.querySelector("#ndFindInput");
+  document.querySelector("#ndFindBtn").addEventListener("click", () => {
+    if (ndLockedView) return;
+    bar.hidden = false;
+    input.focus({ preventScroll: true }); // no mesmo toque: o iPhone só assim abre o teclado
+  });
+  input.addEventListener("input", () => runNdFind());
+  bar.addEventListener("submit", (event) => { event.preventDefault(); stepNdFind(1); });
+  // As setas não tiram o foco do campo (o teclado não pisca).
+  bar.addEventListener("pointerdown", (event) => { if (event.target.closest("[data-find-step]")) event.preventDefault(); });
+  bar.addEventListener("click", (event) => {
+    const step = event.target.closest("[data-find-step]");
+    if (step) stepNdFind(Number(step.dataset.findStep));
+    if (event.target.closest("[data-find-close]")) closeNdFind();
+  });
+  bar.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.shiftKey) { event.preventDefault(); stepNdFind(-1); }
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeNdFind(); }
+  });
+  // Editou com a busca aberta: refaz a contagem sem sair do lugar.
+  const again = debounce(() => { if (!bar.hidden) runNdFind({ keep: true }); }, 200);
+  document.querySelector("#noteDetailModal").addEventListener("input", (event) => { if (event.target !== input && !bar.hidden) again(); });
+}
+
 function openNoteDetail(id) {
   const note = state.notes.find((item) => item.id === id);
   if (!note) return;
@@ -14111,6 +14213,8 @@ function openNoteDetail(id) {
   document.querySelector("#ndMenu")?.setAttribute("hidden", "");
   document.querySelector("#ndMenuBtn")?.setAttribute("aria-expanded", "false");
   setNdPanel(null);
+  closeNdFind();
+  renderPinButton(note);
   resetNdToolbarState();
   ndSavedAt = note.updatedAt ? new Date(note.updatedAt) : null;
 
@@ -14309,6 +14413,7 @@ function closeNoteDetailUI() {
   ndRememberPosition(ndCurrentNoteId);
   ndForgetLockedHistory(ndCurrentNoteId);
   ndCurrentNoteId = null;
+  closeNdFind();
   setNdLockedView(null);
   const emptyPanel = document.querySelector("#noteDetailEmpty");
   if (emptyPanel) emptyPanel.hidden = false;
@@ -14615,6 +14720,9 @@ function bindNoteDetail() {
     closeNoteDetailThen(() => deleteNoteForGood(id));
   });
 
+  document.querySelector("#ndPinBtn").addEventListener("click", () => { if (ndCurrentNoteId) togglePinned(ndCurrentNoteId); });
+  bindNdFind();
+
   document.querySelector("#ndFavBtn").addEventListener("click", () => {
     if (!ndCurrentNoteId) return;
     toggleFavorite(ndCurrentNoteId);
@@ -14881,7 +14989,7 @@ function bindNoteDetail() {
   });
   // Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z e Ctrl+Y. Os campos "Adicionar item" e
   // "Link" ainda não fazem parte da nota: neles vale o do navegador.
-  const outsideHistory = (el) => Boolean(el?.closest?.("#ndChecklistAddForm, #ndLinkForm"));
+  const outsideHistory = (el) => Boolean(el?.closest?.("#ndChecklistAddForm, #ndLinkForm, #ndFind"));
   modal.addEventListener("keydown", (event) => {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || outsideHistory(event.target)) return;
     const key = event.key.toLowerCase();
