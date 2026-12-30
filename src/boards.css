@@ -2822,6 +2822,8 @@ body.st-drawer-open .toast.t-toast { bottom: calc(14px + env(safe-area-inset-bot
      fechamento (antes sumia/aparecia de uma vez). */
   .bd-tabbar { transition: transform .34s cubic-bezier(.2,.8,.2,1), opacity .26s ease; }
   body:is(.bd-chat-convo:not(.bd-chat-leaving), .pn-typing) .bd-tabbar { transform: translateY(105%); opacity: 0; pointer-events: none; transition-duration: .3s, .2s; }
+  /* Digitando, o topo rola com a página: fixo, tomava quase metade da tela. */
+  body.pn-typing .bd-topbar { position: relative; }
   body:is(.bd-chat-convo, .pn-typing) :is(.pn-ptr, .bp-fab, .bf-fab) { visibility: hidden !important; }
   body.bd-chat-convo .view,
 body.bd-chat-convo .bd-dash,
