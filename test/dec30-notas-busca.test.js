@@ -42,3 +42,14 @@ test("a barra de baixo sai enquanto o teclado está aberto", () => {
   assert.match(css, /\.pn-typing\) \.bd-tabbar \{ transform: translateY\(105%\); opacity: 0;/);
   assert.match(css, /\.bn-find #noteSearch:focus \{[^}]*box-shadow: inset/, "contorno por dentro não é cortado na borda");
 });
+
+test("digitando, o topo rola com a página em vez de tapar metade da tela", () => {
+  assert.match(read("src/boards.css"), /body\.pn-typing \.bd-topbar \{ position: relative; \}/);
+});
+
+test("animação da aba não prende as janelas abertas dentro dela", () => {
+  // Com "both", a aba vira uma camada e o topo passa por cima da janela.
+  const rule = read("src/web.css").match(/animation: pnPanelIn [^;]*;/)[0];
+  assert.match(rule, / backwards /);
+  assert.doesNotMatch(rule, /both|forwards/);
+});

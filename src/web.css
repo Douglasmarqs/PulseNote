@@ -1142,7 +1142,7 @@ button, a, [role="button"], [role="tab"], .bd-tab, .bd-nav-item, .bn-card, .bf-t
 /* Painéis das abas (Planner, Finanças) só esmaecem: os cartões de dentro
    já têm a própria entrada, e subir o painel inteiro somava movimento. */
 @keyframes pnPanelIn { from { opacity: .45; } to { opacity: 1; } }
-.bd-main .planner-subview.active, .bd-main .fin-tab-panel:not([hidden]) { animation: pnPanelIn 160ms cubic-bezier(.16, 1, .3, 1) both !important; }
+.bd-main .planner-subview.active, .bd-main .fin-tab-panel:not([hidden]) { animation: pnPanelIn 160ms cubic-bezier(.16, 1, .3, 1) backwards !important; }
 /* Sem "piscada" nas trocas: antes Finanças somava três esmaecimentos (tela,
    painel da aba e cada cartão em cascata, ~700ms partindo do zero) e a tela
    ficava vazia por alguns quadros, enquanto Início/Notas só esmaeciam.
