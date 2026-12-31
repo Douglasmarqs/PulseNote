@@ -31,8 +31,6 @@
   --red-soft: #ffeeed;
   --purple: #af52de;
   --purple-soft: #f3e8fd;
-  --pink: #ff2d55;
-  --pink-soft: #ffeef2;
   --teal: #5ac8fa;
   --teal-soft: #e6f8ff;
   --yellow: #ffcc00;
@@ -60,9 +58,9 @@
   --radius-card: 22px;
   --radius-btn: 14px;
   --radius-pill: 999px;
-  --shadow-card: 0 2px 12px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.04);
-  --shadow-card-hover: 0 8px 28px rgba(0,0,0,0.10), 0 3px 8px rgba(0,0,0,0.06);
-  --shadow-float: 0 20px 60px rgba(0,0,0,0.12);
+  --shadow-card: 0 2px 12px rgb(var(--pn-sh)/.06), 0 1px 3px rgb(var(--pn-sh)/.04);
+  --shadow-card-hover: 0 8px 28px rgb(var(--pn-sh)/.10), 0 3px 8px rgb(var(--pn-sh)/.06);
+  --shadow-float: 0 20px 60px rgb(var(--pn-sh)/.12);
   /* Usado para "separar" sidebar/topbar do resto do app com uma sombra
      suave e direcional, em vez de uma linha reta de 1px cortando a
      tela — dá sensação de profundidade/camadas em vez de um corte seco. */
@@ -84,21 +82,9 @@
   --space-4: 16px;
   --space-5: 20px;
   --space-6: 24px;
-  --space-8: 32px;
-  --space-10: 40px;
-  --space-12: 48px;
-  --space-16: 64px;
 
   /* Escala tipográfica — mesma lógica: referência para trabalho novo,
      sem reescrever o que já existe e já funciona. */
-  --text-xs: 0.72rem;
-  --text-sm: 0.82rem;
-  --text-base: 0.9rem;
-  --text-md: 0.96rem;
-  --text-lg: 1.1rem;
-  --text-xl: 1.3rem;
-  --text-2xl: 1.6rem;
-  --text-3xl: 2rem;
 }
 
 /* Alguns atalhos/PWAs do iOS restaurados informam inset zero mesmo com a
@@ -148,8 +134,6 @@
   --red-soft: #3a1830;
   --purple: #c07dff;
   --purple-soft: #2c1c4e;
-  --pink: #ff7fc4;
-  --pink-soft: #3a1a38;
   --teal: #4fe0ff;
   --teal-soft: #0e2c40;
   --yellow: #ffe066;
@@ -223,8 +207,6 @@
   --red-soft: #331313;
   --purple: #b98af0;
   --purple-soft: #241c30;
-  --pink: #ff86bd;
-  --pink-soft: #331522;
   --teal: #4fd8ff;
   --teal-soft: #0c2830;
   --yellow: #ffe066;
@@ -245,17 +227,17 @@
   --note-orange-border: #7655b5;
   --note-teal-border: #1d8fa8;
   --note-red-border: #a02a5a;
-  --shadow-card: 0 1px 0 rgba(255,255,255,0.05) inset, 0 8px 24px rgba(0,0,0,0.85);
-  --shadow-card-hover: 0 1px 0 rgba(255,255,255,0.08) inset, 0 14px 38px color-mix(in srgb, var(--accent) 25%, rgba(0,0,0,0.85));
-  --shadow-float: 0 26px 80px rgba(0,0,0,0.9);
-  --shadow-edge-color: rgba(0, 0, 0, 0.75);
+  --shadow-card: 0 1px 0 rgba(255,255,255,0.05) inset, 0 8px 24px rgb(var(--pn-sh)/.85);
+  --shadow-card-hover: 0 1px 0 rgba(255,255,255,0.08) inset, 0 14px 38px color-mix(in srgb, var(--accent) 25%, rgb(var(--pn-sh)/.85));
+  --shadow-float: 0 26px 80px rgb(var(--pn-sh)/.9);
+  --shadow-edge-color: rgb(var(--pn-sh)/.75);
 }
 
 /* Eclipse: preto profundo com brilho violeta/azul, mantendo o fundo
    protagonista sem reintroduzir o antigo laranja em outro tema. */
 :root[data-theme="orbita"] .daily-hero {
   background: linear-gradient(135deg, #100d22 0%, var(--pa-s25) 55%, #173650 100%);
-  box-shadow: 0 16px 46px color-mix(in srgb,var(--pa-t60) 22%,#0000), 0 4px 16px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 16px 46px color-mix(in srgb,var(--pa-t60) 22%,#0000), 0 4px 16px rgb(var(--pn-sh)/.6);
 }
 :root[data-theme="orbita"] .daily-hero::before {
   background: radial-gradient(circle, rgba(113, 212, 255, 0.28), transparent 70%);
@@ -315,8 +297,6 @@
     --red-soft: #3a1830;
     --purple: #c07dff;
     --purple-soft: #2c1c4e;
-    --pink: #ff7fc4;
-    --pink-soft: #3a1a38;
     --teal: #4fe0ff;
     --teal-soft: #0e2c40;
     --yellow: #ffe066;
@@ -379,9 +359,9 @@
   --orange-soft: #e0f2fe;
   --red: #ff3b30;
   --red-soft: #ffeeed;
-  --shadow-card: 0 2px 12px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.04);
-  --shadow-card-hover: 0 8px 28px rgba(0,0,0,0.10), 0 3px 8px rgba(0,0,0,0.06);
-  --shadow-float: 0 20px 60px rgba(0,0,0,0.12);
+  --shadow-card: 0 2px 12px rgb(var(--pn-sh)/.06), 0 1px 3px rgb(var(--pn-sh)/.04);
+  --shadow-card-hover: 0 8px 28px rgb(var(--pn-sh)/.10), 0 3px 8px rgb(var(--pn-sh)/.06);
+  --shadow-float: 0 20px 60px rgb(var(--pn-sh)/.12);
   --shadow-edge-color: rgba(20, 22, 45, 0.12);
 }
 
@@ -1464,7 +1444,7 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
 @media (max-width: 720px) {/* Virou um "grid" 2x2 em vez de uma fileira com scroll horizontal —
      assim as 4 abas ficam sempre 100% visíveis, sem cortar texto nem
      depender do usuário descobrir que pode arrastar pro lado. */
-  
+
 
   .status-tab {
     padding: 10px 6px;
@@ -1497,7 +1477,7 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
   }
 /* Com as abas ativas, o board vira 1 coluna e mostra só a coluna
      correspondente à aba selecionada — sem precisar rolar tudo */
-  
+
   .task-column { display: none; }
   .task-column.tab-active { display: flex; }
 }
@@ -1540,7 +1520,7 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
 .segmented button.active {
   background: var(--surface);
   color: var(--accent);
-  box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+  box-shadow: 0 2px 6px rgb(var(--pn-sh)/.06);
 }
 
 .calendar-day {
@@ -1786,14 +1766,14 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
      pra navegador) e ganha uma setinha customizada, igual ao resto do
      app — assim o texto fica realmente centralizado em vez de sobrar
      espaço reservado pra seta do lado direito. */
-  
+
 /* Barra de progresso das tarefas: centralizada, mesma largura do
      cartão de cima em vez de encostar nas bordas de um jeito diferente. */
 
   /* Mobile calendar */
 
   /* Mobile goals */
-  
+
 
   /* Toast above nav */
   .toast { bottom: calc(var(--nav-height) + 12px); right: 16px; left: 16px; justify-content: center; }
@@ -2123,13 +2103,13 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
 .fin-type-btn.active[data-fin-type="despesa"] {
   background: var(--red-soft);
   color: var(--red);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  box-shadow: 0 2px 8px rgb(var(--pn-sh)/.06);
 }
 
 .fin-type-btn.active[data-fin-type="receita"] {
   background: var(--green-soft);
   color: var(--green);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  box-shadow: 0 2px 8px rgb(var(--pn-sh)/.06);
 }
 
 /* Amount field — "R$" e o valor formam um único bloco centralizado no
@@ -2403,7 +2383,7 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
   display: grid;
   place-items: center;
   transition: all 140ms ease;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  box-shadow: 0 2px 6px rgb(var(--pn-sh)/.15);
 }
 .cat-color-check {
   width: 15px;
@@ -2416,7 +2396,7 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
 }
 .cat-color-btn.active {
   border-color: var(--surface);
-  box-shadow: 0 0 0 2px currentColor, 0 2px 8px rgba(0,0,0,0.2);
+  box-shadow: 0 0 0 2px currentColor, 0 2px 8px rgb(var(--pn-sh)/.2);
 }
 .cat-color-btn.active .cat-color-check { opacity: 1; transform: scale(1); }
 .new-category-preview {
@@ -2711,7 +2691,7 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
   place-items: center;
   font-size: 0.85rem;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 2px 8px rgb(var(--pn-sh)/.2);
   border: 2px solid var(--surface);
 }
 
@@ -2786,7 +2766,7 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
   max-width: 380px;
   width: 100%;
   text-align: center;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 20px 60px rgb(var(--pn-sh)/.25);
   display: grid;
   gap: 14px;
   animation: fadeUp 200ms ease;
@@ -2852,7 +2832,7 @@ textarea.autogrow { overflow: hidden; resize: none; transition: height 120ms eas
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .palette-result-sub { font-size: 0.72rem; color: var(--muted); }
-mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border-radius: 3px; padding: 0 1px; }
+mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border-radius: .3em; padding: 0 .18em; margin: 0 -.12em; }
 
 
 /* ============================================================
@@ -3271,7 +3251,7 @@ mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 4px 10px rgb(var(--pn-sh)/.25);
 }
 
 /* ---------- Saudação do Dashboard (Pulsinho reage à hora do dia) ----------
@@ -3305,7 +3285,7 @@ mark.pn-highlight { background: var(--accent-soft); color: var(--accent); border
   width: 28px; height: 28px; flex-shrink: 0;
   border-radius: 50%;
   border: 2px solid transparent;
-  box-shadow: inset 0 0 0 1.5px rgba(0,0,0,0.15);
+  box-shadow: inset 0 0 0 1.5px rgb(var(--pn-sh)/.15);
   cursor: pointer;
 }
 .nd-swatch:active { transform: scale(0.9); }

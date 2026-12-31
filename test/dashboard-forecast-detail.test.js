@@ -29,7 +29,6 @@ test("detalhes da projeção usam texto seguro e dados do backend", () => {
 test("sistema visual define materiais e preferências de acessibilidade", () => {
   assert.match(css, /--glass-subtle:/);
   assert.match(css, /--glass-elevated:/);
-  assert.match(css, /--glass-focus:/);
   assert.match(css, /@media \(prefers-reduced-transparency: reduce\)/);
   assert.match(css, /@media \(prefers-contrast: more\)/);
 });

@@ -6,16 +6,8 @@
 
 :root {
   --pulse-abyss: #040408;
-  --pulse-abyss-raised: #090d1b;
-  --pulse-ink: #111629;
   --pulse-cobalt: #175cfa;
-  --pulse-indigo: var(--pn-acc);
-  --pulse-violet: var(--pa-t80);
-  --pulse-cyan: #59d7ff;
-  --pulse-mint: #38d9ad;
   --pulse-glass-subtle: color-mix(in srgb, var(--surface) 84%, transparent);
-  --pulse-glass-elevated: color-mix(in srgb, var(--surface) 92%, var(--accent-soft));
-  --pulse-glass-focus: color-mix(in srgb, var(--surface) 88%, var(--accent-soft));
   --pulse-glass-border: color-mix(in srgb, var(--line) 72%, white 14%);
   --pulse-focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);
   --pulse-ease: cubic-bezier(.2, .8, .2, 1);
@@ -41,8 +33,6 @@
   --purple: #a879ff;
   --purple-soft: #281b49;
   --pulse-glass-subtle: rgba(13, 18, 36, .74);
-  --pulse-glass-elevated: rgba(16, 22, 43, .90);
-  --pulse-glass-focus: rgba(17, 23, 47, .94);
   --pulse-glass-border: rgba(147, 164, 226, .20);
 }
 
@@ -64,8 +54,6 @@
     --orange: #59d7ff;
     --orange-soft: #0d2a38;
     --pulse-glass-subtle: rgba(13, 18, 36, .74);
-    --pulse-glass-elevated: rgba(16, 22, 43, .90);
-    --pulse-glass-focus: rgba(17, 23, 47, .94);
     --pulse-glass-border: rgba(147, 164, 226, .20);
   }
 }

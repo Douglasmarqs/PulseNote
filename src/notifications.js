@@ -14,6 +14,17 @@
 
 // Lembrete desligado: "none" (padrão dos formulários), false, ou os valores
 // null/NaN que tarefas antigas com "Sem lembrete" acabaram guardando.
+// "em 15 min", "em 2 h", "em 1 dia": o tempo que falta, em vez de "em breve".
+function whenLabel(minutes, past) {
+  const min = Math.round(minutes);
+  if (min < -4) return `${past} há ${-min} min`;
+  if (min < 1) return "agora";
+  if (min < 60) return `em ${min} min`;
+  if (min < 1440) return min % 60 ? `em ${Math.floor(min / 60)} h ${min % 60} min` : `em ${min / 60} h`;
+  const days = Math.round(min / 1440);
+  return days === 1 ? "em 1 dia" : `em ${days} dias`;
+}
+
 function reminderOff(value) {
   return value === false || value === "none" || value === null || (typeof value === "number" && Number.isNaN(value));
 }
@@ -171,7 +182,7 @@ function checkTaskNotifications() {
     const notifyKey = `task_${task.id}`;
     if (minutesUntil > -1 && minutesUntil <= reminderMinutes && !alreadyNotifiedToday(notifyKey)) {
       fireNotification(
-        "Tarefa em breve",
+        `Tarefa ${whenLabel(minutesUntil, "venceu")}`,
         `“${task.title}” vence às ${task.dueTime}.`,
         `task-${task.id}`,
         "planner",
@@ -194,9 +205,9 @@ function checkTaskNotifications() {
     fireNotification(
       dueToday.length ? "Suas tarefas de hoje" : "Tarefas atrasadas",
       (overdue.length === 1
-        ? `"${overdue[0].title}" está atrasada.`
+        ? `“${overdue[0].title}” está atrasada.`
         : `Você tem ${overdue.length} tarefas atrasadas.`)
-        + (dueToday.length ? ` ${dueToday.length === 1 ? `"${dueToday[0].title}" vence hoje.` : `${dueToday.length} vencem hoje.`}` : ""),
+        + (dueToday.length ? ` ${dueToday.length === 1 ? `“${dueToday[0].title}” vence hoje.` : `${dueToday.length} vencem hoje.`}` : ""),
       "tasks-overdue",
       "planner",
       overdue.length === 1 && !dueToday.length ? overdue[0].id : null
@@ -205,7 +216,7 @@ function checkTaskNotifications() {
     fireNotification(
       "Tarefas para hoje",
       dueToday.length === 1
-        ? `"${dueToday[0].title}" vence hoje.`
+        ? `“${dueToday[0].title}” vence hoje.`
         : `Você tem ${dueToday.length} tarefas vencendo hoje.`,
       "tasks-today",
       "planner",
@@ -233,8 +244,8 @@ function checkEventNotifications() {
       const notifyKey = `event_${event.id}`;
       if (!alreadyNotifiedToday(notifyKey)) {
         fireNotification(
-          "Compromisso em breve",
-          `"${event.title}" às ${event.time}${event.location ? " · " + event.location : ""}`,
+          `Compromisso ${whenLabel(minutesUntil, "começou")}`,
+          `“${event.title}” às ${event.time}${event.location ? " · " + event.location : ""}`,
           `event-${event.id}`,
           "planner",
           event.id

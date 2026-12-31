@@ -192,7 +192,6 @@ test("site sem tremidinha: um movimento só por bloco, sem encolher ao tocar", (
   // números não contam (largura mudando a cada quadro)
   assert.match(css, /@keyframes cardRise \{ from \{ opacity: 0; \} to \{ opacity: 1; \} \}/);
   assert.match(css, /@keyframes pfxRise \{ from \{ opacity: 0; \} to \{ opacity: 1; \} \}/);
-  assert.match(css, /@keyframes wfIn \{ from \{ opacity: 0; \} to \{ opacity: 1; \} \}/);
   // e começa já meio visível, todos juntos (sem a tela vazia por um instante)
   assert.match(app, /el\.animate\(\[\{ opacity: 0\.45 \}, \{ opacity: 1 \}\], \{ duration: 160/);
   // telas e abas já vistas não repetem as entradas do CSS ao voltar

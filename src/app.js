@@ -12,7 +12,7 @@ import { TONES as PULSINHO_TONES, TONE_ORDER as PULSINHO_TONE_ORDER, EXAMPLE_INT
 import { askVaultPassword, askVaultBio, vaultMenu, confirmVaultReset, closeVaultSheet, padlockSvg, weatherSheet } from "./note-vault-ui.js?v=3";
 import { bioAvailable, bioErrorMessage, bioLabel, createBio, forgetBio, readBioSecret } from "./note-vault-bio.js?v=1";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
-import { createPlanCheckout } from "./plan-checkout.js?v=3";
+import { createPlanCheckout } from "./plan-checkout.js?v=4";
 import { createTrialNotice } from "./trial-notice.js?v=2";
 import { createNewAddressNotice } from "./new-address.js?v=1";
 import { daySkyHtml, moveSky, skyAt, skyTitle } from "./day-sky.js?v=1";
@@ -41,16 +41,16 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=136";
+} from "./app/profile.js?v=137";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=136";
+} from "./app/xlsx-export.js?v=137";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=136";
-import { normalizeMoneyWords } from "./app/money-words.js?v=136";
+} from "./app/recurring.js?v=137";
+import { normalizeMoneyWords } from "./app/money-words.js?v=137";
 import { installFormValidation, pnFlagFields } from "./form-validation.js?v=2";
 import { pnParseMoney } from "./form-validation.js?v=2";
 import { createNoteHistory } from "./note-history.mjs?v=1";
@@ -2172,7 +2172,7 @@ function renderBillingCharges(data) {
         console.error("Falha ao iniciar pagamento:", error.code || error.message);
         button.disabled = false;
         button.textContent = original;
-        showToast(error.code === "too_many_requests" ? "Muitas tentativas seguidas. Espere alguns minutos e tente de novo." : "Não foi possível abrir o pagamento agora.");
+        showToast(error.code === "too_many_requests" ? pnWaitText(error) : "Não foi possível abrir o pagamento agora.");
       }
     }));
     host.querySelector("[data-copy-pix]")?.addEventListener("click", async (event) => {
@@ -2260,6 +2260,12 @@ function billingMoney(cents) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format((Number(cents) || 0) / 100);
 }
 
+// Diz o tempo de verdade que falta (o servidor manda em Retry-After).
+function pnWaitText(error) {
+  const minutes = Math.max(1, Math.ceil((Number(error?.retryAfter) || 600) / 60));
+  return `Muitas tentativas seguidas. Espere ${minutes === 1 ? "1 minuto" : `${minutes} minutos`} e tente de novo.`;
+}
+
 async function billingApi(action, method = "GET", body, query = null) {
   if (!currentUser) throw new Error("unauthorized");
   const token = await currentUser.getIdToken();
@@ -2270,7 +2276,7 @@ async function billingApi(action, method = "GET", body, query = null) {
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(new Error(payload.error || "billing_request_failed"), { code: payload.error });
+  if (!response.ok) throw Object.assign(new Error(payload.error || "billing_request_failed"), { code: payload.error, retryAfter: Number(response.headers?.get?.("Retry-After")) || 0 });
   return payload;
 }
 
@@ -2771,7 +2777,7 @@ function bindSettingsView() {
       console.error("Falha ao abrir portal de cobrança:", error.code || error.message);
       button.disabled = false;
       button.textContent = original;
-      showSettingsMsg(error.code === "too_many_requests" ? "Muitas tentativas seguidas. Espere alguns minutos e tente de novo." : "Não foi possível abrir a gestão da assinatura agora.", "error");
+      showSettingsMsg(error.code === "too_many_requests" ? pnWaitText(error) : "Não foi possível abrir a gestão da assinatura agora.", "error");
     }
   });
 
@@ -3852,7 +3858,7 @@ async function pulseApi(path, options = {}, { retried = false } = {}) {
     try { await currentUser.reload(); } catch { /* segue com o token renovado */ }
     return pulseApi(path, options, { retried: true });
   }
-  if (!response.ok) throw Object.assign(new Error(payload.error || "request_failed"), { code: payload.error, status: response.status });
+  if (!response.ok) throw Object.assign(new Error(payload.error || "request_failed"), { code: payload.error, status: response.status, retryAfter: Number(response.headers?.get?.("Retry-After")) || 0 });
   return payload;
 }
 
@@ -3869,7 +3875,7 @@ function financeSpaceErrorMessage(error, fallback) {
     space_not_found: "Esse espaço não existe mais.",
     owner_cannot_leave: "Quem administra não pode sair do próprio espaço.",
     finance_spaces_unavailable: "O servidor não respondeu agora. Tente de novo em alguns segundos.",
-    too_many_requests: "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.",
+    too_many_requests: pnWaitText(error),
   };
   if (!navigator.onLine) return "Você está sem internet. Conecte-se e tente de novo.";
   return map[error?.code] || fallback;
@@ -8752,7 +8758,7 @@ function renderNotificationCenter() {
   const panel = document.querySelector("#bdNotif");
   if (!panel || panel.hidden) return;
   const items = notificationCenterItems();
-  const groups = [["attention", "Precisa de atenção"], ["today", "Hoje"], ["soon", "Em breve"]];
+  const groups = [["attention", "Precisa de atenção"], ["today", "Hoje"], ["soon", "Próximos dias"]];
   const count = panel.querySelector("#bdNotifCount");
   if (count) { count.textContent = String(items.length); count.hidden = !items.length; }
   panel.querySelector("#bdNotifPush").innerHTML = renderPushCard();
@@ -8841,6 +8847,8 @@ function ensureNotificationCenter() {
 function openNotificationCenter() {
   const panel = ensureNotificationCenter();
   notifSeenAtOpen = readBellSeen();
+  clearTimeout(notifLeaveTimer);
+  panel.classList.remove("is-leaving");
   panel.hidden = false;
   document.body.classList.add("bd-notif-open");
   document.querySelector("#bdBellBtn")?.setAttribute("aria-expanded", "true");
@@ -8851,10 +8859,17 @@ function openNotificationCenter() {
   requestAnimationFrame(() => panel.querySelector(".bd-notif-head [data-notif-close]")?.focus({ preventScroll: true }));
 }
 
+let notifLeaveTimer = 0;
 function closeNotificationCenter() {
   const panel = document.querySelector("#bdNotif");
-  if (!panel || panel.hidden) return;
-  panel.hidden = true;
+  if (!panel || panel.hidden || panel.classList.contains("is-leaving")) return;
+  // Arrastado para baixo com o dedo já saiu da tela: não repete a saída.
+  const flung = panel.querySelector(".pn-flinging");
+  if (flung || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) panel.hidden = true;
+  else {
+    panel.classList.add("is-leaving");
+    notifLeaveTimer = setTimeout(() => { panel.hidden = true; panel.classList.remove("is-leaving"); }, 190);
+  }
   document.body.classList.remove("bd-notif-open");
   const bell = document.querySelector("#bdBellBtn");
   bell?.setAttribute("aria-expanded", "false");
@@ -8947,7 +8962,7 @@ function bindPullToRefresh() {
 
 function toggleNotificationCenter() {
   const panel = document.querySelector("#bdNotif");
-  if (panel && !panel.hidden) closeNotificationCenter();
+  if (panel && !panel.hidden && !panel.classList.contains("is-leaving")) closeNotificationCenter();
   else openNotificationCenter();
 }
 
@@ -16943,6 +16958,7 @@ function fitCurrencyValues(...ids) {
       // etc.). Lendo isso em vez de usar um valor fixo, a mesma função
       // serve pra cards de tamanhos diferentes sem encolher um valor que
       // já cabia perfeitamente do jeito dele.
+      el.classList.add("pn-fit"); // com transição, a medida saía do tamanho antigo
       el.style.fontSize = "";
       const maxPx = parseFloat(getComputedStyle(el).fontSize) || 19.2;
       const minPx = Math.min(9.5, maxPx); // nunca fica ilegível, mesmo em telas minúsculas
@@ -16976,6 +16992,7 @@ function fitCurrencyValues(...ids) {
         el.style.whiteSpace = "normal";
       }
     });
+    window.pnFitValues?.(); // confere contra a borda do cartão
   }));
 }
 

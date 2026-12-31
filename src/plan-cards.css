@@ -24,7 +24,7 @@
   --pc-faint: #7d86a6;
   --pc-line: #232d49;
   --pc-line-strong: #33405f;
-  --pc-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 16px 34px -18px rgba(0, 0, 0, .7);
+  --pc-shadow: 0 1px 2px rgb(var(--pn-sh)/.3), 0 16px 34px -18px rgb(var(--pn-sh)/.7);
   --pc-good: #3ddc97;
   --pc-good-soft: rgba(61, 220, 151, .12);
 }
@@ -109,6 +109,7 @@
 .pc-interval { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; padding: 4px; border: 1px solid var(--pc-line); border-radius: 99px; background: var(--pc-surface-2); isolation: isolate; }
 .pc-interval button { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 112px; height: 38px; padding: 0 16px; border: 0; border-radius: 99px; background: transparent; color: var(--pc-muted); font-family: inherit; font-weight: 700; font-size: 13.5px; line-height: 1; cursor: pointer; transition: color .25s ease; }
 .pc-interval button.is-on { color: var(--pc-text); }
+.pc-interval button, .pc-interval em { white-space: nowrap; }
 .pc-interval em { padding: 3px 7px; border-radius: 99px; background: var(--pc-good-soft); color: var(--pc-good); font-size: 11px; font-style: normal; font-weight: 800; }
 .pc-interval-pill { position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 99px; background: var(--pc-surface); box-shadow: 0 1px 2px rgba(18, 22, 51, .08), 0 4px 12px -6px rgba(18, 22, 51, .25); transition: transform .38s cubic-bezier(.34, 1.3, .64, 1); }
 .pc-interval:has([data-plan-interval="year"].is-on) .pc-interval-pill { transform: translateX(100%); }

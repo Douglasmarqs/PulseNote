@@ -6,14 +6,6 @@
 
 :root {
   --font-product: Inter, "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --text-xs: .75rem;
-  --text-sm: .875rem;
-  --text-base: 1rem;
-  --text-md: 1.0625rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.5rem;
-  --text-2xl: clamp(1.75rem, 3vw, 2.35rem);
-  --text-3xl: clamp(2rem, 4vw, 3rem);
   --radius-card: 20px;
   --radius-btn: 12px;
   --product-sidebar: 232px;
@@ -228,12 +220,10 @@ button { touch-action: manipulation; }
   --pulse-night: #080c18;
   --pulse-surface: #111629;
   --pulse-primary: #175cfa;
-  --pulse-secondary: #4853a2;
   --pulse-white: #e1e4ed;
   --pulse-gray: #a1a3b3;
   --glass-subtle: color-mix(in srgb, var(--surface) 92%, transparent);
   --glass-elevated: color-mix(in srgb, var(--surface) 82%, transparent);
-  --glass-focus: color-mix(in srgb, var(--accent) 13%, var(--surface) 76%);
   --glass-highlight: color-mix(in srgb, white 14%, transparent);
   --glass-border: color-mix(in srgb, var(--line) 68%, white 8%);
   --glass-blur: 22px;
@@ -256,8 +246,8 @@ button { touch-action: manipulation; }
   --product-card: color-mix(in srgb, var(--surface) 94%, transparent);
   --product-card-soft: color-mix(in srgb, var(--surface2) 91%, transparent);
   --product-border: color-mix(in srgb, var(--line) 82%, white 5%);
-  --product-shadow: 0 1px 0 rgba(255,255,255,.035) inset, 0 18px 46px rgba(0,0,0,.24);
-  --product-shadow-raised: 0 1px 0 rgba(255,255,255,.055) inset, 0 28px 78px rgba(0,0,0,.38);
+  --product-shadow: 0 1px 0 rgba(255,255,255,.035) inset, 0 18px 46px rgb(var(--pn-sh)/.24);
+  --product-shadow-raised: 0 1px 0 rgba(255,255,255,.055) inset, 0 28px 78px rgb(var(--pn-sh)/.38);
 }
 
 /* "Automático" só vira escuro quando o aparelho está escuro. Antes esta
@@ -279,15 +269,14 @@ button { touch-action: manipulation; }
     --product-card: color-mix(in srgb, var(--surface) 94%, transparent);
     --product-card-soft: color-mix(in srgb, var(--surface2) 91%, transparent);
     --product-border: color-mix(in srgb, var(--line) 82%, white 5%);
-    --product-shadow: 0 1px 0 rgba(255,255,255,.035) inset, 0 18px 46px rgba(0,0,0,.24);
-    --product-shadow-raised: 0 1px 0 rgba(255,255,255,.055) inset, 0 28px 78px rgba(0,0,0,.38);
+    --product-shadow: 0 1px 0 rgba(255,255,255,.035) inset, 0 18px 46px rgb(var(--pn-sh)/.24);
+    --product-shadow-raised: 0 1px 0 rgba(255,255,255,.055) inset, 0 28px 78px rgb(var(--pn-sh)/.38);
   }
 }
 
 :root[data-theme="light"] {
   --glass-subtle: rgba(255,255,255,.9);
   --glass-elevated: rgba(255,255,255,.78);
-  --glass-focus: color-mix(in srgb, #eff4ff 86%, white);
   --glass-highlight: rgba(255,255,255,.82);
   --glass-border: rgba(91,99,132,.16);
   --glass-blur: 20px;
@@ -355,7 +344,7 @@ select:focus-visible,
   max-width: 760px;
   background: var(--glass-elevated);
   border-color: var(--glass-border);
-  box-shadow: 0 36px 110px rgba(0,0,0,.45);
+  box-shadow: 0 36px 110px rgb(var(--pn-sh)/.45);
 }
 .pulse-forecast-detail .modal-header { padding: 22px 24px 18px; }
 .pulse-forecast-detail .modal-header h2 { margin-top: 3px; font-size: clamp(1.25rem, 2vw, 1.7rem); letter-spacing: -.035em; }
@@ -488,7 +477,6 @@ button, a, [role="button"], summary, .tab, .chip {
   --space-4: 16px;
   --space-5: 20px;
   --space-6: 24px;
-  --space-8: 32px;
 }
 
 html {

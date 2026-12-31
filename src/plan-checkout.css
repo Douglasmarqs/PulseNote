@@ -12,7 +12,7 @@ html.pk-open, html.pk-open body { overflow: hidden; }
 .pk-sheet {
   position: relative; width: min(440px, 100vw); height: min(860px, 94vh); display: flex; flex-direction: column;
   background: var(--pc-surface-2); border: 1px solid var(--pc-line); border-radius: 28px; overflow: hidden;
-  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .6);
+  box-shadow: 0 40px 90px -30px rgb(var(--pn-sh)/.6);
   background-image: radial-gradient(520px 300px at 85% -8%, color-mix(in srgb,var(--pa-t90) 14%,#0000), transparent 62%), radial-gradient(420px 260px at -10% 108%, rgba(34, 211, 238, .07), transparent 60%);
 }
 @media (max-width: 560px) {
@@ -108,9 +108,9 @@ html.pk-open, html.pk-open body { overflow: hidden; }
 .pk-chip .pk-pix { color: var(--pk-pix); }
 
 /* Barra fixa embaixo */
-.pk-bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 14px max(14px, env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent, var(--pc-surface-2) 34%); pointer-events: none; }
+.pk-bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 14px max(14px, env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--pc-surface-2) 30%, transparent) 9%, color-mix(in srgb, var(--pc-surface-2) 78%, transparent) 21%, var(--pc-surface-2) 34%); pointer-events: none; }
 .pk-bar > * { pointer-events: auto; }
-.pk-bar-in { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 19px; background: color-mix(in srgb, var(--pc-surface) 92%, transparent); border: 1px solid var(--pc-line-strong); box-shadow: 0 18px 40px -22px rgba(0, 0, 0, .55); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.pk-bar-in { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 19px; background: color-mix(in srgb, var(--pc-surface) 92%, transparent); border: 1px solid var(--pc-line-strong); box-shadow: 0 18px 40px -22px rgb(var(--pn-sh)/.55); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 .pk-bar-in.is-solo { padding: 7px; }
 .pk-bar-t { flex: 1; min-width: 0; }
 .pk-bar-t b { display: block; font: 700 14.5px Inter, system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -167,7 +167,7 @@ html.pk-open, html.pk-open body { overflow: hidden; }
 .pk-empty { display: flex; gap: 8px; align-items: center; padding: 14px; border-radius: 14px; background: var(--pc-surface); border: 1px dashed var(--pc-line-strong); color: var(--pc-muted); font-size: 13px; }
 
 /* Pix */
-.pk-qr { position: relative; width: min(240px, 68vw); aspect-ratio: 1; margin: 18px auto 0; padding: 12px; border-radius: 22px; background: #fff; box-shadow: 0 30px 60px -32px color-mix(in srgb,var(--pa-t90) 75%,#0000), 0 0 0 1px rgba(0, 0, 0, .05); }
+.pk-qr { position: relative; width: min(240px, 68vw); aspect-ratio: 1; margin: 18px auto 0; padding: 12px; border-radius: 22px; background: #fff; box-shadow: 0 30px 60px -32px color-mix(in srgb,var(--pa-t90) 75%,#0000), 0 0 0 1px rgb(var(--pn-sh)/.05); }
 .pk-qr-svg { display: block; width: 100%; height: 100%; }
 .pk-qr-mid { position: absolute; left: 50%; top: 50%; width: 15%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 10px; background: #fff; display: grid; place-items: center; color: var(--pk-pix); box-shadow: 0 0 0 4px #fff; }
 .pk-qr-mid .pk-i { width: 72%; height: 72%; }

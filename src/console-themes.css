@@ -11,6 +11,7 @@
 
 /* escala de tons do destaque: tNN = NN% da cor + branco, sNN = NN% + preto */
 :root{
+--sh:2 3 18;
 --pn-acc:#2b3fd6;--pn-acc-2:#7feaf0;
 --pa-t90:color-mix(in srgb,var(--pn-acc) 90%,#fff);--pa-t80:color-mix(in srgb,var(--pn-acc) 80%,#fff);
 --pa-t70:color-mix(in srgb,var(--pn-acc) 70%,#fff);--pa-t60:color-mix(in srgb,var(--pn-acc) 60%,#fff);
@@ -41,6 +42,7 @@
 --bg:#12122e;--bg2:#151535;--rail:#10102a;--panel:#1a1a3d;--panel2:#202048;--raise:#262652;--hover:rgba(205,235,250,.05);
 --card:linear-gradient(180deg,#1c1c42,#17173a);
 --glow:radial-gradient(1200px 600px at 82% -16%,rgba(107,63,209,.38),transparent 62%),radial-gradient(900px 480px at -6% 110%,rgba(205,235,250,.08),transparent 60%);
+--sh:6 5 32;
 --line:rgba(205,235,250,.09);--line2:rgba(205,235,250,.15);--line3:rgba(205,235,250,.26);
 --ink:#f1f5ff;--ink2:#cbd3ee;--mute:#99a1c6;--faint:#7a82aa;
 --brand:#7a4fe0;--brand2:#9a7cf0;--brand-ink:#c7b3ff;--brand-soft:rgba(107,63,209,.28);--brand-line:rgba(199,179,255,.4);

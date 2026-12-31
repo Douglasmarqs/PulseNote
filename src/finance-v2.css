@@ -203,7 +203,7 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
   overflow: hidden;
   border-radius: 99px;
   background: var(--bar-track);
-  box-shadow: 0 1px 1.5px rgba(0, 0, 0, .18) inset;
+  box-shadow: 0 1px 1.5px rgb(var(--pn-sh)/.18) inset;
 }
 .bf-bar i,
 .bd-progress > i {
@@ -260,7 +260,7 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
   overflow: hidden;
   border-radius: 99px;
   background: var(--bar-track);
-  box-shadow: 0 1px 1.5px rgba(0, 0, 0, .18) inset;
+  box-shadow: 0 1px 1.5px rgb(var(--pn-sh)/.18) inset;
 }
 .pf-bar > div, .pf-track > i, .bf-cat-track > i, .progress-track > div {
   position: relative;
@@ -373,7 +373,7 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
     color-mix(in srgb, var(--bd-text) 2.5%, transparent);
   transition: border-color .25s, transform .3s var(--ease-smooth-out), box-shadow .3s;
 }
-.bf-ccard.v2:hover { border-color: var(--bd-line-strong); transform: translateY(-1px); box-shadow: 0 12px 28px -18px rgba(0, 0, 0, .6); }
+.bf-ccard.v2:hover { border-color: var(--bd-line-strong); transform: translateY(-1px); box-shadow: 0 12px 28px -18px rgb(var(--pn-sh)/.6); }
 .bf-ccard.v2:focus-visible { outline: 0; box-shadow: var(--bd-focus); }
 .bf-ccard.v2 > .bf-cc-art { grid-area: art; }
 .bf-ccard.v2 > .bf-row-copy { grid-area: copy; display: grid; gap: 2px; min-width: 0; }
@@ -409,7 +409,7 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
     radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, .28), transparent 50%),
     radial-gradient(90% 120% at 0% 100%, rgba(0, 0, 0, .28), transparent 60%),
     linear-gradient(135deg, var(--cc-a), var(--cc-b) 52%, var(--cc-c));
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .14) inset, 0 6px 14px -6px color-mix(in srgb, var(--cc-b) 80%, #000), 0 2px 4px rgba(0, 0, 0, .25);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .14) inset, 0 6px 14px -6px color-mix(in srgb, var(--cc-b) 80%, #000), 0 2px 4px rgb(var(--pn-sh)/.25);
   color: #fff;
   transform: perspective(var(--tilt-perspective)) rotateX(var(--tilt-rx)) rotateY(var(--tilt-ry));
   transform-style: preserve-3d;
@@ -454,14 +454,13 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 .bf-cc-art.is-lg .cc-net { right: 18px; bottom: 18px; height: 26px; }
 .bf-cc-art.is-lg .cc-net--visa { height: 20px; }
 .bf-cc-art.is-lg .cc-net--other { height: 28px; }
-@keyframes ccFlipIn { from { opacity: 0; transform: perspective(700px) rotateX(18deg) translateY(10px) scale(.96); } to { opacity: 1; transform: perspective(700px) rotateX(0) translateY(0) scale(1); } }
 #finCardForm select { width: 100%; }
 
 /* --------------------------------------------------------------------------
    METAS (guardar dinheiro) e contas — mesmo acabamento
    -------------------------------------------------------------------------- */
 .bf-goal { border-radius: 16px; transition: border-color .25s, transform .3s var(--ease-smooth-out), box-shadow .3s; }
-.bf-goal:hover { transform: translateY(-1px); box-shadow: 0 12px 28px -18px rgba(0, 0, 0, .6); }
+.bf-goal:hover { transform: translateY(-1px); box-shadow: 0 12px 28px -18px rgb(var(--pn-sh)/.6); }
 .bf-goal .bf-bar { --bar-h: 8px; }
 .bf-goal-ico { box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent) inset; }
 .bf-goal.is-done .bf-goal-ico { background: var(--bd-green-soft); color: var(--bd-green); }
@@ -506,7 +505,7 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
   border-radius: 24px;
   background: var(--bd-card, var(--surface));
   color: var(--bd-text, var(--text));
-  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .6);
+  box-shadow: 0 30px 80px -20px rgb(var(--pn-sh)/.6);
   /* transitions.dev — Modal open/close */
   opacity: 0;
   transform: translateY(12px) scale(.96);
@@ -635,7 +634,7 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 /* Aviso de erro inesperado (antes: caixa vermelha com estilos inline) */
 .rt-error { position: fixed; left: 50%; bottom: 20px; z-index: 99999; display: flex; align-items: flex-start; gap: 12px; width: min(460px, calc(100vw - 24px)); padding: 12px; border: 1px solid rgba(255, 107, 129, .32); border-radius: 16px;
   background: radial-gradient(120% 140% at 0% 0%, rgba(255, 107, 129, .18), transparent 55%), linear-gradient(180deg, rgba(34, 20, 32, .95), rgba(18, 12, 22, .96));
-  color: #ffe4e8; box-shadow: 0 24px 60px -18px rgba(0, 0, 0, .7); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  color: #ffe4e8; box-shadow: 0 24px 60px -18px rgb(var(--pn-sh)/.7); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   opacity: 0; transform: translate(-50%, 16px) scale(.97); filter: blur(2px); transition: opacity 350ms var(--ease-smooth-out), transform 350ms var(--ease-smooth-out), filter 350ms var(--ease-smooth-out); }
 .rt-error.is-open { opacity: 1; transform: translate(-50%, 0) scale(1); filter: none; }
 .rt-error-ico { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 10px; background: rgba(255, 107, 129, .2); color: #ff8a9b; }
@@ -779,6 +778,7 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 .bb-sug-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .bb-sug-head > span { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: var(--bd-text-2); }
 .bb-sug-head .i { width: 15px; height: 15px; color: var(--bd-primary); }
+.bb-link, .bs-btn, .bf-ask-chip { white-space: nowrap; }
 .bb-link { padding: 4px 0; border: 0; background: none; color: var(--bd-primary-ink, var(--bd-primary)); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .bb-sug-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .bb-sug-row .bb-ico { width: 34px; height: 34px; border-radius: 10px; }
@@ -893,7 +893,6 @@ html { scrollbar-color: color-mix(in srgb, var(--bd-text, #9aa3c7) 22%, transpar
 }
 @keyframes bbRise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes bbFade { from { opacity: 0; } }
-@keyframes bbArc { from { stroke-dasharray: 0 264; } }
 @keyframes bbBar { from { clip-path: inset(0 100% 0 0 round 99px); } to { clip-path: inset(0 0 0 0 round 99px); } }
 @keyframes bbDraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes bbFlash { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 25% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--bb-c) 45%, transparent); } }

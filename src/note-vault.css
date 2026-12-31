@@ -76,7 +76,7 @@
 .pn-vault-warn { display: flex; gap: 8px; align-items: flex-start; margin: 2px 0 0; padding: 10px 12px; border-radius: 12px; font-size: 12.5px; line-height: 1.4; color: var(--bd-text-2); background: color-mix(in srgb, var(--bd-amber, #f59e0b) 12%, transparent); }
 .pn-vault-warn .i { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--bd-amber, #f59e0b); }
 .pn-vault-toggle { position: relative; flex: none; width: 38px; height: 22px; border-radius: 99px; background: var(--bd-line-strong, #3a3f5c); transition: background .2s; order: 2; margin-left: auto; }
-.pn-vault-toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .22s cubic-bezier(.3, 1.4, .5, 1); }
+.pn-vault-toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(var(--pn-sh)/.3); transition: transform .22s cubic-bezier(.3, 1.4, .5, 1); }
 .pn-vault-toggle.is-on { background: var(--bd-green); }
 .pn-vault-toggle.is-on::after { transform: translateX(16px); }
 .pn-vault-hintbtn { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: var(--bd-primary); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
