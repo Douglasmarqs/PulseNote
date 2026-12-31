@@ -1065,6 +1065,8 @@
         return a === ndBody || ndBody.contains(a) || Boolean(a?.closest?.("#noteDetailToolbar, #ndLinkForm, #ndHistory"));
       };
       let last = "";
+      let restH = 0; // altura da nota com o teclado fechado
+      let restW = 0;
       const syncKeyboard = () => {
         const vv = window.visualViewport;
         // Escrevendo no texto ou em qualquer campo da nota (título, checklist).
@@ -1084,13 +1086,78 @@
         const h = Math.round(vv.height);
         const key = `${top}/${h}`;
         if (key === last) return;
+        if (!last) {
+          unpinRest();
+          const natural = Math.round(ndWrap.getBoundingClientRect().height);
+          restH = restW === innerWidth ? Math.max(restH, natural) : natural;
+          restW = innerWidth;
+        }
         last = key;
         ndWrap.style.setProperty("--pn-vv-top", `${top}px`);
         ndWrap.style.setProperty("--pn-vvh", `${h}px`);
         ndWrap.classList.add("pn-vv-follow");
         // Teclado aberto = área visível bem menor que a tela (ou, com teclado
         // físico, depois de um instante: ver kbFallback).
-        if (innerHeight - h > 120) ndWrap.classList.add("pn-kb-open");
+        if (Math.max(innerHeight, restH) - h > 120) openTools();
+      };
+      // Os detalhes e as abas saem do caminho quando o teclado abre: com o
+      // título já fora da tela, o texto fica onde está (o Safari não segura).
+      const openTools = () => {
+        if (ndWrap.classList.contains("pn-kb-open")) return;
+        const before = ndDetail.classList.contains("pn-nd-titled") ? ndBody.getBoundingClientRect().top : null;
+        ndWrap.classList.add("pn-kb-open");
+        if (before !== null && ndScroll) ndScroll.scrollTop += Math.round(ndBody.getBoundingClientRect().top - before);
+      };
+
+      // ── Teclado fechando (✓) sem tranco ─────────────────────────
+      // Ao sair da escrita tudo voltava num quadro só: detalhes e abas
+      // reapareciam empurrando o texto, a área de texto crescia e a moldura
+      // pulava para o alto. Agora o texto fica parado onde a pessoa estava
+      // lendo; o que precisar mesmo andar desliza junto com o teclado.
+      const KB_MS = 300;
+      const KB_EASE = "cubic-bezier(.32, .72, 0, 1)"; // a curva do próprio iOS
+      let pinTimer = 0;
+      let leaveAnims = [];
+      const unpinRest = () => {
+        clearTimeout(pinTimer);
+        ndWrap.classList.remove("pn-kb-leaving");
+        ndWrap.style.removeProperty("--pn-rest-h");
+        leaveAnims.forEach((a) => a.cancel());
+        leaveAnims = [];
+      };
+      const leaveWriting = () => {
+        const was = last;
+        const shift = Number(was.split("/")[0]) || 0;
+        // Título grande ainda à vista: ele fica no lugar e o texto desliza.
+        const hold = ndDetail.classList.contains("pn-nd-titled");
+        const before = ndBody.getBoundingClientRect().top;
+        const headBefore = ndHead?.getBoundingClientRect().top || 0;
+        ndDetail.classList.remove("is-writing");
+        syncKeyboard();
+        if (!was || last || ndWrap.hidden || !ndScroll) return;
+        // O iPhone pode demorar a devolver a altura da tela: até lá a nota
+        // já usa a altura cheia (o que falta está atrás do teclado).
+        if (restH && restW === innerWidth && phone.matches) {
+          ndWrap.style.setProperty("--pn-rest-h", `${restH}px`);
+          ndWrap.classList.add("pn-kb-leaving");
+          pinTimer = setTimeout(unpinRest, 700);
+        }
+        const headShift = headBefore - (ndHead?.getBoundingClientRect().top || 0);
+        const bodyTop = () => ndBody.getBoundingClientRect().top;
+        if (hold) ndScroll.scrollTop += Math.round(bodyTop() - (before - headShift));
+        const rest = before - headShift - bodyTop();
+        syncMini();
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !ndWrap.animate) return;
+        const timing = { duration: KB_MS, easing: KB_EASE };
+        // A tela estava deslocada pelo teclado: desfaz no mesmo ritmo dele.
+        if (shift) leaveAnims.push(ndDetail.animate([{ transform: `translateY(${shift}px)` }, { transform: "none" }], timing));
+        if (Math.abs(rest) > 1) {
+          [ndBody, ...ndScroll.children].filter((el, i, all) => all.indexOf(el) === i && el.parentElement === ndScroll && (hold || el !== ndHero))
+            .forEach((el) => leaveAnims.push(el.animate([{ transform: `translateY(${rest.toFixed(1)}px)` }, { transform: "none" }], timing)));
+        }
+        const foot = ndDetail.querySelector(".bn-detail-foot");
+        const chips = hold ? [] : [ndHero?.querySelector(".bn-nd-chips"), ndTabsEl];
+        [foot, ...chips].forEach((el) => { if (el) leaveAnims.push(el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 60, easing: "ease-out", fill: "backwards" })); });
       };
       // Segue a área visível a cada quadro, só enquanto se escreve.
       let followId = 0;
@@ -1109,7 +1176,7 @@
         syncKeyboard();
         startFollow();
         clearTimeout(kbFallback);
-        kbFallback = setTimeout(() => { if (ndDetail.classList.contains("is-writing")) ndWrap.classList.add("pn-kb-open"); }, 650);
+        kbFallback = setTimeout(() => { if (ndDetail.classList.contains("is-writing")) openTools(); }, 650);
       });
       // "OK" no fim da barra (celular sem a pílula do iOS 26, que já tem ✓):
       // fecha o teclado e o rodapé volta.
@@ -1123,7 +1190,7 @@
         done.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-check"/></svg>';
         done.setAttribute("aria-label", "Fechar o teclado");
         done.addEventListener("mousedown", (e) => e.preventDefault());
-        done.addEventListener("click", () => { ndBody.blur(); ndDetail.classList.remove("is-writing"); syncKeyboard(); });
+        done.addEventListener("click", () => { ndBody.blur(); leaveWriting(); });
         toolbar.append(done);
       }
       // Toque na barra/no link: o foco pode sair do texto por um instante sem
@@ -1138,10 +1205,9 @@
         // moldura acompanhar o teclado descendo por alguns quadros e depois
         // pular para o tamanho final (a parte de baixo tremia).
         if (!e.relatedTarget && ndWrap.contains(e.target) && Date.now() - toolTapAt > 500) {
-          ndDetail.classList.remove("is-writing");
-          syncKeyboard();
+          leaveWriting();
         }
-        setTimeout(() => { if (!keepWriting()) ndDetail.classList.remove("is-writing"); syncKeyboard(); }, 60);
+        setTimeout(() => { if (!keepWriting()) leaveWriting(); else syncKeyboard(); }, 60);
       });
       window.visualViewport?.addEventListener("resize", syncKeyboard);
       window.visualViewport?.addEventListener("scroll", syncKeyboard);
