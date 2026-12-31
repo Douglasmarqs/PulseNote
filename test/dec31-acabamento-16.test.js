@@ -73,3 +73,9 @@ test("link compartilhado mostra o que o app faz", () => {
   }
   assert.match(read("src/index.html"), /<title>PulseNote: tarefas, notas e finanças num só lugar<\/title>/);
 });
+
+test("sombra dos cartões não é serrada pela tela nem pelo carrossel", () => {
+  assert.match(read("src/mobile.css"), /\.view \{ overflow-x: visible; \}/);
+  assert.match(read("src/boards.css"), /html, body \{ overflow-x: clip; \}/);
+  assert.match(read("src/boards.css"), /\.bd-kpis \{ display: flex; overflow-x: auto; gap: 10px; margin: -6px -16px -24px; padding: 6px 16px 24px;/);
+});
