@@ -82,12 +82,12 @@ test("conversa: sugestão 'O que você sabe fazer?' e hábitos na apresentação
 });
 
 test("versões de cache (temas Órbita e Brisa do mar)", () => {
-  assert.match(html, /\/src\/app\.js\?v=130/);
-  assert.match(html, /\/src\/planner-v2\.css\?v=13/);
-  assert.match(html, /\/src\/push-notifications\.js\?v=37/);
-  assert.match(html, /\/src\/refine\.css\?v=17/);
-  assert.match(read("src/sw.js"), /const CACHE_NAME = "pulsenote-v159";/);
-  for (const file of ["src/app/profile.js", "src/app/recurring.js", "src/app/xlsx-export.js"]) assert.match(read(file), /app\.js\?v=130/);
+  assert.match(html, /\/src\/app\.js\?v=137/);
+  assert.match(html, /\/src\/planner-v2\.css\?v=14/);
+  assert.match(html, /\/src\/push-notifications\.js\?v=38/);
+  assert.match(html, /\/src\/refine\.css\?v=19/);
+  assert.match(read("src/sw.js"), /const CACHE_NAME = "pulsenote-v169";/);
+  for (const file of ["src/app/profile.js", "src/app/recurring.js", "src/app/xlsx-export.js"]) assert.match(read(file), /app\.js\?v=137/);
 });
 
 test("balão no visual do site: vidro índigo, borda em degradê, rabinho e batimento", () => {

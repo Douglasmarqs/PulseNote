@@ -106,7 +106,7 @@ async function enablePushNotifications({ heal = false } = {}) {
     const messaging = await ensureMessaging();
     if (!messaging) return registrationResult(false, "messaging-unsupported");
     const registration = await navigator.serviceWorker.ready;
-    const token = await getToken(messaging, {
+    let token = await getToken(messaging, {
       vapidKey: VAPID_KEY,
       serviceWorkerRegistration: registration,
     });

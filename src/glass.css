@@ -18,7 +18,7 @@
     radial-gradient(150px 150px at 100% 0%, color-mix(in srgb, var(--pn-tone) 30%, transparent) 0%, transparent 70%),
     radial-gradient(150px 150px at 0% 100%, color-mix(in srgb, var(--bd-violet) 20%, transparent) 0%, transparent 70%),
     color-mix(in srgb, var(--bd-card-2) 60%, transparent);
-  box-shadow: 0 10px 30px -14px rgba(0, 0, 0, .45), inset 0 1px 0 color-mix(in srgb, #fff 9%, transparent);
+  box-shadow: 0 10px 30px -14px rgb(var(--pn-sh)/.45), inset 0 1px 0 color-mix(in srgb, #fff 9%, transparent);
 }
 /* Tom de cada bloco: verde quando é entrada/saldo/bom, vermelho quando é
    saída ou passou do limite, âmbar para atenção. */

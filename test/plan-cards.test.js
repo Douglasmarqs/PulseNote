@@ -38,7 +38,7 @@ test("cartão do plano: preço mensal/anual, selo, destaque e teste grátis", as
 test("textos do painel nunca viram HTML na vitrine", async () => {
   const pc = await load();
   const html = pc.renderPlanCards([{ ...pro, name: "<img src=x onerror=alert(1)>", badge: "\"><b>x</b>", benefits: ["<script>alert(1)</script>"], tagline: "<i>t</i>" }]);
-  assert.doesNotMatch(html, /<img src=x|<script>|<b>x<\/b>|<i>t<\/i>/);
+  assert.doesNotMatch(html, /<img src=x|<script|<b>x<\/b>|<i>t<\/i>/i);
   assert.match(html, /&lt;script&gt;/);
 });
 

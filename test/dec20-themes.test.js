@@ -40,7 +40,7 @@ test("themes.css carrega por último e define a paleta de cada tema", () => {
   const links = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]);
   assert.match(links.at(-1), /^\/src\/themes\.css\?v=\d+$/);
   for (const file of ["src/login.html", "src/forgot-password.html"]) assert.match(read(file), /\/src\/themes\.css\?v=\d+/, file);
-  assert.match(themes, /:root, :root\[data-theme="light"\] \{\s*--pn-acc: #2b3fd6;\s*--pn-acc-2: #7feaf0;/);
+  assert.match(themes, /:root, :root\[data-theme="light"\] \{[^}]*?--pn-acc: #2b3fd6;\s*--pn-acc-2: #7feaf0;/);
   assert.match(themes, /:root\[data-theme="orbita"\] \{[\s\S]*?--pn-acc: #2b3fd6;\s*--pn-acc-2: #7feaf0;/);
   assert.match(themes, /:root\[data-theme="brisa"\] \{[\s\S]*?--pn-acc: #6b3fd1;\s*--pn-acc-2: #cdebfa;/);
   assert.match(read("src/sw.js"), /"\/src\/themes\.css"/);

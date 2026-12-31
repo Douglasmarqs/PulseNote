@@ -6,7 +6,7 @@ import {
   bdIcon, bdInitials, calculateStreak, calculateXpStats, currentUser, escapeHtml, finMonthLabel,
   formatCurrency, getAchievementsList, getSavedTheme, getUser, hbDoneDaysIn, openSettingsSection, safeFormatDate,
   setPlannerTab, setView, state, toLocalIso, todayIso,
-} from "../app.js?v=130";
+} from "../app.js?v=137";
 
 // ============================================================
 // PERFIL (NOVO) — avatar, nível/XP, sequência, estatísticas e
@@ -293,6 +293,7 @@ function renderProfile() {
   const balanceEl = document.querySelector("#profileStatBalance");
   if (balanceEl) {
     balanceEl.textContent = formatCurrency(balanceNow);
+    balanceEl.style.setProperty("--chars", balanceEl.textContent.length); // valor longo: letra menor, sem cortar
     balanceEl.dataset.tone = balanceNow < 0 ? "down" : balanceNow > 0 ? "up" : "";
   }
   setDelta("#profileDeltaBalance", pfxDelta(balanceNow, balanceIn(lastMonth), { money: true }));

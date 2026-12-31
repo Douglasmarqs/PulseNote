@@ -140,13 +140,6 @@ body,
   }
 
 
-  #plannerView #plannerNewGoalBtn {
-    width: auto;
-    min-width: 0;
-    min-height: 36px;
-    padding-inline: 9px;
-    white-space: nowrap;
-  }
 
 
   #plannerView .planner-month-scroll {
@@ -210,9 +203,6 @@ body,
     display: none;
   }
 
-  #plannerView #plannerNewGoalBtn span {
-    font-size: 0.68rem;
-  }
 }
 
 /* Tablet estreito: mantém a mesma ordem visual sem transformar tudo em

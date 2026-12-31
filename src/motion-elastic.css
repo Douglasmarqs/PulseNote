@@ -43,7 +43,7 @@
   position: absolute; left: var(--fab-x, 50%); bottom: var(--fab-b, 96px);
   display: grid; gap: 6px; width: min(240px, calc(100vw - 32px)); padding: 8px;
   border: 1px solid var(--bd-line); border-radius: 20px; background: var(--bd-card);
-  box-shadow: var(--bd-shadow-pop, 0 24px 48px -16px rgba(0,0,0,.5));
+  box-shadow: var(--bd-shadow-pop, 0 24px 48px -16px rgb(var(--pn-sh)/.5));
   transform: translateX(-50%); transform-origin: 50% 100%;
   animation: pnFabGrow .42s var(--pn-spring) both;
 }

@@ -79,7 +79,7 @@ body.auth-page {
 .auth-tab.active {
   background: #1a1f3d;
   color: var(--pa-t50);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 2px 8px rgb(var(--pn-sh)/.3);
 }
 
 /* ── Forms ── */
@@ -212,7 +212,7 @@ body.auth-page {
   background: var(--surface, #fff);
   border: 1.5px solid var(--line, #e8ecf2);
   border-radius: 18px;
-  box-shadow: 0 12px 40px rgba(0,0,0,0.12);
+  box-shadow: 0 12px 40px rgb(var(--pn-sh)/.12);
   padding: 8px;
   min-width: 220px;
   max-width: calc(100vw - 32px);
@@ -422,9 +422,6 @@ body.auth-page {
   --auth-accent: var(--pn-acc);
   --auth-accent-strong: var(--pa-s85);
   --auth-accent-soft: var(--pa-t12);
-  --auth-glow-one: color-mix(in srgb,var(--pn-acc) 18%,#0000);
-  --auth-glow-two: rgba(90, 200, 250, 0.13);
-  --auth-card-shadow: 0 20px 60px color-mix(in srgb,var(--pa-s40) 12%,#0000), 0 2px 12px color-mix(in srgb,var(--pa-s40) 6%,#0000);
 }
 
 :root[data-theme="brisa"] {
@@ -440,9 +437,6 @@ body.auth-page {
   --auth-accent: var(--pa-t50);
   --auth-accent-strong: var(--pa-t80);
   --auth-accent-soft: color-mix(in srgb,var(--pa-t80) 18%,#0000);
-  --auth-glow-one: color-mix(in srgb,var(--pa-t80) 27%,#0000);
-  --auth-glow-two: rgba(90, 200, 250, 0.18);
-  --auth-card-shadow: 0 24px 70px rgba(2, 4, 16, 0.68), inset 0 1px 0 rgba(255,255,255,0.05);
 }
 
 :root[data-theme="orbita"] {
@@ -458,9 +452,6 @@ body.auth-page {
   --auth-accent: var(--pa-t50);
   --auth-accent-strong: var(--pn-acc);
   --auth-accent-soft: color-mix(in srgb,var(--pa-t60) 16%,#0000);
-  --auth-glow-one: color-mix(in srgb,var(--pa-t60) 20%,#0000);
-  --auth-glow-two: rgba(113, 212, 255, 0.1);
-  --auth-card-shadow: 0 24px 70px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255,255,255,0.04);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -477,9 +468,6 @@ body.auth-page {
     --auth-accent: var(--pa-t50);
     --auth-accent-strong: var(--pa-t80);
     --auth-accent-soft: color-mix(in srgb,var(--pa-t80) 18%,#0000);
-    --auth-glow-one: color-mix(in srgb,var(--pa-t80) 27%,#0000);
-    --auth-glow-two: rgba(90, 200, 250, 0.18);
-    --auth-card-shadow: 0 24px 70px rgba(2, 4, 16, 0.68), inset 0 1px 0 rgba(255,255,255,0.05);
   }
 }
 

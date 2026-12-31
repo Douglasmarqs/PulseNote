@@ -40,11 +40,13 @@
 
 /* ---------- Claro ---------- */
 :root, :root[data-theme="light"] {
+  --pn-sh: 22 28 72;
+  --pn-ring: #2b3fd6;
   --pn-acc: #2b3fd6;
   --pn-acc-2: #7feaf0;
   --pn-grad: linear-gradient(135deg, #2b3fd6 0%, #3f8fe0 60%, #7feaf0 100%);
 
-  --bd-bg-glow: radial-gradient(900px 480px at 78% -8%, rgba(43,63,214,.08), transparent 60%), radial-gradient(700px 420px at 4% 108%, rgba(127,234,240,.14), transparent 60%);
+  --bd-bg-glow: radial-gradient(900px 480px at 78% -8%, rgba(43,63,214,.08) 0%, rgba(43,63,214,.054) 18%, rgba(43,63,214,.026) 35%, rgba(43,63,214,.007) 53%, transparent 71%), radial-gradient(700px 420px at 4% 108%, rgba(127,234,240,.14) 0%, rgba(127,234,240,.095) 18%, rgba(127,234,240,.045) 35%, rgba(127,234,240,.013) 53%, transparent 71%);
   --bd-primary: #2b3fd6;
   --bd-primary-2: #4356e0;
   --bd-primary-soft: #dfe4fc;
@@ -71,8 +73,6 @@
   --auth-accent: #2b3fd6;
   --auth-accent-strong: #2232b8;
   --auth-accent-soft: rgba(43,63,214,.12);
-  --auth-glow-one: rgba(43,63,214,.14);
-  --auth-glow-two: rgba(127,234,240,.18);
 
   --pn-aurora-a: rgba(43,63,214,.12);
   --pn-aurora-b: rgba(127,234,240,.16);
@@ -82,12 +82,14 @@
 /* ---------- Órbita ---------- */
 :root[data-theme="orbita"] {
   color-scheme: dark;
+  --pn-sh: 2 3 18;
+  --pn-ring: #9db0ff;
   --pn-acc: #2b3fd6;
   --pn-acc-2: #7feaf0;
   --pn-grad: linear-gradient(135deg, #2b3fd6 0%, #2f6fe0 55%, #7feaf0 100%);
 
   --bd-bg: #0a0a12;
-  --bd-bg-glow: radial-gradient(1100px 520px at 50% 122%, rgba(43,63,214,.30), transparent 62%), radial-gradient(640px 220px at 50% 106%, rgba(127,234,240,.10), transparent 62%);
+  --bd-bg-glow: radial-gradient(1100px 520px at 50% 122%, rgba(43,63,214,.3) 0%, rgba(43,63,214,.204) 18%, rgba(43,63,214,.096) 37%, rgba(43,63,214,.027) 55%, transparent 73%), radial-gradient(640px 220px at 50% 106%, rgba(127,234,240,.1) 0%, rgba(127,234,240,.068) 18%, rgba(127,234,240,.032) 37%, rgba(127,234,240,.009) 55%, transparent 73%);
   --bd-side: #08080f;
   --bd-side-line: rgba(160,170,255,.10);
   --bd-card: #12121d;
@@ -117,7 +119,7 @@
   --bd-kpi-violet: linear-gradient(135deg, rgba(43,63,214,.30) 0%, rgba(18,18,29,.92) 100%);
   --bd-chart-grid: rgba(160,170,255,.09);
   --bd-input: rgba(6,6,12,.7);
-  --bd-focus: 0 0 0 3px rgba(127,234,240,.30);
+  --bd-focus: 0 0 0 3px rgba(116,138,255,.55);
 
   --bg: #0a0a12;
   --bg2: #0e0e18;
@@ -141,14 +143,11 @@
   --pn-primary: #4a5ce6;
   --pn-primary-strong: #2b3fd6;
   --pn-primary-soft: #171c4a;
-  --pn-cyan: #7feaf0;
   --pulse-abyss: #0a0a12;
   --pulse-night: #0e0e18;
   --pulse-surface: #12121d;
   --pulse-primary: #2b3fd6;
   --pulse-glass-subtle: rgba(18,18,29,.74);
-  --pulse-glass-elevated: rgba(20,20,32,.90);
-  --pulse-glass-focus: rgba(22,22,36,.94);
   --pulse-glass-border: rgba(160,170,240,.18);
   --auth-bg: #0a0a12;
   --auth-surface: rgba(18,18,29,.9);
@@ -161,8 +160,6 @@
   --auth-accent: #9db0ff;
   --auth-accent-strong: #2b3fd6;
   --auth-accent-soft: rgba(43,63,214,.22);
-  --auth-glow-one: rgba(43,63,214,.26);
-  --auth-glow-two: rgba(127,234,240,.12);
 
   --pn-aurora-a: rgba(43,63,214,.22);
   --pn-aurora-b: rgba(127,234,240,.09);
@@ -172,12 +169,14 @@
 /* ---------- Brisa do mar ---------- */
 :root[data-theme="brisa"] {
   color-scheme: dark;
+  --pn-sh: 6 5 32;
+  --pn-ring: #cdebfa;
   --pn-acc: #6b3fd1;
   --pn-acc-2: #cdebfa;
   --pn-grad: linear-gradient(135deg, #6b3fd1 0%, #7d6fe0 50%, #cdebfa 100%);
 
   --bd-bg: #12122e;
-  --bd-bg-glow: radial-gradient(1000px 560px at 85% -10%, rgba(107,63,209,.32), transparent 62%), radial-gradient(800px 420px at 0% 110%, rgba(205,235,250,.08), transparent 60%);
+  --bd-bg-glow: radial-gradient(1000px 560px at 85% -10%, rgba(107,63,209,.32) 0%, rgba(107,63,209,.218) 18%, rgba(107,63,209,.102) 37%, rgba(107,63,209,.029) 55%, transparent 73%), radial-gradient(800px 420px at 0% 110%, rgba(205,235,250,.08) 0%, rgba(205,235,250,.054) 18%, rgba(205,235,250,.026) 35%, rgba(205,235,250,.007) 53%, transparent 71%);
   --bd-side: #0f0f28;
   --bd-side-line: rgba(205,235,250,.10);
   --bd-card: #1a1a3d;
@@ -231,14 +230,11 @@
   --pn-primary: #8460e0;
   --pn-primary-strong: #6b3fd1;
   --pn-primary-soft: #2a1f5c;
-  --pn-cyan: #8fd3f5;
   --pulse-abyss: #12122e;
   --pulse-night: #161636;
   --pulse-surface: #1a1a3d;
   --pulse-primary: #6b3fd1;
   --pulse-glass-subtle: rgba(26,26,61,.74);
-  --pulse-glass-elevated: rgba(30,30,68,.90);
-  --pulse-glass-focus: rgba(32,32,72,.94);
   --pulse-glass-border: rgba(205,235,250,.18);
   --auth-bg: #12122e;
   --auth-surface: rgba(26,26,61,.9);
@@ -251,8 +247,6 @@
   --auth-accent: #c7b3ff;
   --auth-accent-strong: #6b3fd1;
   --auth-accent-soft: rgba(107,63,209,.24);
-  --auth-glow-one: rgba(107,63,209,.30);
-  --auth-glow-two: rgba(205,235,250,.12);
 
   --pn-aurora-a: rgba(107,63,209,.30);
   --pn-aurora-b: rgba(205,235,250,.08);
@@ -266,3 +260,17 @@
 /* Seleção de texto na cor do tema */
 :root[data-theme="orbita"] ::selection { background: rgba(127,234,240,.28); }
 :root[data-theme="brisa"] ::selection { background: rgba(205,235,250,.26); }
+
+/* ---------- Acabamento (vale para todos os temas) ----------
+   --pn-sh   = sombra puxada para a cor do fundo do tema, em vez de preto puro
+   --pn-ring = contorno de quem navega pelo teclado, com contraste de verdade */
+:is(a, button, summary, [role="button"], [role="tab"], [role="radio"], [role="switch"], [role="menuitem"], [role="option"], input:is([type="checkbox"], [type="radio"], [type="range"])):focus-visible {
+  outline: 2px solid var(--pn-ring) !important; outline-offset: 2px !important;
+}
+/* Dentro de seletores e listas que cortam a sobra, o contorno vai por dentro. */
+:is([role="tab"], [role="radio"], [role="option"], [role="menuitem"], .bd-tab):focus-visible { outline-offset: -2px !important; }
+/* Zero cortado nos códigos para não confundir com a letra O. */
+code, .settings-code-input { font-variant-numeric: slashed-zero; }
+/* Aspas penduradas: a letra alinha com as outras linhas, a aspa fica para fora. */
+h1, h2, h3, .bda-hero-text, .st-note { hanging-punctuation: first last; }
+.pn-hang { margin-left: -.42em; }

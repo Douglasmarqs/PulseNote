@@ -59,6 +59,17 @@ const { META_GRAPH_VERSION } = require("./_lib/metaGraph");
 const { dueRenewals } = require("./_lib/renewals");
 const DEFAULT_TIME_ZONE = "America/Sao_Paulo";
 
+// "em 15 min", "em 2 h", "em 1 dia": o tempo que falta, em vez de "em breve".
+function whenLabel(minutes, past) {
+  const min = Math.round(minutes);
+  if (min < -4) return `${past} há ${-min} min`;
+  if (min < 1) return "agora";
+  if (min < 60) return `em ${min} min`;
+  if (min < 1440) return min % 60 ? `em ${Math.floor(min / 60)} h ${min % 60} min` : `em ${min / 60} h`;
+  const days = Math.round(min / 1440);
+  return days === 1 ? "em 1 dia" : `em ${days} dias`;
+}
+
 function validTimeZone(value) {
   if (typeof value !== "string" || !value.trim()) return DEFAULT_TIME_ZONE;
   const timeZone = value.trim();
@@ -255,8 +266,8 @@ function buildNotifications(state, todayIso, now, timeZone = DEFAULT_TIME_ZONE) 
       key: "tasksOverdue",
       occurrence: todayIso,
       title: "Tarefas atrasadas",
-      body: overdue.length === 1 ? `"${overdue[0].title}" está atrasada.` : `Você tem ${overdue.length} tarefas atrasadas.`,
-      plain: overdue.length === 1 ? `sua tarefa "${overdue[0].title}" está atrasada.` : `você tem ${overdue.length} tarefas atrasadas.`,
+      body: overdue.length === 1 ? `“${overdue[0].title}” está atrasada.` : `Você tem ${overdue.length} tarefas atrasadas.`,
+      plain: overdue.length === 1 ? `sua tarefa “${overdue[0].title}” está atrasada.` : `você tem ${overdue.length} tarefas atrasadas.`,
       tag: "tasks-overdue",
       view: "planner",
       itemId: overdue.length === 1 ? overdue[0].id : null,
@@ -267,8 +278,8 @@ function buildNotifications(state, todayIso, now, timeZone = DEFAULT_TIME_ZONE) 
       key: "tasksToday",
       occurrence: todayIso,
       title: "Tarefas para hoje",
-      body: dueToday.length === 1 ? `"${dueToday[0].title}" vence hoje.` : `Você tem ${dueToday.length} tarefas vencendo hoje.`,
-      plain: dueToday.length === 1 ? `sua tarefa "${dueToday[0].title}" vence hoje.` : `você tem ${dueToday.length} tarefas vencendo hoje.`,
+      body: dueToday.length === 1 ? `“${dueToday[0].title}” vence hoje.` : `Você tem ${dueToday.length} tarefas vencendo hoje.`,
+      plain: dueToday.length === 1 ? `sua tarefa “${dueToday[0].title}” vence hoje.` : `você tem ${dueToday.length} tarefas vencendo hoje.`,
       tag: "tasks-today",
       view: "planner",
       itemId: dueToday.length === 1 ? dueToday[0].id : null,
@@ -286,9 +297,9 @@ function buildNotifications(state, todayIso, now, timeZone = DEFAULT_TIME_ZONE) 
       results.push({
         key: `task_${task.id}`,
         occurrence: `${task.dueDate}T${task.dueTime}_${reminderMinutes}`,
-        title: "Tarefa em breve",
-        body: `"${task.title}" vence às ${task.dueTime}.`,
-        plain: `sua tarefa "${task.title}" vence às ${task.dueTime}.`,
+        title: `Tarefa ${whenLabel(minutesUntil, "venceu")}`,
+        body: `“${task.title}” vence às ${task.dueTime}.`,
+        plain: `sua tarefa “${task.title}” vence às ${task.dueTime}.`,
         tag: `task-${task.id}`,
         view: "planner",
         itemId: task.id,
@@ -311,9 +322,9 @@ function buildNotifications(state, todayIso, now, timeZone = DEFAULT_TIME_ZONE) 
       results.push({
         key: `event_${event.id}`,
         occurrence: `${event.date}T${event.time}_${reminderMinutes}`,
-        title: "Compromisso em breve",
-        body: `"${event.title}" às ${event.time}${event.location ? " · " + event.location : ""}`,
-        plain: `seu compromisso "${event.title}" é às ${event.time}${event.location ? " (" + event.location + ")" : ""}.`,
+        title: `Compromisso ${whenLabel(minutesUntil, "começou")}`,
+        body: `“${event.title}” às ${event.time}${event.location ? " · " + event.location : ""}`,
+        plain: `seu compromisso “${event.title}” é às ${event.time}${event.location ? " (" + event.location + ")" : ""}.`,
         tag: `event-${event.id}`,
         view: "planner",
         itemId: event.id,

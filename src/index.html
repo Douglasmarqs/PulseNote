@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
-    <title>PulseNote - Produtividade pessoal</title>
+    <title>PulseNote: tarefas, notas e finanças num só lugar</title>
     <meta name="description" content="Tarefas, lembretes, notas, hábitos e finanças num só lugar, com o Pulsinho: um copiloto de IA que entende texto, voz e WhatsApp. Pessoal, casal, família ou empresa."/>
     <link rel="canonical" href="https://pulsenote.com.br/"/>
     <meta property="og:type" content="website"/>
@@ -173,37 +173,37 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="PulseNote" />
 
-    <link rel="stylesheet" href="/src/styles.css?v=45" />
-    <link rel="stylesheet" href="/src/auth.css?v=40" />
+    <link rel="stylesheet" href="/src/styles.css?v=47" />
+    <link rel="stylesheet" href="/src/auth.css?v=41" />
     <!-- Camada responsiva final: concentra os ajustes mobile do app em um
          único arquivo, carregado depois da base para evitar regras dispersas
          competindo entre si. -->
-    <link rel="stylesheet" href="/src/mobile.css?v=39" />
-    <link rel="stylesheet" href="/src/premium.css?v=45" />
+    <link rel="stylesheet" href="/src/mobile.css?v=41" />
+    <link rel="stylesheet" href="/src/premium.css?v=46" />
     <!-- Sistema visual definitivo. Carrega por ultimo para unificar as
          camadas historicas sem alterar a logica ou os dados do produto. -->
-    <link rel="stylesheet" href="/src/product-system.css?v=8" />
+    <link rel="stylesheet" href="/src/product-system.css?v=9" />
     <!-- Camada de experiência: uma linguagem única para todas as áreas. -->
-    <link rel="stylesheet" href="/src/experience.css?v=9" />
+    <link rel="stylesheet" href="/src/experience.css?v=10" />
     <!-- Sistema visual dos quadros (claro/escuro, desktop/mobile). Carrega por último. -->
-    <link rel="stylesheet" href="/src/boards.css?v=48" />
+    <link rel="stylesheet" href="/src/boards.css?v=53" />
     <!-- Refinos de novembro/2026: Pulsinho em balão, Planner, Notas e Finanças. -->
-    <link rel="stylesheet" href="/src/refine.css?v=17" />
+    <link rel="stylesheet" href="/src/refine.css?v=19" />
     <!-- Finanças v2: cartões, barras, toast, escopo de filtros e scrollbars -->
-    <link rel="stylesheet" href="/src/finance-v2.css?v=20" />
+    <link rel="stylesheet" href="/src/finance-v2.css?v=21" />
     <!-- Perfil v3 -->
-    <link rel="stylesheet" href="/src/profile-v3.css?v=7" />
+    <link rel="stylesheet" href="/src/profile-v3.css?v=9" />
     <!-- Experiência no navegador: profundidade, barra lateral viva, movimento -->
-    <link rel="stylesheet" href="/src/plan-cards.css?v=4" />
-    <link rel="stylesheet" href="/src/plan-checkout.css?v=6" />
-    <link rel="stylesheet" href="/src/planner-v2.css?v=13" />
+    <link rel="stylesheet" href="/src/plan-cards.css?v=5" />
+    <link rel="stylesheet" href="/src/plan-checkout.css?v=7" />
+    <link rel="stylesheet" href="/src/planner-v2.css?v=14" />
     <!-- Estilo Vidro: superfícies de destaque e valores em partes -->
     <link rel="stylesheet" href="/src/day-sky.css?v=1" />
-    <link rel="stylesheet" href="/src/note-vault.css?v=4" />
-    <link rel="stylesheet" href="/src/motion-elastic.css?v=3" />
-    <link rel="stylesheet" href="/src/glass.css?v=2" />
-    <link rel="stylesheet" href="/src/web.css?v=37" />
-    <link rel="stylesheet" href="/src/themes.css?v=1" />
+    <link rel="stylesheet" href="/src/note-vault.css?v=6" />
+    <link rel="stylesheet" href="/src/motion-elastic.css?v=4" />
+    <link rel="stylesheet" href="/src/glass.css?v=3" />
+    <link rel="stylesheet" href="/src/web.css?v=41" />
+    <link rel="stylesheet" href="/src/themes.css?v=3" />
   </head>
   <body class="bd">
     <!-- Tela de abertura já no HTML: aparece na primeira pintura, antes de
@@ -262,6 +262,7 @@
         <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3.500l9 4.800-9 4.800-9-4.800z"/><path d="M3 12.500l9 4.800 9-4.800M3 16.700l9 4.800 9-4.800"/></symbol>
         <symbol id="i-dots-circle" viewBox="0 0 24 24"><circle cx="5.500" cy="12" r="1.200" fill="currentColor"/><circle cx="12" cy="12" r="1.200" fill="currentColor"/><circle cx="18.500" cy="12" r="1.200" fill="currentColor"/></symbol>
         <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3.500 7l8.500 6 8.500-6"/></symbol>
+        <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3.500h6M10 3.500v6l-3.500 4v1.500h11V13.500L14 9.500v-6M12 15v6"/></symbol>
         <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.500" width="14" height="10" rx="2.500"/><path d="M8.500 10.500v-3a3.500 3.500 0 017 0v3"/></symbol>
         <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="2.800"/></symbol>
         <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.600 5.600A10 10 0 0112 5.500c6.400 0 10 6.500 10 6.500a17 17 0 01-3.200 3.900M6.300 7.300C3.500 9 2 12 2 12s3.600 6.500 10 6.500c1.600 0 3-.4 4.200-1M9.900 9.900a3 3 0 004.200 4.200"/></symbol>
@@ -324,6 +325,7 @@
         <symbol id="i-graduation" viewBox="0 0 24 24"><path d="M2.500 9.500L12 5l9.500 4.500L12 14z"/><path d="M6.500 11.500v4.300c0 1.600 2.500 2.900 5.500 2.900s5.500-1.300 5.500-2.900v-4.300M21.500 9.500v5"/></symbol>
         <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.700 6.300a4 4 0 00-5.300 5.300l-6 6a1.800 1.800 0 002.500 2.500l6-6a4 4 0 005.300-5.300l-2.600 2.600-2.400-.5-.5-2.400z"/></symbol>
         <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.500 12.200V4.500a1 1 0 011-1h7.700l8.300 8.300a1.500 1.500 0 010 2.100l-6.100 6.100a1.500 1.500 0 01-2.100 0z"/><circle cx="8" cy="8" r="1.400"/></symbol>
+        <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.500a5.500 5.500 0 000 11H13"/></symbol>
         <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.500a5.500 5.500 0 010 11H11"/></symbol>
         <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4.500" y="5" width="15" height="10.500" rx="1.500"/><path d="M2.500 19h19"/></symbol>
         <symbol id="i-trend-up" viewBox="0 0 24 24"><path d="M3.500 17l5.500-5.500 4 4 7.500-7.500"/><path d="M15 8h5.500v5.500"/></symbol>
@@ -1115,12 +1117,22 @@
                 </header>
                 <div class="bn-chips-row">
                   <div id="noteFolders" class="bn-chips" role="group" aria-label="Pastas"></div>
-                  <select id="noteFilter" class="bn-filter" aria-label="Filtrar notas">
+                  <select id="noteFilter" aria-label="Filtrar notas">
                     <option value="all">Todas</option>
                     <option value="favorite">Favoritas</option>
                     <option value="Alta">Prioridade alta</option>
                     <option value="Urgente">Urgentes</option>
                   </select>
+                </div>
+                <!-- Celular: a busca do topo não aparece lá, então Notas tem a sua. -->
+                <div class="bn-find" id="noteFind" role="search">
+                  <div class="bn-find-box">
+                    <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+                    <input id="noteSearch" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="80" placeholder="Buscar nas notas" aria-label="Buscar nas notas" />
+                    <button type="button" class="bn-find-clear" id="noteSearchClear" aria-label="Limpar busca" hidden><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+                  </div>
+                  <button type="button" class="bn-find-fav" id="noteFavOnly" aria-pressed="false" aria-label="Só favoritas" title="Só favoritas"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg></button>
+                  <span class="sr-only" id="noteFindStatus" role="status"></span>
                 </div>
                 <div id="noteFoldersWrap" hidden></div>
                 <div id="notesList" class="bn-cards"></div>
@@ -1137,10 +1149,16 @@
                     <button type="button" class="bd-icon-btn bn-detail-back" id="closeNoteDetail" aria-label="Voltar"><svg class="i"><use href="#i-arrow-left"/></svg></button>
                     <span class="bn-nd-status" id="ndStatus" role="status" aria-live="polite" data-state="saved"><i aria-hidden="true"></i><span>Salvo</span></span>
                     <span class="bn-nd-count" id="ndCount" aria-live="off">0 palavras</span>
+                    <div class="bn-nd-history" id="ndHistory" role="group" aria-label="Desfazer e refazer">
+                      <button type="button" id="ndUndoBtn" data-nd-history="undo" aria-label="Desfazer" title="Desfazer (Ctrl+Z)" disabled><svg class="i" aria-hidden="true"><use href="#i-undo"/></svg></button>
+                      <button type="button" id="ndRedoBtn" data-nd-history="redo" aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)" disabled><svg class="i" aria-hidden="true"><use href="#i-redo"/></svg></button>
+                    </div>
                     <div class="bn-menu-wrap">
                       <button type="button" class="bd-icon-btn" id="ndMenuBtn" aria-haspopup="true" aria-expanded="false" aria-label="Mais opções da nota"><svg class="i"><use href="#i-dots-v"/></svg></button>
                       <div class="bn-menu" id="ndMenu" hidden>
+                        <button type="button" id="ndPinBtn"><svg class="i"><use href="#i-pin"/></svg><span>Fixar nota</span></button>
                         <button type="button" id="ndFavBtn"><svg class="i" fill="none"><use href="#i-star"/></svg><span>Favoritar</span></button>
+                        <button type="button" id="ndFindBtn"><svg class="i"><use href="#i-search"/></svg><span>Buscar na nota</span></button>
                         <button type="button" id="ndMoreFieldsBtn"><svg class="i"><use href="#i-folder"/></svg><span>Mover para pasta</span></button>
                         <button type="button" id="ndLockBtn"><svg class="i"><use href="#i-lock"/></svg><span>Trancar nota</span></button>
                         <button type="button" id="ndVaultBtn" hidden><svg class="i"><use href="#i-key"/></svg><span>Senha das notas</span></button>
@@ -1202,6 +1220,14 @@
                   <form class="bn-link-form" id="ndLinkForm" hidden novalidate>
                     <input id="ndLinkInput" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="exemplo.com ou https://..." aria-label="Endereço do link" />
                     <button type="submit" class="bd-btn bd-btn--primary">Aplicar</button>
+                  </form>
+
+                  <form class="bn-nd-find" id="ndFind" role="search" hidden novalidate>
+                    <input id="ndFindInput" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="80" placeholder="Buscar na nota" aria-label="Buscar na nota" />
+                    <span id="ndFindCount" role="status"></span>
+                    <button type="button" data-find-step="-1" aria-label="Resultado anterior" disabled><svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+                    <button type="button" data-find-step="1" aria-label="Próximo resultado" disabled><svg class="i" aria-hidden="true"><use href="#i-chev-down"/></svg></button>
+                    <button type="button" data-find-close aria-label="Fechar busca"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
                   </form>
 
                   <div class="bn-detail-scroll">
@@ -2063,7 +2089,7 @@
           </label>
           <label class="field">
             <span class="field-label">Limite mensal (R$)</span>
-            <input id="goalLimit" type="number" min="1" step="0.01" class="field-input" placeholder="ex.: 500">
+            <input id="goalLimit" type="text" inputmode="decimal" autocomplete="off" class="field-input" placeholder="ex.: 500">
           </label>
           <div id="finGoalsInsight" class="bf-goals-insight" aria-live="polite"></div>
           <div id="finGoalsCurrent" class="bf-goals-current"></div>
@@ -2150,7 +2176,7 @@
             <label class="field"><span class="field-label">Tipo</span><select id="schedType" class="field-input"><option value="despesa">Despesa</option><option value="receita">Receita</option></select></label>
             <label class="field"><span class="field-label">Categoria</span><select id="schedCategory" class="field-input"></select></label>
           </div>
-          <div class="bf-modal-actions"><span></span><button type="submit" class="primary-button">Agendar</button></div>
+          <div class="bf-modal-actions"><button type="submit" class="primary-button">Agendar</button></div>
         </form>
       </div>
     </div>
@@ -2169,7 +2195,7 @@
           </label>
           <label class="field">
             <span class="field-label">Valor (R$)</span>
-            <input id="recurAmount" type="number" min="0.01" step="0.01" class="field-input" placeholder="ex.: 49,90">
+            <input id="recurAmount" type="text" inputmode="decimal" autocomplete="off" class="field-input" placeholder="ex.: 49,90">
           </label>
           <label class="field">
             <span class="field-label">Tipo</span>
@@ -2216,11 +2242,11 @@
     <script src="/src/subscription-detector.js?v=1"></script>
     <script src="/src/monthly-insights.js?v=1"></script>
     <script src="/src/card-installments.js?v=1"></script>
-    <script src="/src/notifications.js?v=37" defer></script>
-    <script src="/src/web-motion.js?v=38" defer></script>
+    <script src="/src/notifications.js?v=38" defer></script>
+    <script src="/src/web-motion.js?v=40" defer></script>
     <script src="/src/motion-elastic.js?v=2" defer></script>
-    <script type="module" src="/src/app.js?v=130"></script>
-    <script type="module" src="/src/push-notifications.js?v=37"></script>
+    <script type="module" src="/src/app.js?v=137"></script>
+    <script type="module" src="/src/push-notifications.js?v=38"></script>
     <!-- Configuração inicial (primeiro acesso) — ver src/onboarding.js -->
   <div id="onboardingRoot" class="bdo" role="dialog" aria-modal="true" aria-labelledby="bdoTitle" hidden></div>
 </body>

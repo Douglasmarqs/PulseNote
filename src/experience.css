@@ -11,11 +11,7 @@
   --pn-primary: var(--pn-acc);
   --pn-primary-strong: var(--pa-s85);
   --pn-primary-soft: var(--pa-t12);
-  --pn-cyan: #0ea5d9;
-  --pn-positive: #169b70;
-  --pn-danger: #d14b68;
   --pn-radius: 16px;
-  --pn-radius-sm: 12px;
   --pn-shadow: 0 1px 2px rgba(16, 24, 40, .035), 0 10px 28px rgba(16, 24, 40, .05);
   --font-product: var(--pn-font);
   --bg: var(--pn-page);
@@ -47,10 +43,7 @@
   --pn-primary: var(--pa-t80);
   --pn-primary-strong: var(--pn-acc);
   --pn-primary-soft: #24244a;
-  --pn-cyan: #22c7f2;
-  --pn-positive: #25c991;
-  --pn-danger: #ff7893;
-  --pn-shadow: 0 1px 1px rgba(0,0,0,.22), 0 16px 40px rgba(0,0,0,.2);
+  --pn-shadow: 0 1px 1px rgb(var(--pn-sh)/.22), 0 16px 40px rgb(var(--pn-sh)/.2);
   --bg: var(--pn-page);
   --bg2: #101426;
   --surface: var(--pn-panel);
@@ -75,9 +68,6 @@
   --pn-primary: var(--pa-t80);
   --pn-primary-strong: var(--pn-acc);
   --pn-primary-soft: #222344;
-  --pn-cyan: #20c8f3;
-  --pn-positive: #27ca92;
-  --pn-danger: #ff7893;
   --bg: var(--pn-page);
   --bg2: #0b0e18;
   --surface: var(--pn-panel);
@@ -103,8 +93,6 @@
     --pn-primary: var(--pa-t80);
     --pn-primary-strong: var(--pn-acc);
     --pn-primary-soft: #24244a;
-    --pn-cyan: #22c7f2;
-    --pn-positive: #25c991;
     --bg: var(--pn-page); --bg2: #0d1525; --surface: var(--pn-panel); --surface2: var(--pn-panel-subtle);
     --text: var(--pn-ink); --text2: var(--pn-ink-2); --muted: var(--pn-ink-3); --line: var(--pn-border);
     --accent: var(--pn-primary); --accent2: var(--pn-primary-strong); --accent-soft: var(--pn-primary-soft);
@@ -291,7 +279,7 @@ a,
 /* Notas — composição editorial: criação focada + biblioteca respirando. */
 
 /* Finanças — leitura rápida no topo, profundidade sob demanda nas abas. */
-#financesView { --fin-gap: 16px; }
+#financesView { }
 .fin-workspace-label { min-height: 30px; padding: 3px 28px 3px 9px; border-radius: 999px; }
 .fin-tabs {
   position: sticky;

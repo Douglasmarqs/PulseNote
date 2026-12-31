@@ -48,7 +48,7 @@ test("cobrança e espaços compartilhados usam o limite (429 com texto amigável
   assert.match(billing, /hitRateLimit\(firebase\.firestore\(\), `billing_\$\{user\.uid\}`/);
   const spaces = read("api/finance-spaces.js");
   assert.match(spaces, /`fsinvite_\$\{decoded\.uid\}`/);
-  assert.match(read("src/app.js"), /too_many_requests: "Muitas tentativas seguidas/);
+  assert.match(read("src/app.js"), /too_many_requests: pnWaitText\(error\)/);
   assert.match(read("src/plan-checkout.js"), /code === "too_many_requests"/);
 });
 

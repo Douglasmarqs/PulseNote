@@ -361,7 +361,7 @@
    ============================================================ */
 /* Marca-texto (<mark>) igual em todo lugar: editor, nota aberta e cartão. */
 .bn-rich-editor mark, .bn-detail-body mark, .bn-card-body mark:not(.pn-highlight) {
-  background: #fde68a; color: #1f2937; border-radius: 4px; padding: 0 2px;
+  background: #fde68a; color: #1f2937; border-radius: .3em; padding: .06em .2em; margin: 0 -.1em;
   -webkit-box-decoration-break: clone; box-decoration-break: clone;
 }
 
@@ -441,8 +441,8 @@
 /* Cartão recém-salvo */
 .bn-card.is-flash { animation: bnFlash 1.2s ease-out; }
 @keyframes bnFlash {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bd-primary) 55%, transparent); transform: scale(.985); }
-  30% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--bd-primary) 30%, transparent); transform: none; }
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bd-primary) 55%, transparent); }
+  30% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--bd-primary) 30%, transparent); }
   100% { box-shadow: 0 0 0 0 transparent; }
 }
 

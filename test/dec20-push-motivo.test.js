@@ -77,7 +77,7 @@ test("painel traduz o motivo da falha e mantém o código no title", () => {
   assert.match(read("src/console-org.css"), /\.task small\.why\{display:block/);
   const html = read("src/console.html");
   assert.match(html, /admin-pages\.js\?v=6/);
-  assert.match(html, /console-org\.css\?v=7/);
+  assert.match(html, /console-org\.css\?v=8/);
 });
 
 test("app pede token novo quando o servidor tirou o token deste aparelho", () => {
@@ -86,5 +86,5 @@ test("app pede token novo quando o servidor tirou o token deste aparelho", () =>
   assert.match(src, /async function refreshIfDropped\(messaging, registration, token\)/);
   assert.match(src, /saved\.includes\(token\)\) return token;\s*await deleteToken\(messaging\)/);
   assert.match(src, /if \(alreadyEnabled\) enablePushNotifications\(\{ heal: true \}\);/);
-  assert.match(read("src/index.html"), /push-notifications\.js\?v=37/);
+  assert.match(read("src/index.html"), /push-notifications\.js\?v=38/);
 });

@@ -12,7 +12,7 @@ import { TONES as PULSINHO_TONES, TONE_ORDER as PULSINHO_TONE_ORDER, EXAMPLE_INT
 import { askVaultPassword, askVaultBio, vaultMenu, confirmVaultReset, closeVaultSheet, padlockSvg, weatherSheet } from "./note-vault-ui.js?v=3";
 import { bioAvailable, bioErrorMessage, bioLabel, createBio, forgetBio, readBioSecret } from "./note-vault-bio.js?v=1";
 import { renderPlanCards, renderIntervalToggle, renderComparison, renderFaq, DEMO_PLANS } from "./plan-cards.js";
-import { createPlanCheckout } from "./plan-checkout.js?v=3";
+import { createPlanCheckout } from "./plan-checkout.js?v=4";
 import { createTrialNotice } from "./trial-notice.js?v=2";
 import { createNewAddressNotice } from "./new-address.js?v=1";
 import { daySkyHtml, moveSky, skyAt, skyTitle } from "./day-sky.js?v=1";
@@ -41,17 +41,20 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   pfxRenderHeatmap, renderProfile,
-} from "./app/profile.js?v=130";
+} from "./app/profile.js?v=137";
 import {
   downloadXlsxReport, exportMonthReport,
-} from "./app/xlsx-export.js?v=130";
+} from "./app/xlsx-export.js?v=137";
 import {
   applyRecurrent, autoApplyRecurrents, bindFinRecurModal, deleteRecurrent, isRecurrentSkipped,
   openRecurrentActionMenu, recurringSuggestionsForWorkspace, reviewRecurringSuggestion,
   toggleSkipRecurrentMonth,
-} from "./app/recurring.js?v=130";
-import { normalizeMoneyWords } from "./app/money-words.js?v=130";
-import { installFormValidation, pnFlagFields } from "./form-validation.js?v=1";
+} from "./app/recurring.js?v=137";
+import { normalizeMoneyWords } from "./app/money-words.js?v=137";
+import { installFormValidation, pnFlagFields } from "./form-validation.js?v=2";
+import { pnParseMoney } from "./form-validation.js?v=2";
+import { createNoteHistory } from "./note-history.mjs?v=1";
+import { findRanges, findSpans } from "./note-find.mjs?v=1";
 
 // ============================================================
 // Rede de segurança: mostra erros na TELA em vez de falhar calado
@@ -807,7 +810,7 @@ const appReady = new Promise((resolve) => {
         // Gancho de QA só na demonstração em localhost (nunca em produção nem
         // nas prévias publicadas): os testes visuais trocam os dados fictícios.
         if (["localhost", "127.0.0.1"].includes(window.location.hostname)) {
-          window.__pnQA = { get state() { return state; }, set state(value) { state = normalizeState(value); }, render: () => renderAll() };
+          window.__pnQA = { get state() { return state; }, set state(value) { const id = ndCurrentNoteId; const before = ndChecklistKey(state.notes.find((n) => n.id === id)); state = normalizeState(value); ndFollowRemoteChecklist(id, before); }, render: () => renderAll() };
         }
         if (!resolved) { resolved = true; resolve(); }
         return;
@@ -896,9 +899,12 @@ const appReady = new Promise((resolve) => {
         if (snapshot.exists()) {
           const remote = snapshot.data().data;
           if (remote && typeof remote === "object") {
+            const openNoteId = ndCurrentNoteId;
+            const openChecklist = ndChecklistKey(state.notes.find((n) => n.id === openNoteId));
             state = hydrateVaultNotes(normalizeState(Object.keys(dirtyBases).length
               ? mergeDirtyState(remote, storableState(state), dirtyBases)
               : remote));
+            ndFollowRemoteChecklist(openNoteId, openChecklist);
             observedState = cloneState(storableState(state));
             const k = getStorageKey();
             if (k) localStorage.setItem(k, JSON.stringify(storableState(state)));
@@ -1713,7 +1719,10 @@ function renderSettings() {
   const photoURL = state?.profilePhoto || currentUser?.photoURL || "";
   const initial = (user?.name || "U").charAt(0).toUpperCase();
 
-  if (document.activeElement !== nameEl) nameEl.value = user?.name || "";
+  // Nome ainda não salvo não é trocado pelo antigo (salvar o apelido
+  // redesenha esta tela). Fechou sem salvar: volta ao nome da conta.
+  if (nameEl.dataset.unsaved && !nameEl.getClientRects().length) delete nameEl.dataset.unsaved;
+  if (document.activeElement !== nameEl && !nameEl.dataset.unsaved) nameEl.value = user?.name || "";
   if (userNameEl) userNameEl.textContent = user?.name || "Usuário";
   if (emailEl) emailEl.textContent = user?.email || "";
   preview.innerHTML = photoURL
@@ -2163,7 +2172,7 @@ function renderBillingCharges(data) {
         console.error("Falha ao iniciar pagamento:", error.code || error.message);
         button.disabled = false;
         button.textContent = original;
-        showToast(error.code === "too_many_requests" ? "Muitas tentativas seguidas. Espere alguns minutos e tente de novo." : "Não foi possível abrir o pagamento agora.");
+        showToast(error.code === "too_many_requests" ? pnWaitText(error) : "Não foi possível abrir o pagamento agora.");
       }
     }));
     host.querySelector("[data-copy-pix]")?.addEventListener("click", async (event) => {
@@ -2251,6 +2260,12 @@ function billingMoney(cents) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format((Number(cents) || 0) / 100);
 }
 
+// Diz o tempo de verdade que falta (o servidor manda em Retry-After).
+function pnWaitText(error) {
+  const minutes = Math.max(1, Math.ceil((Number(error?.retryAfter) || 600) / 60));
+  return `Muitas tentativas seguidas. Espere ${minutes === 1 ? "1 minuto" : `${minutes} minutos`} e tente de novo.`;
+}
+
 async function billingApi(action, method = "GET", body, query = null) {
   if (!currentUser) throw new Error("unauthorized");
   const token = await currentUser.getIdToken();
@@ -2261,7 +2276,7 @@ async function billingApi(action, method = "GET", body, query = null) {
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(new Error(payload.error || "billing_request_failed"), { code: payload.error });
+  if (!response.ok) throw Object.assign(new Error(payload.error || "billing_request_failed"), { code: payload.error, retryAfter: Number(response.headers?.get?.("Retry-After")) || 0 });
   return payload;
 }
 
@@ -2604,7 +2619,8 @@ function renderWhatsAppSettings() {
   }
   const appReminderStatus = document.getElementById("appReminderStatus");
   if (appReminderStatus) {
-    const hasToken = Array.isArray(state.fcmTokens) && state.fcmTokens.some(Boolean);
+    // Só vale o registro DESTE aparelho: a lista da conta inclui os outros.
+    const deviceRegistered = window.pushNotificationsAreRegistered?.() === true;
     let persistedPushStatus = null;
     try {
       persistedPushStatus = JSON.parse(localStorage.getItem("pn_push_setup_status") || "null");
@@ -2631,7 +2647,7 @@ function renderWhatsAppSettings() {
       "invalid-vapid-key": "A chave pública Web Push configurada no PulseNote é inválida.",
       "vapid-key-missing": "A chave Web Push do projeto ainda não está configurada.",
     };
-    appReminderStatus.textContent = hasToken && state.appReminderOptIn !== false
+    appReminderStatus.textContent = deviceRegistered && state.appReminderOptIn !== false
       ? "Push em segundo plano ativo. Os avisos podem chegar com o app fechado."
       : failureLabels[pushStatus.code]
         || (("Notification" in window) && Notification.permission === "denied"
@@ -2761,7 +2777,7 @@ function bindSettingsView() {
       console.error("Falha ao abrir portal de cobrança:", error.code || error.message);
       button.disabled = false;
       button.textContent = original;
-      showSettingsMsg(error.code === "too_many_requests" ? "Muitas tentativas seguidas. Espere alguns minutos e tente de novo." : "Não foi possível abrir a gestão da assinatura agora.", "error");
+      showSettingsMsg(error.code === "too_many_requests" ? pnWaitText(error) : "Não foi possível abrir a gestão da assinatura agora.", "error");
     }
   });
 
@@ -2865,6 +2881,7 @@ function bindSettingsView() {
   altsInput?.addEventListener("change", () => nickInput?.dispatchEvent(new Event("change")));
 
   // ── Salvar nome ─────────────────────────────────────────────────
+  document.getElementById("settingsNameInput").addEventListener("input", (e) => { e.target.dataset.unsaved = "1"; });
   document.getElementById("settingsNameForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     hideSettingsMsg();
@@ -2880,6 +2897,7 @@ function bindSettingsView() {
       if (newName !== (currentUser?.displayName || "")) await updateProfile(currentUser, { displayName: newName });
       const nameEl = document.querySelector(".user-dropdown-header strong");
       if (nameEl) nameEl.textContent = newName;
+      delete document.getElementById("settingsNameInput").dataset.unsaved;
       renderSettings();
       showSettingsMsg("Perfil atualizado!", "success");
       showToast("Perfil atualizado!");
@@ -3840,7 +3858,7 @@ async function pulseApi(path, options = {}, { retried = false } = {}) {
     try { await currentUser.reload(); } catch { /* segue com o token renovado */ }
     return pulseApi(path, options, { retried: true });
   }
-  if (!response.ok) throw Object.assign(new Error(payload.error || "request_failed"), { code: payload.error, status: response.status });
+  if (!response.ok) throw Object.assign(new Error(payload.error || "request_failed"), { code: payload.error, status: response.status, retryAfter: Number(response.headers?.get?.("Retry-After")) || 0 });
   return payload;
 }
 
@@ -3857,7 +3875,7 @@ function financeSpaceErrorMessage(error, fallback) {
     space_not_found: "Esse espaço não existe mais.",
     owner_cannot_leave: "Quem administra não pode sair do próprio espaço.",
     finance_spaces_unavailable: "O servidor não respondeu agora. Tente de novo em alguns segundos.",
-    too_many_requests: "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.",
+    too_many_requests: pnWaitText(error),
   };
   if (!navigator.onLine) return "Você está sem internet. Conecte-se e tente de novo.";
   return map[error?.code] || fallback;
@@ -5439,17 +5457,20 @@ function confirmPulsinhoAction() {
   renderPulsinhoConversation();
 }
 
+// Hábitos contam em números inteiros: "1,5" arredonda para 2 (antes a vírgula
+// sumia e virava 15) e "1.500" é mil e quinhentos.
+function hbWholeNumber(text) {
+  const amount = pnParseMoney(String(text || "").replace(/[^\d.,-]/g, "").replace(/[.,]$/, ""));
+  return amount > 0 ? Math.min(HABIT_COUNT_MAX, Math.round(amount)) : 0;
+}
+
 function parseMoneyInput(value) {
-  const raw = String(value || "").trim().replace(/\s/g, "");
-  const normalized = raw.includes(",") ? raw.replace(/\./g, "").replace(",", ".") : raw;
-  const amount = Number(normalized);
+  const amount = pnParseMoney(value);
   return Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) / 100 : 0;
 }
 
 function parseSignedMoneyInput(value) {
-  const raw = String(value || "").trim().replace(/\s/g, "");
-  const normalized = raw.includes(",") ? raw.replace(/\./g, "").replace(",", ".") : raw;
-  const amount = Number(normalized);
+  const amount = pnParseMoney(value);
   return Number.isFinite(amount) ? Math.round(amount * 100) / 100 : 0;
 }
 
@@ -5980,6 +6001,7 @@ window.clearFinanceCategory = clearFinanceCategory;
 function bindForms() {
   document.querySelector("#noteForm").addEventListener("submit", saveNote);
   document.querySelector("#noteFilter").addEventListener("change", renderNotes);
+  bindNoteFind();
   bindNoteQuickControls();
   enableAutogrowTextareas();
   // As telas antigas de Tarefas/Agenda/Metas foram removidas (o Planner já
@@ -6102,32 +6124,34 @@ function bindActions() {
 // filtra a lista da seção atual.
 // ============================================================
 function searchEverything(query) {
-  const q = query.trim().toLowerCase();
+  // Sem diferença de acento: "reuniao" acha "Reunião".
+  const plain = (text) => String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const q = plain(query.trim());
   if (!q) return [];
   const results = [];
 
   (state.notes || []).forEach((n) => {
-    if (`${n.title} ${n.description}`.toLowerCase().includes(q)) {
+    if (plain(`${n.title} ${n.description || ""} ${(n.checklist || []).map(noteChecklistItemText).join(" ")}`).includes(q)) {
       results.push({ type: "notes", icon: bdIcon("note"), title: n.title, sub: "Nota", id: n.id });
     }
   });
   (state.tasks || []).forEach((t) => {
-    if (t.title.toLowerCase().includes(q)) {
+    if (plain(t.title).includes(q)) {
       results.push({ type: "tasks", icon: bdIcon("task-check"), title: t.title, sub: `Tarefa · ${t.status}`, id: t.id });
     }
   });
   (state.events || []).forEach((e) => {
-    if (`${e.title} ${e.location || ""}`.toLowerCase().includes(q)) {
+    if (plain(`${e.title} ${e.location || ""}`).includes(q)) {
       results.push({ type: "calendar", icon: bdIcon("calendar"), title: e.title, sub: `Agenda · ${formatDate(e.date)}`, id: e.id });
     }
   });
   (state.finances || []).forEach((f) => {
-    if ((f.description || "").toLowerCase().includes(q)) {
+    if (plain(f.description).includes(q)) {
       results.push({ type: "finances", icon: bdIcon("wallet"), title: f.description, sub: `Finanças · ${formatCurrency(f.amount)}`, id: f.id });
     }
   });
   hbList().forEach((h) => {
-    if (h.name.toLowerCase().includes(q)) {
+    if (plain(h.name).includes(q)) {
       results.push({ type: "habits", icon: bdIcon(h.icon), title: h.name, sub: `Hábito · ${habitScheduleLabel(h)}`, id: `habit:${h.id}` });
     }
   });
@@ -6231,6 +6255,18 @@ let notesEnteringView = false;
 // (só o esmaecimento curto da troca continua).
 const pnSeenSections = new WeakSet();
 const PN_KEEP_ANIMS = new Set(["pnPanelIn"]);
+// Redesenho com a tela já aberta (salvou algo ou o servidor confirmou): as
+// entradas que recomeçariam do zero já aparecem prontas. As que mostram uma
+// mudança (item novo, destaque, confirmação) e as que já corriam continuam.
+const PN_CHANGE_ANIMS = /new|flash|confirm|pop|bump|glow|check|draw|slide|filled/i;
+function settleRedraw(section) {
+  if (!section?.getAnimations || typeof CSSAnimation === "undefined" || document.getElementById("appLoadingOverlay")) return () => {};
+  const running = new Set(section.getAnimations({ subtree: true }));
+  return () => section.getAnimations({ subtree: true }).forEach((anim) => {
+    if (running.has(anim) || !(anim instanceof CSSAnimation) || PN_CHANGE_ANIMS.test(anim.animationName)) return;
+    if (anim.effect?.getTiming().iterations !== Infinity) anim.finish();
+  });
+}
 function settleReplayedAnimations(section) {
   if (!section || !pnSeenSections.has(section) || typeof CSSAnimation === "undefined") return;
   // No quadro seguinte (antes da 1ª pintura): o estilo já é calculado ali.
@@ -6465,6 +6501,7 @@ function saveNote(event) {
     color: valueOf("#noteColor") || existing?.color || "blue",
     textColor,
     favorite: existing?.favorite || false,
+    pinned: existing?.pinned || false,
     createdAt: existing?.createdAt || todayIso,
     updatedAt: new Date().toISOString(),
     convertedToTaskId: existing?.convertedToTaskId || "",
@@ -6476,6 +6513,7 @@ function saveNote(event) {
   resetNoteForm();
   closeNotesFormSheet();
   if (isNew && notesFolderFilter !== "all" && notesFolderFilter !== payload.folder) notesFolderFilter = "all";
+  if (isNew) clearNoteFind();
   renderNotes();
   flashNoteCard(payload.id);
   if (notesPanelMode()) openNoteDetail(payload.id);
@@ -6789,8 +6827,13 @@ let noteDraftChecklist = [];
 // Itens longos quebram linha (campo cresce com o texto) em vez de cortar.
 function autosizeCheckText(el) {
   if (!el) return;
+  // A linha segura a altura durante a medida: encolhendo, a barra de rolagem
+  // sumia, o campo alargava e a última linha do texto saía cortada.
+  const row = el.parentElement;
+  if (row) row.style.minHeight = `${row.offsetHeight}px`;
   el.style.height = "auto";
-  el.style.height = `${Math.max(36, el.scrollHeight)}px`;
+  el.style.height = `${Math.max(36, el.scrollHeight + el.offsetHeight - el.clientHeight)}px`;
+  if (row) row.style.minHeight = "";
 }
 
 function renderNoteChecklistBuilder({ focusId = null, caret = "end" } = {}) {
@@ -7081,6 +7124,7 @@ function startLiveClock() {
 }
 
 function renderAll() {
+  const settle = settleRedraw(document.querySelector(".view.active-view"));
   setDefaultDates();
   renderDashboard();
   renderPlanner();
@@ -7091,6 +7135,7 @@ function renderAll() {
   renderProfile();
   renderSettings();
   refreshProfileAvatar();
+  settle();
 }
 
 // Campo de data compacto: o seletor nativo continua (toque abre o
@@ -7801,8 +7846,10 @@ function paintBoardsCategories(previewIndex) {
   const sum = host.querySelector(".bd-cats-sum");
   const insight = host.querySelector(".bd-cats-insight");
   const key = row ? `cat:${row.id}` : "total";
+  // Só ao trocar de categoria; no redesenho o painel já aparece pronto.
+  const fresh = !center?.dataset.key;
   const smooth = (el) => {
-    if (prefersReducedMotion()) return;
+    if (fresh || prefersReducedMotion()) return;
     el.getAnimations?.().forEach((a) => a.cancel());
     el.animate?.([{ opacity: 0.35, transform: "translateY(3px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.9,.3,1)" });
   };
@@ -8223,7 +8270,7 @@ function renderBoardsToday() {
   if (agendaLink) agendaLink.textContent = "Ver planner";
   if (summary) {
     const chips = [
-      `<button type="button" class="bd-ts tone-blue" data-agenda-view="planner" data-agenda-focus="agenda" title="Os mesmos compromissos do Planner para hoje">${bdIcon("calendar")}<b>${counts.events}</b><small>${counts.events === 1 ? "compromisso" : "compromissos"}</small></button>`,
+      `<button type="button" class="bd-ts tone-blue" data-agenda-view="planner" data-agenda-focus="agenda" title="Os mesmos compromissos do Planner para hoje">${bdIcon("calendar")}<b>${counts.events}</b><small>${counts.events === 1 ? "compro&shy;misso" : "compro&shy;missos"}</small></button>`,
       `<button type="button" class="bd-ts tone-violet" data-agenda-view="planner" data-agenda-focus="tasks" title="Tarefas que vencem hoje (feitas/total)">${bdIcon("task-check")}<b>${counts.tasksTotal ? `${counts.tasksDone}/${counts.tasksTotal}` : 0}</b><small>${counts.tasksTotal === 1 ? "tarefa" : "tarefas"}</small></button>`,
       counts.overdue ? `<button type="button" class="bd-ts tone-red" data-agenda-view="planner" data-agenda-focus="tasks" title="Tarefas com prazo vencido">${bdIcon("alert")}<b>${counts.overdue}</b><small>${counts.overdue === 1 ? "atrasada" : "atrasadas"}</small></button>` : "",
       counts.bills ? `<button type="button" class="bd-ts tone-amber" data-agenda-view="finances" title="Contas fixas de Finanças que vencem hoje">${bdIcon("receipt")}<b>${counts.bills}</b><small>${counts.bills === 1 ? "conta hoje" : "contas hoje"}</small></button>` : "",
@@ -8711,7 +8758,7 @@ function renderNotificationCenter() {
   const panel = document.querySelector("#bdNotif");
   if (!panel || panel.hidden) return;
   const items = notificationCenterItems();
-  const groups = [["attention", "Precisa de atenção"], ["today", "Hoje"], ["soon", "Em breve"]];
+  const groups = [["attention", "Precisa de atenção"], ["today", "Hoje"], ["soon", "Próximos dias"]];
   const count = panel.querySelector("#bdNotifCount");
   if (count) { count.textContent = String(items.length); count.hidden = !items.length; }
   panel.querySelector("#bdNotifPush").innerHTML = renderPushCard();
@@ -8800,6 +8847,8 @@ function ensureNotificationCenter() {
 function openNotificationCenter() {
   const panel = ensureNotificationCenter();
   notifSeenAtOpen = readBellSeen();
+  clearTimeout(notifLeaveTimer);
+  panel.classList.remove("is-leaving");
   panel.hidden = false;
   document.body.classList.add("bd-notif-open");
   document.querySelector("#bdBellBtn")?.setAttribute("aria-expanded", "true");
@@ -8810,10 +8859,17 @@ function openNotificationCenter() {
   requestAnimationFrame(() => panel.querySelector(".bd-notif-head [data-notif-close]")?.focus({ preventScroll: true }));
 }
 
+let notifLeaveTimer = 0;
 function closeNotificationCenter() {
   const panel = document.querySelector("#bdNotif");
-  if (!panel || panel.hidden) return;
-  panel.hidden = true;
+  if (!panel || panel.hidden || panel.classList.contains("is-leaving")) return;
+  // Arrastado para baixo com o dedo já saiu da tela: não repete a saída.
+  const flung = panel.querySelector(".pn-flinging");
+  if (flung || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) panel.hidden = true;
+  else {
+    panel.classList.add("is-leaving");
+    notifLeaveTimer = setTimeout(() => { panel.hidden = true; panel.classList.remove("is-leaving"); }, 190);
+  }
   document.body.classList.remove("bd-notif-open");
   const bell = document.querySelector("#bdBellBtn");
   bell?.setAttribute("aria-expanded", "false");
@@ -8906,7 +8962,7 @@ function bindPullToRefresh() {
 
 function toggleNotificationCenter() {
   const panel = document.querySelector("#bdNotif");
-  if (panel && !panel.hidden) closeNotificationCenter();
+  if (panel && !panel.hidden && !panel.classList.contains("is-leaving")) closeNotificationCenter();
   else openNotificationCenter();
 }
 
@@ -8936,6 +8992,7 @@ function bindBoardsShell() {
   bindBoardsCategories();
   bindPullToRefresh();
   bindKeyboardViewportRepair();
+  bindTypingChrome();
   // Intervalo do gráfico de evolução
   document.querySelector("#bdEvoRange")?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-range]");
@@ -9463,7 +9520,7 @@ function icon(name, size = 18, extraClass = "") {
 }
 
 // ── Estado vazio premium (nunca caixa tracejada / texto seco) ──
-function emptyStateHtml({ iconName = "sparkle", tone = "accent", title, desc, ctaLabel, ctaOnClick, secondaryLabel, secondaryOnClick, mascot = false, mascotBadgeIcon }) {
+function emptyStateHtml({ iconName = "sparkle", tone = "accent", title, desc, ctaLabel, ctaOnClick, ctaIcon = "plus", secondaryLabel, secondaryOnClick, mascot = false, mascotBadgeIcon }) {
   // "mascot" é opt-in de propósito: só troca o ícone padrão pelo Pulsinho
   // nos lugares que pedirem explicitamente (hoje: Notas e Metas), sem
   // mudar nada nos outros estados vazios do app (Finanças, listas, etc.)
@@ -9486,7 +9543,7 @@ function emptyStateHtml({ iconName = "sparkle", tone = "accent", title, desc, ct
       <p>${desc}</p>
       ${ctaLabel ? `
         <div class="empty-state-pro-actions">
-          <button class="primary-button" type="button" onclick="${ctaOnClick}">${icon("plus", 15)}<span>${ctaLabel}</span></button>
+          <button class="primary-button" type="button" onclick="${ctaOnClick}">${icon(ctaIcon, 15)}<span>${ctaLabel}</span></button>
           ${secondaryLabel ? `<button class="ghost-button" type="button" onclick="${secondaryOnClick}">${secondaryLabel}</button>` : ""}
         </div>` : ""}
     </div>
@@ -10060,8 +10117,7 @@ function openHabitAmount(id, date = hbActiveDay(), { mode: startMode = "add" } =
     if (chip) setAmount(Number(chip.dataset.amtSet));
   });
   input.addEventListener("input", () => {
-    const digits = input.value.replace(/\D/g, "").slice(0, 6);
-    setAmount(Number(digits) || 0, { writeInput: false });
+    setAmount(hbWholeNumber(input.value), { writeInput: false });
   });
   input.addEventListener("blur", () => { input.value = hbNum(amount); });
   input.addEventListener("focus", () => requestAnimationFrame(() => input.select()));
@@ -10459,9 +10515,9 @@ function openHabitSheet({ id = "", preset = "" } = {}) {
     if (form.elements.unit) draft.unit = form.elements.unit.value.replace(/\s+/g, " ").trimStart();
     if (form.elements.target) {
       const raw = String(form.elements.target.value || "").trim();
-      if (draft.auto === "save") draft.target = parseMoneyInput(/^\d{1,3}(\.\d{3})+$/.test(raw) ? raw.replace(/\./g, "") : raw) || 0;
+      if (draft.auto === "save") draft.target = parseMoneyInput(raw) || 0;
       else if (draft.kind === "count" && !draft.auto) {
-        const n = Number(raw.replace(/\D/g, ""));
+        const n = hbWholeNumber(raw);
         draft.target = n ? Math.min(HABIT_COUNT_MAX, n) : draft.target;
       } else draft.target = Number(raw) || draft.target;
     }
@@ -11152,7 +11208,11 @@ function renderTaskSheet() {
   if (!sheet || !task) return closeTaskSheet();
   const scroll = sheet.querySelector(".pt-sheet-scroll")?.scrollTop || 0;
   const focusedSub = document.activeElement?.closest?.("[data-ts-sub-form]") ? true : false;
+  // Item da checklist ainda não enviado: não some quando a folha é refeita.
+  const pendingSub = sheet.querySelector("[data-ts-sub-form] input")?.value || "";
   sheet.innerHTML = taskSheetHtml(task);
+  const subInput = sheet.querySelector("[data-ts-sub-form] input");
+  if (subInput && pendingSub) subInput.value = pendingSub;
   sheet.querySelector(".pt-sheet-scroll").scrollTop = scroll;
   autoSizeTaskSheetTitle();
   if (focusedSub) sheet.querySelector("[data-ts-sub-form] input")?.focus();
@@ -11335,6 +11395,7 @@ function onTaskSheetSubmit(event) {
   const task = state.tasks.find((item) => item.id === taskSheetId);
   if (!title || !task) return;
   task.subtasks = [...(task.subtasks || []), { id: crypto.randomUUID(), title, done: false }];
+  input.value = "";
   taskSheetCommit();
   document.querySelector("#ptSheet [data-ts-sub-form] input")?.focus();
 }
@@ -12201,6 +12262,7 @@ function closePlannerQuickAdd() {
   modal.hidden = true;
   repairViewportAfterOverlay();
   document.querySelector("#plannerQuickAddForm")?.reset();
+  document.querySelectorAll("#plannerQuickAddModal .reminder-custom-field").forEach((el) => { el.hidden = true; });
   plannerEditingEventId = null;
   plannerEditingTaskId = null;
   document.querySelectorAll("#plannerQuickAddType button").forEach((b) => { b.hidden = false; });
@@ -12290,8 +12352,9 @@ function submitPlannerQuickAdd(event) {
 
   if (type === "task") {
     const priority = document.querySelector("#pqaTaskPriority").value;
-    const due = document.querySelector("#pqaTaskDue").value || todayIso;
-    const dueTime = document.querySelector("#pqaTaskTime").value || "";
+    // Editando uma tarefa "Sem data", ela continua sem data.
+    const due = document.querySelector("#pqaTaskDue").value || (plannerEditingTaskId ? "" : todayIso);
+    const dueTime = due ? document.querySelector("#pqaTaskTime").value || "" : "";
     const reminder = readReminderChoice("#pqaTaskReminder", "#pqaTaskReminderMinutes");
     if (plannerEditingTaskId) {
       state.tasks = state.tasks.map((item) => item.id === plannerEditingTaskId ? { ...item, title, priority, dueDate: due, dueTime, reminder } : item);
@@ -12419,24 +12482,73 @@ function finalizeNoteDraft(id) {
     return { ...rest, title, updatedAt: new Date().toISOString() };
   });
   if (notesFolderFilter !== "all" && notesFolderFilter !== ((note.folder || "").trim() || "Sem pasta")) notesFolderFilter = "all";
+  clearNoteFind(); // a nota nova precisa aparecer na lista
   queueNotePersist();
   return "created";
 }
 
+// Busca e favoritas da própria tela de Notas (no celular a busca do topo some).
+const noteSearchKey = (text) => String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+function noteMatchesSearch(note, q) {
+  if (!q) return true;
+  // Nota trancada: a busca olha só o título (o conteúdo é segredo).
+  const fields = (note.locked ? ["title", "folder"] : ["title", "description", "category", "folder", "goal"]).map((field) => note[field]);
+  if (!note.locked) fields.push(...(note.checklist || []).map(noteChecklistItemText));
+  return fields.some((value) => noteSearchKey(value).includes(q));
+}
+
+function clearNoteFind() {
+  document.querySelector("#noteSearch").value = "";
+  document.querySelector("#noteFilter").value = "all";
+}
+
+function bindNoteFind() {
+  const input = document.querySelector("#noteSearch");
+  const filter = document.querySelector("#noteFilter");
+  const search = debounce(renderNotes, 120);
+  input.addEventListener("input", () => {
+    document.querySelector("#noteSearchClear").hidden = !input.value;
+    search();
+  });
+  // "Buscar" no teclado do celular: guarda o teclado e mostra a lista.
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing) input.blur();
+  });
+  document.querySelector("#noteSearchClear").addEventListener("click", () => {
+    input.value = "";
+    renderNotes();
+    input.focus();
+  });
+  document.querySelector("#noteFavOnly").addEventListener("click", () => {
+    filter.value = filter.value === "favorite" ? "all" : "favorite";
+    renderNotes();
+  });
+}
+window.resetNoteFind = () => { clearNoteFind(); renderNotes(); };
+
 function renderNotes() {
-  const filter = document.querySelector("#noteFilter").value;
-  const searchQuery = (elements.globalSearch.value || "").trim();
-  const q = searchQuery.toLowerCase();
   // Rascunhos que ficaram para trás (app fechado no meio): viram nota ou
   // somem. O rascunho aberto agora não aparece na biblioteca.
   state.notes.filter((note) => note.draft && note.id !== ndCurrentNoteId).forEach((note) => finalizeNoteDraft(note.id));
-  // Nota trancada: a busca olha só o título (o conteúdo é segredo).
-  let notes = state.notes.filter((note) => !note.draft && (!q || (note.locked ? ["title", "folder"] : ["title", "description", "category", "folder", "goal"]).some((field) => String(note[field] || "").toLowerCase().includes(q))));
+  const filter = document.querySelector("#noteFilter").value;
+  const localSearch = document.querySelector("#noteSearch").value.trim();
+  const searchQuery = localSearch || (elements.globalSearch.value || "").trim();
+  const q = noteSearchKey(searchQuery);
+  let notes = state.notes.filter((note) => !note.draft && noteMatchesSearch(note, q));
   if (filter === "favorite") notes = notes.filter((note) => note.favorite);
   if (["Alta", "Urgente"].includes(filter)) notes = notes.filter((note) => note.priority === filter);
   if (notesFolderFilter !== "all") notes = notes.filter((note) => ((note.folder || "").trim() || "Sem pasta") === notesFolderFilter);
 
+  // Fixadas primeiro; dentro de cada grupo a ordem continua a mesma.
+  notes = [...notes.filter((note) => note.pinned), ...notes.filter((note) => !note.pinned)];
+
   renderNoteFolders();
+  document.querySelector("#noteFind").classList.toggle("is-on", Boolean(localSearch) || filter === "favorite");
+  document.querySelector("#noteSearchClear").hidden = !document.querySelector("#noteSearch").value;
+  document.querySelector("#noteFavOnly").setAttribute("aria-pressed", String(filter === "favorite"));
+  document.querySelector("#noteFindStatus").textContent = localSearch || filter === "favorite"
+    ? `${notes.length} ${notes.length === 1 ? "nota encontrada" : "notas encontradas"}` : "";
 
   const isFiltering = Boolean(searchQuery) || filter !== "all" || notesFolderFilter !== "all";
   // Sem nenhuma nota: só o convite "Sua primeira nota" (sem barra de pastas).
@@ -12448,8 +12560,10 @@ function renderNotes() {
     emptyStateHtml(
       notesFolderFilter !== "all" && !searchQuery && filter === "all" && !state.notes.some((note) => !note.draft && ((note.folder || "").trim() || "Sem pasta") === notesFolderFilter)
         ? { iconName: "folder", title: `A pasta ${escapeHtml(notesFolderFilter)} está vazia`, desc: "Toque em Nova nota para escrever a primeira nota dela.", ctaLabel: "Nova nota", ctaOnClick: "startNewNote()" }
+        : filter === "favorite" && !searchQuery && !state.notes.some((note) => !note.draft && note.favorite)
+        ? { iconName: "star", title: "Nenhuma nota favorita ainda", desc: "Toque na estrela de uma nota para ela aparecer aqui.", ctaLabel: "Ver todas", ctaIcon: "notebook", ctaOnClick: "resetNoteFind()" }
         : isFiltering
-        ? { iconName: "inbox", title: "Nada por aqui com esse filtro", desc: "Tente limpar a busca, trocar a pasta ou o filtro." }
+        ? { iconName: "inbox", title: "Nada por aqui com esse filtro", desc: "Tente limpar a busca, trocar a pasta ou o filtro.", ...(localSearch || filter !== "all" ? { ctaLabel: "Limpar busca", ctaIcon: "x", ctaOnClick: "resetNoteFind()" } : {}) }
         : { iconName: "notebook", title: "Sua primeira nota está a um toque", desc: "Ideias, lembretes e recados soltos: tudo cabe aqui.", ctaLabel: "Nova nota", ctaOnClick: "startNewNote()", mascot: true, mascotBadgeIcon: "notebook" }
     ),
     ""
@@ -12479,11 +12593,11 @@ function renderNoteFolders() {
   noteExtraFolders.forEach((name) => { if (!(name in counts)) counts[name] = 0; });
   const folders = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b, "pt-BR"));
   const chip = (value, label, count) => `<button type="button" class="bn-chip${notesFolderFilter === value ? " active" : ""}" data-note-folder="${escapeHtml(value)}" aria-pressed="${notesFolderFilter === value}">${escapeHtml(label)} <span>(${count})</span></button>`;
-  root.innerHTML = [
+  setHtmlIfChanged(root, [
     chip("all", "Todas", saved.length),
     ...folders.map((f) => chip(f, f, counts[f])),
     `<button type="button" class="bn-chip bn-chip--add" data-new-folder>${bdIcon("plus")}Pasta</button>`,
-  ].join("");
+  ].join(""));
 }
 
 function setNotesFolderFilter(folder) {
@@ -12506,6 +12620,7 @@ function renderNoteCard(note, searchQuery) {
   const complete = items.length > 0 && done === items.length;
   const sealed = noteIsSealed(note);
   const lockBadge = note.locked ? `<span class="bn-card-lock${sealed ? "" : " is-open"}" title="${sealed ? "Nota trancada" : "Nota trancada (aberta agora)"}">${bdIcon("lock")}<span class="sr-only">${sealed ? "Trancada" : "Destrancada"}</span></span>` : "";
+  const pinBadge = note.pinned ? `<span class="bn-card-lock is-pin" title="Nota fixada">${bdIcon("pin")}<span class="sr-only">Fixada</span></span>` : "";
   const body = sealed
     ? `<div class="bn-card-body bn-card-body--locked">${bdIcon("lock")}<span>Nota trancada</span></div>`
     : preview ? `<div class="bn-card-body">${preview}</div>` : "";
@@ -12515,7 +12630,7 @@ function renderNoteCard(note, searchQuery) {
       <span class="bn-prio-chip">${bdIcon(prio === "urgente" ? "alert" : "flag")}${escapeHtml(notePriorityLabel(note.priority))}</span>
       <button type="button" class="bn-star${note.favorite ? " is-on" : ""}" onclick="event.stopPropagation(); toggleFavorite('${note.id}')" aria-pressed="${!!note.favorite}" aria-label="${note.favorite ? "Remover dos favoritos" : "Favoritar"}"><svg class="i" ${note.favorite ? 'fill="currentColor"' : ""}><use href="#i-star"/></svg></button>
     </header>
-    <h4>${lockBadge}${titleHtml}</h4>
+    <h4>${pinBadge}${lockBadge}${titleHtml}</h4>
     ${body}
     <footer>
       ${items.length ? `<span class="bn-card-check${complete ? " is-complete" : ""}">${bdIcon(complete ? "check-circle" : "check")}${done}/${items.length}</span>` : "<span></span>"}
@@ -12635,6 +12750,19 @@ function editNote(id) {
   // Editar abre a própria nota (a mesma tela de criar e ler).
   setView("notes");
   openNoteDetail(note.id);
+}
+
+function renderPinButton(note) {
+  const label = document.querySelector("#ndPinBtn span");
+  if (label) label.textContent = note?.pinned ? "Desafixar nota" : "Fixar nota";
+}
+function togglePinned(id) {
+  state.notes = state.notes.map((note) => (note.id === id ? { ...note, pinned: !note.pinned } : note));
+  const note = state.notes.find((item) => item.id === id);
+  renderPinButton(note);
+  renderNotes();
+  queueNotePersist();
+  showToast(note?.pinned ? "Nota fixada no topo da lista" : "Nota desafixada");
 }
 
 function toggleFavorite(id) {
@@ -13396,7 +13524,16 @@ function unlockBackgroundScroll() {
 // rolagem E esconde a moldura): eles viram UM reparo só. Antes rodavam
 // quatro, e cada um mexia a página 1px — a lista "se ajustava" depois do
 // Concluir.
+// O empurrão sem conferir só acontece uma vez, enquanto o teclado ou a tela
+// ainda está saindo. Depois disso, só se a tela estiver mesmo deslocada:
+// repetir com tudo parado fazia os blocos "se ajeitarem" depois de salvar.
 let viewportRepairBusy = false;
+let keyboardWasOpen = false;
+function viewportIsShifted() {
+  const vv = window.visualViewport;
+  if (window.scrollY > Math.max(0, document.documentElement.scrollHeight - window.innerHeight) + 1) return true;
+  return Boolean(vv && Math.abs(vv.scale - 1) < 0.01 && (vv.offsetTop > 1 || window.innerHeight - vv.height > 1));
+}
 function repairViewportAfterOverlay() {
   // Nota aberta ou conversa do Pulsinho em tela cheia: elas cobrem a tela e
   // se ajustam sozinhas. Rolar a página de trás agora fazia a parte de baixo
@@ -13405,8 +13542,11 @@ function repairViewportAfterOverlay() {
   if (viewportRepairBusy) return;
   viewportRepairBusy = true;
   setTimeout(() => { viewportRepairBusy = false; }, 420);
-  const fix = () => {
+  const force = keyboardWasOpen;
+  keyboardWasOpen = false;
+  const fix = (always) => {
     if (document.documentElement.classList.contains("pn-scroll-locked")) return;
+    if (!always && !viewportIsShifted()) return;
     const root = document.documentElement;
     const y = Math.max(0, Math.min(window.scrollY, root.scrollHeight - window.innerHeight));
     const previous = document.body.style.minHeight;
@@ -13415,8 +13555,8 @@ function repairViewportAfterOverlay() {
     window.scrollTo(0, y);
     requestAnimationFrame(() => { document.body.style.minHeight = previous; });
   };
-  requestAnimationFrame(fix);
-  setTimeout(fix, 360);
+  requestAnimationFrame(() => fix(force));
+  setTimeout(() => fix(false), 360);
 }
 
 // Repara a tela sempre que o teclado do celular fecha (qualquer campo,
@@ -13425,6 +13565,7 @@ function bindKeyboardViewportRepair() {
   if (!("ontouchstart" in window) && !(navigator.maxTouchPoints > 0)) return;
   const editable = (el) => Boolean(el?.matches?.("input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]), textarea, select, [contenteditable='true']"));
   let pending = null;
+  document.addEventListener("focusin", (event) => { if (editable(event.target)) keyboardWasOpen = true; });
   document.addEventListener("focusout", (event) => {
     if (!editable(event.target)) return;
     clearTimeout(pending);
@@ -13445,6 +13586,42 @@ function bindKeyboardViewportRepair() {
       if (mutations.some((m) => m.target.hidden && m.target.matches?.(".modal-backdrop, .modal, .bn-detail-wrap, [role='dialog'], [aria-modal='true']"))) repairViewportAfterOverlay();
     }).observe(document.body, { attributes: true, attributeFilter: ["hidden"], subtree: true });
   }
+}
+
+// O iPhone encolhe a página quando o teclado abre: a barra de baixo (fixa)
+// ia parar em cima do teclado e tapava o conteúdo. Enquanto a pessoa digita,
+// ela e os botões flutuantes saem; voltam quando o teclado fecha.
+function bindTypingChrome() {
+  if (!("ontouchstart" in window) && !(navigator.maxTouchPoints > 0)) return;
+  const noKeyboard = "[type=checkbox],[type=radio],[type=range],[type=button],[type=submit],[type=file],[type=color],[type=date],[type=time],[type=month],[type=datetime-local],[readonly]";
+  const writes = (el) => Boolean(el?.matches?.("input, textarea, [contenteditable='true']") && !el.matches(noKeyboard));
+  const vv = window.visualViewport;
+  const height = () => vv?.height || window.innerHeight;
+  let full = height();
+  let width = window.innerWidth;
+  let opened = false;
+  let timer = null;
+  const set = (on) => { if (!on) opened = false; document.body.classList.toggle("pn-typing", on); };
+  const check = () => {
+    // Girou a tela: a altura cheia é outra.
+    full = window.innerWidth === width ? Math.max(full, height()) : height();
+    width = window.innerWidth;
+    if (full - height() > 120) {
+      if (writes(document.activeElement)) { opened = true; set(true); }
+    } else if (opened) set(false); // teclado fechado com o campo ainda em foco (Android)
+  };
+  document.addEventListener("focusin", (event) => {
+    if (!writes(event.target)) return;
+    clearTimeout(timer);
+    set(true);
+    // Teclado físico (ou que não abriu): a barra volta.
+    timer = setTimeout(() => { check(); if (!opened) set(false); }, 900);
+  });
+  document.addEventListener("focusout", () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (!writes(document.activeElement)) set(false); }, 120);
+  });
+  (vv || window).addEventListener("resize", check);
 }
 
 // Salvamento da nota aberta — como no app Notas do iPhone (23/11/2026):
@@ -13490,6 +13667,9 @@ function flushNoteDetailSave({ persist = "idle" } = {}) {
 function setNdLockedView(note) {
   const sealed = noteIsSealed(note);
   ndLockedView = sealed;
+  const findBtn = document.querySelector("#ndFindBtn");
+  if (findBtn) findBtn.hidden = sealed;
+  if (sealed) closeNdFind();
   document.querySelector("#noteDetailModal .bn-detail")?.classList.toggle("is-locked", sealed);
   const panel = document.querySelector("#ndLocked");
   if (panel) panel.hidden = !sealed;
@@ -13623,7 +13803,10 @@ function updateNdCount() {
   const el = document.querySelector("#ndCount");
   const body = document.querySelector("#ndBody");
   if (!el || !body) return;
-  const words = (body.innerText || "").trim().split(/\s+/).filter(Boolean).length;
+  const text = (body.innerText || "").trim();
+  // Apagou tudo: o navegador deixa um <br> e o convite "Escreva…" não voltava.
+  body.classList.toggle("is-empty", !text && !body.querySelector("li, a"));
+  const words = text.split(/\s+/).filter(Boolean).length;
   el.textContent = `${words} palavra${words === 1 ? "" : "s"}`;
 }
 
@@ -13762,6 +13945,266 @@ function ndPlaceCaretAt(body, offset) {
   sel.addRange(range);
 }
 
+// ── Abrir e voltar no celular: "Page side-by-side" (transitions.dev) ──
+// A nota entra pela direita enquanto a lista recua um pouco; voltar faz o
+// caminho inverso — o mesmo sentido do gesto de puxar da borda. Só transform
+// e opacity (sem blur na tela cheia), para não engasgar em aparelho simples.
+// Nota nova continua subindo: ela é criada, não estava na lista.
+const ND_PAGE_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+function ndPageSlides() { return !notesPanelMode() && window.matchMedia("(max-width: 760px)").matches; }
+// Toque duplo (ou apressado) no "Voltar" caía na barra de cima da tela de
+// trás, bem no logo, e ia parar no Início. Durante a troca ela não responde.
+let ndPageTurnedAt = -Infinity;
+document.addEventListener("click", (event) => {
+  if (!event.isTrusted || performance.now() - ndPageTurnedAt > 420) return;
+  if (!event.target.closest?.(".bd-topbar")) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}, true);
+function slideNotePage(direction) {
+  ndPageTurnedAt = performance.now();
+  const modal = document.querySelector("#noteDetailModal");
+  const sheet = modal.querySelector(".bn-detail");
+  const list = document.querySelector("#notesList");
+  const entering = direction === "in";
+  const away = [{ transform: "translateX(100%)" }, { transform: "none" }];
+  const behind = [{ opacity: 1, transform: "none" }, { opacity: 0.55, transform: "translateX(-24px)" }];
+  const timing = { duration: entering ? 360 : 280, easing: ND_PAGE_EASE, fill: "both" };
+  modal.getAnimations({ subtree: true }).filter((anim) => anim.id === "nd-page").forEach((anim) => anim.cancel());
+  modal.classList.add("pn-nd-paging");
+  const page = sheet.animate(entering ? away : [...away].reverse(), timing);
+  page.id = "nd-page";
+  const under = list?.animate?.(entering ? behind : [...behind].reverse(), timing);
+  const turn = (slideNotePage.turn = (slideNotePage.turn || 0) + 1);
+  const done = () => { under?.cancel(); if (turn === slideNotePage.turn) modal.classList.remove("pn-nd-paging"); };
+  page.finished.then(() => { if (entering) page.cancel(); done(); }, done);
+  return page;
+}
+
+// ── Desfazer/refazer da nota aberta ──────────────────────────────
+// O desfazer do navegador se perde a cada botão da barra (eles mexem direto
+// no texto) e não existe à vista no celular. Aqui a nota inteira (título,
+// texto e checklist) tem um histórico próprio, que continua valendo ao
+// fechar e reabrir a nota enquanto o app estiver aberto. Fica só na memória;
+// o de nota trancada é descartado ao fechar.
+const ndHistories = new Map();
+const ND_HISTORY_NOTES = 12;
+let ndHistoryApplying = false;
+// Caminho do cursor (índices dos filhos): acerta também em linha vazia, onde
+// contar caracteres não basta.
+function ndCaretPath(body) {
+  const range = noteSelectionIn(body);
+  if (!range) return null;
+  const path = [];
+  for (let node = range.endContainer; node !== body; node = node.parentNode) path.unshift([...node.parentNode.childNodes].indexOf(node));
+  return { path, offset: range.endOffset, chars: ndCaretOffset(body) };
+}
+function ndRestoreCaret(body, caret) {
+  let node = body;
+  for (const step of caret?.path || []) node = node?.childNodes[step];
+  const size = node ? (node.nodeType === Node.TEXT_NODE ? node.length : node.childNodes.length) : -1;
+  if (caret && caret.offset <= size) window.getSelection().collapse(node, caret.offset);
+  else ndPlaceCaretAt(body, caret?.chars ?? Infinity);
+}
+// Checklist em texto, para comparar: ordem fixa dos campos (a nuvem devolve
+// em outra ordem) e sem o item que está em branco na tela — ele sai da lista
+// quando a pessoa deixa o campo.
+function ndChecklistKey(note, { live = false } = {}) {
+  const blank = live
+    ? new Set([...document.querySelectorAll("#ndChecklistItems [data-nd-check-text]")].filter((el) => !el.value.trim()).map((el) => Number(el.dataset.ndCheckText)))
+    : null;
+  return JSON.stringify((note?.checklist || []).filter((_, index) => !blank?.has(index)).map((item) => (
+    item && typeof item === "object" ? Object.fromEntries(Object.keys(item).sort().map((key) => [key, item[key]])) : item)));
+}
+function ndSnapshot() {
+  const body = document.querySelector("#ndBody");
+  const note = state.notes.find((n) => n.id === ndCurrentNoteId);
+  return {
+    title: document.querySelector("#ndTitle").value,
+    html: body.innerHTML,
+    text: body.textContent,
+    checklist: ndChecklistKey(note, { live: true }),
+    caret: ndCaretPath(body),
+  };
+}
+function updateNdHistoryButtons() {
+  const history = ndHistories.get(ndCurrentNoteId);
+  const undo = document.querySelector("#ndUndoBtn");
+  const redo = document.querySelector("#ndRedoBtn");
+  if (undo) undo.disabled = !history?.canUndo;
+  if (redo) redo.disabled = !history?.canRedo;
+}
+function ndRecordHistory(options) {
+  if (!ndCurrentNoteId || ndLockedView || ndHistoryApplying) return;
+  ndHistories.get(ndCurrentNoteId)?.record(ndSnapshot(), Date.now(), options);
+  updateNdHistoryButtons();
+}
+// Colar e inserir link disparam "input" no meio do caminho, antes da limpeza:
+// o histórico só vê o resultado final, como um passo único.
+function ndAsOneStep(change) {
+  ndHistoryApplying = true;
+  try { change(); } finally { ndHistoryApplying = false; }
+  ndRecordHistory({ own: true });
+}
+function ndStartHistory(note) {
+  if (noteIsSealed(note)) {
+    ndHistories.delete(note.id);
+  } else {
+    const kept = ndHistories.get(note.id);
+    ndHistories.delete(note.id); // volta para o fim: a mais recente
+    if (kept) {
+      // Salvar limpa o HTML e dá título a quem não tem: não são mudanças da
+      // pessoa, então não viram um passo.
+      const now = ndSnapshot();
+      const last = kept.current;
+      if (sanitizeNoteHtml(last.html) === now.html || (!last.text.trim() && !now.text.trim())) kept.rebase({ html: now.html, text: now.text });
+      if (!last.title.trim() || last.title.trim() === now.title.trim()) kept.rebase({ title: now.title });
+      kept.record(now);
+    }
+    ndHistories.set(note.id, kept || createNoteHistory(ndSnapshot()));
+    while (ndHistories.size > ND_HISTORY_NOTES) ndHistories.delete(ndHistories.keys().next().value);
+  }
+  updateNdHistoryButtons();
+}
+// Redesenha o checklist aberto sem tirar o cursor (nem o teclado) de quem
+// está escrevendo nele.
+function ndRedrawChecklist(note) {
+  const list = document.querySelector("#ndChecklistItems");
+  const field = list?.contains(document.activeElement) ? document.activeElement.closest("[data-nd-check-text]") : null;
+  const wasApplying = ndHistoryApplying;
+  ndHistoryApplying = true; // o campo antigo some: não é "sair do item"
+  try {
+    renderNoteDetailChecklist(note);
+    if (!field) return;
+    const fields = [...list.querySelectorAll("[data-nd-check-text]")];
+    const next = fields[Math.min(Number(field.dataset.ndCheckText), fields.length - 1)];
+    if (!next) { document.querySelector("#ndChecklistAddInput")?.focus({ preventScroll: true }); return; }
+    next.focus({ preventScroll: true });
+    next.setSelectionRange(next.value.length, next.value.length);
+  } finally { ndHistoryApplying = wasApplying; }
+}
+// Chegou uma versão da nuvem com a nota aberta. O texto em edição não é
+// tocado; o checklist, que vive no estado, aparece já atualizado.
+function ndFollowRemoteChecklist(noteId, before) {
+  if (!noteId || noteId !== ndCurrentNoteId || ndLockedView) return;
+  const note = state.notes.find((n) => n.id === noteId);
+  const checklist = ndChecklistKey(note);
+  if (!note || checklist === before) return;
+  ndHistories.get(noteId)?.adoptChecklist(checklist);
+  ndRedrawChecklist(note);
+  updateNdHistoryButtons();
+}
+function ndForgetLockedHistory(noteId) {
+  if (state.notes.find((n) => n.id === noteId)?.locked) ndHistories.delete(noteId);
+}
+
+// Colar: fica o que a nota sabe guardar (negrito, listas, links…). Títulos,
+// tabelas e código de sites viram linhas normais, sem largura nem tamanho
+// próprios — antes eles passavam da borda da tela.
+function notePasteHtml(html) {
+  const template = document.createElement("template");
+  template.innerHTML = String(html || "");
+  const root = template.content;
+  root.querySelectorAll("script, style, meta, title, link, img, svg, picture, video, audio, iframe, object, button, input, select, textarea, template").forEach((el) => el.remove());
+  root.querySelectorAll("pre").forEach((el) => {
+    el.innerHTML = escapeHtml(el.textContent).replace(/\n/g, "<br>");
+  });
+  root.querySelectorAll("td, th").forEach((el) => el.append(" "));
+  // De dentro para fora, para nada sumir quando um bloco contém outro.
+  [...root.querySelectorAll("*")].reverse().forEach((el) => {
+    const tag = el.tagName;
+    if (/^(B|STRONG|I|EM|U|UL|OL|LI|A|BR|DIV|SPAN|MARK|P|FONT|S|STRIKE)$/.test(tag)) return;
+    const block = /^(H[1-6]|TR|PRE|BLOCKQUOTE|SECTION|ARTICLE|HEADER|FOOTER|MAIN|ASIDE|NAV|FIGURE|FIGCAPTION|DT|DD|ADDRESS)$/.test(tag);
+    if (!block) { el.replaceWith(...el.childNodes); return; }
+    const line = document.createElement("div");
+    let target = line;
+    if (/^H[1-6]$/.test(tag)) { target = document.createElement("b"); line.appendChild(target); }
+    target.append(...el.childNodes);
+    el.replaceWith(line);
+  });
+  return sanitizeNoteHtml(template.innerHTML);
+}
+
+// ── Buscar na nota (texto e checklist) ──────────────────────────────
+// O destaque é pintado pelo navegador (CSS Highlight), sem tocar no HTML da
+// nota: nada da busca pode ser salvo junto. Em navegador antigo, sem esse
+// recurso, a busca conta e leva até o trecho, só não pinta.
+let ndFindHits = [];
+let ndFindAt = -1;
+function collectNdFind(query) {
+  const items = [...document.querySelectorAll("#ndChecklistItems [data-nd-check-text]")]
+    .filter((field) => findSpans(field.value, query).length)
+    .map((field) => ({ tab: "check", item: field.dataset.ndCheckText }));
+  return [...findRanges(document.querySelector("#ndBody"), query).map((range) => ({ tab: "text", range })), ...items];
+}
+function paintNdFind({ scroll = true } = {}) {
+  const hit = ndFindHits[ndFindAt];
+  if (hit && scroll && hit.tab !== ndTab) setNdTab(hit.tab);
+  if (window.CSS?.highlights && typeof Highlight === "function") {
+    CSS.highlights.set("nd-find", new Highlight(...ndFindHits.filter((h) => h.range && h !== hit).map((h) => h.range)));
+    CSS.highlights.set("nd-find-on", new Highlight(...(hit?.range ? [hit.range] : [])));
+  }
+  const rows = new Set(ndFindHits.map((h) => h.item));
+  document.querySelectorAll("#ndChecklistItems .bn-check-row").forEach((row) => {
+    row.classList.toggle("is-found", rows.has(row.dataset.checkIndex));
+    row.classList.toggle("is-found-on", hit?.item === row.dataset.checkIndex);
+  });
+  const query = document.querySelector("#ndFindInput").value.trim();
+  document.querySelector("#ndFindCount").textContent = hit ? `${ndFindAt + 1} de ${ndFindHits.length}` : query ? "Nada encontrado" : "";
+  document.querySelectorAll("#ndFind [data-find-step]").forEach((button) => { button.disabled = ndFindHits.length < 2; });
+  const scroller = document.querySelector("#noteDetailModal .bn-detail-scroll");
+  const target = hit?.range || (hit && document.querySelector(`#ndChecklistItems [data-check-index="${hit.item}"]`));
+  if (!target || !scroll || !scroller) return;
+  const box = scroller.getBoundingClientRect();
+  const at = target.getBoundingClientRect();
+  if (at.top < box.top + 8 || at.bottom > box.bottom - 8) scroller.scrollTop += at.top - box.top - box.height / 3;
+}
+function runNdFind({ keep = false } = {}) {
+  ndFindHits = collectNdFind(document.querySelector("#ndFindInput").value);
+  const here = ndFindHits.findIndex((hit) => hit.tab === ndTab);
+  ndFindAt = keep ? Math.min(Math.max(ndFindAt, 0), ndFindHits.length - 1) : ndFindHits.length ? Math.max(here, 0) : -1;
+  paintNdFind({ scroll: !keep });
+}
+function stepNdFind(step) {
+  if (!ndFindHits.length) return;
+  ndFindAt = (ndFindAt + step + ndFindHits.length) % ndFindHits.length;
+  paintNdFind();
+}
+function closeNdFind() {
+  const bar = document.querySelector("#ndFind");
+  if (!bar || bar.hidden) return;
+  bar.hidden = true;
+  document.querySelector("#ndFindInput").value = "";
+  ndFindHits = [];
+  ndFindAt = -1;
+  paintNdFind({ scroll: false });
+}
+function bindNdFind() {
+  const bar = document.querySelector("#ndFind");
+  const input = document.querySelector("#ndFindInput");
+  document.querySelector("#ndFindBtn").addEventListener("click", () => {
+    if (ndLockedView) return;
+    bar.hidden = false;
+    input.focus({ preventScroll: true }); // no mesmo toque: o iPhone só assim abre o teclado
+  });
+  input.addEventListener("input", () => runNdFind());
+  bar.addEventListener("submit", (event) => { event.preventDefault(); stepNdFind(1); });
+  // As setas não tiram o foco do campo (o teclado não pisca).
+  bar.addEventListener("pointerdown", (event) => { if (event.target.closest("[data-find-step]")) event.preventDefault(); });
+  bar.addEventListener("click", (event) => {
+    const step = event.target.closest("[data-find-step]");
+    if (step) stepNdFind(Number(step.dataset.findStep));
+    if (event.target.closest("[data-find-close]")) closeNdFind();
+  });
+  bar.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.shiftKey) { event.preventDefault(); stepNdFind(-1); }
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeNdFind(); }
+  });
+  // Editou com a busca aberta: refaz a contagem sem sair do lugar.
+  const again = debounce(() => { if (!bar.hidden) runNdFind({ keep: true }); }, 200);
+  document.querySelector("#noteDetailModal").addEventListener("input", (event) => { if (event.target !== input && !bar.hidden) again(); });
+}
+
 function openNoteDetail(id) {
   const note = state.notes.find((item) => item.id === id);
   if (!note) return;
@@ -13771,15 +14214,22 @@ function openNoteDetail(id) {
     const flushed = flushNoteDetailSave();
     const draftResult = finalizeNoteDraft(savedId);
     // A nota anterior foi salva agora: atualiza o cartão dela na lista.
+    ndForgetLockedHistory(savedId);
     if (flushed || draftResult) setTimeout(() => { renderNotes(); if (draftResult !== "discarded") flashNoteCard(savedId); }, 0);
   }
   const switching = Boolean(ndCurrentNoteId);
+  // Computador: a nota entra do lado em que está na lista (de baixo = da
+  // direita, de cima = da esquerda).
+  const listOrder = [...document.querySelectorAll("#notesList .bn-card")].map((card) => card.dataset.noteId);
+  const fromX = switching && listOrder.indexOf(id) < listOrder.indexOf(ndCurrentNoteId) ? -8 : 8;
   ndCurrentNoteId = id;
   ndChecklistAdding = false;
   setNdLockedView(note);
   document.querySelector("#ndMenu")?.setAttribute("hidden", "");
   document.querySelector("#ndMenuBtn")?.setAttribute("aria-expanded", "false");
   setNdPanel(null);
+  closeNdFind();
+  renderPinButton(note);
   resetNdToolbarState();
   ndSavedAt = note.updatedAt ? new Date(note.updatedAt) : null;
 
@@ -13798,6 +14248,7 @@ function openNoteDetail(id) {
   const onlyList = (note.checklist || []).length > 0 && !noteHtmlToPlainText(body.innerHTML).trim();
   setNdTab(onlyList ? "check" : "text", { animate: false });
   requestAnimationFrame(moveNdTabInk);
+  ndStartHistory(note);
 
   renderNoteDetailMeta(note);
   setNdStatus(note.draft ? "new" : "saved");
@@ -13812,17 +14263,23 @@ function openNoteDetail(id) {
   if (favLabel) favLabel.textContent = note.favorite ? "Remover dos favoritos" : "Favoritar";
 
   const modal = document.querySelector("#noteDetailModal");
-  const wasHidden = modal.hidden;
+  // Tocou em outra nota enquanto a anterior ainda saía: vale como fechada, e
+  // a saída é interrompida (senão levava a nota nova junto).
+  const leaving = modal.classList.contains("is-leaving");
+  const wasHidden = modal.hidden || leaving;
   modal.hidden = false;
   modal.classList.remove("is-leaving");
+  if (leaving) modal.querySelector(".bn-detail")?.getAnimations?.().forEach((anim) => anim.cancel());
   ndRestorePosition(id);
   const emptyPanel = document.querySelector("#noteDetailEmpty");
   if (emptyPanel) emptyPanel.hidden = true;
   document.querySelectorAll("#notesList .bn-card").forEach((card) => card.classList.toggle("is-selected", notesPanelMode() && card.dataset.noteId === id));
   const sheet = modal.querySelector(".bn-detail");
   if (!prefersReducedMotion() && sheet?.animate) {
-    if (notesPanelMode()) {
-      if ((switching || wasHidden) && !notesEnteringView) sheet.querySelectorAll(":scope > .bn-nd-hero, .bn-detail-scroll").forEach((part) => part.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.9,.3,1)" }));
+    if (wasHidden && !note.draft && ndPageSlides()) {
+      slideNotePage("in");
+    } else if (notesPanelMode()) {
+      if ((switching || wasHidden) && !notesEnteringView) sheet.querySelectorAll(":scope > .bn-nd-hero, .bn-detail-scroll").forEach((part) => part.animate([{ opacity: 0, transform: `translateX(${fromX}px)`, filter: "blur(3px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }], { duration: 250, easing: ND_PAGE_EASE }));
     } else if (wasHidden) {
       sheet.animate([{ opacity: 0, transform: "translateY(28px)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: "cubic-bezier(.2,.9,.25,1)" });
     }
@@ -13865,6 +14322,26 @@ function renderNoteDetailChecklist(note) {
   }).join("");
   updateNoteDetailChecklistProgress(note); // depois do HTML: preenche os rótulos dos grupos
   requestAnimationFrame(() => list.querySelectorAll(".bn-check-text").forEach(autosizeCheckText));
+  watchCheckTextWidths(list);
+}
+
+// A altura de cada item depende da largura dele: barra de rolagem que
+// aparece, tablet girado ou número "10×" estreitam o campo e a última linha
+// ficava cortada.
+const checkTextWidths = new WeakMap();
+const checkTextObserver = "ResizeObserver" in window ? new ResizeObserver((entries) => {
+  const changed = entries.map((entry) => entry.target).filter((el) => {
+    const width = el.getBoundingClientRect().width; // com fração: o Safari quebra a linha por ela
+    if (!width || checkTextWidths.get(el) === width) return false;
+    checkTextWidths.set(el, width);
+    return true;
+  });
+  if (changed.length) requestAnimationFrame(() => changed.forEach(autosizeCheckText));
+}) : null;
+function watchCheckTextWidths(list) {
+  if (!checkTextObserver) return;
+  checkTextObserver.disconnect();
+  list.querySelectorAll(".bn-check-text").forEach((el) => checkTextObserver.observe(el));
 }
 
 function updateNoteDetailChecklistProgress(note) {
@@ -13918,6 +14395,7 @@ function toggleNoteChecklistItem(noteId, index) {
 // toques (marcar vários itens seguidos não redesenha a tela a cada um).
 let notesListRefreshTimer = 0;
 function scheduleNotesListRefresh() {
+  ndRecordHistory(); // todo ajuste do checklist passa por aqui
   clearTimeout(notesListRefreshTimer);
   notesListRefreshTimer = setTimeout(() => renderNotes(), 260);
 }
@@ -13938,7 +14416,9 @@ function closeNoteDetailUI() {
   const animateOut = modal && !modal.hidden && !modal.dataset.swipedOut && !notesPanelMode() && !prefersReducedMotion() && sheet?.animate;
   if (animateOut) {
     modal.classList.add("is-leaving");
-    const anim = sheet.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(24px)" }], { duration: 200, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" });
+    const anim = ndPageSlides()
+      ? slideNotePage("out")
+      : sheet.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(24px)" }], { duration: 200, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" });
     const hide = () => { if (modal.classList.contains("is-leaving")) { modal.hidden = true; modal.classList.remove("is-leaving"); } anim.cancel(); };
     anim.finished.then(hide, hide);
   } else if (modal) {
@@ -13946,7 +14426,9 @@ function closeNoteDetailUI() {
   }
   unlockBackgroundScroll();
   ndRememberPosition(ndCurrentNoteId);
+  ndForgetLockedHistory(ndCurrentNoteId);
   ndCurrentNoteId = null;
+  closeNdFind();
   setNdLockedView(null);
   const emptyPanel = document.querySelector("#noteDetailEmpty");
   if (emptyPanel) emptyPanel.hidden = false;
@@ -13992,7 +14474,7 @@ function saveNoteDetail() {
       changed = true;
       document.querySelector("#noteDetailModal .bn-detail")?.classList.remove("is-new");
       const note = state.notes.find((n) => n.id === draftId);
-      if (note) { document.querySelector("#ndTitle").value = note.title; renderNoteDetailMeta(note); }
+      if (note) { document.querySelector("#ndTitle").value = note.title; ndHistories.get(draftId)?.rebase({ title: note.title }); renderNoteDetailMeta(note); }
       notePersistQueued = false;
       saveState();
       showToast("Nota criada");
@@ -14211,6 +14693,7 @@ function bindNoteDetail() {
     ndAwaitingSync = false;
     ndDirty = true;
     setNdStatus("editing"); // retorna na hora se já estiver "Não salvo"
+    ndRecordHistory();
   };
   const onNdInput = () => { updateNdCount(); markNdDirty(); };
   body.addEventListener("input", () => { notePending = null; });
@@ -14251,6 +14734,9 @@ function bindNoteDetail() {
     if (!(await confirmDelete("a nota", note?.title && note.title !== "Sem título" ? note.title : ""))) return;
     closeNoteDetailThen(() => deleteNoteForGood(id));
   });
+
+  document.querySelector("#ndPinBtn").addEventListener("click", () => { if (ndCurrentNoteId) togglePinned(ndCurrentNoteId); });
+  bindNdFind();
 
   document.querySelector("#ndFavBtn").addEventListener("click", () => {
     if (!ndCurrentNoteId) return;
@@ -14320,8 +14806,10 @@ function bindNoteDetail() {
       actionLabel: "Desfazer",
       onAction: () => {
         const current = state.notes.find((n) => n.id === note.id);
-        if (!current) return;
+        if (!current || noteIsSealed(current)) return; // trancou nesse meio tempo: nada em aberto
         const list = [...(current.checklist || [])];
+        // Já voltou pela seta "Desfazer": não duplica.
+        if (removed?.id ? list.some((item) => item?.id === removed.id) : list[index] === removed) return;
         list.splice(Math.min(index, list.length), 0, removed);
         current.checklist = list;
         current.updatedAt = new Date().toISOString();
@@ -14382,8 +14870,16 @@ function bindNoteDetail() {
       actionLabel: "Desfazer",
       onAction: () => {
         const current = state.notes.find((n) => n.id === note.id);
-        if (!current) return;
-        current.checklist = before;
+        if (!current || noteIsSealed(current)) return;
+        // Só devolve os itens que o Limpar tirou: o que foi acrescentado ou
+        // editado depois fica como está.
+        const list = [...(current.checklist || [])];
+        before.forEach((item, index) => {
+          if (!noteChecklistItemDone(item)) return;
+          if (item?.id ? list.some((other) => other?.id === item.id) : list.includes(item)) return;
+          list.splice(Math.min(index, list.length), 0, item);
+        });
+        current.checklist = list;
         current.updatedAt = new Date().toISOString();
         if (ndCurrentNoteId === current.id) renderNoteDetailChecklist(current);
         queueNotePersist();
@@ -14399,7 +14895,7 @@ function bindNoteDetail() {
     if (/\n/.test(input.value)) input.value = input.value.replace(/\n+/g, " ");
     autosizeCheckText(input);
     const text = input.value.trim();
-    if (!text) return; // vazio: decide ao sair do campo
+    if (!text) { ndRecordHistory(); return; } // vazio: decide ao sair do campo
     const current = note.checklist[index];
     note.checklist[index] = noteChecklistItemWith(current, { text });
     note.updatedAt = new Date().toISOString();
@@ -14412,6 +14908,7 @@ function bindNoteDetail() {
     if (event.key === "Escape") { event.preventDefault(); input.blur(); }
   });
   checklistList?.addEventListener("focusout", (event) => {
+    if (ndHistoryApplying) return;
     const input = event.target.closest("[data-nd-check-text]");
     const note = state.notes.find((n) => n.id === ndCurrentNoteId);
     if (!input || !note) return;
@@ -14452,6 +14949,99 @@ function bindNoteDetail() {
     if (document.activeElement !== body && !noteSelectionIn(body)) resetNdToolbarState();
   }, 0));
 
+  // ── Desfazer e refazer ──
+  const travelHistory = (direction) => {
+    if (!ndCurrentNoteId || ndLockedView) return;
+    const history = ndHistories.get(ndCurrentNoteId);
+    const note = state.notes.find((n) => n.id === ndCurrentNoteId);
+    if (!history || !note) return;
+    const writing = document.activeElement === body || Boolean(body.closest(".bn-detail.is-writing"));
+    noteCommitComposition(body); // Android: fecha a palavra em digitação antes
+    ndRecordHistory();
+    const before = history.current;
+    const step = direction === "undo" ? history.undo() : history.redo();
+    if (!step) { updateNdHistoryButtons(); return; }
+    ndHistoryApplying = true;
+    try {
+      const titleInput = document.querySelector("#ndTitle");
+      if (titleInput.value !== step.title) titleInput.value = step.title;
+      if (before.html !== step.html) {
+        body.innerHTML = sanitizeNoteHtml(step.html);
+        notePending = null;
+        ndSavedRange = null;
+        if (writing) {
+          if (document.activeElement !== body) body.focus({ preventScroll: true });
+          ndRestoreCaret(body, step.caret);
+          saveNdSelection();
+        }
+      }
+      if (before.checklist !== step.checklist) {
+        note.checklist = JSON.parse(step.checklist);
+        note.updatedAt = new Date().toISOString();
+        ndRedrawChecklist(note);
+        queueNotePersist();
+        scheduleNotesListRefresh();
+      }
+      // A tela mostra o HTML limpo: o passo fica igual a ela, senão o próximo
+      // toque acharia uma "mudança" e não andaria mais.
+      history.rebase({ title: titleInput.value, html: body.innerHTML, text: body.textContent, checklist: ndChecklistKey(note) });
+      // Mostra a aba onde a mudança aconteceu.
+      if (before.html !== step.html) { if (ndTab !== "text") setNdTab("text"); }
+      else if (before.checklist !== step.checklist && ndTab !== "check") setNdTab("check");
+      updateNdCount();
+      markNdDirty();
+    } finally {
+      ndHistoryApplying = false;
+    }
+    updateNdHistoryButtons();
+    updateNdToolbarState();
+  };
+  const historyButtons = document.querySelector("#ndHistory");
+  historyButtons?.addEventListener("mousedown", (event) => event.preventDefault()); // não fecha o teclado
+  historyButtons?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-nd-history]");
+    if (button) travelHistory(button.dataset.ndHistory);
+  });
+  // Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z e Ctrl+Y. Os campos "Adicionar item" e
+  // "Link" ainda não fazem parte da nota: neles vale o do navegador.
+  const outsideHistory = (el) => Boolean(el?.closest?.("#ndChecklistAddForm, #ndLinkForm, #ndFind"));
+  modal.addEventListener("keydown", (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || outsideHistory(event.target)) return;
+    const key = event.key.toLowerCase();
+    if (key !== "z" && !(key === "y" && event.ctrlKey)) return;
+    event.preventDefault();
+    travelHistory(key === "y" || event.shiftKey ? "redo" : "undo");
+  });
+  // Gesto do sistema (balançar o iPhone, três dedos, menu Editar).
+  modal.addEventListener("beforeinput", (event) => {
+    if (!/^history(Undo|Redo)$/.test(event.inputType) || outsideHistory(event.target)) return;
+    event.preventDefault();
+    travelHistory(event.inputType === "historyUndo" ? "undo" : "redo");
+  });
+
+  // ── Colar ──
+  body.addEventListener("paste", (event) => {
+    const data = event.clipboardData;
+    if (!data) return;
+    event.preventDefault();
+    const text = data.getData("text/plain") || "";
+    const html = data.getData("text/html") || "";
+    if (!text && !html) {
+      if (data.files?.length) showToast("A nota guarda só texto. A imagem não foi colada.");
+      return;
+    }
+    const LIMIT = 50000;
+    const clean = html && text.length <= LIMIT ? notePasteHtml(html) : "";
+    ndAsOneStep(() => {
+      if (clean && noteHtmlToPlainText(clean)) document.execCommand("insertHTML", false, clean);
+      else document.execCommand("insertText", false, text.slice(0, LIMIT));
+      scrubNoteEditorStyles(body);
+    });
+    if (text.length > LIMIT) showToast("Texto muito longo: colei só os primeiros 50 mil caracteres.");
+    updateNdCount();
+    markNdDirty();
+  });
+
   const toolbar = document.querySelector("#noteDetailToolbar");
   toolbar.addEventListener("mousedown", (e) => {
     if (e.target.closest("[data-nd-color], [data-nd-cmd]")) e.preventDefault();
@@ -14488,7 +15078,7 @@ function bindNoteDetail() {
         showToast("Formatação removida", {
           actionLabel: "Desfazer",
           onAction: () => {
-            if (ndCurrentNoteId !== noteId) return;
+            if (ndCurrentNoteId !== noteId || ndLockedView) return;
             body.innerHTML = sanitizeNoteHtml(beforeHtml);
             markNdDirty();
             updateNdCount();
@@ -14533,10 +15123,12 @@ function bindNoteDetail() {
     noteCommitComposition(body);
     noteRestoreEditorSelection(body, ndSavedRange);
     const sel = window.getSelection();
-    if (sel && sel.rangeCount && !sel.getRangeAt(0).collapsed) document.execCommand("createLink", false, url);
-    else document.execCommand("insertHTML", false, `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>&nbsp;`);
+    ndAsOneStep(() => {
+      if (sel && sel.rangeCount && !sel.getRangeAt(0).collapsed) document.execCommand("createLink", false, url);
+      else document.execCommand("insertHTML", false, `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>&nbsp;`);
+      scrubNoteEditorStyles(body);
+    });
     setNdPanel(null);
-    scrubNoteEditorStyles(body);
     markNdDirty();
   });
 
@@ -15156,7 +15748,16 @@ function renderAchievements() {
 
 function renderList(selector, items, renderer, emptyText, emptyClass = "empty-state") {
   const element = document.querySelector(selector);
-  element.innerHTML = items.length ? items.map(renderer).join("") : `<div class="${emptyClass}">${emptyText}</div>`;
+  setHtmlIfChanged(element, items.length ? items.map(renderer).join("") : `<div class="${emptyClass}">${emptyText}</div>`);
+}
+
+// Conteúdo igual ao que já está na tela: não troca nada. Refazer os cartões
+// idênticos (o servidor confirmando a nota salva) cortava o destaque no meio.
+const lastHtml = new WeakMap();
+function setHtmlIfChanged(element, html) {
+  if (lastHtml.get(element) === html) return;
+  lastHtml.set(element, html);
+  element.innerHTML = html;
 }
 
 // Formata uma data (string "YYYY-MM-DD", Date já pronto, ou qualquer
@@ -16313,7 +16914,7 @@ function editFinance(id) {
 async function deleteFinance(id) {
   const entry = state.finances.find((f) => f.id === id);
   if (!entry || !requireFinanceWorkspaceEdit(entry.workspaceId || "personal")) return false;
-  if (!(await confirmDelete("o lançamento", entry.description || finCatName(entry.category), `${formatCurrency(entry.amount)} · ${formatDate(entry.date)}. Essa ação não pode ser desfeita.`))) return false;
+  if (!(await confirmDelete("o lançamento", entry.description || finCatName(entry.category), `${formatCurrency(entry.amount)} · ${formatDate(entry.date).replace(/\.$/, "")}. Essa ação não pode ser desfeita.`))) return false;
   await pnRemoveSmooth(`[data-fin-id="${CSS.escape(id)}"]`, () => {
     state.finances = state.finances.filter((f) => f.id !== id);
     saveState();
@@ -17777,9 +18378,23 @@ function syncCategoryTrigger() {
 // Enquanto a pessoa preenche uma despesa, mostra o efeito no limite da
 // categoria ANTES de salvar: em quanto fica, quanto sobra (e por dia) ou
 // quanto passa. Sem limite na categoria, oferece criar um.
+// Dedo no "Registrar": sair do campo sugere a categoria e muda a altura deste
+// aviso; o botão saía de baixo do toque e nada era salvo. Espera soltar.
+let expensePressing = false;
+document.addEventListener("pointerdown", (event) => {
+  if (!event.target.closest?.('#expenseForm button[type="submit"]')) return;
+  expensePressing = true;
+  const release = () => {
+    document.removeEventListener("pointerup", release, true);
+    document.removeEventListener("pointercancel", release, true);
+    window.setTimeout(() => { expensePressing = false; updateExpenseImpact(); }, 250);
+  };
+  document.addEventListener("pointerup", release, true);
+  document.addEventListener("pointercancel", release, true);
+}, true);
 function updateExpenseImpact() {
   const box = document.querySelector("#expenseImpact");
-  if (!box) return;
+  if (!box || expensePressing) return;
   const type = valueOf("#expenseType") || "despesa";
   const amount = parseMoneyInput(valueOf("#expenseAmount"));
   const categoryId = valueOf("#expenseCategory");
@@ -19664,9 +20279,7 @@ function attachSheetDrag(wrap, onClose) {
 
 // "4.550" digitado sem vírgula é milhar (não 4,55).
 function finParseLimit(text) {
-  const raw = String(text || "").trim().replace(/\s|R\$/g, "");
-  if (/^\d{1,3}(\.\d{3})+$/.test(raw)) return Number(raw.replace(/\./g, ""));
-  return parseMoneyInput(raw) || 0;
+  return parseMoneyInput(text) || 0;
 }
 
 function finFormatLimit(value) {
@@ -19923,7 +20536,7 @@ function saveFinSavings(event) {
   if (flagFields([
     ["#savingsName", name.length < 2 ? "Dê um nome à meta (pelo menos 2 letras)." : ""],
     ["#savingsTarget", target > 0 ? "" : "Informe o valor da meta (maior que zero)."],
-    ["#savingsSaved", saved < 0 ? "O valor guardado não pode ser negativo." : ""],
+    ["#savingsSaved", valueOf("#savingsSaved") && !(pnParseMoney(valueOf("#savingsSaved")) >= 0) ? "Use só números, sem sinal de menos (ex.: 300,00)." : ""],
   ])) return;
   state.savingsGoals ||= [];
   const now = new Date().toISOString();

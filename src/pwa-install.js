@@ -154,7 +154,13 @@
         background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb,var(--pa-t90) 22%,#0000), transparent 55%), linear-gradient(180deg, rgba(30,34,56,.94), rgba(14,17,31,.96));
         box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 24px 60px -18px rgba(5,8,20,.75); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
         opacity: 0; transform: translate(-50%, 16px) scale(.97); filter: blur(2px); transition: opacity 250ms var(--ease), transform 250ms var(--ease), filter 250ms var(--ease); }
-      .pwa-banner.is-open { opacity: 1; transform: translate(-50%, 0) scale(1); filter: none; transition-duration: 350ms; }
+      .pwa-banner.is-open { opacity: 1; transform: translate(-50%, 0) scale(1); filter: none; transition: opacity 350ms var(--ease) .8s, transform 350ms var(--ease) .8s, filter 350ms var(--ease) .8s, visibility 0s .8s; }
+      /* Escrevendo, em Notas, na conversa ou com uma folha/menu aberto: sai do
+         caminho na hora e só volta depois de um respiro (.8s acima): voltando
+         no mesmo instante, ele caía embaixo do dedo de quem tocava em Salvar. */
+      body[data-active-view="notes"] .pwa-banner, body.bd-chat-convo .pwa-banner { visibility: hidden; opacity: 0; pointer-events: none; transition: none; }
+      body:has(.modal-backdrop:not([hidden]), .pt-sheet-backdrop, .pn-fab-layer, [aria-modal="true"]:not([hidden], [hidden] *), .bd-chat.is-convo) .pwa-banner,
+      body:has(:is(input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable=true]):focus) .pwa-banner { visibility: hidden; opacity: 0; pointer-events: none; transition: none; }
       .pwa-app-ico { position: relative; flex: none; width: 48px; height: 48px; border-radius: 14px; overflow: hidden; box-shadow: 0 8px 20px -8px color-mix(in srgb,var(--pa-t90) 90%,#0000), 0 0 0 1px rgba(255,255,255,.12) inset; }
       .pwa-app-ico img { width: 100%; height: 100%; display: block; object-fit: cover; }
       .pwa-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
@@ -251,7 +257,9 @@
   // tela de confirmar e-mail: o banner cobria o botão "Próximo" de quem
   // acabou de criar a conta. Espera essas telas saírem e aparece depois.
   const blockingScreenOpen = () => document.body.classList.contains("bdo-open")
-    || Boolean(document.getElementById("appLoadingOverlay") || document.getElementById("verifyEmailGate"));
+    || Boolean(document.getElementById("appLoadingOverlay") || document.getElementById("verifyEmailGate"))
+    // Em Notas ele cobria a barra de formatação e o "Criar nota".
+    || document.body.dataset.activeView === "notes";
   let waitingForFreeScreen = false;
   function whenScreenFree(fn) {
     if (waitingForFreeScreen) return;
@@ -262,7 +270,7 @@
       waitingForFreeScreen = false;
       setTimeout(fn, 1500);
     });
-    observer.observe(document.body, { attributes: true, attributeFilter: ["class"], childList: true });
+    observer.observe(document.body, { attributes: true, attributeFilter: ["class", "data-active-view"], childList: true });
   }
 
   function maybeShowDismissableBanner(platform) {

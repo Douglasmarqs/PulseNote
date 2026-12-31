@@ -8,6 +8,9 @@ name: PulseNote — lembretes periódicos
 on:
   workflow_dispatch: {}
 
+# Só chama o site: não precisa de acesso nenhum ao repositório.
+permissions: {}
+
 jobs:
   trigger:
     runs-on: ubuntu-latest
